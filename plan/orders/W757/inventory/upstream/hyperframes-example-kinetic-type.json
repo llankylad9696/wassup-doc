@@ -1,0 +1,33 @@
+{
+  "sourceUrl": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/kinetic-type/registry-item.json",
+  "fetchedAt": "2026-10-25T18:24:12.054Z",
+  "etag": "W/\"e6d005b97252fd008b02b07148ff273c7e697b2557d9c65906d710b6aec01c60\"",
+  "lastModified": null,
+  "contentSha256": "805addfc22f1b8a1c10156fdd544cd09a1a8eab9dbf80341f68f159962d474ea",
+  "items": [
+    {
+      "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+      "name": "kinetic-type",
+      "type": "hyperframes:example",
+      "title": "Kinetic Type",
+      "description": "Bold kinetic typography promo",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "duration": 15,
+      "files": [
+        {
+          "path": "compositions/main-graphics.html",
+          "target": "compositions/main-graphics.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "index.html",
+          "target": "index.html",
+          "type": "hyperframes:composition"
+        }
+      ]
+    }
+  ]
+}

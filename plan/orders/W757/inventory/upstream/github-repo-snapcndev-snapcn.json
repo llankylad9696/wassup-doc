@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/snapcndev/snapcn",
+  "fetchedAt": "2026-10-25T20:03:55.134Z",
+  "etag": "W/\"f3a6c646497afd949917cd19f16d186b6486a22a54c88e6e62c7820f527ed0f2\"",
+  "lastModified": "Sun, 25 Oct 2026 18:31:12 GMT",
+  "contentSha256": "21ec8218f8be2c349817d70d6464ae66a29c08f714f082421aa0f46d2c37f772",
+  "items": [
+    {
+      "name": "shadcn-labs/snapcn",
+      "license": "MIT",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/shadcn-labs/snapcn",
+      "description": "A shadcn registry of Remotion components for product demo videos. Install a text reveal, device frame, terminal session, logo sting or a whole scene with a command."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2feffects/latest",
+  "fetchedAt": "2026-10-25T20:23:35.955Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "0137f8b07b1abc0132fec4648e181fe5c52b418dae8c3a4895068afcd8f8988e",
+  "items": [
+    {
+      "name": "@remotion/effects",
+      "version": "4.0.538",
+      "license": "UNLICENSED",
+      "description": "Effects that can be applied to Remotion-based canvas components"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fmedia-parser/latest",
+  "fetchedAt": "2026-10-25T20:23:55.196Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "02cf8ba8b6bea680bc4cedc379d25b41e3793a2b3886b2c88f70ceb142044f6a",
+  "items": [
+    {
+      "name": "@remotion/media-parser",
+      "version": "4.0.538",
+      "license": "Remotion License https://remotion.dev/license",
+      "description": "A pure JavaScript library for parsing video files"
+    }
+  ]
+}

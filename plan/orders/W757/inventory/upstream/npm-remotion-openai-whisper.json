@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fopenai-whisper/latest",
+  "fetchedAt": "2026-10-25T20:23:44.626Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "30dd6f55a57487744e7fef6fb85d27e16ab71efe1d301b43bf346b03208aeeea",
+  "items": [
+    {
+      "name": "@remotion/openai-whisper",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Work with the output of the OpenAI Whisper API"
+    }
+  ]
+}

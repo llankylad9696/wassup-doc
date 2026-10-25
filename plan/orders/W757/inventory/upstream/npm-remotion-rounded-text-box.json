@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2frounded-text-box/latest",
+  "fetchedAt": "2026-10-25T20:23:47.577Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "6d3f92215bd4ed7e87f690332567e5f5403c8f59dd92bed972e09ea2264f2138",
+  "items": [
+    {
+      "name": "@remotion/rounded-text-box",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Create a TikTok-like multiline text box SVG path with rounded corners"
+    }
+  ]
+}

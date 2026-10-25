@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fwebcodecs/latest",
+  "fetchedAt": "2026-10-25T20:23:56.028Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "82a9cfe43b46af248437b8e2d9a852e9b8b4efa6886cc640def0e60147fc2dc6",
+  "items": [
+    {
+      "name": "@remotion/webcodecs",
+      "version": "4.0.538",
+      "license": "Remotion License (See https://remotion.dev/docs/webcodecs#license)",
+      "description": "Media conversion in the browser"
+    }
+  ]
+}

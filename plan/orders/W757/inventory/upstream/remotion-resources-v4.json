@@ -1,0 +1,2053 @@
+{
+  "sourceUrl": "https://www.remotion.dev/docs/resources",
+  "fetchedAt": "2026-10-25T20:03:47.783Z",
+  "etag": null,
+  "lastModified": "Sun, 25 Oct 2026 18:00:22 GMT",
+  "contentSha256": "b97731e36e06738bfd2710fc9fb95b12f8bb474d658e6944bd78bf5a0d147641",
+  "items": [
+    {
+      "title": "Templates ​",
+      "records": [
+        {
+          "title": "Hello World (TypeScript) ( , )",
+          "url": "https://github.com/remotion-dev/template-helloworld",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-helloworld"
+            },
+            {
+              "title": "Preview",
+              "url": "https://remotion-helloworld.vercel.app/"
+            }
+          ],
+          "description": "Hello World (TypeScript) (  ,  )",
+          "sourceText": "Hello World (TypeScript) ( Source code , Preview )"
+        },
+        {
+          "title": "Blank ( , )",
+          "url": "https://github.com/remotion-dev/template-empty",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-empty"
+            },
+            {
+              "title": "Preview",
+              "url": "https://template-empty.vercel.app/"
+            }
+          ],
+          "description": "Blank (  ,  )",
+          "sourceText": "Blank ( Source code , Preview )"
+        },
+        {
+          "title": "React Three Fiber ( , )",
+          "url": "https://github.com/remotion-dev/template-three",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-three"
+            },
+            {
+              "title": "Preview",
+              "url": "https://template-three-remotion.vercel.app/"
+            }
+          ],
+          "description": "React Three Fiber (  ,  )",
+          "sourceText": "React Three Fiber ( Source code , Preview )"
+        },
+        {
+          "title": "Stills ( , )",
+          "url": "https://github.com/remotion-dev/template-still",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-still"
+            },
+            {
+              "title": "Preview",
+              "url": "https://template-still.vercel.app/"
+            }
+          ],
+          "description": "Stills (  ,  )",
+          "sourceText": "Stills ( Source code , Preview )"
+        },
+        {
+          "title": "Text-to-Speech Template (Azure) ( )",
+          "url": "https://github.com/FelippeChemello/Remotion-TTS-Example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/FelippeChemello/Remotion-TTS-Example"
+            }
+          ],
+          "description": "Text-to-Speech Template (Azure) (  )",
+          "sourceText": "Text-to-Speech Template (Azure) ( Source code )"
+        },
+        {
+          "title": "Text-to-Speech Template (Google) ( )",
+          "url": "https://github.com/thecmdrunner/remotion-gtts-template",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/thecmdrunner/remotion-gtts-template"
+            }
+          ],
+          "description": "Text-to-Speech Template (Google) (  )",
+          "sourceText": "Text-to-Speech Template (Google) ( Source code )"
+        },
+        {
+          "title": "Audiogram ( )",
+          "url": "https://github.com/remotion-dev/template-audiogram",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-audiogram"
+            }
+          ],
+          "description": "Audiogram (  )",
+          "sourceText": "Audiogram ( Source code )"
+        },
+        {
+          "title": "Music Visualization ( )",
+          "url": "https://github.com/remotion-dev/template-music-visualization",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-music-visualization"
+            }
+          ],
+          "description": "Music Visualization (  )",
+          "sourceText": "Music Visualization ( Source code )"
+        },
+        {
+          "title": "Skia ( )",
+          "url": "https://github.com/remotion-dev/template-skia",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/template-skia"
+            }
+          ],
+          "description": "Skia (  )",
+          "sourceText": "Skia ( Source code )"
+        },
+        {
+          "title": "Hello World Template with pull request video previews",
+          "url": "https://github.com/stoat-dev/example-remotion",
+          "links": [
+            {
+              "title": "Hello World Template with pull request video previews",
+              "url": "https://github.com/stoat-dev/example-remotion"
+            }
+          ],
+          "description": "",
+          "sourceText": "Hello World Template with pull request video previews"
+        },
+        {
+          "title": "Library starter template with best practices",
+          "url": "https://github.com/remotion-dev/library-starter",
+          "links": [
+            {
+              "title": "Library starter template with best practices",
+              "url": "https://github.com/remotion-dev/library-starter"
+            }
+          ],
+          "description": "",
+          "sourceText": "Library starter template with best practices"
+        },
+        {
+          "title": "Video Editor & Timeline Component (Next.js, Tailwind CSS) ( , )",
+          "url": "https://github.com/sambowenhughes/a-react-video-editor",
+          "links": [
+            {
+              "title": "Source Code",
+              "url": "https://github.com/sambowenhughes/a-react-video-editor"
+            },
+            {
+              "title": "Preview",
+              "url": "https://www.reactvideoeditor.com/open-source?utm_source=remotion"
+            }
+          ],
+          "description": "Video Editor & Timeline Component (Next.js, Tailwind CSS) (  ,  )",
+          "sourceText": "Video Editor & Timeline Component (Next.js, Tailwind CSS) ( Source Code , Preview )"
+        },
+        {
+          "title": "Free Remotion Components",
+          "url": "https://www.clippkit.com/",
+          "links": [
+            {
+              "title": "Free Remotion Components",
+              "url": "https://www.clippkit.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Free Remotion Components"
+        },
+        {
+          "title": "Remotion Bits - Ready-made blocks to use for you and your agents",
+          "url": "https://remotion-bits.dev/",
+          "links": [
+            {
+              "title": "Remotion Bits - Ready-made blocks to use for you and your agents",
+              "url": "https://remotion-bits.dev/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Bits - Ready-made blocks to use for you and your agents"
+        },
+        {
+          "title": "SwiftClip - 30 production-ready Remotion templates",
+          "url": "https://github.com/zz41354899/SwiftClip",
+          "links": [
+            {
+              "title": "SwiftClip - 30 production-ready Remotion templates",
+              "url": "https://swift-clip.vercel.app/"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/zz41354899/SwiftClip"
+            }
+          ],
+          "description": "(  )",
+          "sourceText": "SwiftClip - 30 production-ready Remotion templates ( Source code )"
+        },
+        {
+          "title": "RenderComp Free - 50 MIT-licensed Remotion templates",
+          "url": "https://github.com/RenderComp/free-remotion-templates",
+          "links": [
+            {
+              "title": "RenderComp Free - 50 MIT-licensed Remotion templates",
+              "url": "https://rendercomp.com/free"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/RenderComp/free-remotion-templates"
+            }
+          ],
+          "description": "(  )",
+          "sourceText": "RenderComp Free - 50 MIT-licensed Remotion templates ( Source code )"
+        },
+        {
+          "title": "cliphou.se - Free MIT-0 Remotion templates with editable text and colors",
+          "url": "https://cliphou.se/remotion-templates/",
+          "links": [
+            {
+              "title": "cliphou.se - Free MIT-0 Remotion templates with editable text and colors",
+              "url": "https://cliphou.se/remotion-templates/"
+            }
+          ],
+          "description": "",
+          "sourceText": "cliphou.se - Free MIT-0 Remotion templates with editable text and colors"
+        },
+        {
+          "title": "Docker Build & Render ( )",
+          "url": "https://github.com/scotthavird/remotion-docker-template",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/scotthavird/remotion-docker-template"
+            }
+          ],
+          "description": "Docker Build & Render (  )",
+          "sourceText": "Docker Build & Render ( Source code )"
+        },
+        {
+          "title": "Template for deploying Remotion on Railway",
+          "url": "https://railway.com/deploy/remotion-on-rails",
+          "links": [
+            {
+              "title": "Template for deploying Remotion on Railway",
+              "url": "https://railway.com/deploy/remotion-on-rails"
+            },
+            {
+              "title": "Blog",
+              "url": "https://medium.com/@viveknathani/remotion-on-rails-0852acc9595e"
+            }
+          ],
+          "description": "( Blog )",
+          "sourceText": "Template for deploying Remotion on Railway ( Blog )"
+        },
+        {
+          "title": "Multiple shared Remotion components in a Monorepo template",
+          "url": "https://github.com/Takamasa045/remotion-studio-monorepo",
+          "links": [
+            {
+              "title": "Multiple shared Remotion components in a Monorepo template",
+              "url": "https://github.com/Takamasa045/remotion-studio-monorepo"
+            }
+          ],
+          "description": "",
+          "sourceText": "Multiple shared Remotion components in a Monorepo template"
+        },
+        {
+          "title": "Lexington Motion - Seamlessly looping promo templates for social media",
+          "url": "https://lexingtonthemes.com/remotion",
+          "links": [
+            {
+              "title": "Lexington Motion - Seamlessly looping promo templates for social media",
+              "url": "https://lexingtonthemes.com/remotion"
+            }
+          ],
+          "description": "",
+          "sourceText": "Lexington Motion - Seamlessly looping promo templates for social media"
+        },
+        {
+          "title": "Quote Shorts - Vertical quote video template rendered from a single content file (MIT)",
+          "url": "https://github.com/developk/remotion-quote-shorts",
+          "links": [
+            {
+              "title": "Quote Shorts - Vertical quote video template rendered from a single content file (MIT)",
+              "url": "https://github.com/developk/remotion-quote-shorts"
+            }
+          ],
+          "description": "",
+          "sourceText": "Quote Shorts - Vertical quote video template rendered from a single content file (MIT)"
+        }
+      ]
+    },
+    {
+      "title": "SaaS starter Kits ​",
+      "records": [
+        {
+          "title": "React Router 7 template",
+          "url": "https://github.com/remotion-dev/template-react-router",
+          "links": [
+            {
+              "title": "React Router 7 template",
+              "url": "https://github.com/remotion-dev/template-react-router"
+            }
+          ],
+          "description": "",
+          "sourceText": "React Router 7 template"
+        },
+        {
+          "title": "Next.js template",
+          "url": "https://github.com/remotion-dev/template-next",
+          "links": [
+            {
+              "title": "Next.js template",
+              "url": "https://github.com/remotion-dev/template-next"
+            }
+          ],
+          "description": "",
+          "sourceText": "Next.js template"
+        }
+      ]
+    },
+    {
+      "title": "Integrations ​",
+      "records": [
+        {
+          "title": "React Three Fiber",
+          "url": "https://www.remotion.dev/docs/three",
+          "links": [
+            {
+              "title": "React Three Fiber",
+              "url": "https://www.remotion.dev/docs/three"
+            }
+          ],
+          "description": "",
+          "sourceText": "React Three Fiber"
+        },
+        {
+          "title": "Skia",
+          "url": "https://www.remotion.dev/docs/skia",
+          "links": [
+            {
+              "title": "Skia",
+              "url": "https://www.remotion.dev/docs/skia"
+            }
+          ],
+          "description": "",
+          "sourceText": "Skia"
+        },
+        {
+          "title": "Google Fonts",
+          "url": "https://www.remotion.dev/docs/google-fonts",
+          "links": [
+            {
+              "title": "Google Fonts",
+              "url": "https://www.remotion.dev/docs/google-fonts"
+            }
+          ],
+          "description": "",
+          "sourceText": "Google Fonts"
+        },
+        {
+          "title": "Figma",
+          "url": "https://www.remotion.dev/docs/figma",
+          "links": [
+            {
+              "title": "Figma",
+              "url": "https://www.remotion.dev/docs/figma"
+            }
+          ],
+          "description": "",
+          "sourceText": "Figma"
+        },
+        {
+          "title": "Lottie",
+          "url": "https://www.remotion.dev/docs/lottie",
+          "links": [
+            {
+              "title": "Lottie",
+              "url": "https://www.remotion.dev/docs/lottie"
+            }
+          ],
+          "description": "",
+          "sourceText": "Lottie"
+        },
+        {
+          "title": "spline.design",
+          "url": "https://www.remotion.dev/docs/spline",
+          "links": [
+            {
+              "title": "spline.design",
+              "url": "https://www.remotion.dev/docs/spline"
+            }
+          ],
+          "description": "",
+          "sourceText": "spline.design"
+        },
+        {
+          "title": "After Effects",
+          "url": "https://www.remotion.dev/docs/after-effects",
+          "links": [
+            {
+              "title": "After Effects",
+              "url": "https://www.remotion.dev/docs/after-effects"
+            }
+          ],
+          "description": "",
+          "sourceText": "After Effects"
+        },
+        {
+          "title": "Rive",
+          "url": "https://www.remotion.dev/docs/rive",
+          "links": [
+            {
+              "title": "Rive",
+              "url": "https://www.remotion.dev/docs/rive"
+            }
+          ],
+          "description": "",
+          "sourceText": "Rive"
+        },
+        {
+          "title": "GIFs",
+          "url": "https://www.remotion.dev/docs/gif",
+          "links": [
+            {
+              "title": "GIFs",
+              "url": "https://www.remotion.dev/docs/gif"
+            }
+          ],
+          "description": "",
+          "sourceText": "GIFs"
+        }
+      ]
+    },
+    {
+      "title": "Effects ​",
+      "records": [
+        {
+          "title": "Motion Blur",
+          "url": "https://www.remotion.dev/docs/motion-blur",
+          "links": [
+            {
+              "title": "Motion Blur",
+              "url": "https://www.remotion.dev/docs/motion-blur"
+            }
+          ],
+          "description": "",
+          "sourceText": "Motion Blur"
+        },
+        {
+          "title": "Noise",
+          "url": "https://www.remotion.dev/docs/noise",
+          "links": [
+            {
+              "title": "Noise",
+              "url": "https://www.remotion.dev/docs/noise"
+            }
+          ],
+          "description": "",
+          "sourceText": "Noise"
+        },
+        {
+          "title": "Path animations",
+          "url": "https://www.remotion.dev/docs/paths",
+          "links": [
+            {
+              "title": "Path animations",
+              "url": "https://www.remotion.dev/docs/paths"
+            }
+          ],
+          "description": "",
+          "sourceText": "Path animations"
+        },
+        {
+          "title": "Glitch Effect",
+          "url": "https://github.com/storybynumbers/remotion-glitch-effect",
+          "links": [
+            {
+              "title": "Glitch Effect",
+              "url": "https://github.com/storybynumbers/remotion-glitch-effect"
+            }
+          ],
+          "description": "",
+          "sourceText": "Glitch Effect"
+        }
+      ]
+    },
+    {
+      "title": "Players ​",
+      "records": [
+        {
+          "title": "Remotion Player",
+          "url": "https://www.remotion.dev/docs/player",
+          "links": [
+            {
+              "title": "Remotion Player",
+              "url": "https://www.remotion.dev/docs/player"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Player"
+        },
+        {
+          "title": "Vidstack Player",
+          "url": "https://www.vidstack.io/docs/player/getting-started/installation/react?provider=remotion&styling=default-layout",
+          "links": [
+            {
+              "title": "Vidstack Player",
+              "url": "https://www.vidstack.io/docs/player/getting-started/installation/react?provider=remotion&styling=default-layout"
+            }
+          ],
+          "description": "",
+          "sourceText": "Vidstack Player"
+        }
+      ]
+    },
+    {
+      "title": "Animation helpers ​",
+      "records": [
+        {
+          "title": "Remotion Animated",
+          "url": "https://www.remotion-animated.dev/",
+          "links": [
+            {
+              "title": "Remotion Animated",
+              "url": "https://www.remotion-animated.dev/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Animated"
+        },
+        {
+          "title": "remotion-transition-series",
+          "url": "https://github.com/marcusstenbeck/remotion-transition-series",
+          "links": [
+            {
+              "title": "remotion-transition-series",
+              "url": "https://github.com/marcusstenbeck/remotion-transition-series"
+            }
+          ],
+          "description": "",
+          "sourceText": "remotion-transition-series"
+        },
+        {
+          "title": "remotion-time",
+          "url": "https://github.com/fwextensions/remotion-time",
+          "links": [
+            {
+              "title": "remotion-time",
+              "url": "https://github.com/fwextensions/remotion-time"
+            }
+          ],
+          "description": "-  seconds as a time unit instead of frame",
+          "sourceText": "remotion-time - use seconds as a time unit instead of frame"
+        },
+        {
+          "title": "remotion-animate-text",
+          "url": "https://github.com/pskd73/remotion-animate-text",
+          "links": [
+            {
+              "title": "remotion-animate-text",
+              "url": "https://github.com/pskd73/remotion-animate-text"
+            }
+          ],
+          "description": "",
+          "sourceText": "remotion-animate-text"
+        },
+        {
+          "title": "remotion-subtitle",
+          "url": "https://github.com/ahgsql/remotion-subtitles",
+          "links": [
+            {
+              "title": "remotion-subtitle",
+              "url": "https://github.com/ahgsql/remotion-subtitles"
+            }
+          ],
+          "description": "- Captioning helpers and styles",
+          "sourceText": "remotion-subtitle - Captioning helpers and styles"
+        }
+      ]
+    },
+    {
+      "title": "Full projects ​",
+      "records": [
+        {
+          "title": "GitHub Unwrapped 2023 + 2024",
+          "url": "https://github.com/remotion-dev/github-unwrapped",
+          "links": [
+            {
+              "title": "GitHub Unwrapped 2023 + 2024",
+              "url": "https://github.com/remotion-dev/github-unwrapped"
+            }
+          ],
+          "description": "",
+          "sourceText": "GitHub Unwrapped 2023 + 2024"
+        },
+        {
+          "title": "GitHub Unwrapped 2022",
+          "url": "https://github.com/remotion-dev/github-unwrapped-2022",
+          "links": [
+            {
+              "title": "GitHub Unwrapped 2022",
+              "url": "https://github.com/remotion-dev/github-unwrapped-2022"
+            }
+          ],
+          "description": "",
+          "sourceText": "GitHub Unwrapped 2022"
+        },
+        {
+          "title": "GitHub Unwrapped 2021",
+          "url": "https://github.com/remotion-dev/github-unwrapped-2021",
+          "links": [
+            {
+              "title": "GitHub Unwrapped 2021",
+              "url": "https://github.com/remotion-dev/github-unwrapped-2021"
+            }
+          ],
+          "description": "",
+          "sourceText": "GitHub Unwrapped 2021"
+        },
+        {
+          "title": "Podcast Maker",
+          "url": "https://github.com/FelippeChemello/podcast-maker",
+          "links": [
+            {
+              "title": "Podcast Maker",
+              "url": "https://github.com/FelippeChemello/podcast-maker"
+            }
+          ],
+          "description": "",
+          "sourceText": "Podcast Maker"
+        },
+        {
+          "title": "Stargazer",
+          "url": "https://github.com/pomber/stargazer",
+          "links": [
+            {
+              "title": "Stargazer",
+              "url": "https://github.com/pomber/stargazer"
+            }
+          ],
+          "description": "",
+          "sourceText": "Stargazer"
+        },
+        {
+          "title": "MapSnap",
+          "url": "https://remotion.pro/",
+          "links": [
+            {
+              "title": "MapSnap",
+              "url": "https://remotion.pro/"
+            }
+          ],
+          "description": "(exclusive for Company License subscribers)",
+          "sourceText": "MapSnap (exclusive for Company License subscribers)"
+        },
+        {
+          "title": "Mockoops",
+          "url": "https://github.com/Just-Moh-it/Mockoops",
+          "links": [
+            {
+              "title": "Mockoops",
+              "url": "https://github.com/Just-Moh-it/Mockoops"
+            }
+          ],
+          "description": "",
+          "sourceText": "Mockoops"
+        },
+        {
+          "title": "Product Hunt Today",
+          "url": "https://github.com/Kamigami55/product-hunt-today",
+          "links": [
+            {
+              "title": "Product Hunt Today",
+              "url": "https://github.com/Kamigami55/product-hunt-today"
+            }
+          ],
+          "description": "",
+          "sourceText": "Product Hunt Today"
+        },
+        {
+          "title": "Remotion Weather",
+          "url": "https://github.com/florentpergoud/remotion-weather",
+          "links": [
+            {
+              "title": "Remotion Weather",
+              "url": "https://github.com/florentpergoud/remotion-weather"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Weather"
+        },
+        {
+          "title": "Rewind Table",
+          "url": "https://github.com/gregonarash/rewind-table",
+          "links": [
+            {
+              "title": "Rewind Table",
+              "url": "https://github.com/gregonarash/rewind-table"
+            }
+          ],
+          "description": "(Airtable templates for Remotion)",
+          "sourceText": "Rewind Table (Airtable templates for Remotion)"
+        },
+        {
+          "title": "Conference Speaker Announcement Cards",
+          "url": "https://github.com/lyonjs/social-video-generator",
+          "links": [
+            {
+              "title": "Conference Speaker Announcement Cards",
+              "url": "https://github.com/lyonjs/social-video-generator"
+            }
+          ],
+          "description": "",
+          "sourceText": "Conference Speaker Announcement Cards"
+        },
+        {
+          "title": "Motionly.video",
+          "url": "https://github.com/karelnagel/motionly",
+          "links": [
+            {
+              "title": "Motionly.video",
+              "url": "https://github.com/karelnagel/motionly"
+            }
+          ],
+          "description": "",
+          "sourceText": "Motionly.video"
+        },
+        {
+          "title": "DataVids",
+          "url": "https://github.com/apsquared/datavids_public",
+          "links": [
+            {
+              "title": "DataVids",
+              "url": "https://github.com/apsquared/datavids_public"
+            }
+          ],
+          "description": "",
+          "sourceText": "DataVids"
+        },
+        {
+          "title": "Bar race chart",
+          "url": "https://github.com/hylarucoder/remotion-bar-race-chart",
+          "links": [
+            {
+              "title": "Bar race chart",
+              "url": "https://github.com/hylarucoder/remotion-bar-race-chart"
+            }
+          ],
+          "description": "",
+          "sourceText": "Bar race chart"
+        },
+        {
+          "title": "Captioning and background removal with Sieve",
+          "url": "https://github.com/sieve-community/auto-reel-edit",
+          "links": [
+            {
+              "title": "Captioning and background removal with Sieve",
+              "url": "https://github.com/sieve-community/auto-reel-edit"
+            }
+          ],
+          "description": "",
+          "sourceText": "Captioning and background removal with Sieve"
+        }
+      ]
+    },
+    {
+      "title": "Examples ​",
+      "records": [
+        {
+          "title": "Music with Tone.JS ( , )",
+          "url": "https://github.com/remotion-dev/tone-js-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/tone-js-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://tone-js-example.vercel.app/"
+            }
+          ],
+          "description": "Music with Tone.JS (  ,  )",
+          "sourceText": "Music with Tone.JS ( Source code , Preview )"
+        },
+        {
+          "title": "Animate .glb models ( , )",
+          "url": "https://github.com/remotion-dev/glb-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/glb-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://glb-example.vercel.app/"
+            }
+          ],
+          "description": "Animate .glb models (  ,  )",
+          "sourceText": "Animate .glb models ( Source code , Preview )"
+        },
+        {
+          "title": "Typewriter effect ( , )",
+          "url": "https://github.com/remotion-dev/typewriter",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/typewriter"
+            },
+            {
+              "title": "Preview",
+              "url": "https://typewriter-remotion.vercel.app/"
+            }
+          ],
+          "description": "Typewriter effect (  ,  )",
+          "sourceText": "Typewriter effect ( Source code , Preview )"
+        },
+        {
+          "title": "D3.js example ( , )",
+          "url": "https://github.com/remotion-dev/d3-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/d3-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://d3-example-remotion.vercel.app/"
+            }
+          ],
+          "description": "D3.js example (  ,  )",
+          "sourceText": "D3.js example ( Source code , Preview )"
+        },
+        {
+          "title": "Greenscreen Effect ( )",
+          "url": "https://www.remotion.dev/docs/videos/video-manipulation",
+          "links": [
+            {
+              "title": "Docs",
+              "url": "https://www.remotion.dev/docs/videos/video-manipulation"
+            }
+          ],
+          "description": "Greenscreen Effect (  )",
+          "sourceText": "Greenscreen Effect ( Docs )"
+        },
+        {
+          "title": "Noise visualization ( )",
+          "url": "https://www.remotion.dev/docs/noise-visualization",
+          "links": [
+            {
+              "title": "Docs",
+              "url": "https://www.remotion.dev/docs/noise-visualization"
+            }
+          ],
+          "description": "Noise visualization (  )",
+          "sourceText": "Noise visualization ( Docs )"
+        },
+        {
+          "title": "Audio visualization ( )",
+          "url": "https://www.remotion.dev/docs/audio/visualization",
+          "links": [
+            {
+              "title": "Docs",
+              "url": "https://www.remotion.dev/docs/audio/visualization"
+            }
+          ],
+          "description": "Audio visualization (  )",
+          "sourceText": "Audio visualization ( Docs )"
+        },
+        {
+          "title": "3D Text ( , )",
+          "url": "https://github.com/remotion-dev/3d-text",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/3d-text"
+            },
+            {
+              "title": "Preview",
+              "url": "https://3d-text-remotion.vercel.app/"
+            }
+          ],
+          "description": "3D Text (  ,  )",
+          "sourceText": "3D Text ( Source code , Preview )"
+        },
+        {
+          "title": "Wavy TikTok Effect ( )",
+          "url": "https://github.com/JonnyBurger/wavy-meme",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/JonnyBurger/wavy-meme"
+            }
+          ],
+          "description": "Wavy TikTok Effect (  )",
+          "sourceText": "Wavy TikTok Effect ( Source code )"
+        },
+        {
+          "title": "Apple \"Spring loaded\" animation ( )",
+          "url": "https://github.com/JonnyBurger/spring-loaded",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/JonnyBurger/spring-loaded"
+            }
+          ],
+          "description": "Apple \"Spring loaded\" animation (  )",
+          "sourceText": "Apple \"Spring loaded\" animation ( Source code )"
+        },
+        {
+          "title": "Three.js particles animation ( , )",
+          "url": "https://github.com/JonnyBurger/three-particles",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/JonnyBurger/three-particles"
+            },
+            {
+              "title": "Preview",
+              "url": "https://three-particles-remotion.vercel.app/"
+            }
+          ],
+          "description": "Three.js particles animation (  ,  )",
+          "sourceText": "Three.js particles animation ( Source code , Preview )"
+        },
+        {
+          "title": "Text morphing ( , )",
+          "url": "https://github.com/remotion-dev/morph-text",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/morph-text"
+            },
+            {
+              "title": "Preview",
+              "url": "https://morph-text-remotion.vercel.app/"
+            }
+          ],
+          "description": "Text morphing (  ,  )",
+          "sourceText": "Text morphing ( Source code , Preview )"
+        },
+        {
+          "title": "Text warping ( , )",
+          "url": "https://github.com/remotion-dev/text-warping",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/text-warping"
+            },
+            {
+              "title": "Preview",
+              "url": "https://text-warping.vercel.app/?/Promo"
+            }
+          ],
+          "description": "Text warping (  ,  )",
+          "sourceText": "Text warping ( Source code , Preview )"
+        },
+        {
+          "title": "Animate GLTF models ( , )",
+          "url": "https://github.com/remotion-dev/remotion-three-gltf-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/remotion-three-gltf-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://remotion-three-gltf-example.vercel.app/"
+            }
+          ],
+          "description": "Animate GLTF models (  ,  )",
+          "sourceText": "Animate GLTF models ( Source code , Preview )"
+        },
+        {
+          "title": "OpenGL transitions ( , )",
+          "url": "https://github.com/remotion-dev/remotion-gl-transitions",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/remotion-gl-transitions"
+            },
+            {
+              "title": "Preview",
+              "url": "https://remotion-gl-transitions.vercel.app/"
+            }
+          ],
+          "description": "OpenGL transitions (  ,  )",
+          "sourceText": "OpenGL transitions ( Source code , Preview )"
+        },
+        {
+          "title": "Conference talk in React ( )",
+          "url": "https://github.com/pomber/record-talk-with-remotion",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/pomber/record-talk-with-remotion"
+            }
+          ],
+          "description": "Conference talk in React (  )",
+          "sourceText": "Conference talk in React ( Source code )"
+        },
+        {
+          "title": "Conference talk in React #2 ( )",
+          "url": "https://github.com/JonnyBurger/react-summit-talk",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/JonnyBurger/react-summit-talk"
+            }
+          ],
+          "description": "Conference talk in React #2 (  )",
+          "sourceText": "Conference talk in React #2 ( Source code )"
+        },
+        {
+          "title": "Twitch stinger example ( )",
+          "url": "https://github.com/JonnyBurger/ledevevent-stinger",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/JonnyBurger/ledevevent-stinger"
+            }
+          ],
+          "description": "Twitch stinger example (  )",
+          "sourceText": "Twitch stinger example ( Source code )"
+        },
+        {
+          "title": "DevContainer Template ( )",
+          "url": "https://github.com/openscript/remotion-devcontainer-template",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/openscript/remotion-devcontainer-template"
+            }
+          ],
+          "description": "DevContainer Template (  )",
+          "sourceText": "DevContainer Template ( Source code )"
+        },
+        {
+          "title": "Anime.js example ( , )",
+          "url": "https://github.com/remotion-dev/anime-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/anime-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://anime-example-remotion.vercel.app/"
+            }
+          ],
+          "description": "Anime.js example (  ,  )",
+          "sourceText": "Anime.js example ( Source code , Preview )"
+        },
+        {
+          "title": "Mapbox example ( )",
+          "url": "https://github.com/remotion-dev/mapbox-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/mapbox-example"
+            }
+          ],
+          "description": "Mapbox example (  )",
+          "sourceText": "Mapbox example ( Source code )"
+        },
+        {
+          "title": "MapLibre example ( )",
+          "url": "https://github.com/remotion-dev/maplibre-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/maplibre-example"
+            }
+          ],
+          "description": "MapLibre example (  )",
+          "sourceText": "MapLibre example ( Source code )"
+        },
+        {
+          "title": "Shader example ( )",
+          "url": "https://github.com/onion2k/a-roll",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/onion2k/a-roll"
+            }
+          ],
+          "description": "Shader example (  )",
+          "sourceText": "Shader example ( Source code )"
+        },
+        {
+          "title": "Jump cuts without re-mounting ( , )",
+          "url": "https://github.com/remotion-dev/video-with-jump-cuts",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/video-with-jump-cuts"
+            },
+            {
+              "title": "Preview",
+              "url": "https://video-with-jump-cuts.vercel.app/"
+            }
+          ],
+          "description": "Jump cuts without re-mounting (  ,  )",
+          "sourceText": "Jump cuts without re-mounting ( Source code , Preview )"
+        },
+        {
+          "title": "CSS animations ( , )",
+          "url": "https://github.com/remotion-dev/css-animation-play-state",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/css-animation-play-state"
+            },
+            {
+              "title": "Preview",
+              "url": "https://css-animation-play-state.vercel.app/"
+            }
+          ],
+          "description": "CSS animations (  ,  )",
+          "sourceText": "CSS animations ( Source code , Preview )"
+        },
+        {
+          "title": "Globe.gl example ( )",
+          "url": "https://github.com/alexfernandez803/remotion-globegl",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/alexfernandez803/remotion-globegl"
+            }
+          ],
+          "description": "Globe.gl example (  )",
+          "sourceText": "Globe.gl example ( Source code )"
+        },
+        {
+          "title": "Measuring the size of a DOM node ( , )",
+          "url": "https://github.com/remotion-dev/measure-item",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/measure-item"
+            },
+            {
+              "title": "Preview",
+              "url": "https://measure-item.vercel.app/"
+            }
+          ],
+          "description": "Measuring the size of a DOM node (  ,  )",
+          "sourceText": "Measuring the size of a DOM node ( Source code , Preview )"
+        },
+        {
+          "title": "Light-leak Transition ( , )",
+          "url": "https://github.com/remotion-dev/light-leak-example",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/remotion-dev/light-leak-example"
+            },
+            {
+              "title": "Preview",
+              "url": "https://light-leak-example.vercel.app/"
+            }
+          ],
+          "description": "Light-leak Transition (  ,  )",
+          "sourceText": "Light-leak Transition ( Source code , Preview )"
+        },
+        {
+          "title": "12+ Remotion Examples ( )",
+          "url": "https://remotion-example.vercel.app/",
+          "links": [
+            {
+              "title": "Preview",
+              "url": "https://remotion-example.vercel.app/"
+            }
+          ],
+          "description": "12+ Remotion Examples (  )",
+          "sourceText": "12+ Remotion Examples ( Preview )"
+        },
+        {
+          "title": "Source code and Preview",
+          "url": "https://github.com/hylarucoder/remotion-physics",
+          "links": [
+            {
+              "title": "Source code and Preview",
+              "url": "https://github.com/hylarucoder/remotion-physics"
+            }
+          ],
+          "description": "Pool game with Matter.js (  )",
+          "sourceText": "Pool game with Matter.js ( Source code and Preview )"
+        },
+        {
+          "title": "YouTube transcript quote cards with Arcmira ( , )",
+          "url": "https://github.com/arcmira/integrations/tree/master/examples/remotion-quote-cards",
+          "links": [
+            {
+              "title": "Source code",
+              "url": "https://github.com/arcmira/integrations/tree/master/examples/remotion-quote-cards"
+            },
+            {
+              "title": "Preview",
+              "url": "https://arcmira.github.io/integrations/remotion-quote-cards/"
+            }
+          ],
+          "description": "YouTube transcript quote cards with Arcmira (  ,  )",
+          "sourceText": "YouTube transcript quote cards with Arcmira ( Source code , Preview )"
+        }
+      ]
+    },
+    {
+      "title": "Components ​",
+      "records": [
+        {
+          "title": "Remocn",
+          "url": "https://github.com/kapishdima/remocn",
+          "links": [
+            {
+              "title": "Remocn",
+              "url": "https://remocn.dev/"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/kapishdima/remocn"
+            }
+          ],
+          "description": "- Adjustable production-ready components for Remotion (  )",
+          "sourceText": "Remocn - Adjustable production-ready components for Remotion ( Source code )"
+        },
+        {
+          "title": "React Video Editor",
+          "url": "https://github.com/reactvideoeditor/remotion-templates",
+          "links": [
+            {
+              "title": "React Video Editor",
+              "url": "https://www.reactvideoeditor.com/remotion-templates?utm_source=remotion"
+            },
+            {
+              "title": "Source Code",
+              "url": "https://github.com/reactvideoeditor/remotion-templates"
+            }
+          ],
+          "description": "- A collection of free and ready-to- Remotion templates (  )",
+          "sourceText": "React Video Editor - A collection of free and ready-to-use Remotion templates ( Source Code )"
+        },
+        {
+          "title": "RemotionUI",
+          "url": "https://github.com/riaz37/remotion-ui",
+          "links": [
+            {
+              "title": "RemotionUI",
+              "url": "https://remotionui.com/"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/riaz37/remotion-ui"
+            },
+            {
+              "title": "NPM",
+              "url": "https://www.npmjs.com/package/remotion-ui"
+            }
+          ],
+          "description": "- Production-ready motion components for Remotion with CLI,  previews, and AI agent indexes (  ,  )",
+          "sourceText": "RemotionUI - Production-ready motion components for Remotion with CLI, docs previews, and AI agent indexes ( Source code , NPM )"
+        },
+        {
+          "title": "Remotion Bits",
+          "url": "https://github.com/av/remotion-bits",
+          "links": [
+            {
+              "title": "Remotion Bits",
+              "url": "https://remotion-bits.dev/"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/av/remotion-bits"
+            }
+          ],
+          "description": "- Collection of animation components and utilities designed specifically for Remotion video projects. (  )",
+          "sourceText": "Remotion Bits - Collection of animation components and utilities designed specifically for Remotion video projects. ( Source code )"
+        },
+        {
+          "title": "Onda",
+          "url": "https://github.com/degueba/onda",
+          "links": [
+            {
+              "title": "Onda",
+              "url": "https://onda.video/"
+            },
+            {
+              "title": "Source Code",
+              "url": "https://github.com/degueba/onda"
+            },
+            {
+              "title": "NPM",
+              "url": "https://www.npmjs.com/package/ondajs"
+            }
+          ],
+          "description": "- Open-source Remotion component library with 70 components and 18 transitions (  ,  )",
+          "sourceText": "Onda - Open-source Remotion component library with 70 components and 18 transitions ( Source Code , NPM )"
+        },
+        {
+          "title": "TikTok Text Box - React component that mimics the TikTok text box style ( )",
+          "url": "https://github.com/KyleTryon/TikTokTextBox",
+          "links": [
+            {
+              "title": "Source Code",
+              "url": "https://github.com/KyleTryon/TikTokTextBox"
+            }
+          ],
+          "description": "TikTok Text Box - React component that mimics the TikTok text box style (  )",
+          "sourceText": "TikTok Text Box - React component that mimics the TikTok text box style ( Source Code )"
+        },
+        {
+          "title": "snapcn",
+          "url": "https://github.com/snapcndev/snapcn",
+          "links": [
+            {
+              "title": "snapcn",
+              "url": "https://snapcn.dev/"
+            },
+            {
+              "title": "Source code",
+              "url": "https://github.com/snapcndev/snapcn"
+            }
+          ],
+          "description": "- Video components that look like software, for Remotion (  )",
+          "sourceText": "snapcn - Video components that look like software, for Remotion ( Source code )"
+        }
+      ]
+    },
+    {
+      "title": "Tutorials ​",
+      "records": [
+        {
+          "title": "Spotify Wrapped 2020",
+          "url": "https://www.youtube.com/watch?v=I-y_5H9-3gk&t=86s",
+          "links": [
+            {
+              "title": "Spotify Wrapped 2020",
+              "url": "https://www.youtube.com/watch?v=I-y_5H9-3gk&t=86s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Spotify Wrapped 2020"
+        },
+        {
+          "title": "Spotify Wrapped 2025",
+          "url": "https://www.youtube.com/watch?v=WAjO-M_Q9C0",
+          "links": [
+            {
+              "title": "Spotify Wrapped 2025",
+              "url": "https://www.youtube.com/watch?v=WAjO-M_Q9C0"
+            }
+          ],
+          "description": "",
+          "sourceText": "Spotify Wrapped 2025"
+        },
+        {
+          "title": "Programmatic Stories",
+          "url": "https://www.youtube.com/watch?v=70UdF6DWY3M&t=6s",
+          "links": [
+            {
+              "title": "Programmatic Stories",
+              "url": "https://www.youtube.com/watch?v=70UdF6DWY3M&t=6s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Programmatic Stories"
+        },
+        {
+          "title": "Basketball Tracker",
+          "url": "https://www.youtube.com/watch?v=A8miHLSf_BI&t=77s",
+          "links": [
+            {
+              "title": "Basketball Tracker",
+              "url": "https://www.youtube.com/watch?v=A8miHLSf_BI&t=77s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Basketball Tracker"
+        },
+        {
+          "title": "Formula 1 Graphics",
+          "url": "https://www.youtube.com/watch?v=sA-X0Bw_7Gg&t=146s",
+          "links": [
+            {
+              "title": "Formula 1 Graphics",
+              "url": "https://www.youtube.com/watch?v=sA-X0Bw_7Gg&t=146s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Formula 1 Graphics"
+        },
+        {
+          "title": "Remotion Skia Tutorial",
+          "url": "https://www.youtube.com/watch?v=-7MOoWN2_nk",
+          "links": [
+            {
+              "title": "Remotion Skia Tutorial",
+              "url": "https://www.youtube.com/watch?v=-7MOoWN2_nk"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Skia Tutorial"
+        },
+        {
+          "title": "Fireship: Remotion Tutorial",
+          "url": "https://www.youtube.com/watch?v=deg8bOoziaE&t=3s",
+          "links": [
+            {
+              "title": "Fireship: Remotion Tutorial",
+              "url": "https://www.youtube.com/watch?v=deg8bOoziaE&t=3s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Fireship: Remotion Tutorial"
+        },
+        {
+          "title": "CRT effect",
+          "url": "https://www.youtube.com/watch?v=-7MOoWN2_nk",
+          "links": [
+            {
+              "title": "CRT effect",
+              "url": "https://www.youtube.com/watch?v=-7MOoWN2_nk"
+            }
+          ],
+          "description": "",
+          "sourceText": "CRT effect"
+        },
+        {
+          "title": "\"Create videos with Code\" by Prismic",
+          "url": "https://prismic.io/blog/create-videos-with-code-remotion-tutorial",
+          "links": [
+            {
+              "title": "\"Create videos with Code\" by Prismic",
+              "url": "https://prismic.io/blog/create-videos-with-code-remotion-tutorial"
+            }
+          ],
+          "description": "",
+          "sourceText": "\"Create videos with Code\" by Prismic"
+        },
+        {
+          "title": "Use GSAP timelines in Remotion",
+          "url": "https://www.remotion.dev/docs/gsap",
+          "links": [
+            {
+              "title": "Use GSAP timelines in Remotion",
+              "url": "https://www.remotion.dev/docs/gsap"
+            }
+          ],
+          "description": "",
+          "sourceText": "Use GSAP timelines in Remotion"
+        },
+        {
+          "title": "DVD Screensaver Tutorial",
+          "url": "https://www.youtube.com/watch?v=n69siyttEwM",
+          "links": [
+            {
+              "title": "DVD Screensaver Tutorial",
+              "url": "https://www.youtube.com/watch?v=n69siyttEwM"
+            }
+          ],
+          "description": "",
+          "sourceText": "DVD Screensaver Tutorial"
+        },
+        {
+          "title": "Remotion Tutorial by Alfonso Graziano",
+          "url": "https://www.youtube.com/watch?v=r4v1J7ozxIg",
+          "links": [
+            {
+              "title": "Remotion Tutorial by Alfonso Graziano",
+              "url": "https://www.youtube.com/watch?v=r4v1J7ozxIg"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion Tutorial by Alfonso Graziano"
+        },
+        {
+          "title": "Timing animations",
+          "url": "https://www.youtube.com/watch?v=WigIALCnEvw",
+          "links": [
+            {
+              "title": "Timing animations",
+              "url": "https://www.youtube.com/watch?v=WigIALCnEvw"
+            }
+          ],
+          "description": "",
+          "sourceText": "Timing animations"
+        },
+        {
+          "title": "\"Create a video from a podcast with Remotion and AI\"",
+          "url": "https://www.youtube.com/watch?v=EGxBBL91nRM",
+          "links": [
+            {
+              "title": "\"Create a video from a podcast with Remotion and AI\"",
+              "url": "https://www.youtube.com/watch?v=EGxBBL91nRM"
+            }
+          ],
+          "description": "",
+          "sourceText": "\"Create a video from a podcast with Remotion and AI\""
+        },
+        {
+          "title": "Football Graphics",
+          "url": "https://www.youtube.com/watch?v=BI8IWwaDt8s",
+          "links": [
+            {
+              "title": "Football Graphics",
+              "url": "https://www.youtube.com/watch?v=BI8IWwaDt8s"
+            }
+          ],
+          "description": "",
+          "sourceText": "Football Graphics"
+        }
+      ]
+    },
+    {
+      "title": "Blog posts ​",
+      "records": [
+        {
+          "title": "Integrating Anime.js with Remotion",
+          "url": "https://revidcraft.com/posts/remotion-part-02",
+          "links": [
+            {
+              "title": "Integrating Anime.js with Remotion",
+              "url": "https://revidcraft.com/posts/remotion-part-02"
+            }
+          ],
+          "description": "",
+          "sourceText": "Integrating Anime.js with Remotion"
+        }
+      ]
+    },
+    {
+      "title": "Tooling ​",
+      "records": [
+        {
+          "title": "VS Code extension",
+          "url": "https://marketplace.visualstudio.com/items?itemName=KarelNagel.remotion-vscode",
+          "links": [
+            {
+              "title": "VS Code extension",
+              "url": "https://marketplace.visualstudio.com/items?itemName=KarelNagel.remotion-vscode"
+            }
+          ],
+          "description": "",
+          "sourceText": "VS Code extension"
+        },
+        {
+          "title": "video-shotcraft",
+          "url": "https://github.com/Vincentwei1021/video-shotcraft",
+          "links": [
+            {
+              "title": "video-shotcraft",
+              "url": "https://github.com/Vincentwei1021/video-shotcraft"
+            }
+          ],
+          "description": "- Agent skill for crafting cinematic product videos with 106 shot recipes, 161 motion previews, reusable components, SFX assets, and a production-ready template",
+          "sourceText": "video-shotcraft - Agent skill for crafting cinematic product videos with 106 shot recipes, 161 motion previews, reusable components, SFX assets, and a production-ready template"
+        },
+        {
+          "title": "GIF Pull request previews",
+          "url": "https://github.com/stoat-dev/example-remotion",
+          "links": [
+            {
+              "title": "GIF Pull request previews",
+              "url": "https://github.com/stoat-dev/example-remotion"
+            }
+          ],
+          "description": "",
+          "sourceText": "GIF Pull request previews"
+        },
+        {
+          "title": "Loading compositions remotely",
+          "url": "https://github.com/musafiroon/remotion-remote-composition",
+          "links": [
+            {
+              "title": "Loading compositions remotely",
+              "url": "https://github.com/musafiroon/remotion-remote-composition"
+            }
+          ],
+          "description": "",
+          "sourceText": "Loading compositions remotely"
+        },
+        {
+          "title": "Generate matching music for Remotion videos",
+          "url": "https://github.com/cindyxu1030/sonilo-video-to-music-cookbook/blob/main/recipes/render-to-music-workflow.md?rgh-link-date=2026-07-22T20%3A16%3A56.000Z",
+          "links": [
+            {
+              "title": "Generate matching music for Remotion videos",
+              "url": "https://github.com/cindyxu1030/sonilo-video-to-music-cookbook/blob/main/recipes/render-to-music-workflow.md?rgh-link-date=2026-07-22T20%3A16%3A56.000Z"
+            }
+          ],
+          "description": "",
+          "sourceText": "Generate matching music for Remotion videos"
+        },
+        {
+          "title": "Aeon",
+          "url": "https://github.com/aeonfun/aeon",
+          "links": [
+            {
+              "title": "Aeon",
+              "url": "https://github.com/aeonfun/aeon"
+            }
+          ],
+          "description": "- Autonomous agent framework whose skill renders MP4 videos from an agent-authored storyboard using a bundled Remotion project.",
+          "sourceText": "Aeon - Autonomous agent framework whose skill renders MP4 videos from an agent-authored storyboard using a bundled Remotion project."
+        },
+        {
+          "title": "BrewReel",
+          "url": "https://github.com/Finderchangchang/brewreel",
+          "links": [
+            {
+              "title": "BrewReel",
+              "url": "https://github.com/Finderchangchang/brewreel"
+            }
+          ],
+          "description": "- Agent skill that turns a product brief into a 1080x1920 vertical promo video: an LLM such as DeepSeek writes only a storyboard JSON, and bundled Remotion components handle layout, motion, music and rendering.",
+          "sourceText": "BrewReel - Agent skill that turns a product brief into a 1080x1920 vertical promo video: an LLM such as DeepSeek writes only a storyboard JSON, and bundled Remotion components handle layout, motion, music and rendering."
+        },
+        {
+          "title": "remotion-qa",
+          "url": "https://github.com/GroMarketing/remotion-qa",
+          "links": [
+            {
+              "title": "remotion-qa",
+              "url": "https://github.com/GroMarketing/remotion-qa"
+            }
+          ],
+          "description": "- Measures rendered videos for sound-off readability: dead air after the text has been read, beats too fast to read, text under the Reels/Shorts UI, and mobile type floors. Includes a render gate around npx remotion render and a GitHub Action.",
+          "sourceText": "remotion-qa - Measures rendered videos for sound-off readability: dead air after the text has been read, beats too fast to read, text under the Reels/Shorts UI, and mobile type floors. Includes a render gate around npx remotion render and a GitHub Action."
+        },
+        {
+          "title": "audio-bed-check",
+          "url": "https://github.com/oo-pibe/audio-bed-check",
+          "links": [
+            {
+              "title": "audio-bed-check",
+              "url": "https://github.com/oo-pibe/audio-bed-check"
+            }
+          ],
+          "description": "- Checks a rendered audio bed for loops and level jumps at joins, and a voiceover mix for speech-over-bed separation in BS.1770 LU, with a WCAG profile. Exit codes for CI, works with Remotion's bundled ffmpeg, ships an Agent Skill.",
+          "sourceText": "audio-bed-check - Checks a rendered audio bed for loops and level jumps at joins, and a voiceover mix for speech-over-bed separation in BS.1770 LU, with a WCAG profile. Exit codes for CI, works with Remotion's bundled ffmpeg, ships an Agent Skill."
+        }
+      ]
+    },
+    {
+      "title": "Hacks ​",
+      "records": [
+        {
+          "title": "GitHub Actions Matrix renderer",
+          "url": "https://github.com/yuvraj108c/Remotion-Matrix-Renderer",
+          "links": [
+            {
+              "title": "GitHub Actions Matrix renderer",
+              "url": "https://github.com/yuvraj108c/Remotion-Matrix-Renderer"
+            }
+          ],
+          "description": "",
+          "sourceText": "GitHub Actions Matrix renderer"
+        },
+        {
+          "title": "WebKit renderer",
+          "url": "https://iosexample.com/using-wkwebview-as-a-faster-alternative-for-rendering-remotion-compositions/",
+          "links": [
+            {
+              "title": "WebKit renderer",
+              "url": "https://iosexample.com/using-wkwebview-as-a-faster-alternative-for-rendering-remotion-compositions/"
+            }
+          ],
+          "description": "",
+          "sourceText": "WebKit renderer"
+        },
+        {
+          "title": "Rustymotion - Rust renderer",
+          "url": "https://github.com/clearlysid/rustymotion",
+          "links": [
+            {
+              "title": "Rustymotion - Rust renderer",
+              "url": "https://github.com/clearlysid/rustymotion"
+            }
+          ],
+          "description": "",
+          "sourceText": "Rustymotion - Rust renderer"
+        },
+        {
+          "title": "Side-by-side editor",
+          "url": "https://www.loom.com/share/7b2aa7fe14c04e858838f137ed19dfd8",
+          "links": [
+            {
+              "title": "Side-by-side editor",
+              "url": "https://www.loom.com/share/7b2aa7fe14c04e858838f137ed19dfd8"
+            }
+          ],
+          "description": "",
+          "sourceText": "Side-by-side editor"
+        }
+      ]
+    },
+    {
+      "title": "Humans ​",
+      "records": [
+        {
+          "title": "Experts",
+          "url": "https://www.remotion.dev/experts",
+          "links": [
+            {
+              "title": "Experts",
+              "url": "https://www.remotion.dev/experts"
+            }
+          ],
+          "description": "",
+          "sourceText": "Experts"
+        },
+        {
+          "title": "Support",
+          "url": "https://www.remotion.dev/docs/support",
+          "links": [
+            {
+              "title": "Support",
+              "url": "https://www.remotion.dev/docs/support"
+            }
+          ],
+          "description": "",
+          "sourceText": "Support"
+        },
+        {
+          "title": "Success Stories",
+          "url": "https://www.remotion.dev/success-stories",
+          "links": [
+            {
+              "title": "Success Stories",
+              "url": "https://www.remotion.dev/success-stories"
+            }
+          ],
+          "description": "",
+          "sourceText": "Success Stories"
+        }
+      ]
+    },
+    {
+      "title": "Products ​",
+      "records": [
+        {
+          "title": "Typeframes",
+          "url": "https://www.typeframes.com/",
+          "links": [
+            {
+              "title": "Typeframes",
+              "url": "https://www.typeframes.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Typeframes"
+        },
+        {
+          "title": "ClipPulse",
+          "url": "https://www.clippulse.com/",
+          "links": [
+            {
+              "title": "ClipPulse",
+              "url": "https://www.clippulse.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "ClipPulse"
+        },
+        {
+          "title": "Augie",
+          "url": "https://www.meetaugie.com/",
+          "links": [
+            {
+              "title": "Augie",
+              "url": "https://www.meetaugie.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Augie"
+        },
+        {
+          "title": "Hackreels",
+          "url": "https://www.hackreels.com/",
+          "links": [
+            {
+              "title": "Hackreels",
+              "url": "https://www.hackreels.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Hackreels"
+        },
+        {
+          "title": "AnimStats",
+          "url": "https://www.animstats.com/",
+          "links": [
+            {
+              "title": "AnimStats",
+              "url": "https://www.animstats.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "AnimStats"
+        },
+        {
+          "title": "Content Studio AI",
+          "url": "https://contentstudioai.com/",
+          "links": [
+            {
+              "title": "Content Studio AI",
+              "url": "https://contentstudioai.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Content Studio AI"
+        },
+        {
+          "title": "HeySam, the AI Sales Engineer",
+          "url": "https://www.heysam.ai/",
+          "links": [
+            {
+              "title": "HeySam, the AI Sales Engineer",
+              "url": "https://www.heysam.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "HeySam, the AI Sales Engineer"
+        },
+        {
+          "title": "Frameloop AI",
+          "url": "https://www.frameloop.ai/",
+          "links": [
+            {
+              "title": "Frameloop AI",
+              "url": "https://www.frameloop.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Frameloop AI"
+        },
+        {
+          "title": "aicut - Faceless Videos",
+          "url": "https://www.aicut.pro/",
+          "links": [
+            {
+              "title": "aicut - Faceless Videos",
+              "url": "https://www.aicut.pro/"
+            }
+          ],
+          "description": "",
+          "sourceText": "aicut - Faceless Videos"
+        },
+        {
+          "title": "vidbuilder.ai",
+          "url": "https://vidbuilder.ai/",
+          "links": [
+            {
+              "title": "vidbuilder.ai",
+              "url": "https://vidbuilder.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "vidbuilder.ai"
+        },
+        {
+          "title": "Indream — AI Video Editor",
+          "url": "https://indream.ai/",
+          "links": [
+            {
+              "title": "Indream — AI Video Editor",
+              "url": "https://indream.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Indream — AI Video Editor"
+        },
+        {
+          "title": "Mappi - Map Animation Creator",
+          "url": "https://mappi.studio/",
+          "links": [
+            {
+              "title": "Mappi - Map Animation Creator",
+              "url": "https://mappi.studio/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Mappi - Map Animation Creator"
+        },
+        {
+          "title": "LaunchCut - Create a launch video",
+          "url": "https://www.launchcut.io/",
+          "links": [
+            {
+              "title": "LaunchCut - Create a launch video",
+              "url": "https://www.launchcut.io/"
+            }
+          ],
+          "description": "",
+          "sourceText": "LaunchCut - Create a launch video"
+        },
+        {
+          "title": "VibeKnow - Free AI Explainer Video Generator",
+          "url": "https://vibeknow.ai/",
+          "links": [
+            {
+              "title": "VibeKnow - Free AI Explainer Video Generator",
+              "url": "https://vibeknow.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "VibeKnow - Free AI Explainer Video Generator"
+        },
+        {
+          "title": "CutSnap — AI video editor with auto-captions",
+          "url": "https://cutsnap.ai/",
+          "links": [
+            {
+              "title": "CutSnap — AI video editor with auto-captions",
+              "url": "https://cutsnap.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "CutSnap — AI video editor with auto-captions"
+        },
+        {
+          "title": "MapAnimate - Travel Map Animation Generator",
+          "url": "https://mapanimate.app/",
+          "links": [
+            {
+              "title": "MapAnimate - Travel Map Animation Generator",
+              "url": "https://mapanimate.app/"
+            }
+          ],
+          "description": "",
+          "sourceText": "MapAnimate - Travel Map Animation Generator"
+        },
+        {
+          "title": "Captioner - AI Video Translator",
+          "url": "https://captioner.io/",
+          "links": [
+            {
+              "title": "Captioner - AI Video Translator",
+              "url": "https://captioner.io/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Captioner - AI Video Translator"
+        },
+        {
+          "title": "Angles - Multi-angle promo videos from a product page",
+          "url": "https://angles.video/",
+          "links": [
+            {
+              "title": "Angles - Multi-angle promo videos from a product page",
+              "url": "https://angles.video/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Angles - Multi-angle promo videos from a product page"
+        },
+        {
+          "title": "Animatiq - AI motion design and video creation tool",
+          "url": "https://animatiq.ai/",
+          "links": [
+            {
+              "title": "Animatiq - AI motion design and video creation tool",
+              "url": "https://animatiq.ai/"
+            }
+          ],
+          "description": "",
+          "sourceText": "Animatiq - AI motion design and video creation tool"
+        },
+        {
+          "title": "shortshort - Turns a long video into vertical shorts with word-by-word captions",
+          "url": "https://www.shortshort.io/",
+          "links": [
+            {
+              "title": "shortshort - Turns a long video into vertical shorts with word-by-word captions",
+              "url": "https://www.shortshort.io/"
+            }
+          ],
+          "description": "",
+          "sourceText": "shortshort - Turns a long video into vertical shorts with word-by-word captions"
+        },
+        {
+          "title": "Faceless Shorts Kit - Remotion templates for faceless short-form videos",
+          "url": "https://shortkit.gumroad.com/l/faceless-shorts-kit",
+          "links": [
+            {
+              "title": "Faceless Shorts Kit - Remotion templates for faceless short-form videos",
+              "url": "https://shortkit.gumroad.com/l/faceless-shorts-kit"
+            }
+          ],
+          "description": "",
+          "sourceText": "Faceless Shorts Kit - Remotion templates for faceless short-form videos"
+        },
+        {
+          "title": "DoneCut - Upload raw footage, get a finished YouTube video or Shorts edit",
+          "url": "https://donecut.com/",
+          "links": [
+            {
+              "title": "DoneCut - Upload raw footage, get a finished YouTube video or Shorts edit",
+              "url": "https://donecut.com/"
+            }
+          ],
+          "description": "",
+          "sourceText": "DoneCut - Upload raw footage, get a finished YouTube video or Shorts edit"
+        }
+      ]
+    },
+    {
+      "title": "See also ​",
+      "records": [
+        {
+          "title": "Remotion GitHub topic",
+          "url": "https://github.com/topics/remotion",
+          "links": [
+            {
+              "title": "Remotion GitHub topic",
+              "url": "https://github.com/topics/remotion"
+            }
+          ],
+          "description": "",
+          "sourceText": "Remotion GitHub topic"
+        },
+        {
+          "title": "#resources and #showcase channel on Discord",
+          "url": "https://remotion.dev/discord",
+          "links": [
+            {
+              "title": "#resources and #showcase channel on Discord",
+              "url": "https://remotion.dev/discord"
+            }
+          ],
+          "description": "",
+          "sourceText": "#resources and #showcase channel on Discord"
+        }
+      ]
+    }
+  ]
+}

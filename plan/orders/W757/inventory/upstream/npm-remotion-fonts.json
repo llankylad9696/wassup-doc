@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2ffonts/latest",
+  "fetchedAt": "2026-10-25T20:23:38.122Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "d09d10ea1506bf3e16a22ca006a2b028a4000d1561449cabfa984a6ed0b08d3e",
+  "items": [
+    {
+      "name": "@remotion/fonts",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Helpers for loading local fonts into Remotion"
+    }
+  ]
+}

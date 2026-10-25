@@ -1,0 +1,112 @@
+{
+  "sourceUrl": "https://remotionui.com/",
+  "fetchedAt": "2026-10-25T20:12:10.988Z",
+  "etag": "W/\"b06d57268cb561345ded0dbcf5633ad3\"",
+  "lastModified": null,
+  "contentSha256": "c5519a2f9709624ce208bde7250101fc131926647ca5aa6811def4f9fe2ed082",
+  "items": [
+    {
+      "name": "data story",
+      "title": "data story",
+      "url": "https://remotionui.com/docs/components/data-story",
+      "license": "MIT",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "name": "karaoke captions",
+      "title": "karaoke captions",
+      "url": "https://remotionui.com/docs/components/karaoke-captions",
+      "license": "MIT",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "name": "terminal simulator",
+      "title": "terminal simulator",
+      "url": "https://remotionui.com/docs/components/terminal-simulator",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "device mockup zoom",
+      "title": "device mockup zoom",
+      "url": "https://remotionui.com/docs/components/device-mockup-zoom",
+      "license": "MIT",
+      "tags": [
+        "image-motion"
+      ]
+    },
+    {
+      "name": "social clip",
+      "title": "social clip",
+      "url": "https://remotionui.com/docs/components/social-clip",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "audiogram scene",
+      "title": "audiogram scene",
+      "url": "https://remotionui.com/docs/components/audiogram-scene",
+      "license": "MIT",
+      "tags": [
+        "audio-viz",
+        "audio"
+      ]
+    },
+    {
+      "name": "lower third",
+      "title": "lower third",
+      "url": "https://remotionui.com/docs/components/lower-third",
+      "license": "MIT",
+      "tags": [
+        "caption",
+        "overlay"
+      ]
+    },
+    {
+      "name": "grid pixelate wipe",
+      "title": "grid pixelate wipe",
+      "url": "https://remotionui.com/docs/components/grid-pixelate-wipe",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "AI generation canvas",
+      "title": "AI generation canvas",
+      "url": "https://remotionui.com/docs/components/ai-generation-canvas",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "logo reveal",
+      "title": "logo reveal",
+      "url": "https://remotionui.com/docs/components/logo-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "code reveal",
+      "title": "code reveal",
+      "url": "https://remotionui.com/docs/components/code-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "mesh gradient",
+      "title": "mesh gradient",
+      "url": "https://remotionui.com/docs/components/mesh-gradient-bg",
+      "license": "MIT",
+      "tags": []
+    }
+  ]
+}

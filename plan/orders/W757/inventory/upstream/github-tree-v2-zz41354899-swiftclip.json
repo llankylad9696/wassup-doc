@@ -1,0 +1,281 @@
+{
+  "sourceUrl": "https://api.github.com/repos/zz41354899/SwiftClip/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:49.051Z",
+  "etag": "W/\"2e25487a8f97c96838c300a810dfb35a7e0ed789487b38376d4fb2542ecdbc7a\"",
+  "lastModified": "Fri, 23 Oct 2026 13:48:54 GMT",
+  "contentSha256": "9e9ad4f7de08e02f0e4506bad8f2df4d7fa41335e82bf37d38b940b6e6d6fef4",
+  "items": [
+    {
+      "path": "components/CTASection.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/22c57666fabd5dd97c58af225a675979f8750012"
+    },
+    {
+      "path": "components/CollapsibleCode.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/0d148104cf1d850b4c1b02a95ee225ff7c630085"
+    },
+    {
+      "path": "components/FeatureSection.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/9a27ce5cad7115d065a2b9a44c0ecb3d3f02d0f3"
+    },
+    {
+      "path": "components/Footer.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/6e73b54a3957a472f8ed2d8d09c6cc1b2298b74e"
+    },
+    {
+      "path": "components/GlowOrbs.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/fd130b07124922a94ad1e2dc79ea68aaef1b06ca"
+    },
+    {
+      "path": "components/HeroSection.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/024243e096a81d2e58692b2f9968858c0274c51a"
+    },
+    {
+      "path": "components/LogoMarquee.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/c29c311f098b917c832b943405c4a07fe2c4d958"
+    },
+    {
+      "path": "components/Navbar.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/9aca2308c1b18a67c19a5990ceb5418039064813"
+    },
+    {
+      "path": "components/RelatedTemplates.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/e4f698e13cc15e46a2a37183c0534bb615831ed9"
+    },
+    {
+      "path": "components/RemotionPlayer.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/1106e80a98eb67b6a9f339f52f16059a3511920c"
+    },
+    {
+      "path": "components/ShowcaseSection.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/97c1b4cbe63b866e8305b1f4c4232f8e0c9ed794"
+    },
+    {
+      "path": "components/TemplateCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/131d004dbbad244680f778c075902b34f26bd31e"
+    },
+    {
+      "path": "components/TemplateCopyButton.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/0c30dddb8af69312baed87fcf09f3889d75c4d9d"
+    },
+    {
+      "path": "components/TemplateGrid.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/886ef4be1eb3f1895b10c21d00b06b64d028aa40"
+    },
+    {
+      "path": "components/TemplateShowcase.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/41f86612e1f29ea98256f27aefee8ac45bdbfdee"
+    },
+    {
+      "path": "components/WorkflowSection.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/cfe78925c659931fb59fe3dc757fa3e81e70db3a"
+    },
+    {
+      "path": "components/ui",
+      "type": "tree",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/trees/658a3d1f69aea9e2d63de6be3c6ab5f4a1cab297"
+    },
+    {
+      "path": "components/ui/Button.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/0b2bc9f0406fbeed07656ff3a67713acd347e6a4"
+    },
+    {
+      "path": "components/ui/GlassCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/485463068aed4db9b05f30941b371e9faffa8121"
+    },
+    {
+      "path": "remotion/AiAnimation.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/ba1f485748302836db9bd86e1502b86dda40ac7f"
+    },
+    {
+      "path": "remotion/AppleMovie.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/9fbeac97319bc62c41132c5ebb7166cd1f525e54"
+    },
+    {
+      "path": "remotion/BarChart.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/af649316fa0712e849d9e463ed55b41b23a630f5"
+    },
+    {
+      "path": "remotion/BrandReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/9247c7156218d14ee14a2304f853c655530c03cf"
+    },
+    {
+      "path": "remotion/CelebrationBurst.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/a230992eeb829b6400d8aefdba557b95bb3ea340"
+    },
+    {
+      "path": "remotion/CodeReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/bbd72f329669a8e4e5c3eb80446a6f7967506ec2"
+    },
+    {
+      "path": "remotion/CountdownTimer.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/e82c505185a16ed36b26f6e80a9f8f6fb8592040"
+    },
+    {
+      "path": "remotion/DataViz.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/4d24c813a5a381b9177da79ca06f2c3ec0f99398"
+    },
+    {
+      "path": "remotion/DynamicIsland.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/30dfb67e8b6636c758a20d7e801b789764827def"
+    },
+    {
+      "path": "remotion/EndScreen.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/3aef1f0fa468afa36e7042cd38b717c73184cebd"
+    },
+    {
+      "path": "remotion/EventPromo.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/dbb19f08e2c8de1f8d3a2694de170de20bb80482"
+    },
+    {
+      "path": "remotion/GradientReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/a42e086355b6e9cbf18c302bf3f0ef76b3a2c051"
+    },
+    {
+      "path": "remotion/LowerThird.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/9a40f0e2301c7e30f545bcca57fd1141a1d7fe01"
+    },
+    {
+      "path": "remotion/Macintosh.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/5be5087fe312a5f4a1df0b88890ebf96de8f77c4"
+    },
+    {
+      "path": "remotion/MetricDashboard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/bd061204c8372fbbccece8b52a01550b71d19ed8"
+    },
+    {
+      "path": "remotion/MinimalTitle.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/b66d01088da651fa03d2696a673c8b55be7d7335"
+    },
+    {
+      "path": "remotion/NewsBreaking.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/ea0881ed311fbce85754fd2796b9660c37d5e0ee"
+    },
+    {
+      "path": "remotion/PricingCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/8c8c1d892bd30f0f866cd4b5561a8c79ecd7e65f"
+    },
+    {
+      "path": "remotion/ProductCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/2b75ea6bfed10372ffb112e77311eaba4eff5c28"
+    },
+    {
+      "path": "remotion/ProductLaunch.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/3973fd9b3dda406473f32adf5eb05fd188110143"
+    },
+    {
+      "path": "remotion/QuoteStory.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/5ef9c42b6abb9d64023d849cac937e7c7e8a5520"
+    },
+    {
+      "path": "remotion/Root.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/8c568f72c0ea79f50627b9fe572d0a8594abd146"
+    },
+    {
+      "path": "remotion/SaaSPromo.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/d6fedf041811cb88d4a2ac2d07f8bf59e8fc296a"
+    },
+    {
+      "path": "remotion/SocialStory.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/654c5ceefc23959dd0ac3c0174fbaea3f6943900"
+    },
+    {
+      "path": "remotion/SplitReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/11cc3e655779f0d6dcd07c7d071ede93637b133c"
+    },
+    {
+      "path": "remotion/SubscribeCTA.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/5ce4f17b466cb542af279e92d2db07dd9745bfeb"
+    },
+    {
+      "path": "remotion/TeamGrid.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/dc7e0ca439e631ad34ee9184920d8a3106ad5c41"
+    },
+    {
+      "path": "remotion/TestimonialCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/e9280a997d96d06f0e7abe51b6bd36c9b273b991"
+    },
+    {
+      "path": "remotion/Timeline.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/be2183c4f9e84007c9015bdafb15d8c693c51bd1"
+    },
+    {
+      "path": "remotion/TutorialIntro.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/d6f395f53c5a4f18b6faa63f699f51246d4ba549"
+    },
+    {
+      "path": "remotion/TypewriterQuote.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/10cdc2732ff8f0ebf096cf2a2826e42eef7499e9"
+    },
+    {
+      "path": "remotion/VerticalStory.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/8cbeb25ec90f0734ee2bc610ccf28ce816909a23"
+    },
+    {
+      "path": "remotion/WebPromo.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/69818a8d1824260abbd98ccb034687b47970f255"
+    },
+    {
+      "path": "remotion/firstBatchProps.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/22e6c9a42ff341ca0f26effd0205ace5ca6b4d22"
+    },
+    {
+      "path": "remotion/index.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/blobs/f31c790edb3e2f1611a701c7637cc396353d1ff7"
+    }
+  ],
+  "checkedAt": "2026-10-25T20:20:48.023Z",
+  "cacheHit": true
+}

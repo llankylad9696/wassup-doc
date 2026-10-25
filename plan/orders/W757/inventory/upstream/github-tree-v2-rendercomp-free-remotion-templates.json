@@ -1,0 +1,511 @@
+{
+  "sourceUrl": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:49.882Z",
+  "etag": "W/\"cdb2548d5143d16d20bf6dd22e9cfdbcc96a8ba354256b888e14f9586f2894e6\"",
+  "lastModified": "Fri, 23 Oct 2026 07:38:51 GMT",
+  "contentSha256": "fec5848456586647c1f81e0459ee6723c82c1cc921e81269480a9b42955546f9",
+  "items": [
+    {
+      "path": "src/components/bar-chart-anim",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/77e6016c0ce7d0bdc98ea35029ed0a7e768d7d49"
+    },
+    {
+      "path": "src/components/bar-chart-anim/BarChartAnim.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/0c1ade05bc87ab69170ff5f724cebb537e91e440"
+    },
+    {
+      "path": "src/components/bokeh-circles",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/d639fb1c521c624573ffc5e606d86a1c20450406"
+    },
+    {
+      "path": "src/components/bokeh-circles/BokehCircles.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/06c893ec9961fab5904fe4a4f5e3095fbf14eb9b"
+    },
+    {
+      "path": "src/components/bounce-in-headline",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/49a13ff4f5eb36a18c8a271d998ac174ef131431"
+    },
+    {
+      "path": "src/components/bounce-in-headline/BounceInHeadline.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/81d27e0f37e45675c5d3add75ed268b28e3e8009"
+    },
+    {
+      "path": "src/components/brush-stroke-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/169fef040604455191c71acf2d006b423862144e"
+    },
+    {
+      "path": "src/components/brush-stroke-reveal/BrushStrokeReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/36ab07be16d20652d470a3438e0f797342af231a"
+    },
+    {
+      "path": "src/components/camera-shake",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/8ea7affcd12015ee7b7f5162077d98dccfc4c649"
+    },
+    {
+      "path": "src/components/camera-shake/CameraShake.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/c4da3bba93fca07e1406c6a5d3bf3f4c938ad17c"
+    },
+    {
+      "path": "src/components/card-flip-transition",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/2211e00e9128320f655599321bcd25e6e0d8c234"
+    },
+    {
+      "path": "src/components/card-flip-transition/CardFlipTransition.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/cb119349447738ef3f4064384f7a5aeac4635fd7"
+    },
+    {
+      "path": "src/components/chapter-title",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/1bcbca7f7116980883d1e21322f76d64e73b35b7"
+    },
+    {
+      "path": "src/components/chapter-title/ChapterTitle.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/ca1c946937cf540f9b1f7de659113b3153f7ae27"
+    },
+    {
+      "path": "src/components/character-jumping",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/cc81361589f66c48fcdcf845961f0a0a55da15f5"
+    },
+    {
+      "path": "src/components/character-jumping/CharacterJumping.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/583edf3af860b9b469ecedb99c1a7130e9d8c6c8"
+    },
+    {
+      "path": "src/components/community-chat",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/2bc86bb40f0a4ba6c0fa94b68e326cec39c13c98"
+    },
+    {
+      "path": "src/components/community-chat/CommunityChat.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/99fcd16246cb29779f3ae96fbae685614127bd69"
+    },
+    {
+      "path": "src/components/end-card",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/aba519e810ef8d19a2da85be3b0f59dfdc2ef718"
+    },
+    {
+      "path": "src/components/end-card/EndCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/6ed19ccfc0beb2351155439a5449cf52dc26b411"
+    },
+    {
+      "path": "src/components/eye-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/5196fdea9986e6492145ca97c404165327e24d5d"
+    },
+    {
+      "path": "src/components/eye-reveal/EyeReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/4df91cde8ae639665a779df0cbb0e943c2f30203"
+    },
+    {
+      "path": "src/components/fireworks-burst",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/2e144b8345db1dd456066a347e4bc18deafee07c"
+    },
+    {
+      "path": "src/components/fireworks-burst/FireworksBurst.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/66efc35b1c54cf4d8e86c06cbed3d8b429a20a1f"
+    },
+    {
+      "path": "src/components/flip-page-transition",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/b6e7ee6fbc3c0bcd2715fa89821d3c1b49b853a0"
+    },
+    {
+      "path": "src/components/flip-page-transition/FlipPageTransition.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/41ff2f1a87752dd88ac8ecc3aab5e8e7e3941049"
+    },
+    {
+      "path": "src/components/four-tone-mono-titler",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/eb1dd346f99eca520bd190b318c90f054f31edba"
+    },
+    {
+      "path": "src/components/four-tone-mono-titler/FourToneMonoTitler.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/aab6596604cf37c18cc778fee098f78965b120e7"
+    },
+    {
+      "path": "src/components/glitch-text",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/7da201be6ef65effb31b40a6c4ab70b25ccee611"
+    },
+    {
+      "path": "src/components/glitch-text/GlitchText.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/4a62a8849b57f4638385de404165d62084749163"
+    },
+    {
+      "path": "src/components/gradient-text-sweep",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/fc9224a33af388b70ece70ee0be3c21d28718701"
+    },
+    {
+      "path": "src/components/gradient-text-sweep/GradientTextSweep.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/f33fabb4f2d4629e05614bb193c7b230f2acef98"
+    },
+    {
+      "path": "src/components/ink-spread-transition",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/deef9a78264ad1cde3a6a18033203e58ab8022ec"
+    },
+    {
+      "path": "src/components/ink-spread-transition/InkSpreadTransition.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/31207bff2daab5dd1b97456583d9a7aa3bf89314"
+    },
+    {
+      "path": "src/components/kinetic-word-stack",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/2ca3e2f84e13aabaf8846df5c3da7d88c1ed446b"
+    },
+    {
+      "path": "src/components/kinetic-word-stack/KineticWordStack.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/f1ede83292fae4b3dd6fd7767e0827a062411b94"
+    },
+    {
+      "path": "src/components/kpi-counter",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/4d47b3b5d90db8a9693961e50e81de4d7a958d34"
+    },
+    {
+      "path": "src/components/kpi-counter/KpiCounter.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/bcc40a2f42b21730d26a6fdf7ce4a734aaa04407"
+    },
+    {
+      "path": "src/components/line-chart-anim",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/241a7fbc789aee54bf52b8bd5a5c76ac4c2230c7"
+    },
+    {
+      "path": "src/components/line-chart-anim/LineChartAnim.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/579ca42f0d34a70d9d3b48065fdbc4379e9958db"
+    },
+    {
+      "path": "src/components/logo-blur-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/ac38ce4892433f67a8f66cf907db945a7d148b34"
+    },
+    {
+      "path": "src/components/logo-blur-reveal/LogoBlurReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/4977d728bb5cf1c855f59506a7a13edc353798d2"
+    },
+    {
+      "path": "src/components/logo-bounce-drop",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/1389876f721c2eb7c3cc2d0919b7dc60b5bec030"
+    },
+    {
+      "path": "src/components/logo-bounce-drop/LogoBounceDrop.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/32e26b9dbb3c4e5927d3fc09c88ba4242097880a"
+    },
+    {
+      "path": "src/components/logo-mask-wipe",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/f04b9244840fbd5eeb68f47fbba84c27145b1c7b"
+    },
+    {
+      "path": "src/components/logo-mask-wipe/LogoMaskWipe.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/fd212d1726971b1dd0c7e8bb525b5766c09f08dc"
+    },
+    {
+      "path": "src/components/logo-split-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/98f3c8f272847e993b38d9d341324e82d51ef9b2"
+    },
+    {
+      "path": "src/components/logo-split-reveal/LogoSplitReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/37c5f78c8283c378899af2651c393f3068526a70"
+    },
+    {
+      "path": "src/components/logo-stroke-draw",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/81faa0c3faf02e17c557e783c098e2de28e7ee44"
+    },
+    {
+      "path": "src/components/logo-stroke-draw/LogoStrokeDraw.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/fdfee0a2b6fe9777079eea5a929481ce6d91c8ca"
+    },
+    {
+      "path": "src/components/loop-grid-wave",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/792ddf908001b8ae67c6dd47b7b856ade166417e"
+    },
+    {
+      "path": "src/components/loop-grid-wave/LoopGridWave.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/98e69b55aaf6da8f077186d3dca8c0119b8de247"
+    },
+    {
+      "path": "src/components/lower-third-glass-card",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/5096793be2f510ba66afad4f15b038bd95deb278"
+    },
+    {
+      "path": "src/components/lower-third-glass-card/LowerThirdGlassCard.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/0af6b5f89d85b036f85222cca5d8592661c79f2d"
+    },
+    {
+      "path": "src/components/neon-sign",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/e378be8854f0d77be9dcd4d9ff5edc6f3b2e4e81"
+    },
+    {
+      "path": "src/components/neon-sign/NeonSign.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/024af3f7ab882ff3350e54d60fde93278a100dd4"
+    },
+    {
+      "path": "src/components/parallax-pan",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/c36ab69755960251c2e4b5350dccd021013b928e"
+    },
+    {
+      "path": "src/components/parallax-pan/ParallaxPan.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/1eb6b8774ef92cb4229d401787fadd1290a48239"
+    },
+    {
+      "path": "src/components/particle-snow",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/24cc881b863191e89796e43514c8747ab8ed61ac"
+    },
+    {
+      "path": "src/components/particle-snow/ParticleSnow.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/73f8c6087c908179c65a5877cdc08caabcba8832"
+    },
+    {
+      "path": "src/components/pencil-draw",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/8e6e81e942359989f13e41e585008e65a4d0716a"
+    },
+    {
+      "path": "src/components/pencil-draw/PencilDraw.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/c663eb19c16d6a17415f93ce7c092fa46c00d279"
+    },
+    {
+      "path": "src/components/pixel-candlestick-ohlc",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/ae48bbeabba745d94d2f9783bb2cb1fb86967193"
+    },
+    {
+      "path": "src/components/pixel-candlestick-ohlc/PixelCandlestickOhlc.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/413beeacc91f433f23f3d80674580fb83cb3236f"
+    },
+    {
+      "path": "src/components/pixel-mosaic-transition",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/ceaebbdd71e40cc1342f5fde029f94d6fc05e69f"
+    },
+    {
+      "path": "src/components/pixel-mosaic-transition/PixelMosaicTransition.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/3b353558bbfa8ab635f120aae959fe9eeeef29a2"
+    },
+    {
+      "path": "src/components/pixel-typewriter-quote",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/22f3042a934eb3b154570c618a18865c6de8e5ab"
+    },
+    {
+      "path": "src/components/pixel-typewriter-quote/PixelTypewriterQuote.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/49abe9b8d0c4c9b247608f3665b5436586d40c61"
+    },
+    {
+      "path": "src/components/pixel-waterfall-cycle",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/b17e1c7d6e078d725de9c28424587b3a51d79cef"
+    },
+    {
+      "path": "src/components/pixel-waterfall-cycle/PixelWaterfallCycle.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/d146f18fa348e2e00c12fe96255e2ac776a357c1"
+    },
+    {
+      "path": "src/components/pourover-drip-fill-gauge",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/5aa0a8bbdccc30b9061f64aca10d7b0ab0e563d5"
+    },
+    {
+      "path": "src/components/pourover-drip-fill-gauge/PouroverDripFillGauge.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/54f6d680c50829f0d28f98620364caaf7d6270d9"
+    },
+    {
+      "path": "src/components/racing-chart",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/2a98c1532838b50099177849af0f56752dbdb12f"
+    },
+    {
+      "path": "src/components/racing-chart/RacingChart.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/86b804b1c99fe5de6a24ccd7b9b6aed5169bf20d"
+    },
+    {
+      "path": "src/components/scramble-text",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/8e48b2d8469a3d9205904503d6662ee7b28a4731"
+    },
+    {
+      "path": "src/components/scramble-text/ScrambleText.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/59f8b52f085adad1bda877fd5b0901383f009e9a"
+    },
+    {
+      "path": "src/components/shatter-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/8cd80f9b07316a0c228fea7a8e120870d0493b25"
+    },
+    {
+      "path": "src/components/shatter-reveal/ShatterReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/f7db3f3581f8362b106f066bd5fbcd03d7d61775"
+    },
+    {
+      "path": "src/components/slide-wipe",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/59f75a52aa1b7075546599650adb40d024e7a02a"
+    },
+    {
+      "path": "src/components/slide-wipe/SlideWipe.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/0b862f23f2383a13b4800d071e86aa4966378c6a"
+    },
+    {
+      "path": "src/components/social-reel",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/3dc109723b163c1f6f1173b278581d774b50101e"
+    },
+    {
+      "path": "src/components/social-reel/SocialReel.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/4efeec86036fac495ca8b4235ab34010f58512ea"
+    },
+    {
+      "path": "src/components/split-screen",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/240695252430e27a03838ff98f72ae37b05bf7c5"
+    },
+    {
+      "path": "src/components/split-screen/SplitScreen.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/6546cad167d6ba7095a90c0efdafa8b3b762a2b3"
+    },
+    {
+      "path": "src/components/starfield",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/728fc07ce21b8644727b33a5fc949e589289daae"
+    },
+    {
+      "path": "src/components/starfield/Starfield.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/97e077adf09557f9036f5a280060df1e02250d02"
+    },
+    {
+      "path": "src/components/text-mask-reveal",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/63a8c2c8729db1fe0645cb0a2e07da9f97fc09ac"
+    },
+    {
+      "path": "src/components/text-mask-reveal/TextMaskReveal.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/2c6cf90722ad469b6f080f065c54861b499e820c"
+    },
+    {
+      "path": "src/components/thinking-bubble",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/1fab2f9f03f15b8cc08e554940292fe7976ad44c"
+    },
+    {
+      "path": "src/components/thinking-bubble/ThinkingBubble.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/a2918a04f45aefde88e050eef0da73c4ea79ee44"
+    },
+    {
+      "path": "src/components/transition-circle-wipe",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/c8db8f0cb62063145fbc26d1d37eb12900cc1ca7"
+    },
+    {
+      "path": "src/components/transition-circle-wipe/TransitionCircleWipe.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/c04021674404c58e7eb066fab218175cd8c4f670"
+    },
+    {
+      "path": "src/components/typewriter",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/a29c103ab54dbf9d6a5eafeb67e4ac63ea4c00aa"
+    },
+    {
+      "path": "src/components/typewriter/Typewriter.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/302ecd2ffeb83ac406adba342ab6cd3aef4e686b"
+    },
+    {
+      "path": "src/components/wave-hello",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/fa040e3a02e39b6ebee23342f81da2d85803fce8"
+    },
+    {
+      "path": "src/components/wave-hello/WaveHello.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/6ca2af91e31dae9b4932dc48ffa8c9e2a02f18c6"
+    },
+    {
+      "path": "src/components/wave-text",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/ae9b16d435b14de9a42b633f9bec02c51874cc2d"
+    },
+    {
+      "path": "src/components/wave-text/WaveText.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/f09c73083906fc9fafd512060d1330fe2f177c2b"
+    },
+    {
+      "path": "src/components/whip-pan",
+      "type": "tree",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/195b4e45dd889414ac4f06777e0eb03deb4d1a8b"
+    },
+    {
+      "path": "src/components/whip-pan/WhipPan.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/blobs/6ac1ac3ccc1634515be2ec300c09c39ef935cee3"
+    }
+  ],
+  "checkedAt": "2026-10-25T20:20:48.793Z",
+  "cacheHit": true
+}

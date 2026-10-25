@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fnoise/latest",
+  "fetchedAt": "2026-10-25T20:23:43.985Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "50555fb0b1b421d0f6968006fbb249c74a765ff053fd871c137dcd71f3223f66",
+  "items": [
+    {
+      "name": "@remotion/noise",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Noise generation functions"
+    }
+  ]
+}

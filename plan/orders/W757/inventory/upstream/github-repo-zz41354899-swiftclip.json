@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/zz41354899/SwiftClip",
+  "fetchedAt": "2026-10-25T20:03:49.073Z",
+  "etag": "W/\"d5897975416dff33eeb72917aedab318eca94f579b737907f878d1767756bc4e\"",
+  "lastModified": "Fri, 23 Oct 2026 13:48:54 GMT",
+  "contentSha256": "1f2e248f69c6a52409999096b22696f5507377ea7e7d1f0f4ca0a83e3506305e",
+  "items": [
+    {
+      "name": "zz41354899/SwiftClip",
+      "license": "MIT",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/zz41354899/SwiftClip",
+      "description": "Production-ready Remotion templates and Claude Code workflow for storyboard-driven video generation."
+    }
+  ]
+}

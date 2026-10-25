@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/RenderComp/free-remotion-templates",
+  "fetchedAt": "2026-10-25T20:03:49.906Z",
+  "etag": "W/\"16ed4d9859d9f82c654f39db0b52403b128a8f860d3c01627c2d4b5cf2611119\"",
+  "lastModified": "Fri, 23 Oct 2026 07:38:51 GMT",
+  "contentSha256": "94e9104e4191168d4ab9c346f28aa83df09433b33e5d8f0d2a94b65adcbf1d6b",
+  "items": [
+    {
+      "name": "RenderComp/free-remotion-templates",
+      "license": "MIT",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/RenderComp/free-remotion-templates",
+      "description": "50 free, MIT-licensed Remotion templates by RenderComp"
+    }
+  ]
+}

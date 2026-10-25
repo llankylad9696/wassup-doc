@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2feslint-config/latest",
+  "fetchedAt": "2026-10-25T20:23:37.217Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "da6d636b22aea8e57d3e1b45e72378bed22a9329034428e0a1da9888a50cc6ce",
+  "items": [
+    {
+      "name": "@remotion/eslint-config",
+      "version": "4.0.538",
+      "license": "ISC",
+      "description": "Default configuration for Remotion templates (ESLint <= 8)"
+    }
+  ]
+}

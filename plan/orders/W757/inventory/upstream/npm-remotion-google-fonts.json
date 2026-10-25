@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fgoogle-fonts/latest",
+  "fetchedAt": "2026-10-25T20:23:39.262Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "5b35e1209e13755eaf967ef5e77cd40164bd3a83f57b084bb6a4c6b4ce4864d9",
+  "items": [
+    {
+      "name": "@remotion/google-fonts",
+      "version": "4.0.538",
+      "license": "SEE LICENSE IN LICENSE.md",
+      "description": "Use Google Fonts in Remotion"
+    }
+  ]
+}

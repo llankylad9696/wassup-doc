@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fanimated-emoji/latest",
+  "fetchedAt": "2026-10-25T20:23:33.691Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "fe8ff49249e3f951567db4757cb51b0e122a389458f3c61176be093f107a9636",
+  "items": [
+    {
+      "name": "@remotion/animated-emoji",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Google Fonts Animated Emojis as Remotion components"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fstarburst/latest",
+  "fetchedAt": "2026-10-25T20:23:55.626Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "b565431f4ed0e2c276197cd3f27427efcad8b5e8feaa6bac9cef9787b16cc1d5",
+  "items": [
+    {
+      "name": "@remotion/starburst",
+      "version": "4.0.538",
+      "license": "Remotion License",
+      "description": "Starburst ray effect for Remotion"
+    }
+  ]
+}

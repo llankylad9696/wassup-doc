@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2flicensing/latest",
+  "fetchedAt": "2026-10-25T20:23:41.467Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "9c3f80ec26d6af4101b944b7625983b99e19186b1c0b80c311b24a8c0a377858",
+  "items": [
+    {
+      "name": "@remotion/licensing",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Manage your Remotion.pro license"
+    }
+  ]
+}

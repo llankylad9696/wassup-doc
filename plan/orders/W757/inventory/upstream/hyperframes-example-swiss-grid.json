@@ -1,0 +1,48 @@
+{
+  "sourceUrl": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/swiss-grid/registry-item.json",
+  "fetchedAt": "2026-10-25T18:24:12.063Z",
+  "etag": "W/\"2c1be6c3dd772b0e81fa69c084003c613c7dff2abbcdc1ce3abf0b737f395ec7\"",
+  "lastModified": null,
+  "contentSha256": "2aa36f3cf023eba521fe7bee7036efaf8d02fcc5b3456c356cf7d51f1632fd68",
+  "items": [
+    {
+      "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+      "name": "swiss-grid",
+      "type": "hyperframes:example",
+      "title": "Swiss Grid",
+      "description": "Structured grid layout",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "duration": 10,
+      "files": [
+        {
+          "path": "assets/swiss-grid.svg",
+          "target": "assets/swiss-grid.svg",
+          "type": "hyperframes:asset"
+        },
+        {
+          "path": "compositions/captions.html",
+          "target": "compositions/captions.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "compositions/graphics.html",
+          "target": "compositions/graphics.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "compositions/intro.html",
+          "target": "compositions/intro.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "index.html",
+          "target": "index.html",
+          "type": "hyperframes:composition"
+        }
+      ]
+    }
+  ]
+}

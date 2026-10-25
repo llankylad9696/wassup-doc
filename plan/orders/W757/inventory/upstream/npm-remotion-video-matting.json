@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fvideo-matting/latest",
+  "fetchedAt": "2026-10-25T20:23:52.456Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "9a15afdcde9f8aaec605bcc1eef1886a9ec3dd5898ef465331effb35ae7ef869",
+  "items": [
+    {
+      "name": "@remotion/video-matting",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Separate a video into a base layer and transparent foreground in the browser"
+    }
+  ]
+}

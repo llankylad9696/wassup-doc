@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fwhisper-web/latest",
+  "fetchedAt": "2026-10-25T20:23:53.608Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "eaf6b0136f58b4c0ea7bc999bbcc09be45b88f46bbe7a5be6c47c77b6a418526",
+  "items": [
+    {
+      "name": "@remotion/whisper-web",
+      "version": "4.0.538",
+      "license": "UNLICENSED",
+      "description": "Helpers for using Whisper.cpp in browser using WASM"
+    }
+  ]
+}

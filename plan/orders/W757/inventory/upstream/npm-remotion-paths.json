@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fpaths/latest",
+  "fetchedAt": "2026-10-25T20:23:45.041Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "0021a81ce80190ecb32c54cd4f4ce2c9e575cd603d4c2d3303cba65443147ea4",
+  "items": [
+    {
+      "name": "@remotion/paths",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Utilities for working with SVG paths"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/riaz37/remotion-ui",
+  "fetchedAt": "2026-10-25T20:03:52.244Z",
+  "etag": "W/\"695e2f49c59f2f7a8a5511097acb1c9bea46023e31be6408d1d909a2e81ba014\"",
+  "lastModified": "Fri, 23 Oct 2026 12:47:08 GMT",
+  "contentSha256": "fd0d9e87fc85acd5587687bd42893abae06538a131e13f4777e714d665ddbaf6",
+  "items": [
+    {
+      "name": "riaz37/remotion-ui",
+      "license": "MIT",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/riaz37/remotion-ui",
+      "description": "Production-ready motion for Remotion. Source you own."
+    }
+  ]
+}

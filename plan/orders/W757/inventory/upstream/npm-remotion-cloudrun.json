@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fcloudrun/latest",
+  "fetchedAt": "2026-10-25T20:23:35.460Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "0f4444a4c34681716c2d331681656509c0d99ca2104ca101a6c7b61a7209ae01",
+  "items": [
+    {
+      "name": "@remotion/cloudrun",
+      "version": "4.0.538",
+      "license": "UNKNOWN",
+      "description": "Render Remotion videos on Google Cloud Run"
+    }
+  ]
+}

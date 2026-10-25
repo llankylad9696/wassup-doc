@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2ftailwind/latest",
+  "fetchedAt": "2026-10-25T20:23:50.117Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "e46e3beb537e8dc4838f23ad584cbef18871f9fc1a49b171ab038079954e3009",
+  "items": [
+    {
+      "name": "@remotion/tailwind",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Enable TailwindCSS support in Remotion (TailwindCSS v3)"
+    }
+  ]
+}

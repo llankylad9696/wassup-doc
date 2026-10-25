@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2finstall-whisper-cpp/latest",
+  "fetchedAt": "2026-10-25T20:23:40.196Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "4f007a5c22993f61e7445bd3381c94f32e168f413e1577f3b1094b6b6766ed6b",
+  "items": [
+    {
+      "name": "@remotion/install-whisper-cpp",
+      "version": "4.0.538",
+      "license": "SEE LICENSE IN LICENSE.md",
+      "description": "Helpers for installing and using Whisper.cpp"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fshapes/latest",
+  "fetchedAt": "2026-10-25T20:23:48.414Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "f7cacc9a84d25ca9e15694b4fb3122c09b38fb7692af9371f7ea568913b6819b",
+  "items": [
+    {
+      "name": "@remotion/shapes",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Generate SVG shapes"
+    }
+  ]
+}

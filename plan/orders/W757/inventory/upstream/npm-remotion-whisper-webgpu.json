@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fwhisper-webgpu/latest",
+  "fetchedAt": "2026-10-25T20:23:53.987Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "db4896a9f1aec5db1c8d9be25c558543341b0c1f37410b25d0f188e7513721ca",
+  "items": [
+    {
+      "name": "@remotion/whisper-webgpu",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Transcribe audio in the browser using Whisper and WebGPU"
+    }
+  ]
+}

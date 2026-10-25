@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/degueba/onda",
+  "fetchedAt": "2026-10-25T20:03:53.999Z",
+  "etag": "W/\"ccf6317ccc7bb29d44d90b65f9eeab56da9a31b097d0f3c776ef7786c4bacc2f\"",
+  "lastModified": "Sat, 24 Oct 2026 00:43:05 GMT",
+  "contentSha256": "722095cf4cb46c1d50333e9785fc4c6d28164d5b0bfea62adf2308d86873492b",
+  "items": [
+    {
+      "name": "degueba/onda",
+      "license": "MIT",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/degueba/onda",
+      "description": "Open-source motion graphics components for Remotion — copy-paste, fully yours, beautifully animated. Build videos with code."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/remotion-dev/skills",
+  "fetchedAt": "2026-10-25T20:04:19.577Z",
+  "etag": "W/\"431795e233705f0a18204e553848a1aeb231eb65e6bbed3fdaf12f46887cc209\"",
+  "lastModified": "Sun, 25 Oct 2026 19:45:17 GMT",
+  "contentSha256": "0879e4c286ca3fd3803a542d0e12dcc936a77956a336203affb03842ef233141",
+  "items": [
+    {
+      "name": "remotion-dev/skills",
+      "license": "UNKNOWN",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/remotion-dev/skills",
+      "description": "Agent Skills"
+    }
+  ]
+}

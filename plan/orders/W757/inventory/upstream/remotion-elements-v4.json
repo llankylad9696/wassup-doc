@@ -1,0 +1,367 @@
+{
+  "sourceUrl": "https://www.remotion.dev/elements",
+  "fetchedAt": "2026-10-25T20:03:47.848Z",
+  "etag": null,
+  "lastModified": "Sun, 25 Oct 2026 18:15:55 GMT",
+  "contentSha256": "beb2496b84a88e6c5307ff3b3b1f402e20f4fd2000a2f84ad09f64ce1d28b345",
+  "items": [
+    {
+      "title": "Oscilloscope",
+      "url": "https://www.remotion.dev/elements/audio/oscilloscope/",
+      "category": "Audio",
+      "tags": [
+        "audio-viz",
+        "audio"
+      ]
+    },
+    {
+      "title": "Voice Note",
+      "url": "https://www.remotion.dev/elements/audio/waveform-progress/",
+      "category": "Audio",
+      "tags": [
+        "audio-viz",
+        "audio"
+      ]
+    },
+    {
+      "title": "Mirrored Spectrum",
+      "url": "https://www.remotion.dev/elements/audio/mirrored-spectrum/",
+      "category": "Audio",
+      "tags": [
+        "audio-viz",
+        "audio"
+      ]
+    },
+    {
+      "title": "Notebook Paper",
+      "url": "https://www.remotion.dev/elements/backgrounds/notebook-paper/",
+      "category": "Backgrounds",
+      "tags": []
+    },
+    {
+      "title": "Paper Texture",
+      "url": "https://www.remotion.dev/elements/backgrounds/paper-texture/",
+      "category": "Backgrounds",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "title": "Rotating Starburst",
+      "url": "https://www.remotion.dev/elements/backgrounds/rotating-starburst/",
+      "category": "Backgrounds",
+      "tags": []
+    },
+    {
+      "title": "Moving Waves",
+      "url": "https://www.remotion.dev/elements/backgrounds/moving-waves/",
+      "category": "Backgrounds",
+      "tags": []
+    },
+    {
+      "title": "Moving Zigzags",
+      "url": "https://www.remotion.dev/elements/backgrounds/moving-zigzags/",
+      "category": "Backgrounds",
+      "tags": []
+    },
+    {
+      "title": "Liquid Contours",
+      "url": "https://www.remotion.dev/elements/backgrounds/liquid-contours/",
+      "category": "Backgrounds",
+      "tags": []
+    },
+    {
+      "title": "Basic Captions",
+      "url": "https://www.remotion.dev/elements/captions/basic-captions/",
+      "category": "Captions",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "title": "Rounded Captions",
+      "url": "https://www.remotion.dev/elements/captions/rounded-captions/",
+      "category": "Captions",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "title": "Moving Pill Captions",
+      "url": "https://www.remotion.dev/elements/captions/moving-pill-captions/",
+      "category": "Captions",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "title": "Popping Word Captions",
+      "url": "https://www.remotion.dev/elements/captions/popping-word-captions/",
+      "category": "Captions",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "title": "Word Highlight Captions",
+      "url": "https://www.remotion.dev/elements/captions/word-highlight-captions/",
+      "category": "Captions",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "title": "Horizontal Bar Chart",
+      "url": "https://www.remotion.dev/elements/data/horizontal-bar-chart/",
+      "category": "Charts & Data",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "title": "Line Chart",
+      "url": "https://www.remotion.dev/elements/data/line-chart/",
+      "category": "Charts & Data",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "title": "Number Counter",
+      "url": "https://www.remotion.dev/elements/data/number-counter/",
+      "category": "Charts & Data",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "title": "Pie Chart",
+      "url": "https://www.remotion.dev/elements/data/pie-chart/",
+      "category": "Charts & Data",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "title": "Vertical Bar Chart",
+      "url": "https://www.remotion.dev/elements/data/vertical-bar-chart/",
+      "category": "Charts & Data",
+      "tags": [
+        "chart"
+      ]
+    },
+    {
+      "title": "Wiggling Callout",
+      "url": "https://www.remotion.dev/elements/commerce/product-discount-callout/",
+      "category": "Effects",
+      "tags": [
+        "overlay",
+        "effects"
+      ]
+    },
+    {
+      "title": "Peel",
+      "url": "https://www.remotion.dev/elements/commerce/peel/",
+      "category": "Effects",
+      "tags": [
+        "effects"
+      ]
+    },
+    {
+      "title": "Shine",
+      "url": "https://www.remotion.dev/elements/commerce/shine/",
+      "category": "Effects",
+      "tags": [
+        "effects"
+      ]
+    },
+    {
+      "title": "Tear apart",
+      "url": "https://www.remotion.dev/elements/commerce/tear/",
+      "category": "Effects",
+      "tags": [
+        "effects"
+      ]
+    },
+    {
+      "title": "Rotating Cards",
+      "url": "https://www.remotion.dev/elements/commerce/product-collection/",
+      "category": "Layouts",
+      "tags": []
+    },
+    {
+      "title": "Picture in Picture Transition",
+      "url": "https://www.remotion.dev/elements/layouts/picture-in-picture-transition/",
+      "category": "Layouts",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "title": "Slide to Split Screen",
+      "url": "https://www.remotion.dev/elements/layouts/slide-to-split-screen/",
+      "category": "Layouts",
+      "tags": []
+    },
+    {
+      "title": "A-to-B Map Flyover",
+      "url": "https://www.remotion.dev/elements/maps/map-flyover/",
+      "category": "Maps",
+      "tags": [
+        "map-flyover"
+      ]
+    },
+    {
+      "title": "Spinning Globe",
+      "url": "https://www.remotion.dev/elements/maps/spinning-globe/",
+      "category": "Maps",
+      "tags": [
+        "map-flyover"
+      ]
+    },
+    {
+      "title": "Watercolor Map",
+      "url": "https://www.remotion.dev/elements/maps/watercolor-map/",
+      "category": "Maps",
+      "tags": [
+        "map-flyover",
+        "grade"
+      ]
+    },
+    {
+      "title": "Location Lower Third",
+      "url": "https://www.remotion.dev/elements/overlays/location-lower-third/",
+      "category": "Overlays",
+      "tags": [
+        "caption",
+        "overlay"
+      ]
+    },
+    {
+      "title": "Name Lower Third",
+      "url": "https://www.remotion.dev/elements/overlays/name-lower-third/",
+      "category": "Overlays",
+      "tags": [
+        "caption",
+        "overlay"
+      ]
+    },
+    {
+      "title": "Social Safe Zones",
+      "url": "https://www.remotion.dev/elements/overlays/social-safe-zones/",
+      "category": "Overlays",
+      "tags": [
+        "overlay"
+      ]
+    },
+    {
+      "title": "News Article Highlight",
+      "url": "https://www.remotion.dev/elements/text/news-article-highlight/",
+      "category": "Storytelling",
+      "tags": []
+    },
+    {
+      "title": "Speed Lines",
+      "url": "https://www.remotion.dev/elements/storytelling/speed-lines/",
+      "category": "Storytelling",
+      "tags": []
+    },
+    {
+      "title": "On-Screen Messages",
+      "url": "https://www.remotion.dev/elements/storytelling/on-screen-messages/",
+      "category": "Storytelling",
+      "tags": []
+    },
+    {
+      "title": "Polaroid Pictures",
+      "url": "https://www.remotion.dev/elements/storytelling/polaroid-pictures/",
+      "category": "Storytelling",
+      "tags": []
+    },
+    {
+      "title": "Circle Marker",
+      "url": "https://www.remotion.dev/elements/text/circle-marker/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "overlay",
+        "effects"
+      ]
+    },
+    {
+      "title": "Crossed Off",
+      "url": "https://www.remotion.dev/elements/text/crossed-off/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "effects"
+      ]
+    },
+    {
+      "title": "Cylinder Text",
+      "url": "https://www.remotion.dev/elements/text/cylinder-text/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "effects"
+      ]
+    },
+    {
+      "title": "Spinning Text Wheel",
+      "url": "https://www.remotion.dev/elements/text/spinning-text-wheel/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "effects"
+      ]
+    },
+    {
+      "title": "Strike Through",
+      "url": "https://www.remotion.dev/elements/text/strike-through/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "effects"
+      ]
+    },
+    {
+      "title": "Text Marker",
+      "url": "https://www.remotion.dev/elements/text/text-marker/",
+      "category": "Text Effects",
+      "tags": [
+        "text-animation",
+        "overlay",
+        "effects"
+      ]
+    },
+    {
+      "title": "YouTube Comment Highlight",
+      "url": "https://www.remotion.dev/elements/youtube/youtube-comment-highlight/",
+      "category": "YouTube",
+      "tags": []
+    },
+    {
+      "title": "YouTube End Card",
+      "url": "https://www.remotion.dev/elements/youtube/youtube-end-card/",
+      "category": "YouTube",
+      "tags": []
+    },
+    {
+      "title": "YouTube Subscribe Nudge",
+      "url": "https://www.remotion.dev/elements/youtube/youtube-subscribe-nudge/",
+      "category": "YouTube",
+      "tags": []
+    },
+    {
+      "title": "third-party Element Libraries",
+      "url": "https://www.remotion.dev/elements/libraries",
+      "category": "More Elements ​",
+      "tags": []
+    }
+  ]
+}

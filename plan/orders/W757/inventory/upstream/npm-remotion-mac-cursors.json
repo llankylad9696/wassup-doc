@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fmac-cursors/latest",
+  "fetchedAt": "2026-10-25T20:23:42.347Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "7ff26741af834e4f00ece5448ecc90d01a51ce2454bf5b940e0d6cf147bb2245",
+  "items": [
+    {
+      "name": "@remotion/mac-cursors",
+      "version": "4.0.538",
+      "license": "Remotion License",
+      "description": "macOS cursor components for Remotion"
+    }
+  ]
+}

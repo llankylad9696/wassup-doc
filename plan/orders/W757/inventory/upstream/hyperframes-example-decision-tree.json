@@ -1,0 +1,33 @@
+{
+  "sourceUrl": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/decision-tree/registry-item.json",
+  "fetchedAt": "2026-10-25T18:24:11.919Z",
+  "etag": "W/\"b31d929b4938981423f75b0e78e4015be70c068ece4f7999f9fd30f1c74ba362\"",
+  "lastModified": null,
+  "contentSha256": "716fb91d97fa204a84aa207804691bfc45bbf257a09f5e54d45cdd8a2cf95515",
+  "items": [
+    {
+      "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+      "name": "decision-tree",
+      "type": "hyperframes:example",
+      "title": "Decision Tree",
+      "description": "Animated flowchart with branching paths",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "duration": 10,
+      "files": [
+        {
+          "path": "compositions/decision_tree.html",
+          "target": "compositions/decision_tree.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "index.html",
+          "target": "index.html",
+          "type": "hyperframes:composition"
+        }
+      ]
+    }
+  ]
+}

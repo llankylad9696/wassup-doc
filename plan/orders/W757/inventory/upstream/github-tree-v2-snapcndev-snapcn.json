@@ -1,0 +1,446 @@
+{
+  "sourceUrl": "https://api.github.com/repos/snapcndev/snapcn/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:55.256Z",
+  "etag": "W/\"4c4fdac0c9fc0e7b0b8351cbd4d0fa73fdcefe2bd93ad52b89f91ecbdea7492b\"",
+  "lastModified": "Sun, 25 Oct 2026 18:31:12 GMT",
+  "contentSha256": "eb7c42f7bc2233d192e70308d2104355e6621eb184361fb9552bc64d23b5e4a9",
+  "items": [
+    {
+      "path": "components/auth",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/20569086e92b26ac258da5a28a89bdc25de5f97d"
+    },
+    {
+      "path": "components/auth/user-menu-panels.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/a6f87a6a0000f6b178616a70c60d4f6d3e2241c5"
+    },
+    {
+      "path": "components/auth/user-menu.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5d19039fdc03d3c96b79a5108a4d4dce8499f962"
+    },
+    {
+      "path": "components/command-line.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/a6d6b2cfddbf79e40aadfb17f0d8a70f3927b746"
+    },
+    {
+      "path": "components/docs",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/ba709f5c700776bdf05a47c3b7f86179d2a03416"
+    },
+    {
+      "path": "components/docs/callout.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/9aad0a0f90d1b0f6607166057c3fd5b697835281"
+    },
+    {
+      "path": "components/docs/card-player.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f422d9d99ce5e784bd727295872f6b100ac05e4e"
+    },
+    {
+      "path": "components/docs/category-doc.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/7d240026a7ba18a93f2475d1f728656e15d0745a"
+    },
+    {
+      "path": "components/docs/category-grid.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/60a7fdf543e0840b90a85369318a79e4f1783a86"
+    },
+    {
+      "path": "components/docs/code-block-command.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/d6cb0c7648f8356f688e29b12978587d8e1fc8a5"
+    },
+    {
+      "path": "components/docs/collection-doc.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/97eb52c96467511afcbfb212d4cf050eeb973b91"
+    },
+    {
+      "path": "components/docs/component-card-grid.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/e612ce057f98f7917bbf4e2c14f160fef15e807b"
+    },
+    {
+      "path": "components/docs/component-card.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5ab01a085033908bff12c0bd6d2bb7129015a209"
+    },
+    {
+      "path": "components/docs/component-customizer.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/670205671ddcd83cb2cebe12571f358733519d76"
+    },
+    {
+      "path": "components/docs/component-example-stage.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/cba1d3f4314edbd455a3b0829a9452d1dbcd220b"
+    },
+    {
+      "path": "components/docs/component-example.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/afdc747aed2595b394494d9a4f93920539b268f0"
+    },
+    {
+      "path": "components/docs/component-preview-stage.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/2bd2020c2aef3be2385a76a63c013f3ba7a38b9c"
+    },
+    {
+      "path": "components/docs/component-preview.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/863de8dc64b100a2180a0ec89ab8dc13f3df20e6"
+    },
+    {
+      "path": "components/docs/component-source.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/ce5b33efd68865aaf11b6d96a2c31899b1d9a992"
+    },
+    {
+      "path": "components/docs/copy-button.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f32e635c8380c64311ed1957f5ac9f810281a55a"
+    },
+    {
+      "path": "components/docs/dependencies.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/7ebf2ec6154dadb1e40abb619441446805bda687"
+    },
+    {
+      "path": "components/docs/docs-index.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/b645cfeb2400fe1c137074cc14a8ade75f915a9f"
+    },
+    {
+      "path": "components/docs/examples",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/350d49ce472f56e0aa8519921e7f878febdbaf00"
+    },
+    {
+      "path": "components/docs/faq-section.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/187845cf5ad053e42cdc2a5818e1648a00c9cb3a"
+    },
+    {
+      "path": "components/docs/gallery",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/87d9e88ed9073ef740b9b5b30f91f18a8bb7b1a1"
+    },
+    {
+      "path": "components/docs/install-all.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/d68797ed9c645a9e947c75383f247061f860c213"
+    },
+    {
+      "path": "components/docs/install-block.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/fd221542308114f899a707ef5d466ec0e8af5f21"
+    },
+    {
+      "path": "components/docs/newsletter-cta.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/2594811b471416f91b54b8e127df9a4647439a38"
+    },
+    {
+      "path": "components/docs/props-table.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/93952a7d6533b074d238e66127cd0b12abae207e"
+    },
+    {
+      "path": "components/docs/studio-install.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5a783f1bcc701355454407a119c0ef5ef7b25fb9"
+    },
+    {
+      "path": "components/docs/use-lazy-player.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/355e5caa60bced0b5ca4e5c2f2559ecb8c856528"
+    },
+    {
+      "path": "components/early-bird.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/2c2b09205a20cdc6ad24ea7df7c1a172d4e6aae3"
+    },
+    {
+      "path": "components/footer-glow.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5431403c0276f793321ed0078551d2caa4715af4"
+    },
+    {
+      "path": "components/hero-video.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/c98bd1e913e65ec9acf7ba77fe46f16f0902cd7d"
+    },
+    {
+      "path": "components/icons",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/bc0b2f57b4c6de7ed7cb5029270f9786591bd262"
+    },
+    {
+      "path": "components/icons/mcp-client-icons.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/acccdf317fc2b8e6b5038acbffd8483c6cfc26e0"
+    },
+    {
+      "path": "components/icons/panel-toggle.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/2e12f929b72eb153f7712b5bcd1c3bb93ffb2cfc"
+    },
+    {
+      "path": "components/mail-link-page.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f5c9cfb34f068a61fbf3990de42a0051be165acc"
+    },
+    {
+      "path": "components/nav-badge.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/58e969d93121afd9f5b40f4f0b8b2a19a5996c33"
+    },
+    {
+      "path": "components/newsletter-form.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/67e6bf05d623c135e61bfdce7b781799f309a890"
+    },
+    {
+      "path": "components/sale-banner.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/b43a4a59798eafbe5fa38bf3cc165420f6ee8b46"
+    },
+    {
+      "path": "components/search-button.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/a7e90f24c9bde30ea504fde7098a68f5d0b6cf94"
+    },
+    {
+      "path": "components/shadcn-labs-nav.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/6ad756c45bee07e43a3a5bb9f275e46d29e2c42b"
+    },
+    {
+      "path": "components/showcase",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/b313a03ddab9db07eb281d936f9f44a59600ef8c"
+    },
+    {
+      "path": "components/showcase/sign-in-buttons.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/7d47069890d7301d615131484aea0a4dbb518e6b"
+    },
+    {
+      "path": "components/sliding-highlight.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/9e829f333bd294fe1f12e7d420d4363616ced22b"
+    },
+    {
+      "path": "components/snapcn-logo.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/d846a3e976eaa501a543bd7e039a884370de6315"
+    },
+    {
+      "path": "components/ui",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/a975c30688bd094d1fcbf0965c155a7cde01b144"
+    },
+    {
+      "path": "components/ui/alert-dialog.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/79f25966a31f417338a6d9f7f27e56b56b749ffd"
+    },
+    {
+      "path": "components/ui/button.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/00039e51432efac960f6b2a5d436282885018442"
+    },
+    {
+      "path": "components/ui/card.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/a628ee3e761a8c6ce65a587680eaf98d70723b66"
+    },
+    {
+      "path": "components/ui/color-picker.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/3a45dc911b6fd577f10c5a9a56e56715c6929ee6"
+    },
+    {
+      "path": "components/ui/dialog.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/720666a6fece32a094373b5e0c7a2f636e5ef8c4"
+    },
+    {
+      "path": "components/ui/dropdown-menu.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/fb4dd1245624065e74dee4e000beff429a40fae3"
+    },
+    {
+      "path": "components/ui/elastic-slider.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/cf74bb14cbe5058ff650fab579a9f1676f4f766c"
+    },
+    {
+      "path": "components/ui/input.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/d590a7763da42a2effaed96cae1bf9885d1ef81d"
+    },
+    {
+      "path": "components/ui/item.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5f443ebc538d74aa4b1addd19cd367eb9d322682"
+    },
+    {
+      "path": "components/ui/kbd.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/296895ab1f4a079a8c3914033c8d090e787c862f"
+    },
+    {
+      "path": "components/ui/label.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/d24dcbb44afe6655b262f30474b9642a73d5dbd0"
+    },
+    {
+      "path": "components/ui/popover.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/fdb8d3a43b7f96308acc198bf8de553f37701511"
+    },
+    {
+      "path": "components/ui/select.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f2d81bedc943b8fbbc261340ca6ebb2b4f48090f"
+    },
+    {
+      "path": "components/ui/separator.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/bbd569a2534e8816e6bbd105be3c606f76078b10"
+    },
+    {
+      "path": "components/ui/sheet.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/79838026940700d5cea33f8ccb77a10d7348ca71"
+    },
+    {
+      "path": "components/ui/slider.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/cb5ff1a3ab85cb224dd4151031c80db63a8a82dc"
+    },
+    {
+      "path": "components/ui/sonner.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/b2957103a7287e1f679c199c8f659f09ecd0e50a"
+    },
+    {
+      "path": "components/ui/switch.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/383c71603b7ea4e610235c1ac9702694dc91f6e1"
+    },
+    {
+      "path": "components/ui/tabs.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/5ea8dbf699999591a36d3776235665f343661451"
+    },
+    {
+      "path": "components/ui/textarea.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/9d13183a493a7efa4575ab46498677ecb69dcd8b"
+    },
+    {
+      "path": "components/ui/video-player.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/711065a0b1c458d645cdb60517321dee673eae3f"
+    },
+    {
+      "path": "components/video-editor",
+      "type": "tree",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/trees/d6a624073d53a3ebe0533edc34e1a997ab69dbf9"
+    },
+    {
+      "path": "components/video-editor/audio-track-row.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/cb29ee32896e12c284094477bef666a85de17744"
+    },
+    {
+      "path": "components/video-editor/brand-kit-picker.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/cf274e65d4ee8d5ac1dda63a7e6222f6c4f485cf"
+    },
+    {
+      "path": "components/video-editor/editor-player.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/10c0f29a149848defad67dbe9695bef203944d8f"
+    },
+    {
+      "path": "components/video-editor/editor-status-bar.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/370b4fe1ec2b526dc58210e43a17ebbc7d18cbb2"
+    },
+    {
+      "path": "components/video-editor/export-email-prompt.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/e36009842c29d085b674ae3e02c8afcfe5731052"
+    },
+    {
+      "path": "components/video-editor/font-picker.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/93caaf7203139b573503a3640e5991d12e478d2e"
+    },
+    {
+      "path": "components/video-editor/library-panel.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/b696dea4970548706582fc538b7601baa877f884"
+    },
+    {
+      "path": "components/video-editor/project-menu.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/8be0fa34b10cc8fb1f243989706ffa10c7876ccc"
+    },
+    {
+      "path": "components/video-editor/properties-panel.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/20dd3ee3716059ae3c40a1b815774677c09c2763"
+    },
+    {
+      "path": "components/video-editor/share-link.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f814b9a782b1b6cb2795f7f12bb68e72ff3e4a4a"
+    },
+    {
+      "path": "components/video-editor/tempo-picker.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/f334379489c63ddbefa620473dcfaa1e79a1888c"
+    },
+    {
+      "path": "components/video-editor/timeline-strip.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/6f982366d3a26035acc6e77f200598d54b28016a"
+    },
+    {
+      "path": "components/video-editor/use-editor-export.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/67b18caf91583635afbc9a228737fb45d999934a"
+    },
+    {
+      "path": "components/video-editor/use-projects.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/59099c519c708d6f2d43692c516c546d67ccbb78"
+    },
+    {
+      "path": "components/video-editor/video-editor.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/7cf865f152d564f4740e6a7e77ba5eb7cf2c2251"
+    },
+    {
+      "path": "components/video-editor/video-timeline.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/540406ca4ab931cf213213097dc99a99b8b19710"
+    },
+    {
+      "path": "components/video-editor/watermark-badge.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/shadcn-labs/snapcn/git/blobs/265290066d67a463d5c1da8698b04237bb54ecdc"
+    }
+  ],
+  "checkedAt": "2026-10-25T20:20:55.696Z",
+  "cacheHit": true
+}

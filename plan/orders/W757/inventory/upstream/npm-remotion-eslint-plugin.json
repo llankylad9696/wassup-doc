@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2feslint-plugin/latest",
+  "fetchedAt": "2026-10-25T20:23:37.709Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "49270da34e238afe77edb030074f409a4098ca22d607371dcd5fd37d8406000d",
+  "items": [
+    {
+      "name": "@remotion/eslint-plugin",
+      "version": "4.0.538",
+      "license": "ISC",
+      "description": "Rules for writing Remotion code"
+    }
+  ]
+}

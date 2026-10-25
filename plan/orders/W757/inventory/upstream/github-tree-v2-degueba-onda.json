@@ -1,0 +1,10 @@
+{
+  "sourceUrl": "https://api.github.com/repos/degueba/onda/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:54.092Z",
+  "etag": "W/\"7a4f0aeb026a6428f7032ad9a4e7d4bbda8c251b0cbd0842d22bb4bf6b74609c\"",
+  "lastModified": "Sat, 24 Oct 2026 00:43:05 GMT",
+  "contentSha256": "3d035058489afef716425c96248d45786f8cdb3b9114053dd5175e012e48fa8b",
+  "items": [],
+  "checkedAt": "2026-10-25T20:20:54.247Z",
+  "cacheHit": true
+}

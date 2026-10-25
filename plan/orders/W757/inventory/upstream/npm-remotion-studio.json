@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fstudio/latest",
+  "fetchedAt": "2026-10-25T20:23:49.252Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "6b91ada980650171bd460996f131941753369c5eea673b821b4f44dd60d732c7",
+  "items": [
+    {
+      "name": "@remotion/studio",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "APIs for interacting with the Remotion Studio"
+    }
+  ]
+}

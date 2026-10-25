@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fanimation-utils/latest",
+  "fetchedAt": "2026-10-25T20:23:34.078Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "ee65d7d0f305ef60b7cd2028fb12b03fefc749d6834993f937aef2c5d4f79cad",
+  "items": [
+    {
+      "name": "@remotion/animation-utils",
+      "version": "4.0.538",
+      "license": "UNKNOWN",
+      "description": "Helpers for animating CSS properties"
+    }
+  ]
+}

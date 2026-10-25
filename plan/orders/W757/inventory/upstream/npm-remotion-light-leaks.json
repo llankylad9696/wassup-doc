@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2flight-leaks/latest",
+  "fetchedAt": "2026-10-25T20:23:54.772Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "e24d935d2c712baaef6a775e1c2ec211d941856b3be881843d782d8ff970b7f6",
+  "items": [
+    {
+      "name": "@remotion/light-leaks",
+      "version": "4.0.538",
+      "license": "Remotion License",
+      "description": "Light leak effects for Remotion"
+    }
+  ]
+}

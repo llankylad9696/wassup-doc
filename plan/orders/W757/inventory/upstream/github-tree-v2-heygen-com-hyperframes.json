@@ -1,0 +1,124 @@
+{
+  "sourceUrl": "https://api.github.com/repos/heygen-com/hyperframes/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:20:43.152Z",
+  "etag": "W/\"8d2795de57b059d931628a43d2e7c48de5db9b131df91ba8002a3313505a5346\"",
+  "lastModified": "Sun, 25 Oct 2026 20:19:55 GMT",
+  "contentSha256": "7794e88c868cc5fca2c965e98c832ee9023b3ab242cd10f0f4e6a0b0c11ce675",
+  "items": [
+    {
+      "path": "registry/examples/decision-tree/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/3f48fe10dda5979876f8f9b7a1dafc8f04e1f4f9"
+    },
+    {
+      "path": "registry/examples/decision-tree/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/cfa5812344a78ec29ed9c592400da2e1812870d5"
+    },
+    {
+      "path": "registry/examples/kinetic-type/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/6e3e08b8bc08c822c9143c6e04aee9c0e7ff7389"
+    },
+    {
+      "path": "registry/examples/kinetic-type/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/2bc3657070f79216f18cf1ccbe75ecbc4a11dd24"
+    },
+    {
+      "path": "registry/examples/nyt-graph/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/70bcd666f811cf705a47d1b1439f54068335072e"
+    },
+    {
+      "path": "registry/examples/nyt-graph/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/a3d337d659f6fc5de0bc6072a09a73c483bff7c2"
+    },
+    {
+      "path": "registry/examples/play-mode/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/7eb041d181ad87f0d932f13e579b25633216dbe3"
+    },
+    {
+      "path": "registry/examples/play-mode/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/657debefdf238691ec6d5f47b9c0ce33546aa848"
+    },
+    {
+      "path": "registry/examples/product-promo/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/1fb9e39fe7db4ae04318939d75514a58b490194d"
+    },
+    {
+      "path": "registry/examples/product-promo/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/2be30bfaa9b66e88028e82b483251bd8d71509d0"
+    },
+    {
+      "path": "registry/examples/swiss-grid/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/15b9d19f99cd783e0b8716b181e0d6c3dc028d0b"
+    },
+    {
+      "path": "registry/examples/swiss-grid/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/04bfac79c636cc83c63b08d02dcf16de86eb5923"
+    },
+    {
+      "path": "registry/examples/vignelli/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/05b110d8219b847a979a66729ab0a9e9307f044c"
+    },
+    {
+      "path": "registry/examples/vignelli/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/758999ce02069ec4c5d0cf673025672670118084"
+    },
+    {
+      "path": "registry/examples/warm-grain/index.html",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/6b7a2775b8a65d3a0a3334822d566cc9a7e2a8bc"
+    },
+    {
+      "path": "registry/examples/warm-grain/registry-item.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/f3cf8d94b8d0e7e57ca551823a69c209faec3c84"
+    },
+    {
+      "path": "skills/figma/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/2a33e19bee8715a5225f6743d91a828aa8b66ea2"
+    },
+    {
+      "path": "skills/hyperframes-cli/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/7f51bc528abc5bb4f3e9659de97332dfea9047ca"
+    },
+    {
+      "path": "skills/hyperframes-registry/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/57f14bdde2566683b236c68eb7f81e7e43abdc7e"
+    },
+    {
+      "path": "skills/hyperframes/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/e0a01d0f3ae13e1c4b4501a1ed465a12659037b1"
+    },
+    {
+      "path": "skills/media-use/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/53fe2edcf5ebf9d47dd1e4de2c2f43694f471232"
+    },
+    {
+      "path": "skills/remotion-to-hyperframes/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/10ffe5fb996e39b5c953bacfe88f0b33ce91f512"
+    },
+    {
+      "path": "skills/slideshow/SKILL.md",
+      "type": "blob",
+      "url": "https://api.github.com/repos/heygen-com/hyperframes/git/blobs/3a53c1e211e1a016949bcddc87b4bb09eef2d53f"
+    }
+  ]
+}

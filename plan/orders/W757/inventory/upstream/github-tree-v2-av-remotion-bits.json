@@ -1,0 +1,156 @@
+{
+  "sourceUrl": "https://api.github.com/repos/av/remotion-bits/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:53.282Z",
+  "etag": "W/\"b3fa20016fafa4a613bea968108af89e3d6f15e19f5d1309654bcd276ceba791\"",
+  "lastModified": "Sun, 25 Oct 2026 13:37:19 GMT",
+  "contentSha256": "f4b188fe075b92e975d1bbe0a09d9e5a12e1a02890a885b9c300ce77f3ec1b9a",
+  "items": [
+    {
+      "path": "src/components/AnimatedCounter.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/e177e03da3a98444c3a5b901f4d1e77f4652b0f5"
+    },
+    {
+      "path": "src/components/AnimatedText.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/b9fa193a6eaabcbbfdfea7941533d4b9dec7d25f"
+    },
+    {
+      "path": "src/components/CodeBlock.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/9497f05e9846fec82578febe336fdddda5109261"
+    },
+    {
+      "path": "src/components/GradientTransition.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/317a38487b31e49e3d55e09dc07499b6dcc5b4b5"
+    },
+    {
+      "path": "src/components/MatrixRain.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/5d14e52156112aac942dd2a799aff08b5a742965"
+    },
+    {
+      "path": "src/components/ParticleSystem",
+      "type": "tree",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/trees/b7b08d356f8eabb668f6ad3c32c84af86d1a70a2"
+    },
+    {
+      "path": "src/components/ParticleSystem/Behavior.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/f0a028e48d2bc52a0fbf964a29134b9bc89f1c6f"
+    },
+    {
+      "path": "src/components/ParticleSystem/Particles.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/4fec4d3e13088848e96b542d260fed3268943ad3"
+    },
+    {
+      "path": "src/components/ParticleSystem/Spawner.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/daaaf8fe245ce52e792acad17730e1f7f269f0b9"
+    },
+    {
+      "path": "src/components/ParticleSystem/index.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/61bb439f5aec6ae24dc81cbbe7ca43f444884c50"
+    },
+    {
+      "path": "src/components/Scene3D",
+      "type": "tree",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/trees/8ffd76c5c3b34c8999bc5d3811cc82ead082585e"
+    },
+    {
+      "path": "src/components/Scene3D/Element3D.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/81a0a08fca063108df5879a0c3a2da731f58534b"
+    },
+    {
+      "path": "src/components/Scene3D/Scene3D.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/606134373f6eebafd459bbe7f105f65c42b74df6"
+    },
+    {
+      "path": "src/components/Scene3D/Step.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/1b3c006108dc5f28ef11f8eac6183512b3407d15"
+    },
+    {
+      "path": "src/components/Scene3D/StepResponsive.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/eba0fa74dfdeba935ea27a06106dc3c514ed6a07"
+    },
+    {
+      "path": "src/components/Scene3D/context.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/f6a0d77feabd96f6d06efea9aa992f4f4f5c5322"
+    },
+    {
+      "path": "src/components/Scene3D/index.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/68acb7171a9317f6a994d29041907681ba15816b"
+    },
+    {
+      "path": "src/components/Scene3D/types.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/a089e8cfb8a40a912e433e3d89f8e0bbf495af90"
+    },
+    {
+      "path": "src/components/ScrollingImages.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/4754e283cd3354f24dba94dd5ea4e1acb6a2f6c1"
+    },
+    {
+      "path": "src/components/StaggeredMotion.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/c8d6656705289789d22b9a73f25cfa0d5a29ea4f"
+    },
+    {
+      "path": "src/components/TypeWriter.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/3c39779e3859c36f39bbfef9fcad77851cc3695b"
+    },
+    {
+      "path": "src/components/__tests__",
+      "type": "tree",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/trees/18b09ca0db7a9370f5d103a3faeaa63743ec27d8"
+    },
+    {
+      "path": "src/components/__tests__/AnimatedCounter.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/0eb3e4b07237d7e6db9c1a1d05ce96cee91012b3"
+    },
+    {
+      "path": "src/components/__tests__/AnimatedText.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/03fb5bcfd4db39fc953cc6ad4ceee7c92903935a"
+    },
+    {
+      "path": "src/components/__tests__/GradientTransition.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/1c888dc9bed464804e9129d36d5dbd4712637865"
+    },
+    {
+      "path": "src/components/__tests__/Scene3D.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/ae9e8de8d74a127686be8c28ee5aa3eb5dccbb39"
+    },
+    {
+      "path": "src/components/__tests__/StaggeredMotion.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/2b12daf358a80fd336d7a5313d849d70ba7276ca"
+    },
+    {
+      "path": "src/components/__tests__/StepResponsive.test.tsx",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/1e2e8e6a6563ece5f76938475c64995e25f53fd5"
+    },
+    {
+      "path": "src/components/index.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/av/remotion-bits/git/blobs/9c118ad5de6dde2093b97e28d8e771df123bd0dd"
+    }
+  ],
+  "checkedAt": "2026-10-25T20:20:53.147Z",
+  "cacheHit": true
+}

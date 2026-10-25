@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2flottie/latest",
+  "fetchedAt": "2026-10-25T20:23:41.925Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "a3cc8dc2ccdfb597cd1a77fcca17913ed2dae7682d5f18b578e9fb3e4eb32dc9",
+  "items": [
+    {
+      "name": "@remotion/lottie",
+      "version": "4.0.538",
+      "license": "SEE LICENSE IN LICENSE.md",
+      "description": "Include Lottie animations in Remotion"
+    }
+  ]
+}

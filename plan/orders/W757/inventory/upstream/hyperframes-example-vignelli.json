@@ -1,0 +1,38 @@
+{
+  "sourceUrl": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/vignelli/registry-item.json",
+  "fetchedAt": "2026-10-25T18:24:12.057Z",
+  "etag": "W/\"5d4cb2e9c379ded57572165b3731ad14e76114b2dad32ccc28694de6ed5e784b\"",
+  "lastModified": null,
+  "contentSha256": "9bb3c2780349dc63226f5c6a18d6c43ab5bc99780d9fc61014c790a26ce5d6f1",
+  "items": [
+    {
+      "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+      "name": "vignelli",
+      "type": "hyperframes:example",
+      "title": "Vignelli",
+      "description": "Bold typography with red accents",
+      "dimensions": {
+        "width": 1080,
+        "height": 1920
+      },
+      "duration": 10,
+      "files": [
+        {
+          "path": "compositions/captions.html",
+          "target": "compositions/captions.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "compositions/overlays.html",
+          "target": "compositions/overlays.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "index.html",
+          "target": "index.html",
+          "type": "hyperframes:composition"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2felevenlabs/latest",
+  "fetchedAt": "2026-10-25T20:23:36.360Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "b3c4369c10dd07246a0d593aac7fa09cdd9482b0695297ebbf6ada05f2f1026b",
+  "items": [
+    {
+      "name": "@remotion/elevenlabs",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Work with the output of the ElevenLabs API"
+    }
+  ]
+}

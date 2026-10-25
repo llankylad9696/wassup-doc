@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2ftransitions/latest",
+  "fetchedAt": "2026-10-25T20:23:51.678Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "ed48e615f0ae73c8558bacaa1d5098045771354ddbfa39b43276e7c1ccb02a03",
+  "items": [
+    {
+      "name": "@remotion/transitions",
+      "version": "4.0.538",
+      "license": "UNLICENSED",
+      "description": "Library for creating transitions in Remotion"
+    }
+  ]
+}

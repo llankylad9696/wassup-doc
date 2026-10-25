@@ -1,0 +1,69 @@
+{
+  "sourceUrl": "https://www.remotion.dev/docs/ai/skills",
+  "fetchedAt": "2026-10-25T18:24:19.087Z",
+  "etag": null,
+  "lastModified": "Sun, 25 Oct 2026 18:15:54 GMT",
+  "contentSha256": "f411a57e19c50830aa9269054f2529b7cb092cf73cc2e842c399133f47d7fb91",
+  "items": [
+    {
+      "title": "/remotion-create",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-markup",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-studio",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-render",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-maps",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-saas",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-docs",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-upgrade",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-best-practices",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-captions",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-interactivity",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    },
+    {
+      "title": "/remotion-multimedia",
+      "url": "https://www.remotion.dev/docs/ai/skills",
+      "description": "Remotion-published agent skill."
+    }
+  ]
+}

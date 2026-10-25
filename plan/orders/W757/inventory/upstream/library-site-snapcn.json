@@ -1,0 +1,876 @@
+{
+  "sourceUrl": "https://snapcn.dev/",
+  "fetchedAt": "2026-10-25T20:23:32.752Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "04eb32a0737af77699b1b42b00d42f9e842470688459b3fd8e02eaf19e03f88b",
+  "items": [
+    {
+      "name": "Glow Pullback",
+      "title": "Glow Pullback",
+      "url": "https://snapcn.dev/docs/text/glow-pullback",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Check Cycle",
+      "title": "Check Cycle",
+      "url": "https://snapcn.dev/docs/text/check-cycle",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Word Wheel",
+      "title": "Word Wheel",
+      "url": "https://snapcn.dev/docs/text/word-wheel",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Word Gather",
+      "title": "Word Gather",
+      "url": "https://snapcn.dev/docs/text/word-gather",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Font Shuffle",
+      "title": "Font Shuffle",
+      "url": "https://snapcn.dev/docs/text/font-shuffle",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Type Morph",
+      "title": "Type Morph",
+      "url": "https://snapcn.dev/docs/text/type-morph",
+      "license": "MIT",
+      "tags": [
+        "transition",
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Text Reveal",
+      "title": "Text Reveal",
+      "url": "https://snapcn.dev/docs/text/text-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition",
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Punch Lines",
+      "title": "Punch Lines",
+      "url": "https://snapcn.dev/docs/text/punch-lines",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Text Swell",
+      "title": "Text Swell",
+      "url": "https://snapcn.dev/docs/text/text-swell",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Text Highlight",
+      "title": "Text Highlight",
+      "url": "https://snapcn.dev/docs/text/text-highlight",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Cross Out",
+      "title": "Cross Out",
+      "url": "https://snapcn.dev/docs/text/cross-out",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Text Rewrite",
+      "title": "Text Rewrite",
+      "url": "https://snapcn.dev/docs/text/text-rewrite",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Text Select",
+      "title": "Text Select",
+      "url": "https://snapcn.dev/docs/text/text-select",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Focus Pull",
+      "title": "Focus Pull",
+      "url": "https://snapcn.dev/docs/text/focus-pull",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Text Swap",
+      "title": "Text Swap",
+      "url": "https://snapcn.dev/docs/text/text-swap",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Text Build",
+      "title": "Text Build",
+      "url": "https://snapcn.dev/docs/text/text-build",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Word Flip",
+      "title": "Word Flip",
+      "url": "https://snapcn.dev/docs/text/word-flip",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Manifesto",
+      "title": "Manifesto",
+      "url": "https://snapcn.dev/docs/text/manifesto",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Pack Up",
+      "title": "Pack Up",
+      "url": "https://snapcn.dev/docs/text/pack-up",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Phrase Swarm",
+      "title": "Phrase Swarm",
+      "url": "https://snapcn.dev/docs/text/phrase-swarm",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Read Through",
+      "title": "Read Through",
+      "url": "https://snapcn.dev/docs/text/read-through",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Say It",
+      "title": "Say It",
+      "url": "https://snapcn.dev/docs/text/say-it",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Sentence Set",
+      "title": "Sentence Set",
+      "url": "https://snapcn.dev/docs/text/sentence-set",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Stretch Word",
+      "title": "Stretch Word",
+      "url": "https://snapcn.dev/docs/text/stretch-word",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Wall Cut",
+      "title": "Wall Cut",
+      "url": "https://snapcn.dev/docs/text/wall-cut",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Word Rush",
+      "title": "Word Rush",
+      "url": "https://snapcn.dev/docs/text/word-rush",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Word Settle",
+      "title": "Word Settle",
+      "url": "https://snapcn.dev/docs/text/word-settle",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Trend Type",
+      "title": "Trend Type",
+      "url": "https://snapcn.dev/docs/text/trend-type",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Echo Stack",
+      "title": "Echo Stack",
+      "url": "https://snapcn.dev/docs/text/echo-stack",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Word Captions",
+      "title": "Word Captions",
+      "url": "https://snapcn.dev/docs/captions/word-captions",
+      "license": "MIT",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "name": "Karaoke Captions",
+      "title": "Karaoke Captions",
+      "url": "https://snapcn.dev/docs/captions/karaoke-captions",
+      "license": "MIT",
+      "tags": [
+        "caption",
+        "transcription"
+      ]
+    },
+    {
+      "name": "Logo Collapse",
+      "title": "Logo Collapse",
+      "url": "https://snapcn.dev/docs/logos/logo-collapse",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Logo Drift",
+      "title": "Logo Drift",
+      "url": "https://snapcn.dev/docs/logos/logo-drift",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Lockup Reveal",
+      "title": "Lockup Reveal",
+      "url": "https://snapcn.dev/docs/logos/lockup-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Logo Assemble",
+      "title": "Logo Assemble",
+      "url": "https://snapcn.dev/docs/logos/logo-assemble",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Logo Flicker",
+      "title": "Logo Flicker",
+      "url": "https://snapcn.dev/docs/logos/logo-flicker",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Block Wordmark",
+      "title": "Block Wordmark",
+      "url": "https://snapcn.dev/docs/logos/block-wordmark",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "App Reveal",
+      "title": "App Reveal",
+      "url": "https://snapcn.dev/docs/screens/app-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Brief Send",
+      "title": "Brief Send",
+      "url": "https://snapcn.dev/docs/screens/brief-send",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Build Out",
+      "title": "Build Out",
+      "url": "https://snapcn.dev/docs/screens/build-out",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Checkout Push",
+      "title": "Checkout Push",
+      "url": "https://snapcn.dev/docs/screens/checkout-push",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Gallery Push",
+      "title": "Gallery Push",
+      "url": "https://snapcn.dev/docs/screens/gallery-push",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Laptop Open",
+      "title": "Laptop Open",
+      "url": "https://snapcn.dev/docs/screens/laptop-open",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "LCD Type",
+      "title": "LCD Type",
+      "url": "https://snapcn.dev/docs/screens/lcd-type",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Phone Frame",
+      "title": "Phone Frame",
+      "url": "https://snapcn.dev/docs/screens/phone-frame",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Phone Pitch",
+      "title": "Phone Pitch",
+      "url": "https://snapcn.dev/docs/screens/phone-pitch",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Phone Stack",
+      "title": "Phone Stack",
+      "url": "https://snapcn.dev/docs/screens/phone-stack",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Laptop Frame",
+      "title": "Laptop Frame",
+      "url": "https://snapcn.dev/docs/screens/laptop-frame",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Picker Commit",
+      "title": "Picker Commit",
+      "url": "https://snapcn.dev/docs/screens/picker-commit",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Terminal Simulator",
+      "title": "Terminal Simulator",
+      "url": "https://snapcn.dev/docs/screens/terminal-simulator",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Screen Recording",
+      "title": "Screen Recording",
+      "url": "https://snapcn.dev/docs/screens/screen-recording",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Cursor Track",
+      "title": "Cursor Track",
+      "url": "https://snapcn.dev/docs/screens/cursor-track",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Capture Reveal",
+      "title": "Capture Reveal",
+      "url": "https://snapcn.dev/docs/screens/capture-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Screen Wall",
+      "title": "Screen Wall",
+      "url": "https://snapcn.dev/docs/screens/screen-wall",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "String Hero",
+      "title": "String Hero",
+      "url": "https://snapcn.dev/docs/screens/string-hero",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Tap Through",
+      "title": "Tap Through",
+      "url": "https://snapcn.dev/docs/screens/tap-through",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Click Type",
+      "title": "Click Type",
+      "url": "https://snapcn.dev/docs/cursor/click-type",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Button Press",
+      "title": "Button Press",
+      "url": "https://snapcn.dev/docs/cursor/button-press",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Dot Bloom",
+      "title": "Dot Bloom",
+      "url": "https://snapcn.dev/docs/transitions/dot-bloom",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Dot Dissolve",
+      "title": "Dot Dissolve",
+      "url": "https://snapcn.dev/docs/transitions/dot-dissolve",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Hex Tally",
+      "title": "Hex Tally",
+      "url": "https://snapcn.dev/docs/charts/hex-tally",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Metric Morph",
+      "title": "Metric Morph",
+      "url": "https://snapcn.dev/docs/charts/metric-morph",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Scatter Bloom",
+      "title": "Scatter Bloom",
+      "url": "https://snapcn.dev/docs/charts/scatter-bloom",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Tally Rise",
+      "title": "Tally Rise",
+      "url": "https://snapcn.dev/docs/charts/tally-rise",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Ticker Climb",
+      "title": "Ticker Climb",
+      "url": "https://snapcn.dev/docs/charts/ticker-climb",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Vault Count",
+      "title": "Vault Count",
+      "url": "https://snapcn.dev/docs/charts/vault-count",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Channel Thread",
+      "title": "Channel Thread",
+      "url": "https://snapcn.dev/docs/social/channel-thread",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Chat Thread",
+      "title": "Chat Thread",
+      "url": "https://snapcn.dev/docs/social/chat-thread",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Comment Storm",
+      "title": "Comment Storm",
+      "url": "https://snapcn.dev/docs/social/comment-storm",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Follower Rush",
+      "title": "Follower Rush",
+      "url": "https://snapcn.dev/docs/social/follower-rush",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Thank You Swarm",
+      "title": "Thank You Swarm",
+      "url": "https://snapcn.dev/docs/social/thank-you-swarm",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Orb Swarm",
+      "title": "Orb Swarm",
+      "url": "https://snapcn.dev/docs/scenes/orb-swarm",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Card Rail",
+      "title": "Card Rail",
+      "url": "https://snapcn.dev/docs/scenes/card-rail",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Column Cut",
+      "title": "Column Cut",
+      "url": "https://snapcn.dev/docs/scenes/column-cut",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Library Flight",
+      "title": "Library Flight",
+      "url": "https://snapcn.dev/docs/scenes/library-flight",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Orbit Flow",
+      "title": "Orbit Flow",
+      "url": "https://snapcn.dev/docs/scenes/orbit-flow",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Proof Line",
+      "title": "Proof Line",
+      "url": "https://snapcn.dev/docs/scenes/proof-line",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Render Wall",
+      "title": "Render Wall",
+      "url": "https://snapcn.dev/docs/scenes/render-wall",
+      "license": "MIT",
+      "tags": [
+        "rendering"
+      ]
+    },
+    {
+      "name": "Count Grid",
+      "title": "Count Grid",
+      "url": "https://snapcn.dev/docs/scenes/count-grid",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Showcase Drift",
+      "title": "Showcase Drift",
+      "url": "https://snapcn.dev/docs/scenes/showcase-drift",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Roster Grant",
+      "title": "Roster Grant",
+      "url": "https://snapcn.dev/docs/scenes/roster-grant",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Wordmark Cut",
+      "title": "Wordmark Cut",
+      "url": "https://snapcn.dev/docs/scenes/wordmark-cut",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Announce Title",
+      "title": "Announce Title",
+      "url": "https://snapcn.dev/docs/scenes/announce-title",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Status Cycle",
+      "title": "Status Cycle",
+      "url": "https://snapcn.dev/docs/scenes/status-cycle",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Product Hero",
+      "title": "Product Hero",
+      "url": "https://snapcn.dev/docs/scenes/hero-launch",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Orbit Gallery",
+      "title": "Orbit Gallery",
+      "url": "https://snapcn.dev/docs/scenes/orbit-gallery",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Moodboard Reveal",
+      "title": "Moodboard Reveal",
+      "url": "https://snapcn.dev/docs/scenes/moodboard-reveal",
+      "license": "MIT",
+      "tags": [
+        "transition"
+      ]
+    },
+    {
+      "name": "Reel Collage",
+      "title": "Reel Collage",
+      "url": "https://snapcn.dev/docs/scenes/reel-collage",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Version Drop",
+      "title": "Version Drop",
+      "url": "https://snapcn.dev/docs/scenes/version-drop",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Reel Wall",
+      "title": "Reel Wall",
+      "url": "https://snapcn.dev/docs/scenes/reel-wall",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Portal Intro",
+      "title": "Portal Intro",
+      "url": "https://snapcn.dev/docs/scenes/portal-intro",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Wire Feed",
+      "title": "Wire Feed",
+      "url": "https://snapcn.dev/docs/scenes/wire-feed",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Word Montage",
+      "title": "Word Montage",
+      "url": "https://snapcn.dev/docs/scenes/word-montage",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Mood Board",
+      "title": "Mood Board",
+      "url": "https://snapcn.dev/docs/scenes/mood-board",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Launch Video Template",
+      "title": "Launch Video Template",
+      "url": "https://snapcn.dev/docs/scenes/template-launch",
+      "license": "MIT",
+      "tags": [
+        "authoring",
+        "media-processing"
+      ]
+    },
+    {
+      "name": "Prompt Roll",
+      "title": "Prompt Roll",
+      "url": "https://snapcn.dev/docs/ai-input/prompt-roll",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Chat",
+      "title": "Agent Chat",
+      "url": "https://snapcn.dev/docs/ai-input/agent-chat",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Open",
+      "title": "Agent Open",
+      "url": "https://snapcn.dev/docs/ai-input/agent-open",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Compose",
+      "title": "Agent Compose",
+      "url": "https://snapcn.dev/docs/ai-input/agent-compose",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Result",
+      "title": "Agent Result",
+      "url": "https://snapcn.dev/docs/ai-input/agent-result",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Run",
+      "title": "Agent Run",
+      "url": "https://snapcn.dev/docs/ai-input/agent-run",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Tools",
+      "title": "Agent Tools",
+      "url": "https://snapcn.dev/docs/ai-input/agent-tools",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Files Drop",
+      "title": "Files Drop",
+      "url": "https://snapcn.dev/docs/ai-input/files-drop",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Glass Prompt",
+      "title": "Glass Prompt",
+      "url": "https://snapcn.dev/docs/ai-input/glass-prompt",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Prompt Dive",
+      "title": "Prompt Dive",
+      "url": "https://snapcn.dev/docs/ai-input/prompt-dive",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Search Retype",
+      "title": "Search Retype",
+      "url": "https://snapcn.dev/docs/ai-input/search-retype",
+      "license": "MIT",
+      "tags": [
+        "text-animation"
+      ]
+    },
+    {
+      "name": "Task Stream",
+      "title": "Task Stream",
+      "url": "https://snapcn.dev/docs/ai-input/task-stream",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Search Typing",
+      "title": "Search Typing",
+      "url": "https://snapcn.dev/docs/ai-input/search-typing",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Prompt Send",
+      "title": "Prompt Send",
+      "url": "https://snapcn.dev/docs/ai-input/prompt-send",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Prompt Zoom",
+      "title": "Prompt Zoom",
+      "url": "https://snapcn.dev/docs/ai-input/prompt-zoom",
+      "license": "MIT",
+      "tags": [
+        "image-motion"
+      ]
+    },
+    {
+      "name": "Answer Stream",
+      "title": "Answer Stream",
+      "url": "https://snapcn.dev/docs/ai-input/answer-stream",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Answer Highlight",
+      "title": "Answer Highlight",
+      "url": "https://snapcn.dev/docs/ai-input/answer-highlight",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent Steps",
+      "title": "Agent Steps",
+      "url": "https://snapcn.dev/docs/ai-input/agent-steps",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Introduction",
+      "title": "Introduction",
+      "url": "https://snapcn.dev/docs/getting-started/introduction",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Installation",
+      "title": "Installation",
+      "url": "https://snapcn.dev/docs/getting-started/installation",
+      "license": "MIT",
+      "tags": []
+    },
+    {
+      "name": "Agent skill",
+      "title": "Agent skill",
+      "url": "https://snapcn.dev/docs/getting-started/agent-skill",
+      "license": "MIT",
+      "tags": []
+    }
+  ]
+}

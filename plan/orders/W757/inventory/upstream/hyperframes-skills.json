@@ -1,0 +1,203 @@
+{
+  "sourceUrl": "https://github.com/heygen-com/hyperframes/tree/main/skills",
+  "fetchedAt": "2026-10-25T20:23:25.060Z",
+  "items": [
+    {
+      "name": "figma",
+      "title": "figma",
+      "description": "Bring Figma into a HyperFrames video - rendered assets, brand tokens, components, storyboard frames as reconstructed motion (frames read as states, not slides), shaders and connector-assisted motion. Use when the person pastes a figma.com link or asks to use a Figma design, frame, logo or brand.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/figma/SKILL.md",
+      "path": "skills/figma/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:16.281Z"
+    },
+    {
+      "name": "hyperframes-cli",
+      "title": "hyperframes cli",
+      "description": "The HyperFrames CLI by job - scaffold, check, look at frames, edit the timeline, preview, render locally or in the cloud, publish, project history - plus reading its JSON and recovering from build or render failures.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes-cli/SKILL.md",
+      "path": "skills/hyperframes-cli/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:16.582Z"
+    },
+    {
+      "name": "hyperframes-registry",
+      "title": "hyperframes registry",
+      "description": "About 450 ready-made HyperFrames blocks and components installed as editable source - transitions, overlays, titles, kinetic type, captions, charts, map overlays, 3D, camera moves. Use it before hand-building any named visual (CRT scanlines, glitch, film grain, a chart); also for hyperframes add and catalog.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes-registry/SKILL.md",
+      "path": "skills/hyperframes-registry/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:16.916Z"
+    },
+    {
+      "name": "hyperframes",
+      "title": "hyperframes",
+      "description": "Read first to make, edit, animate or render any video with HyperFrames (HTML rendered to video), including launch films, explainers, music videos, charts, maps, vertical clips, title cards, captions and overlays. Holds the render contract, the work loop and what each kind of video needs.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes/SKILL.md",
+      "path": "skills/hyperframes/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.204Z"
+    },
+    {
+      "name": "media-use",
+      "title": "media use",
+      "description": "Get or make any media for a HyperFrames video - music, sound effects, images, icons, logos, voiceover, avatar and generated video, transcripts, cutouts, colour grades and looks - with HeyGen or free local tools, and mix placed audio. Also for footage that looks dark, flat or dull, or should be stylized or hidden.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "path": "skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "name": "remotion-to-hyperframes",
+      "title": "remotion to hyperframes",
+      "description": "Bring existing video code or footage into HyperFrames and verify it frame by frame against the original - Remotion first, also Motion Canvas, Lottie, Three.js, p5.js, canvas or plain HTML/CSS animation, or renders from Manim, After Effects or Blender. Use to port, convert, migrate or reuse work made with another tool.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/remotion-to-hyperframes/SKILL.md",
+      "path": "skills/remotion-to-hyperframes/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.864Z"
+    },
+    {
+      "name": "slideshow",
+      "title": "slideshow",
+      "description": "Build a HyperFrames slideshow to present live - slides, fragment reveals, branching hotspots and presenter mode with speaker notes, served by `hyperframes present` - or turn an existing page into one. Use when the person wants a deck or presentation rather than a rendered video.",
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/slideshow/SKILL.md",
+      "path": "skills/slideshow/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:18.207Z"
+    }
+  ],
+  "mediaCapabilities": [
+    {
+      "id": "media-use-music",
+      "title": "Media use: music",
+      "description": "Media-use skill capability: music.",
+      "tags": [
+        "music"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-sfx",
+      "title": "Media use: sfx",
+      "description": "Media-use skill capability: sfx.",
+      "tags": [
+        "sfx"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-images",
+      "title": "Media use: images",
+      "description": "Media-use skill capability: images.",
+      "tags": [
+        "images"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-icons",
+      "title": "Media use: icons",
+      "description": "Media-use skill capability: icons.",
+      "tags": [
+        "icons"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-logos",
+      "title": "Media use: logos",
+      "description": "Media-use skill capability: logos.",
+      "tags": [
+        "logos"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-voiceover",
+      "title": "Media use: voiceover",
+      "description": "Media-use skill capability: voiceover.",
+      "tags": [
+        "voiceover"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-avatar",
+      "title": "Media use: avatar",
+      "description": "Media-use skill capability: avatar.",
+      "tags": [
+        "avatar"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-generated-video",
+      "title": "Media use: generated video",
+      "description": "Media-use skill capability: generated video.",
+      "tags": [
+        "generated-video"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-transcript",
+      "title": "Media use: transcript",
+      "description": "Media-use skill capability: transcript.",
+      "tags": [
+        "transcript"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-cutout",
+      "title": "Media use: cutout",
+      "description": "Media-use skill capability: cutout.",
+      "tags": [
+        "cutout"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-color-grade",
+      "title": "Media use: color grade",
+      "description": "Media-use skill capability: color grade.",
+      "tags": [
+        "color-grade"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    },
+    {
+      "id": "media-use-look",
+      "title": "Media use: look",
+      "description": "Media-use skill capability: look.",
+      "tags": [
+        "look"
+      ],
+      "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+      "license": "Apache-2.0",
+      "sourceFetchedAt": "2026-10-25T18:24:17.529Z"
+    }
+  ]
+}

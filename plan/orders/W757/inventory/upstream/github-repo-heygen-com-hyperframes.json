@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/heygen-com/hyperframes",
+  "fetchedAt": "2026-10-25T20:20:39.274Z",
+  "etag": "W/\"aa8ca382c5b18530267141eb8d71d3ce568dd42499fa69ebaaba5e42ed48ad13\"",
+  "lastModified": "Sun, 25 Oct 2026 20:19:55 GMT",
+  "contentSha256": "ff4570ca7b6076354c46dec2dc6f2a459a37f74bde895d09105206095dd9c49d",
+  "items": [
+    {
+      "name": "heygen-com/hyperframes",
+      "license": "Apache-2.0",
+      "defaultBranch": "main",
+      "htmlUrl": "https://github.com/heygen-com/hyperframes",
+      "description": "Write HTML. Render video. Built for agents."
+    }
+  ]
+}

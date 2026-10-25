@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fbundler/latest",
+  "fetchedAt": "2026-10-25T20:23:34.564Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "b5d315a426ca33c42dd794592851d9df3ed9817c578c2dd31c393592f2a2b8db",
+  "items": [
+    {
+      "name": "@remotion/bundler",
+      "version": "4.0.538",
+      "license": "SEE LICENSE IN LICENSE.md",
+      "description": "Bundle Remotion compositions using Webpack"
+    }
+  ]
+}

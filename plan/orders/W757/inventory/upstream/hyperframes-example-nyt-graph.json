@@ -1,0 +1,33 @@
+{
+  "sourceUrl": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/nyt-graph/registry-item.json",
+  "fetchedAt": "2026-10-25T18:24:12.376Z",
+  "etag": "W/\"24a79332a9efb66b7f26ad8095b4b357bb137240300af48262f10462f653b212\"",
+  "lastModified": null,
+  "contentSha256": "34ed85c7831783369cf093e9f615033efe7c00092d91ae1918605e360c31727c",
+  "items": [
+    {
+      "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+      "name": "nyt-graph",
+      "type": "hyperframes:example",
+      "title": "NYT Graph",
+      "description": "Animated data chart in print editorial style",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "duration": 15,
+      "files": [
+        {
+          "path": "compositions/nyt-chart.html",
+          "target": "compositions/nyt-chart.html",
+          "type": "hyperframes:composition"
+        },
+        {
+          "path": "index.html",
+          "target": "index.html",
+          "type": "hyperframes:composition"
+        }
+      ]
+    }
+  ]
+}

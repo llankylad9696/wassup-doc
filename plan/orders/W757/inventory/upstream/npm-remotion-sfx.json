@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fsfx/latest",
+  "fetchedAt": "2026-10-25T20:23:48.024Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "6c318323135a46e664266d477bf9f502fb47ca9a014429291103010826848862",
+  "items": [
+    {
+      "name": "@remotion/sfx",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Sound effect library"
+    }
+  ]
+}

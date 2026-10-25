@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fplayer/latest",
+  "fetchedAt": "2026-10-25T20:23:45.440Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "dae93718008fc7a7bb423c513fa9ba4120a847e6c3c86bef6decd0035423d381",
+  "items": [
+    {
+      "name": "@remotion/player",
+      "version": "4.0.538",
+      "license": "SEE LICENSE IN LICENSE.md",
+      "description": "React component for embedding a Remotion preview into your app"
+    }
+  ]
+}

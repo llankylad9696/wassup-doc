@@ -1,0 +1,883 @@
+{
+  "hyperframes-registry": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/registry.json",
+    "etag": "W/\"98fe0f211eca3be6e587378bad05aa620333d2e66eca37d6a946115982a7d010\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:11.576Z",
+    "contentSha256": "86d1ff1e9ae6490d85cabc0ef2b567ef3e62885ea72b3b4e20958bcee418b08f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-registry.json"
+  },
+  "hyperframes-example-decision-tree": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/decision-tree/registry-item.json",
+    "etag": "W/\"b31d929b4938981423f75b0e78e4015be70c068ece4f7999f9fd30f1c74ba362\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:11.919Z",
+    "contentSha256": "716fb91d97fa204a84aa207804691bfc45bbf257a09f5e54d45cdd8a2cf95515",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-decision-tree.json"
+  },
+  "hyperframes-example-kinetic-type": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/kinetic-type/registry-item.json",
+    "etag": "W/\"e6d005b97252fd008b02b07148ff273c7e697b2557d9c65906d710b6aec01c60\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.054Z",
+    "contentSha256": "805addfc22f1b8a1c10156fdd544cd09a1a8eab9dbf80341f68f159962d474ea",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-kinetic-type.json"
+  },
+  "hyperframes-example-vignelli": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/vignelli/registry-item.json",
+    "etag": "W/\"5d4cb2e9c379ded57572165b3731ad14e76114b2dad32ccc28694de6ed5e784b\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.057Z",
+    "contentSha256": "9bb3c2780349dc63226f5c6a18d6c43ab5bc99780d9fc61014c790a26ce5d6f1",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-vignelli.json"
+  },
+  "hyperframes-example-product-promo": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/product-promo/registry-item.json",
+    "etag": "W/\"53dbcac0dff10d4b20ae7e975d7245c3bc85894ab12fc7a921870375b12fbc6c\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.060Z",
+    "contentSha256": "f50960c30d59b44f5739ed8e813e433c0daf0cf2285ddf74b3a92b591906720a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-product-promo.json"
+  },
+  "hyperframes-example-swiss-grid": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/swiss-grid/registry-item.json",
+    "etag": "W/\"2c1be6c3dd772b0e81fa69c084003c613c7dff2abbcdc1ce3abf0b737f395ec7\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.063Z",
+    "contentSha256": "2aa36f3cf023eba521fe7bee7036efaf8d02fcc5b3456c356cf7d51f1632fd68",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-swiss-grid.json"
+  },
+  "hyperframes-example-play-mode": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/play-mode/registry-item.json",
+    "etag": "W/\"3fb4dd4598a1a7e9c098e4a7c00ac1e8dcfa92514432ed3c90dba4e68cd172b3\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.071Z",
+    "contentSha256": "020c23a915b88e8be1790af1186607340a8b641e00c3ddd49fa055d578e9e037",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-play-mode.json"
+  },
+  "hyperframes-example-warm-grain": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/warm-grain/registry-item.json",
+    "etag": "W/\"6b93bece1c56fa14dbeb897ef4768d2de890ec5a344d617878ed1f574f89e078\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.074Z",
+    "contentSha256": "692fe82383ecf6afbce46db453323f8f1442a2ae1c815a3e326bbfa2cacd9e59",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-warm-grain.json"
+  },
+  "hyperframes-example-nyt-graph": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry/examples/nyt-graph/registry-item.json",
+    "etag": "W/\"24a79332a9efb66b7f26ad8095b4b357bb137240300af48262f10462f653b212\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:12.376Z",
+    "contentSha256": "34ed85c7831783369cf093e9f615033efe7c00092d91ae1918605e360c31727c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-example-nyt-graph.json"
+  },
+  "hyperframes-cli-docs-v2": {
+    "url": "https://hyperframes.app/docs/5-packages/cli",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:14.602Z",
+    "contentSha256": "dc243c12bf40142f5adfdaa78a1616296a77a3dd49061369843e9996c998fc42",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-cli-docs-v2.json"
+  },
+  "github-tree-heygen-com-hyperframes": {
+    "url": "https://api.github.com/repos/heygen-com/hyperframes/git/trees/HEAD?recursive=1",
+    "etag": "W/\"389ca1b3f7505feac4a87b3b7bf3efdca68595e3bba3badf7aee54299159c96f\"",
+    "lastModified": "Sun, 25 Oct 2026 18:19:47 GMT",
+    "fetchedAt": "2026-10-25T18:24:15.912Z",
+    "contentSha256": "2cd540f48a764b8357dcd0dc03d042bc7628ebace91bf1885e4700f190e9a40f",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-heygen-com-hyperframes.json"
+  },
+  "skill-skills-figma-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/figma/SKILL.md",
+    "etag": "W/\"642d4ade1f9542c31571bc00839a7c412ef6ea0533a2913ceb50afb5d269b597\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:16.281Z",
+    "contentSha256": "d9537758a88bf3cbfc5699167742e437a6791c57c0180556c930ec6c3aae0ab6",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-figma-skill-md.json"
+  },
+  "skill-skills-hyperframes-cli-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes-cli/SKILL.md",
+    "etag": "W/\"186b3e4a2cdf4b4ac92c5dbad2874ce5f2499231481df8dec42cc6456ff46c40\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:16.582Z",
+    "contentSha256": "44a48ccfa4cbd4f4234f8306c96268a4be56a0f2376abedbf31d2167b3c21286",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-hyperframes-cli-skill-md.json"
+  },
+  "skill-skills-hyperframes-registry-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes-registry/SKILL.md",
+    "etag": "W/\"4bc49b2274704cf2d263b6baa53b914ad03b90259bb62b61eac9b07fe2e4e636\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:16.916Z",
+    "contentSha256": "1c7b27632c9ea9febaafc2d9af073b377029f46be4bee70d75b5e713eb698423",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-hyperframes-registry-skill-md.json"
+  },
+  "skill-skills-hyperframes-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/hyperframes/SKILL.md",
+    "etag": "W/\"7ac3c0c0b15bdbcd3ebf9713d3e10d4fba2cbbfce11b7e43fac9174eb05d8e4a\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:17.204Z",
+    "contentSha256": "180ce4eea5f33f1617105c92e2690a5a2320abf624c263186ec0cb1a78a919ef",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-hyperframes-skill-md.json"
+  },
+  "skill-skills-media-use-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/media-use/SKILL.md",
+    "etag": "W/\"90ae8cbb0ba7119085dc8b6ee2888bb0d232e36f40295176de74072c612c49ce\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:17.529Z",
+    "contentSha256": "ef3976a02ff516d8e5ed0b7fff19d4bbf9358264233bace33fdacaa3aa7f37de",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-media-use-skill-md.json"
+  },
+  "skill-skills-remotion-to-hyperframes-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/remotion-to-hyperframes/SKILL.md",
+    "etag": "W/\"48011f11f9f229051d28f4db097c3b5d8c163e70d958665fcc76e86f80ada6e3\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:17.864Z",
+    "contentSha256": "b0ca685894ce06dfa650d9a8899aff3611d0228b5ae6c13ec9f81ed55ead201c",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-remotion-to-hyperframes-skill-md.json"
+  },
+  "skill-skills-slideshow-skill-md": {
+    "url": "https://raw.githubusercontent.com/heygen-com/hyperframes/main/skills/slideshow/SKILL.md",
+    "etag": "W/\"d85faa1480cac2e0a3a61354a7164548ed9f7ee97fb24abba2f32b60ba24ae04\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T18:24:18.207Z",
+    "contentSha256": "4525f1a0d468f91957b638f14599c37f4af5e00c9b3c4df519a1cbe16101c908",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\skill-skills-slideshow-skill-md.json"
+  },
+  "remotion-elements-v2": {
+    "url": "https://www.remotion.dev/elements",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:15:55 GMT",
+    "fetchedAt": "2026-10-25T18:24:19.042Z",
+    "contentSha256": "beb2496b84a88e6c5307ff3b3b1f402e20f4fd2000a2f84ad09f64ce1d28b345",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-elements-v2.json"
+  },
+  "remotion-skills": {
+    "url": "https://www.remotion.dev/docs/ai/skills",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:15:54 GMT",
+    "fetchedAt": "2026-10-25T18:24:19.087Z",
+    "contentSha256": "f411a57e19c50830aa9269054f2529b7cb092cf73cc2e842c399133f47d7fb91",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-skills.json"
+  },
+  "remotion-resources-v2": {
+    "url": "https://www.remotion.dev/docs/resources",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:00:22 GMT",
+    "fetchedAt": "2026-10-25T18:24:19.218Z",
+    "contentSha256": "b97731e36e06738bfd2710fc9fb95b12f8bb474d658e6944bd78bf5a0d147641",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-resources-v2.json"
+  },
+  "remotion-api": {
+    "url": "https://www.remotion.dev/docs/api",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:00:23 GMT",
+    "fetchedAt": "2026-10-25T18:24:19.388Z",
+    "contentSha256": "922559c6cbf5bc529b9f981fc951aacc81c836d7b1d54953f1337d7491fc3648",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-api.json"
+  },
+  "npm-remotion-animated-emoji": {
+    "url": "https://registry.npmjs.org/@remotion%2fanimated-emoji/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:33.691Z",
+    "contentSha256": "fe8ff49249e3f951567db4757cb51b0e122a389458f3c61176be093f107a9636",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animated-emoji.json"
+  },
+  "npm-remotion-animation-utils": {
+    "url": "https://registry.npmjs.org/@remotion%2fanimation-utils/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:34.078Z",
+    "contentSha256": "ee65d7d0f305ef60b7cd2028fb12b03fefc749d6834993f937aef2c5d4f79cad",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-animation-utils.json"
+  },
+  "npm-remotion-bundler": {
+    "url": "https://registry.npmjs.org/@remotion%2fbundler/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:34.564Z",
+    "contentSha256": "b5d315a426ca33c42dd794592851d9df3ed9817c578c2dd31c393592f2a2b8db",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-bundler.json"
+  },
+  "npm-remotion-captions": {
+    "url": "https://registry.npmjs.org/@remotion%2fcaptions/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:34.961Z",
+    "contentSha256": "6ea55b3d5eb9b4fa46894d2fac064dc8a72c3dd40cea4fc60e45307a0d807d89",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-captions.json"
+  },
+  "npm-remotion-cloudrun": {
+    "url": "https://registry.npmjs.org/@remotion%2fcloudrun/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:35.460Z",
+    "contentSha256": "0f4444a4c34681716c2d331681656509c0d99ca2104ca101a6c7b61a7209ae01",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-cloudrun.json"
+  },
+  "npm-remotion-effects": {
+    "url": "https://registry.npmjs.org/@remotion%2feffects/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:35.955Z",
+    "contentSha256": "0137f8b07b1abc0132fec4648e181fe5c52b418dae8c3a4895068afcd8f8988e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-effects.json"
+  },
+  "npm-remotion-elevenlabs": {
+    "url": "https://registry.npmjs.org/@remotion%2felevenlabs/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:36.360Z",
+    "contentSha256": "b3c4369c10dd07246a0d593aac7fa09cdd9482b0695297ebbf6ada05f2f1026b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-elevenlabs.json"
+  },
+  "npm-remotion-enable-scss": {
+    "url": "https://registry.npmjs.org/@remotion%2fenable-scss/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:36.777Z",
+    "contentSha256": "99132f3391a95254484183cfd3ed31273e5348ae51fda234f90238795cc1a8c7",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-enable-scss.json"
+  },
+  "npm-remotion-eslint-config": {
+    "url": "https://registry.npmjs.org/@remotion%2feslint-config/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:37.217Z",
+    "contentSha256": "da6d636b22aea8e57d3e1b45e72378bed22a9329034428e0a1da9888a50cc6ce",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-config.json"
+  },
+  "npm-remotion-eslint-plugin": {
+    "url": "https://registry.npmjs.org/@remotion%2feslint-plugin/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:37.709Z",
+    "contentSha256": "49270da34e238afe77edb030074f409a4098ca22d607371dcd5fd37d8406000d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-eslint-plugin.json"
+  },
+  "npm-remotion-fonts": {
+    "url": "https://registry.npmjs.org/@remotion%2ffonts/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:38.122Z",
+    "contentSha256": "d09d10ea1506bf3e16a22ca006a2b028a4000d1561449cabfa984a6ed0b08d3e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-fonts.json"
+  },
+  "npm-remotion-gif": {
+    "url": "https://registry.npmjs.org/@remotion%2fgif/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:38.598Z",
+    "contentSha256": "20d6fc6e4d1ddc70fc68b654c1fbbc24aab31e2f3853be2171f0495ba568d072",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gif.json"
+  },
+  "npm-remotion-google-fonts": {
+    "url": "https://registry.npmjs.org/@remotion%2fgoogle-fonts/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:39.262Z",
+    "contentSha256": "5b35e1209e13755eaf967ef5e77cd40164bd3a83f57b084bb6a4c6b4ce4864d9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-google-fonts.json"
+  },
+  "npm-remotion-gsap": {
+    "url": "https://registry.npmjs.org/@remotion%2fgsap/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:39.719Z",
+    "contentSha256": "6b1c20f693074e08b1085779c6bc7d7bef3945407f2c66f682c5b4b6be3fcff9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-gsap.json"
+  },
+  "npm-remotion-install-whisper-cpp": {
+    "url": "https://registry.npmjs.org/@remotion%2finstall-whisper-cpp/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:40.196Z",
+    "contentSha256": "4f007a5c22993f61e7445bd3381c94f32e168f413e1577f3b1094b6b6766ed6b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-install-whisper-cpp.json"
+  },
+  "npm-remotion-lambda": {
+    "url": "https://registry.npmjs.org/@remotion%2flambda/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:40.618Z",
+    "contentSha256": "4acb23fcaa9ff69f7533fa021465c488f7cd0c4d19918f1d7944ebf0afd7b9a9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lambda.json"
+  },
+  "npm-remotion-layout-utils": {
+    "url": "https://registry.npmjs.org/@remotion%2flayout-utils/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:41.027Z",
+    "contentSha256": "b4ce10461b9db8350ab4343d35e26f92d8ae93cf98c11ea7103f80b247853671",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-layout-utils.json"
+  },
+  "npm-remotion-licensing": {
+    "url": "https://registry.npmjs.org/@remotion%2flicensing/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:41.467Z",
+    "contentSha256": "9c3f80ec26d6af4101b944b7625983b99e19186b1c0b80c311b24a8c0a377858",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-licensing.json"
+  },
+  "npm-remotion-lottie": {
+    "url": "https://registry.npmjs.org/@remotion%2flottie/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:41.925Z",
+    "contentSha256": "a3cc8dc2ccdfb597cd1a77fcca17913ed2dae7682d5f18b578e9fb3e4eb32dc9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-lottie.json"
+  },
+  "npm-remotion-mac-cursors": {
+    "url": "https://registry.npmjs.org/@remotion%2fmac-cursors/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:42.347Z",
+    "contentSha256": "7ff26741af834e4f00ece5448ecc90d01a51ce2454bf5b940e0d6cf147bb2245",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-mac-cursors.json"
+  },
+  "npm-remotion-media": {
+    "url": "https://registry.npmjs.org/@remotion%2fmedia/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:42.738Z",
+    "contentSha256": "8186380d0f0efcd2881ca5f8df16f2e672a186692638c5ce750ecf870f627778",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media.json"
+  },
+  "npm-remotion-media-utils": {
+    "url": "https://registry.npmjs.org/@remotion%2fmedia-utils/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:43.181Z",
+    "contentSha256": "fc3915b84e6e015b68021d444df08628a1dbecd49a2d31ad44ff5f097658a1ef",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-utils.json"
+  },
+  "npm-remotion-motion-blur": {
+    "url": "https://registry.npmjs.org/@remotion%2fmotion-blur/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:43.604Z",
+    "contentSha256": "25c659c440005cbf9cc5c3a14c34e7d10a7465d1fa6b75d2a9f464d6f714ed68",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-motion-blur.json"
+  },
+  "npm-remotion-noise": {
+    "url": "https://registry.npmjs.org/@remotion%2fnoise/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:43.985Z",
+    "contentSha256": "50555fb0b1b421d0f6968006fbb249c74a765ff053fd871c137dcd71f3223f66",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-noise.json"
+  },
+  "npm-remotion-openai-whisper": {
+    "url": "https://registry.npmjs.org/@remotion%2fopenai-whisper/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:44.626Z",
+    "contentSha256": "30dd6f55a57487744e7fef6fb85d27e16ab71efe1d301b43bf346b03208aeeea",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-openai-whisper.json"
+  },
+  "npm-remotion-paths": {
+    "url": "https://registry.npmjs.org/@remotion%2fpaths/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:45.041Z",
+    "contentSha256": "0021a81ce80190ecb32c54cd4f4ce2c9e575cd603d4c2d3303cba65443147ea4",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-paths.json"
+  },
+  "npm-remotion-player": {
+    "url": "https://registry.npmjs.org/@remotion%2fplayer/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:45.440Z",
+    "contentSha256": "dae93718008fc7a7bb423c513fa9ba4120a847e6c3c86bef6decd0035423d381",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-player.json"
+  },
+  "npm-remotion-preload": {
+    "url": "https://registry.npmjs.org/@remotion%2fpreload/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:45.929Z",
+    "contentSha256": "729b0834923037f4163b7bcb3cba229579d3076515defb784c9616ff7c19cf76",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-preload.json"
+  },
+  "npm-remotion-renderer": {
+    "url": "https://registry.npmjs.org/@remotion%2frenderer/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:46.320Z",
+    "contentSha256": "b2cf5e125a9042470301489e98bfeb55857af7fb13201d3dd63d1ce872d1849b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-renderer.json"
+  },
+  "npm-remotion-rive": {
+    "url": "https://registry.npmjs.org/@remotion%2frive/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:46.728Z",
+    "contentSha256": "677ee3161abc0c079e4f63f36dd62b98f277401e03fe57bb8598aab031a4a609",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rive.json"
+  },
+  "npm-remotion-rough-notation": {
+    "url": "https://registry.npmjs.org/@remotion%2frough-notation/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:47.160Z",
+    "contentSha256": "41431f25f5e47246a327054907ea473949b99f3c1b62cf8fec55a2121556ab97",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rough-notation.json"
+  },
+  "npm-remotion-rounded-text-box": {
+    "url": "https://registry.npmjs.org/@remotion%2frounded-text-box/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:47.577Z",
+    "contentSha256": "6d3f92215bd4ed7e87f690332567e5f5403c8f59dd92bed972e09ea2264f2138",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-rounded-text-box.json"
+  },
+  "npm-remotion-sfx": {
+    "url": "https://registry.npmjs.org/@remotion%2fsfx/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:48.024Z",
+    "contentSha256": "6c318323135a46e664266d477bf9f502fb47ca9a014429291103010826848862",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-sfx.json"
+  },
+  "npm-remotion-shapes": {
+    "url": "https://registry.npmjs.org/@remotion%2fshapes/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:48.414Z",
+    "contentSha256": "f7cacc9a84d25ca9e15694b4fb3122c09b38fb7692af9371f7ea568913b6819b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-shapes.json"
+  },
+  "npm-remotion-skia": {
+    "url": "https://registry.npmjs.org/@remotion%2fskia/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:48.820Z",
+    "contentSha256": "4031c62de50778e47a2c7379b33c88ea34d0a741cb24a7fa329af8fa7a06ad30",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-skia.json"
+  },
+  "npm-remotion-studio": {
+    "url": "https://registry.npmjs.org/@remotion%2fstudio/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:49.252Z",
+    "contentSha256": "6b91ada980650171bd460996f131941753369c5eea673b821b4f44dd60d732c7",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio.json"
+  },
+  "npm-remotion-studio-protocol": {
+    "url": "https://registry.npmjs.org/@remotion%2fstudio-protocol/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:49.691Z",
+    "contentSha256": "cb875705568d395fa57968f5eb73d13e3b270f623e8fe63b2f466fb8645de808",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-studio-protocol.json"
+  },
+  "npm-remotion-tailwind": {
+    "url": "https://registry.npmjs.org/@remotion%2ftailwind/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:50.117Z",
+    "contentSha256": "e46e3beb537e8dc4838f23ad584cbef18871f9fc1a49b171ab038079954e3009",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind.json"
+  },
+  "npm-remotion-tailwind-v4": {
+    "url": "https://registry.npmjs.org/@remotion%2ftailwind-v4/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:50.587Z",
+    "contentSha256": "7fd1421d99d1263b83e303ea9987856b5ece0140a19c467d8e9472eedba6d589",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-tailwind-v4.json"
+  },
+  "npm-remotion-three": {
+    "url": "https://registry.npmjs.org/@remotion%2fthree/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:50.996Z",
+    "contentSha256": "35ad61d7eca71ed58ab4548e133b45c0b67fd1b7663349a4fc12b5ea7b276671",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-three.json"
+  },
+  "npm-remotion-transitions": {
+    "url": "https://registry.npmjs.org/@remotion%2ftransitions/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:51.678Z",
+    "contentSha256": "ed48e615f0ae73c8558bacaa1d5098045771354ddbfa39b43276e7c1ccb02a03",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-transitions.json"
+  },
+  "npm-remotion-vercel": {
+    "url": "https://registry.npmjs.org/@remotion%2fvercel/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:52.087Z",
+    "contentSha256": "0c1212c17233e412ba4ea4e864eda1b9ac01ca23d240b9c72b5587bc388317b2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-vercel.json"
+  },
+  "npm-remotion-video-matting": {
+    "url": "https://registry.npmjs.org/@remotion%2fvideo-matting/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:52.456Z",
+    "contentSha256": "9a15afdcde9f8aaec605bcc1eef1886a9ec3dd5898ef465331effb35ae7ef869",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-video-matting.json"
+  },
+  "npm-remotion-web-renderer": {
+    "url": "https://registry.npmjs.org/@remotion%2fweb-renderer/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:52.846Z",
+    "contentSha256": "823ee10486e37ab46f012b7f411e98805da9d5ea4aa7dcbe324dfbacc6a99c8d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-web-renderer.json"
+  },
+  "npm-remotion-whisper-web": {
+    "url": "https://registry.npmjs.org/@remotion%2fwhisper-web/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:53.608Z",
+    "contentSha256": "eaf6b0136f58b4c0ea7bc999bbcc09be45b88f46bbe7a5be6c47c77b6a418526",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-web.json"
+  },
+  "npm-remotion-whisper-webgpu": {
+    "url": "https://registry.npmjs.org/@remotion%2fwhisper-webgpu/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:53.987Z",
+    "contentSha256": "db4896a9f1aec5db1c8d9be25c558543341b0c1f37410b25d0f188e7513721ca",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-whisper-webgpu.json"
+  },
+  "npm-remotion-zod-types": {
+    "url": "https://registry.npmjs.org/@remotion%2fzod-types/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:54.391Z",
+    "contentSha256": "ee2ee0223f79ba26ddd79a77ea12cf7e88dcaec34bf733702ed5abf9982da942",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-zod-types.json"
+  },
+  "npm-remotion-light-leaks": {
+    "url": "https://registry.npmjs.org/@remotion%2flight-leaks/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:54.772Z",
+    "contentSha256": "e24d935d2c712baaef6a775e1c2ec211d941856b3be881843d782d8ff970b7f6",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-light-leaks.json"
+  },
+  "npm-remotion-media-parser": {
+    "url": "https://registry.npmjs.org/@remotion%2fmedia-parser/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:55.196Z",
+    "contentSha256": "02cf8ba8b6bea680bc4cedc379d25b41e3793a2b3886b2c88f70ceb142044f6a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-media-parser.json"
+  },
+  "npm-remotion-starburst": {
+    "url": "https://registry.npmjs.org/@remotion%2fstarburst/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:55.626Z",
+    "contentSha256": "b565431f4ed0e2c276197cd3f27427efcad8b5e8feaa6bac9cef9787b16cc1d5",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-starburst.json"
+  },
+  "npm-remotion-webcodecs": {
+    "url": "https://registry.npmjs.org/@remotion%2fwebcodecs/latest",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:56.028Z",
+    "contentSha256": "82a9cfe43b46af248437b8e2d9a852e9b8b4efa6886cc640def0e60147fc2dc6",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\npm-remotion-webcodecs.json"
+  },
+  "github-repo-remotion-dev-skills": {
+    "url": "https://api.github.com/repos/remotion-dev/skills",
+    "etag": "W/\"431795e233705f0a18204e553848a1aeb231eb65e6bbed3fdaf12f46887cc209\"",
+    "lastModified": "Sun, 25 Oct 2026 19:45:17 GMT",
+    "fetchedAt": "2026-10-25T20:04:19.577Z",
+    "contentSha256": "0879e4c286ca3fd3803a542d0e12dcc936a77956a336203affb03842ef233141",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-remotion-dev-skills.json"
+  },
+  "updatedAt": "2026-10-25T20:23:25.060Z",
+  "hyperframes-cli-docs-v3": {
+    "url": "https://hyperframes.app/docs/5-packages/cli",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:26.685Z",
+    "contentSha256": "2b9bff4e23a3032fc7bd8bdbf639390f8eaf8976c90962042f9a0c29edb1cfe6",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-cli-docs-v3.json"
+  },
+  "github-repo-heygen-com-hyperframes": {
+    "url": "https://api.github.com/repos/heygen-com/hyperframes",
+    "etag": "W/\"aa8ca382c5b18530267141eb8d71d3ce568dd42499fa69ebaaba5e42ed48ad13\"",
+    "lastModified": "Sun, 25 Oct 2026 20:19:55 GMT",
+    "fetchedAt": "2026-10-25T20:20:39.274Z",
+    "contentSha256": "ff4570ca7b6076354c46dec2dc6f2a459a37f74bde895d09105206095dd9c49d",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-heygen-com-hyperframes.json"
+  },
+  "hyperframes-package-hyperframes-producer": {
+    "url": "https://hyperframes.app/docs/5-packages/producer",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:27.468Z",
+    "contentSha256": "cfd58810fee0414c662639c2af81f1f7beee661447e52ac38c725c0f75cdfa2e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-producer.json"
+  },
+  "hyperframes-package-hyperframes-studio": {
+    "url": "https://hyperframes.app/docs/5-packages/studio",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:27.735Z",
+    "contentSha256": "dc16c818f3758ac2f57d88d3c26089fd3247c023ace5ff0c24b43a755df381cc",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-studio.json"
+  },
+  "hyperframes-package-hyperframes-engine": {
+    "url": "https://hyperframes.app/docs/5-packages/engine",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:27.760Z",
+    "contentSha256": "54dc6ce9466dd5e592b0d51ef69723e0610bd53e70ed34bbd7c5bc6e07196573",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-engine.json"
+  },
+  "hyperframes-package-hyperframes-core": {
+    "url": "https://hyperframes.app/docs/5-packages/core",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:27.839Z",
+    "contentSha256": "3b93039db2286bfadcf94cfc00a5189761ecabcf2146bad5d127d8fdf5f1f9c2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\hyperframes-package-hyperframes-core.json"
+  },
+  "github-tree-v2-heygen-com-hyperframes": {
+    "url": "https://api.github.com/repos/heygen-com/hyperframes/git/trees/HEAD?recursive=1",
+    "etag": "W/\"8d2795de57b059d931628a43d2e7c48de5db9b131df91ba8002a3313505a5346\"",
+    "lastModified": "Sun, 25 Oct 2026 20:19:55 GMT",
+    "fetchedAt": "2026-10-25T20:20:43.152Z",
+    "contentSha256": "7794e88c868cc5fca2c965e98c832ee9023b3ab242cd10f0f4e6a0b0c11ce675",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-heygen-com-hyperframes.json"
+  },
+  "remotion-resources-v4": {
+    "url": "https://www.remotion.dev/docs/resources",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:00:22 GMT",
+    "fetchedAt": "2026-10-25T20:03:47.783Z",
+    "contentSha256": "b97731e36e06738bfd2710fc9fb95b12f8bb474d658e6944bd78bf5a0d147641",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-resources-v4.json"
+  },
+  "remotion-elements-v4": {
+    "url": "https://www.remotion.dev/elements",
+    "etag": null,
+    "lastModified": "Sun, 25 Oct 2026 18:15:55 GMT",
+    "fetchedAt": "2026-10-25T20:03:47.848Z",
+    "contentSha256": "beb2496b84a88e6c5307ff3b3b1f402e20f4fd2000a2f84ad09f64ce1d28b345",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\remotion-elements-v4.json"
+  },
+  "library-remotion-bits-ready-made-blocks-to-use-for-you-and-your-agents": {
+    "url": "https://remotion-bits.dev/",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:29.290Z",
+    "contentSha256": "0a104cf5383c32eb5e35fc837ad4bf830c3c101e1e2f774cff8ed772feac63fa",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-remotion-bits-ready-made-blocks-to-use-for-you-and-your-agents.json"
+  },
+  "github-repo-av-remotion-bits": {
+    "url": "https://api.github.com/repos/av/remotion-bits",
+    "etag": "W/\"12fd58fe7d9ae02fdcad85a0bae7485b26c60f0b719398a495ffa87cff3bcc45\"",
+    "lastModified": "Sun, 25 Oct 2026 13:37:19 GMT",
+    "fetchedAt": "2026-10-25T20:03:48.669Z",
+    "contentSha256": "1ea885afd19f0a7d54dd2fb2ba74551e95303ba5d4772eece6f5c178b860923a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-av-remotion-bits.json"
+  },
+  "github-tree-v2-zz41354899-swiftclip": {
+    "url": "https://api.github.com/repos/zz41354899/SwiftClip/git/trees/HEAD?recursive=1",
+    "etag": "W/\"2e25487a8f97c96838c300a810dfb35a7e0ed789487b38376d4fb2542ecdbc7a\"",
+    "lastModified": "Fri, 23 Oct 2026 13:48:54 GMT",
+    "fetchedAt": "2026-10-25T20:03:49.051Z",
+    "contentSha256": "9e9ad4f7de08e02f0e4506bad8f2df4d7fa41335e82bf37d38b940b6e6d6fef4",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-zz41354899-swiftclip.json"
+  },
+  "github-repo-zz41354899-swiftclip": {
+    "url": "https://api.github.com/repos/zz41354899/SwiftClip",
+    "etag": "W/\"d5897975416dff33eeb72917aedab318eca94f579b737907f878d1767756bc4e\"",
+    "lastModified": "Fri, 23 Oct 2026 13:48:54 GMT",
+    "fetchedAt": "2026-10-25T20:03:49.073Z",
+    "contentSha256": "1f2e248f69c6a52409999096b22696f5507377ea7e7d1f0f4ca0a83e3506305e",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-zz41354899-swiftclip.json"
+  },
+  "github-readme-zz41354899-swiftclip": {
+    "url": "https://raw.githubusercontent.com/zz41354899/SwiftClip/main/README.md",
+    "etag": "W/\"26a6a261d8a41349efa3dc419d7204d79b87cf212f27d1923623c3ca46c5b737\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:49.458Z",
+    "contentSha256": "612b0b9603b31ba88feaffb2d55839e2987fe4c207cfeebff75d70889bb9dc73",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-zz41354899-swiftclip.json"
+  },
+  "github-tree-v2-rendercomp-free-remotion-templates": {
+    "url": "https://api.github.com/repos/RenderComp/free-remotion-templates/git/trees/HEAD?recursive=1",
+    "etag": "W/\"cdb2548d5143d16d20bf6dd22e9cfdbcc96a8ba354256b888e14f9586f2894e6\"",
+    "lastModified": "Fri, 23 Oct 2026 07:38:51 GMT",
+    "fetchedAt": "2026-10-25T20:03:49.882Z",
+    "contentSha256": "fec5848456586647c1f81e0459ee6723c82c1cc921e81269480a9b42955546f9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-rendercomp-free-remotion-templates.json"
+  },
+  "github-repo-rendercomp-free-remotion-templates": {
+    "url": "https://api.github.com/repos/RenderComp/free-remotion-templates",
+    "etag": "W/\"16ed4d9859d9f82c654f39db0b52403b128a8f860d3c01627c2d4b5cf2611119\"",
+    "lastModified": "Fri, 23 Oct 2026 07:38:51 GMT",
+    "fetchedAt": "2026-10-25T20:03:49.906Z",
+    "contentSha256": "94e9104e4191168d4ab9c346f28aa83df09433b33e5d8f0d2a94b65adcbf1d6b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-rendercomp-free-remotion-templates.json"
+  },
+  "github-readme-rendercomp-free-remotion-templates": {
+    "url": "https://raw.githubusercontent.com/RenderComp/free-remotion-templates/main/README.md",
+    "etag": "W/\"790ef00eb840643c63af98fad9a310f01a263bc83f8c589ca3df1fa83360615a\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:50.265Z",
+    "contentSha256": "7a1e75044a6a45258e30995e086dabe6405c55e785f53627311e79f1beb92718",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-rendercomp-free-remotion-templates.json"
+  },
+  "library-cliphou-se-free-mit-0-remotion-templates-with-editable-text-and-colors": {
+    "url": "https://cliphou.se/remotion-templates/",
+    "etag": null,
+    "lastModified": "Mon, 19 Oct 2026 14:53:22 GMT",
+    "fetchedAt": "2026-10-25T20:03:50.465Z",
+    "contentSha256": "30ba5d5f3380d9188710b71cc733e06b50822b3e37fc25679c64be6bbde21788",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-cliphou-se-free-mit-0-remotion-templates-with-editable-text-and-colors.json"
+  },
+  "github-repo-kapishdima-remocn": {
+    "url": "https://api.github.com/repos/kapishdima/remocn",
+    "etag": "W/\"ce8461af33ab6f1782bdf2eb9616d20c8d6c59ffdc2a258db07b66b59e88c098\"",
+    "lastModified": "Sun, 25 Oct 2026 15:15:34 GMT",
+    "fetchedAt": "2026-10-25T20:03:51.187Z",
+    "contentSha256": "3c788bd0115ad945f232cbe64eb467b1eb50805a2e0e8f1c9a626d39a1c27da4",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-kapishdima-remocn.json"
+  },
+  "github-tree-v2-kapishdima-remocn": {
+    "url": "https://api.github.com/repos/kapishdima/remocn/git/trees/HEAD?recursive=1",
+    "etag": "W/\"d13b1dba32140a7423abe64372971697ebab4216a24666019b1561ffc4e8218e\"",
+    "lastModified": "Sun, 25 Oct 2026 15:15:34 GMT",
+    "fetchedAt": "2026-10-25T20:03:51.506Z",
+    "contentSha256": "d822a92876027cd1b4a9d5cd25846b8e9f3fc0a405b5e14423cd2b192409ffe2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-kapishdima-remocn.json"
+  },
+  "github-readme-kapishdima-remocn": {
+    "url": "https://raw.githubusercontent.com/kapishdima/remocn/main/README.md",
+    "etag": "W/\"615d48e9acef7c9fdf3954ffd4225678eb9ce47de4fea1d39fdda3a4b188ba08\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:51.879Z",
+    "contentSha256": "5a064087944bbfcc3581fc3f193ce4e2699a5e675d1697ea473a465d6ef42296",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-kapishdima-remocn.json"
+  },
+  "github-repo-riaz37-remotion-ui": {
+    "url": "https://api.github.com/repos/riaz37/remotion-ui",
+    "etag": "W/\"695e2f49c59f2f7a8a5511097acb1c9bea46023e31be6408d1d909a2e81ba014\"",
+    "lastModified": "Fri, 23 Oct 2026 12:47:08 GMT",
+    "fetchedAt": "2026-10-25T20:03:52.244Z",
+    "contentSha256": "fd0d9e87fc85acd5587687bd42893abae06538a131e13f4777e714d665ddbaf6",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-riaz37-remotion-ui.json"
+  },
+  "github-tree-v2-riaz37-remotion-ui": {
+    "url": "https://api.github.com/repos/riaz37/remotion-ui/git/trees/HEAD?recursive=1",
+    "etag": "W/\"1c1077509be9d488a629d52d5927fefb0c17dcb554a119e8d9c9b4f6901c6108\"",
+    "lastModified": "Fri, 23 Oct 2026 12:47:08 GMT",
+    "fetchedAt": "2026-10-25T20:03:52.536Z",
+    "contentSha256": "9976f498459bf1747d6fe76f3326c80e55f92331a2ca332e210847d033ab3734",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-riaz37-remotion-ui.json"
+  },
+  "github-readme-riaz37-remotion-ui": {
+    "url": "https://raw.githubusercontent.com/riaz37/remotion-ui/main/README.md",
+    "etag": "W/\"f531da34be6e991f32293dab8c3337631b1dd61ab62ee96fd0c6f006eb440542\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:52.895Z",
+    "contentSha256": "199d4d5a6c4e8fb19168bf3060d026f6612f6b6c4f32188275f6dd0e6629bb8b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-riaz37-remotion-ui.json"
+  },
+  "github-tree-v2-av-remotion-bits": {
+    "url": "https://api.github.com/repos/av/remotion-bits/git/trees/HEAD?recursive=1",
+    "etag": "W/\"b3fa20016fafa4a613bea968108af89e3d6f15e19f5d1309654bcd276ceba791\"",
+    "lastModified": "Sun, 25 Oct 2026 13:37:19 GMT",
+    "fetchedAt": "2026-10-25T20:03:53.282Z",
+    "contentSha256": "f4b188fe075b92e975d1bbe0a09d9e5a12e1a02890a885b9c300ce77f3ec1b9a",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-av-remotion-bits.json"
+  },
+  "github-readme-av-remotion-bits": {
+    "url": "https://raw.githubusercontent.com/av/remotion-bits/master/README.md",
+    "etag": "W/\"3f4ba39ca628340b94071f02a130990ff3c82f740c8dfaf53794e952cbdd6c90\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:53.611Z",
+    "contentSha256": "b9947c589716ea1bac80f0c70b8173b7732d4a775a3ba304183b572d0edff030",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-av-remotion-bits.json"
+  },
+  "github-repo-degueba-onda": {
+    "url": "https://api.github.com/repos/degueba/onda",
+    "etag": "W/\"ccf6317ccc7bb29d44d90b65f9eeab56da9a31b097d0f3c776ef7786c4bacc2f\"",
+    "lastModified": "Sat, 24 Oct 2026 00:43:05 GMT",
+    "fetchedAt": "2026-10-25T20:03:53.999Z",
+    "contentSha256": "722095cf4cb46c1d50333e9785fc4c6d28164d5b0bfea62adf2308d86873492b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-degueba-onda.json"
+  },
+  "github-tree-v2-degueba-onda": {
+    "url": "https://api.github.com/repos/degueba/onda/git/trees/HEAD?recursive=1",
+    "etag": "W/\"7a4f0aeb026a6428f7032ad9a4e7d4bbda8c251b0cbd0842d22bb4bf6b74609c\"",
+    "lastModified": "Sat, 24 Oct 2026 00:43:05 GMT",
+    "fetchedAt": "2026-10-25T20:03:54.092Z",
+    "contentSha256": "3d035058489afef716425c96248d45786f8cdb3b9114053dd5175e012e48fa8b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-degueba-onda.json"
+  },
+  "github-readme-degueba-onda": {
+    "url": "https://raw.githubusercontent.com/degueba/onda/main/README.md",
+    "etag": "W/\"593c6e49d56c0bab1c88e026e449b097858453990bd5fb03b1342d6686e86e5d\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:54.426Z",
+    "contentSha256": "5fa08cfe4faad18a88f7ad4ac5bcc61f6dc2bb1356189d3e833b2a73d08f7f07",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-degueba-onda.json"
+  },
+  "github-repo-snapcndev-snapcn": {
+    "url": "https://api.github.com/repos/snapcndev/snapcn",
+    "etag": "W/\"f3a6c646497afd949917cd19f16d186b6486a22a54c88e6e62c7820f527ed0f2\"",
+    "lastModified": "Sun, 25 Oct 2026 18:31:12 GMT",
+    "fetchedAt": "2026-10-25T20:03:55.134Z",
+    "contentSha256": "21ec8218f8be2c349817d70d6464ae66a29c08f714f082421aa0f46d2c37f772",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-repo-snapcndev-snapcn.json"
+  },
+  "github-tree-v2-snapcndev-snapcn": {
+    "url": "https://api.github.com/repos/snapcndev/snapcn/git/trees/HEAD?recursive=1",
+    "etag": "W/\"4c4fdac0c9fc0e7b0b8351cbd4d0fa73fdcefe2bd93ad52b89f91ecbdea7492b\"",
+    "lastModified": "Sun, 25 Oct 2026 18:31:12 GMT",
+    "fetchedAt": "2026-10-25T20:03:55.256Z",
+    "contentSha256": "eb7c42f7bc2233d192e70308d2104355e6621eb184361fb9552bc64d23b5e4a9",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-tree-v2-snapcndev-snapcn.json"
+  },
+  "github-readme-snapcndev-snapcn": {
+    "url": "https://raw.githubusercontent.com/snapcndev/snapcn/main/README.md",
+    "etag": "W/\"788a3fc2bc2e84f2347082cfdc713fb857c55f5f7916dbfc9162fff5d1093910\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:03:55.645Z",
+    "contentSha256": "54b05df4fcbdce7b7f9d260f18e860f516a81a746e71289ee950e09bc3929ca2",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\github-readme-snapcndev-snapcn.json"
+  },
+  "library-site-remocn": {
+    "url": "https://remocn.dev/",
+    "etag": "\"cb41oqpfwh58nr\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:31.162Z",
+    "contentSha256": "d2373f7f068714e6e2c01fae6cde3dd5192e5243cf8359c0fd7135a5f0cd2eef",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-remocn.json"
+  },
+  "library-site-remotionui": {
+    "url": "https://remotionui.com/",
+    "etag": "W/\"b06d57268cb561345ded0dbcf5633ad3\"",
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:12:10.988Z",
+    "contentSha256": "c5519a2f9709624ce208bde7250101fc131926647ca5aa6811def4f9fe2ed082",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-remotionui.json"
+  },
+  "library-site-remotion-bits": {
+    "url": "https://remotion-bits.dev/",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:31.667Z",
+    "contentSha256": "0a104cf5383c32eb5e35fc837ad4bf830c3c101e1e2f774cff8ed772feac63fa",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-remotion-bits.json"
+  },
+  "library-site-snapcn": {
+    "url": "https://snapcn.dev/",
+    "etag": null,
+    "lastModified": null,
+    "fetchedAt": "2026-10-25T20:23:32.752Z",
+    "contentSha256": "04eb32a0737af77699b1b42b00d42f9e842470688459b3fd8e02eaf19e03f88b",
+    "snapshotPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W757\\plan\\orders\\W757\\inventory\\upstream\\library-site-snapcn.json"
+  }
+}

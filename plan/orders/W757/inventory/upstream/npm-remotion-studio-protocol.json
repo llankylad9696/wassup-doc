@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fstudio-protocol/latest",
+  "fetchedAt": "2026-10-25T20:23:49.691Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "cb875705568d395fa57968f5eb73d13e3b270f623e8fe63b2f466fb8645de808",
+  "items": [
+    {
+      "name": "@remotion/studio-protocol",
+      "version": "4.0.538",
+      "license": "Remotion License",
+      "description": "Create Element payloads and request installation into Remotion Studio"
+    }
+  ]
+}

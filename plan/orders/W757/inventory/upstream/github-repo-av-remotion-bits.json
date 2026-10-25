@@ -1,0 +1,16 @@
+{
+  "sourceUrl": "https://api.github.com/repos/av/remotion-bits",
+  "fetchedAt": "2026-10-25T20:03:48.669Z",
+  "etag": "W/\"12fd58fe7d9ae02fdcad85a0bae7485b26c60f0b719398a495ffa87cff3bcc45\"",
+  "lastModified": "Sun, 25 Oct 2026 13:37:19 GMT",
+  "contentSha256": "1ea885afd19f0a7d54dd2fb2ba74551e95303ba5d4772eece6f5c178b860923a",
+  "items": [
+    {
+      "name": "av/remotion-bits",
+      "license": "UNKNOWN",
+      "defaultBranch": "master",
+      "htmlUrl": "https://github.com/av/remotion-bits",
+      "description": "Ready-made animated components for Remotion — charts, transitions, text reveals, and more"
+    }
+  ]
+}

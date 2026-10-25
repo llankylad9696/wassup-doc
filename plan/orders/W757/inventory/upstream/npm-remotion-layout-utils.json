@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2flayout-utils/latest",
+  "fetchedAt": "2026-10-25T20:23:41.027Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "b4ce10461b9db8350ab4343d35e26f92d8ae93cf98c11ea7103f80b247853671",
+  "items": [
+    {
+      "name": "@remotion/layout-utils",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Utilities for working with layouts"
+    }
+  ]
+}

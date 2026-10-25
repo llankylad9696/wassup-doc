@@ -1,0 +1,46 @@
+{
+  "sourceUrl": "https://api.github.com/repos/riaz37/remotion-ui/git/trees/HEAD?recursive=1",
+  "fetchedAt": "2026-10-25T20:03:52.536Z",
+  "etag": "W/\"1c1077509be9d488a629d52d5927fefb0c17dcb554a119e8d9c9b4f6901c6108\"",
+  "lastModified": "Fri, 23 Oct 2026 12:47:08 GMT",
+  "contentSha256": "9976f498459bf1747d6fe76f3326c80e55f92331a2ca332e210847d033ab3734",
+  "items": [
+    {
+      "path": "templates/.gitkeep",
+      "type": "blob",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "templates/remotion-app",
+      "type": "tree",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/trees/90c675cf8478596d045d1837efad9f6c2a717352"
+    },
+    {
+      "path": "templates/remotion-app/package.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/blobs/5b39638ddcd391ad05c321d830b3f3b2d5c101ad"
+    },
+    {
+      "path": "templates/remotion-app/remotion-ui.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/blobs/34514938d58188b891312aad881daa2d79e78a4d"
+    },
+    {
+      "path": "templates/remotion-app/remotion.config.ts",
+      "type": "blob",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/blobs/4b4e88db6a3f9cbebae7e40199442cec0a1d8d64"
+    },
+    {
+      "path": "templates/remotion-app/src",
+      "type": "tree",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/trees/934ba0e9db4c09090a770de739fa351f1fd0b04a"
+    },
+    {
+      "path": "templates/remotion-app/tsconfig.json",
+      "type": "blob",
+      "url": "https://api.github.com/repos/riaz37/remotion-ui/git/blobs/9baeb5f8adcd652e4496a748079a6d85481778b9"
+    }
+  ],
+  "checkedAt": "2026-10-25T20:20:52.086Z",
+  "cacheHit": true
+}

@@ -1,0 +1,1507 @@
+{
+  "sourceUrl": "https://cliphou.se/remotion-templates/",
+  "fetchedAt": "2026-10-25T20:03:50.465Z",
+  "etag": null,
+  "lastModified": "Mon, 19 Oct 2026 14:53:22 GMT",
+  "contentSha256": "30ba5d5f3380d9188710b71cc733e06b50822b3e37fc25679c64be6bbde21788",
+  "items": [
+    {
+      "title": "Launch Beat Showreel",
+      "url": "https://cliphou.se/templates/beatreel-launch/",
+      "name": "Launch Beat Showreel",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "App Product Pulse",
+      "url": "https://cliphou.se/templates/productpulse-app/",
+      "name": "App Product Pulse",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Nocturne Showreel",
+      "url": "https://cliphou.se/templates/showreel-nocturne/",
+      "name": "Nocturne Showreel",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Drop Reel",
+      "url": "https://cliphou.se/templates/stack-kicklab/",
+      "name": "Drop Reel",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Flash Sale Ticker",
+      "url": "https://cliphou.se/templates/ticker-flashsale/",
+      "name": "Flash Sale Ticker",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "CLI Launch",
+      "url": "https://cliphou.se/templates/terminal-cli/",
+      "name": "CLI Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Quarterly Recap",
+      "url": "https://cliphou.se/templates/pulse-quarterly/",
+      "name": "Quarterly Recap",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Atelier Folio",
+      "url": "https://cliphou.se/templates/folio-atelier/",
+      "name": "Atelier Folio",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Bento Launch",
+      "url": "https://cliphou.se/templates/bento-launch/",
+      "name": "Bento Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Glass App Promo",
+      "url": "https://cliphou.se/templates/glass-app/",
+      "name": "Glass App Promo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Flex Drop",
+      "url": "https://cliphou.se/templates/flex-drop/",
+      "name": "Flex Drop",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Riso Gig Poster",
+      "url": "https://cliphou.se/templates/riso-gig/",
+      "name": "Riso Gig Poster",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Zine Collage",
+      "url": "https://cliphou.se/templates/collage-zine/",
+      "name": "Zine Collage",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Workflow Demo",
+      "url": "https://cliphou.se/templates/cursor-workflow/",
+      "name": "Workflow Demo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Premiere Spotlight",
+      "url": "https://cliphou.se/templates/spotlight-premiere/",
+      "name": "Premiere Spotlight",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Sharp Drop",
+      "url": "https://cliphou.se/templates/slice-drop/",
+      "name": "Sharp Drop",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Studio Index",
+      "url": "https://cliphou.se/templates/swiss-studio/",
+      "name": "Studio Index",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Prism Launch",
+      "url": "https://cliphou.se/templates/prism-launch/",
+      "name": "Prism Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Lower Thirds Pack",
+      "url": "https://cliphou.se/templates/lowerthird-news/",
+      "name": "Lower Thirds Pack",
+      "license": "MIT-0",
+      "tags": [
+        "caption",
+        "grade",
+        "text-animation",
+        "overlay",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Kinetic Typography",
+      "url": "https://cliphou.se/templates/kinetic-type/",
+      "name": "Kinetic Typography",
+      "license": "MIT-0",
+      "tags": [
+        "chart",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "YouTube End Screen",
+      "url": "https://cliphou.se/templates/endscreen-youtube/",
+      "name": "YouTube End Screen",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Black Friday Sale",
+      "url": "https://cliphou.se/templates/blackfriday-sale/",
+      "name": "Black Friday Sale",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Wordmark Logo Reveal",
+      "url": "https://cliphou.se/templates/wordmark-reveal/",
+      "name": "Wordmark Logo Reveal",
+      "license": "MIT-0",
+      "tags": [
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Customer Testimonial",
+      "url": "https://cliphou.se/templates/testimonial-quote/",
+      "name": "Customer Testimonial",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "YouTube Channel Intro",
+      "url": "https://cliphou.se/templates/ytintro-channel/",
+      "name": "YouTube Channel Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Year in Review",
+      "url": "https://cliphou.se/templates/wrapped-year/",
+      "name": "Year in Review",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Countdown Video",
+      "url": "https://cliphou.se/templates/countdown-launch/",
+      "name": "Countdown Video",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring",
+        "media-processing"
+      ]
+    },
+    {
+      "title": "Podcast Intro",
+      "url": "https://cliphou.se/templates/podcast-intro/",
+      "name": "Podcast Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "We Are Hiring",
+      "url": "https://cliphou.se/templates/hiring-open-roles/",
+      "name": "We Are Hiring",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Stream Starting Soon",
+      "url": "https://cliphou.se/templates/livestream-starting-soon/",
+      "name": "Stream Starting Soon",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Animated Bar Chart",
+      "url": "https://cliphou.se/templates/barchart-growth/",
+      "name": "Animated Bar Chart",
+      "license": "MIT-0",
+      "tags": [
+        "chart",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Stat Counter",
+      "url": "https://cliphou.se/templates/counter-stat/",
+      "name": "Stat Counter",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Cyber Monday Sale",
+      "url": "https://cliphou.se/templates/cybermonday-sale/",
+      "name": "Cyber Monday Sale",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Mobile App Promo",
+      "url": "https://cliphou.se/templates/apppromo-mobile-app/",
+      "name": "Mobile App Promo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Pricing Plans Reveal",
+      "url": "https://cliphou.se/templates/pricing-plans-reveal/",
+      "name": "Pricing Plans Reveal",
+      "license": "MIT-0",
+      "tags": [
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Customer Case Study",
+      "url": "https://cliphou.se/templates/casestudy-results/",
+      "name": "Customer Case Study",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "New Feature Announcement",
+      "url": "https://cliphou.se/templates/feature-announcement/",
+      "name": "New Feature Announcement",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Motivational Quote Animation",
+      "url": "https://cliphou.se/templates/quotecard-motivational/",
+      "name": "Motivational Quote Animation",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Animated Line Chart",
+      "url": "https://cliphou.se/templates/linechart-growth/",
+      "name": "Animated Line Chart",
+      "license": "MIT-0",
+      "tags": [
+        "chart",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Flash Sale Limited Offer",
+      "url": "https://cliphou.se/templates/flashsale-limited-offer/",
+      "name": "Flash Sale Limited Offer",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Coming Soon Teaser",
+      "url": "https://cliphou.se/templates/comingsoon-launch/",
+      "name": "Coming Soon Teaser",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Big Announcement",
+      "url": "https://cliphou.se/templates/announcement-big-news/",
+      "name": "Big Announcement",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Meet Our New Hire",
+      "url": "https://cliphou.se/templates/teamintro-new-hire/",
+      "name": "Meet Our New Hire",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Partnership Announcement",
+      "url": "https://cliphou.se/templates/partnership-announcement/",
+      "name": "Partnership Announcement",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Newsletter Promo",
+      "url": "https://cliphou.se/templates/newsletter-weekly/",
+      "name": "Newsletter Promo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Company Anniversary",
+      "url": "https://cliphou.se/templates/anniversary-years/",
+      "name": "Company Anniversary",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Grand Opening",
+      "url": "https://cliphou.se/templates/grandopening-store/",
+      "name": "Grand Opening",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Before and After Split",
+      "url": "https://cliphou.se/templates/beforeafter-split/",
+      "name": "Before and After Split",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Animated Timeline",
+      "url": "https://cliphou.se/templates/timeline-milestones/",
+      "name": "Animated Timeline",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Trivia Quiz",
+      "url": "https://cliphou.se/templates/quiz-trivia/",
+      "name": "Trivia Quiz",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Top 5 Ranking",
+      "url": "https://cliphou.se/templates/toplist-ranking/",
+      "name": "Top 5 Ranking",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "This or That Poll",
+      "url": "https://cliphou.se/templates/poll-versus/",
+      "name": "This or That Poll",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Progress Bar Animation",
+      "url": "https://cliphou.se/templates/progress-goal/",
+      "name": "Progress Bar Animation",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Comparison Table",
+      "url": "https://cliphou.se/templates/comparison-table/",
+      "name": "Comparison Table",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "New Year Countdown",
+      "url": "https://cliphou.se/templates/newyear-countdown/",
+      "name": "New Year Countdown",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Rolling End Credits",
+      "url": "https://cliphou.se/templates/credits-rolling/",
+      "name": "Rolling End Credits",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Cinematic Title Card",
+      "url": "https://cliphou.se/templates/titlecard-cinematic/",
+      "name": "Cinematic Title Card",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Subscribe Button Animation",
+      "url": "https://cliphou.se/templates/subscribe-button/",
+      "name": "Subscribe Button Animation",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Thank You for Watching",
+      "url": "https://cliphou.se/templates/thankyou-watching/",
+      "name": "Thank You for Watching",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Birthday Balloons",
+      "url": "https://cliphou.se/templates/birthday-balloons/",
+      "name": "Birthday Balloons",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Valentine's Day Sale",
+      "url": "https://cliphou.se/templates/valentines-sale/",
+      "name": "Valentine's Day Sale",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Gift Box Giveaway",
+      "url": "https://cliphou.se/templates/giveaway-gift-box/",
+      "name": "Gift Box Giveaway",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring",
+        "media-processing"
+      ]
+    },
+    {
+      "title": "Viewfinder Channel Trailer",
+      "url": "https://cliphou.se/templates/channeltrailer-viewfinder/",
+      "name": "Viewfinder Channel Trailer",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Glitch Gaming Intro",
+      "url": "https://cliphou.se/templates/gamingintro-glitch/",
+      "name": "Glitch Gaming Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "effects",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Portrait Speaker Card",
+      "url": "https://cliphou.se/templates/speaker-portrait/",
+      "name": "Portrait Speaker Card",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Conference Agenda Timeline",
+      "url": "https://cliphou.se/templates/agenda-timeline/",
+      "name": "Conference Agenda Timeline",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Tickets On Sale Now",
+      "url": "https://cliphou.se/templates/tickets-on-sale/",
+      "name": "Tickets On Sale Now",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Live Webinar Invite",
+      "url": "https://cliphou.se/templates/webinar-live-call/",
+      "name": "Live Webinar Invite",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "3D Orbit Logo Reveal",
+      "url": "https://cliphou.se/templates/orbit3d-launch/",
+      "name": "3D Orbit Logo Reveal",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Photo Title Card",
+      "url": "https://cliphou.se/templates/phototitle-coast/",
+      "name": "Photo Title Card",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "3D Shard Logo Reveal",
+      "url": "https://cliphou.se/templates/logo3d-shards/",
+      "name": "3D Shard Logo Reveal",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Retro VHS Intro",
+      "url": "https://cliphou.se/templates/vhsintro-tape/",
+      "name": "Retro VHS Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Photo Quote Story",
+      "url": "https://cliphou.se/templates/photoquote-ridge/",
+      "name": "Photo Quote Story",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Light Photo Quote",
+      "url": "https://cliphou.se/templates/photoquote-studio/",
+      "name": "Light Photo Quote",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "City Night Title Card",
+      "url": "https://cliphou.se/templates/phototitle-city/",
+      "name": "City Night Title Card",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "3D Pillar Title Card",
+      "url": "https://cliphou.se/templates/title3d-pillars/",
+      "name": "3D Pillar Title Card",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "3D Product Turntable",
+      "url": "https://cliphou.se/templates/turntable-device/",
+      "name": "3D Product Turntable",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "3D Cube Countdown",
+      "url": "https://cliphou.se/templates/countdown3d-cubes/",
+      "name": "3D Cube Countdown",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Chrome 3D Intro",
+      "url": "https://cliphou.se/templates/chrome3d-y2k/",
+      "name": "Chrome 3D Intro",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Isometric Feature List",
+      "url": "https://cliphou.se/templates/iso3d-features/",
+      "name": "Isometric Feature List",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Clay 3D Intro",
+      "url": "https://cliphou.se/templates/clay-bounce/",
+      "name": "Clay 3D Intro",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Paper Cutout Title",
+      "url": "https://cliphou.se/templates/papercut-hills/",
+      "name": "Paper Cutout Title",
+      "license": "MIT-0",
+      "tags": [
+        "transition",
+        "grade",
+        "cutout",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Pixel Arcade Intro",
+      "url": "https://cliphou.se/templates/pixel-arcade/",
+      "name": "Pixel Arcade Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Doodle Explainer",
+      "url": "https://cliphou.se/templates/doodle-sketch/",
+      "name": "Doodle Explainer",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Magazine Cover Reel",
+      "url": "https://cliphou.se/templates/magazine-cover/",
+      "name": "Magazine Cover Reel",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Liquid Gradient Intro",
+      "url": "https://cliphou.se/templates/liquid-flow/",
+      "name": "Liquid Gradient Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Cyber Glitch Title",
+      "url": "https://cliphou.se/templates/glitch-cyber/",
+      "name": "Cyber Glitch Title",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "effects",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Photo Lower Third",
+      "url": "https://cliphou.se/templates/photolower-studio/",
+      "name": "Photo Lower Third",
+      "license": "MIT-0",
+      "tags": [
+        "caption",
+        "grade",
+        "text-animation",
+        "image-motion",
+        "overlay",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Photo Slideshow",
+      "url": "https://cliphou.se/templates/slideshow-travel/",
+      "name": "Photo Slideshow",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Before and After Photo",
+      "url": "https://cliphou.se/templates/beforeafterphoto-room/",
+      "name": "Before and After Photo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "image-motion",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Travel Intro",
+      "url": "https://cliphou.se/templates/travelintro-coast/",
+      "name": "Travel Intro",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Framed Speaker Profile",
+      "url": "https://cliphou.se/templates/portraitcard-speaker/",
+      "name": "Framed Speaker Profile",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Weekly Changelog",
+      "url": "https://cliphou.se/templates/changelog-launch/",
+      "name": "Weekly Changelog",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Now in Beta",
+      "url": "https://cliphou.se/templates/nowinbeta-launch/",
+      "name": "Now in Beta",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Version Reveal",
+      "url": "https://cliphou.se/templates/versionreveal-launch/",
+      "name": "Version Reveal",
+      "license": "MIT-0",
+      "tags": [
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Feature Shipped",
+      "url": "https://cliphou.se/templates/shipped-launch/",
+      "name": "Feature Shipped",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Feature List Launch",
+      "url": "https://cliphou.se/templates/featurelist-launch/",
+      "name": "Feature List Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Metric Bump",
+      "url": "https://cliphou.se/templates/metricbump-launch/",
+      "name": "Metric Bump",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Integration Announcement",
+      "url": "https://cliphou.se/templates/integration-launch/",
+      "name": "Integration Announcement",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Pricing Update",
+      "url": "https://cliphou.se/templates/pricingchange-launch/",
+      "name": "Pricing Update",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Waitlist Open",
+      "url": "https://cliphou.se/templates/waitlist-launch/",
+      "name": "Waitlist Open",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Launch Day",
+      "url": "https://cliphou.se/templates/launchday-launch/",
+      "name": "Launch Day",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Release Notes",
+      "url": "https://cliphou.se/templates/releasenotes-launch/",
+      "name": "Release Notes",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Before and Now",
+      "url": "https://cliphou.se/templates/beforenow-launch/",
+      "name": "Before and Now",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Customer Quote Launch",
+      "url": "https://cliphou.se/templates/customerquote-launch/",
+      "name": "Customer Quote Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "API Release",
+      "url": "https://cliphou.se/templates/apirelease-launch/",
+      "name": "API Release",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Breaking Change Notice",
+      "url": "https://cliphou.se/templates/breakingchange-launch/",
+      "name": "Breaking Change Notice",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Migration Guide",
+      "url": "https://cliphou.se/templates/migration-launch/",
+      "name": "Migration Guide",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Code Diff",
+      "url": "https://cliphou.se/templates/codediff-launch/",
+      "name": "Code Diff",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Open Source Milestone",
+      "url": "https://cliphou.se/templates/githubstars-launch/",
+      "name": "Open Source Milestone",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Contributor Shoutout",
+      "url": "https://cliphou.se/templates/contributors-launch/",
+      "name": "Contributor Shoutout",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Public Roadmap",
+      "url": "https://cliphou.se/templates/roadmap-launch/",
+      "name": "Public Roadmap",
+      "license": "MIT-0",
+      "tags": [
+        "map-flyover",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Benchmark Results",
+      "url": "https://cliphou.se/templates/benchmark-launch/",
+      "name": "Benchmark Results",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "AI Model Release",
+      "url": "https://cliphou.se/templates/modelrelease-launch/",
+      "name": "AI Model Release",
+      "license": "MIT-0",
+      "tags": [
+        "3d-model",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Incident Update",
+      "url": "https://cliphou.se/templates/statusupdate-launch/",
+      "name": "Incident Update",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Security Advisory",
+      "url": "https://cliphou.se/templates/securityadvisory-launch/",
+      "name": "Security Advisory",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "New Docs Launch",
+      "url": "https://cliphou.se/templates/docslaunch-launch/",
+      "name": "New Docs Launch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Hackathon Promo",
+      "url": "https://cliphou.se/templates/hackathon-launch/",
+      "name": "Hackathon Promo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Conference Talk Promo",
+      "url": "https://cliphou.se/templates/devtalk-launch/",
+      "name": "Conference Talk Promo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Now Open Source",
+      "url": "https://cliphou.se/templates/opensource-launch/",
+      "name": "Now Open Source",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Hook and Answer",
+      "url": "https://cliphou.se/templates/hookanswer-launch/",
+      "name": "Hook and Answer",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Quickstart in Seconds",
+      "url": "https://cliphou.se/templates/quickstart-launch/",
+      "name": "Quickstart in Seconds",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "How It Works in 3 Steps",
+      "url": "https://cliphou.se/templates/howitworks-launch/",
+      "name": "How It Works in 3 Steps",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Founder Note",
+      "url": "https://cliphou.se/templates/foundernote-launch/",
+      "name": "Founder Note",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "What We Shipped This Week",
+      "url": "https://cliphou.se/templates/weeklyshipped-launch/",
+      "name": "What We Shipped This Week",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Why Teams Switch",
+      "url": "https://cliphou.se/templates/whyswitch-launch/",
+      "name": "Why Teams Switch",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "One Number Hook",
+      "url": "https://cliphou.se/templates/stathook-launch/",
+      "name": "One Number Hook",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "You Asked, We Shipped",
+      "url": "https://cliphou.se/templates/youasked-launch/",
+      "name": "You Asked, We Shipped",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Feature Demo",
+      "url": "https://cliphou.se/templates/featuredemo-launch/",
+      "name": "Feature Demo",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Launch Week",
+      "url": "https://cliphou.se/templates/launchweek-launch/",
+      "name": "Launch Week",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Built For",
+      "url": "https://cliphou.se/templates/builtfor-launch/",
+      "name": "Built For",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Works With Your Stack",
+      "url": "https://cliphou.se/templates/workswith-launch/",
+      "name": "Works With Your Stack",
+      "license": "MIT-0",
+      "tags": [
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    },
+    {
+      "title": "Launch Cut",
+      "url": "https://cliphou.se/templates/launchcut-launch/",
+      "name": "Launch Cut",
+      "license": "MIT-0",
+      "tags": [
+        "transition",
+        "grade",
+        "text-animation",
+        "authoring"
+      ]
+    }
+  ]
+}

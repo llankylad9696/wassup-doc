@@ -1,0 +1,15 @@
+{
+  "sourceUrl": "https://registry.npmjs.org/@remotion%2fcaptions/latest",
+  "fetchedAt": "2026-10-25T20:23:34.961Z",
+  "etag": null,
+  "lastModified": null,
+  "contentSha256": "6ea55b3d5eb9b4fa46894d2fac064dc8a72c3dd40cea4fc60e45307a0d807d89",
+  "items": [
+    {
+      "name": "@remotion/captions",
+      "version": "4.0.538",
+      "license": "MIT",
+      "description": "Primitives for dealing with captions"
+    }
+  ]
+}
