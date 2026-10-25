@@ -93,7 +93,6 @@ try{
   const parked=accounts.find(id=>fs.existsSync(codexCooldownMarker(root,id)));
   assert.ok(parked&&Date.parse(fs.readFileSync(codexCooldownMarker(root,parked),"utf8"))>Date.now(),"the rate-limited account carries a future cooldown marker");
   const source=fs.readFileSync(new URL("./lib/p05_luna_judge.mjs",import.meta.url),"utf8");
-  assert.equal(/^import[^
-]*(codex_text_client|autopilot_supervisor)/m.test(source),false,"the Codex client loads lazily: a static import drags the supervisor graph into every P05 judge importer (ship 20261025b)");
+  assert.equal(/^import[^\n]*(codex_text_client|autopilot_supervisor)/m.test(source),false,"the Codex client loads lazily: a static import drags the supervisor graph into every P05 judge importer (ship 20261025b)");
   console.log("test_w748_luna_judge: PASS");
 }finally{removeTempDirSafe(root);}
