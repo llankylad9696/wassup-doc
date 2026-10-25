@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolveDomainStrategy } from "./domain_strategy.mjs";
+import { readCatalogTreatmentInputs, catalogPolicyForRoot, catalogPolicyAllowsTreatment } from "./catalog_treatments.mjs";
 
 export const TREATMENT_REGISTRY_REL = "build/config/treatment_registry.json";
 
@@ -247,10 +248,18 @@ export function validateTreatmentRegistry(registry) {
 
 export function loadTreatmentRegistry(root = process.cwd()) {
   const file = path.join(root, ...TREATMENT_REGISTRY_REL.split("/"));
+  const engineBytes = fs.readFileSync(file);
   const registry = readJson(file, TREATMENT_REGISTRY_REL);
+  const catalog = readCatalogTreatmentInputs(root, {existingIds: list(registry?.treatments).map(item => item?.id).filter(Boolean)});
+  registry.treatments = [...list(registry.treatments), ...catalog.rows];
   const errors = validateTreatmentRegistry(registry);
   if (errors.length) throw new Error(`treatment_registry: invalid registry: ${errors.join("; ")}`);
-  const metadata={file,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
+  const registryInputs = {
+    engineRegistrySha256: sha256Buffer(engineBytes),
+    catalogIndexSha256: catalog.indexBytes ? sha256Buffer(catalog.indexBytes) : null,
+    passQualifications: catalog.passRecords.map(row => ({name: row.name, sha256: sha256Buffer(row.bytes)})),
+  };
+  const metadata={file,sha256:crypto.createHash("sha256").update(JSON.stringify(registryInputs)).digest("hex"),inputs:registryInputs};
   Object.defineProperties(registry,{file:{value:file,enumerable:false},sha256:{value:metadata.sha256,enumerable:false},metadata:{value:metadata,enumerable:false},registry:{value:registry,enumerable:false}});
   return registry;
 }
@@ -288,7 +297,11 @@ export function resolveEnabledTreatments(root = process.cwd(), channel) {
   const registry = loadTreatmentRegistry(root);
   const strategy = strategySelection(root, channel);
   const enabled = enabledIds(registry, strategy);
-  const treatments = registry.treatments.filter(item => enabled.has(item.id));
+  const catalogPolicy = catalogPolicyForRoot({root, channelProfile: channel && typeof channel === "object" ? channel : null, profile: strategy});
+  const disabledCatalogIds = new Set(list(strategy?.treatments?.disabledTreatments).map(normalized));
+  const treatments = registry.treatments.filter(item => item.kind === "catalog-generic"
+    ? !disabledCatalogIds.has(normalized(item.id)) && !disabledCatalogIds.has(normalized(item.catalogItemId)) && catalogPolicyAllowsTreatment(item, catalogPolicy).allowed
+    : enabled.has(item.id));
   if (!treatments.length) throw new Error(`treatment_registry: channel ${strategy?.id || "unknown"} enables no treatments`);
   return { channel: strategy?.id || null, treatments, ids: treatments.map(item => item.id), registrySha256: registry.sha256 };
 }

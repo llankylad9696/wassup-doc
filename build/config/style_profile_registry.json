@@ -10,7 +10,34 @@
         "archival-documentary"
       ],
       "category": "documentary",
-      "description": "Evidence-led faceless documentary and archival narrative grammar."
+      "description": "Evidence-led faceless documentary and archival narrative grammar.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [
+          "product / UI showcase",
+          "video template"
+        ],
+        "avoidItems": [
+          "caption-glitch-rgb",
+          "chromatic-aberration-wipe",
+          "chromatic-radial-split",
+          "code-shader-dissolve",
+          "cosmic-orb",
+          "glitch",
+          "rgb-glitch-text",
+          "scan-band",
+          "vfx-text-cursor",
+          "whip-pan",
+          "whip-pan-cut",
+          "yt-lcd-background",
+          "yt-prism-title"
+        ],
+        "preferItems": [
+        ],
+        "notes": "Documentary catalog doctrine: retain the full index and judge items per beat, while avoiding product/UI showcases, video templates, glitch/RGB/chromatic/whip-pan effects."
+      }
     },
     {
       "id": "explainer",
@@ -20,7 +47,16 @@
         "educational-explainer"
       ],
       "category": "education",
-      "description": "Mechanism-first faceless explainer grammar with diagrams, examples and explicit concept labels."
+      "description": "Mechanism-first faceless explainer grammar with diagrams, examples and explicit concept labels.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "listicle_senior",
@@ -30,7 +66,16 @@
         "senior-listicle"
       ],
       "category": "listicle",
-      "description": "High-clarity ranked/listicle grammar optimized for older audiences without hard-coding a niche."
+      "description": "High-clarity ranked/listicle grammar optimized for older audiences without hard-coding a niche.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "true_crime",
@@ -41,7 +86,16 @@
         "crime-documentary"
       ],
       "category": "documentary",
-      "description": "Evidence-sensitive true-crime grammar with restrained tension, chronology and victim-dignity rules."
+      "description": "Evidence-sensitive true-crime grammar with restrained tension, chronology and victim-dignity rules.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "general_listicle",
@@ -52,7 +106,16 @@
         "top-list"
       ],
       "category": "listicle",
-      "description": "Fast, general-purpose ranked/listicle grammar with evidence-aware reveals."
+      "description": "Fast, general-purpose ranked/listicle grammar with evidence-aware reveals.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "business_finance",
@@ -64,7 +127,16 @@
         "economics"
       ],
       "category": "business",
-      "description": "Evidence-led business, finance, industry and economics storytelling."
+      "description": "Evidence-led business, finance, industry and economics storytelling.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "science_tech",
@@ -76,7 +148,16 @@
         "tech-explainer"
       ],
       "category": "education",
-      "description": "Mechanism- and evidence-first science, engineering and technology grammar."
+      "description": "Mechanism- and evidence-first science, engineering and technology grammar.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "health_medical",
@@ -87,7 +168,16 @@
         "health-documentary"
       ],
       "category": "health",
-      "description": "Conservative high-clarity health and medical explainer/documentary grammar."
+      "description": "Conservative high-clarity health and medical explainer/documentary grammar.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "biography",
@@ -98,7 +188,16 @@
         "life-story"
       ],
       "category": "documentary",
-      "description": "Chronology-led biographical storytelling with archive and source discipline."
+      "description": "Chronology-led biographical storytelling with archive and source discipline.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "news_analysis",
@@ -109,7 +208,16 @@
         "breaking-analysis"
       ],
       "category": "news",
-      "description": "Fast-moving current-affairs analysis with explicit chronology, attribution and known/unknown separation."
+      "description": "Fast-moving current-affairs analysis with explicit chronology, attribution and known/unknown separation.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "mystery_unsolved",
@@ -120,7 +228,16 @@
         "mystery-documentary"
       ],
       "category": "documentary",
-      "description": "Evidence-bound mystery/unsolved narrative that preserves uncertainty and dignity."
+      "description": "Evidence-bound mystery/unsolved narrative that preserves uncertainty and dignity.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "travel_geography",
@@ -131,7 +248,16 @@
         "travel-documentary"
       ],
       "category": "travel",
-      "description": "Map-aware travel/geography storytelling with verified routes, scale and place context."
+      "description": "Map-aware travel/geography storytelling with verified routes, scale and place context.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "sports_story",
@@ -142,7 +268,16 @@
         "athlete-story"
       ],
       "category": "sports",
-      "description": "Fast sports storytelling with exact scores, records, chronology and tactical annotation."
+      "description": "Fast sports storytelling with exact scores, records, chronology and tactical annotation.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "video_essay",
@@ -153,7 +288,16 @@
         "analysis-essay"
       ],
       "category": "essay",
-      "description": "Thesis-led faceless video essay grammar balancing examples, counterpoints and synthesis."
+      "description": "Thesis-led faceless video essay grammar balancing examples, counterpoints and synthesis.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "sleep_documentary",
@@ -164,7 +308,16 @@
         "relaxing-history"
       ],
       "category": "slow",
-      "description": "Low-arousal long-form documentary grammar for sleep/relaxation without lowering factual standards."
+      "description": "Low-arousal long-form documentary grammar for sleep/relaxation without lowering factual standards.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     },
     {
       "id": "narrative_story",
@@ -176,7 +329,16 @@
         "faceless-story"
       ],
       "category": "story",
-      "description": "Story-arc faceless narrative grammar with explicit open-loop/payoff discipline."
+      "description": "Story-arc faceless narrative grammar with explicit open-loop/payoff discipline.",
+      "catalogPolicy": {
+        "allowCategories": [
+          "*"
+        ],
+        "avoidCategories": [],
+        "avoidItems": [],
+        "preferItems": [],
+        "notes": "All qualified catalog categories are available for beat-level selection."
+      }
     }
   ],
   "hybridPolicy": {

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import {readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT,baseAllocationUnits} from "./p07_base_allocation.mjs";
+import {allocateBaseAndSignature,validateStoryboardAllocation,projectBaseAllocationInputs,previousBeatsOf,REVIEW_REPAIR_TEXT,baseAllocationUnits,rankCatalogTreatmentsForBeat,catalogHistoryFromRows,catalogHistoryCapReason} from "./p07_base_allocation.mjs";
 import {resolveOverlays,validateOverlayResolution,mergedOverlayResolutionId,projectOverlayInputs,bindMergedOverlayInputs,pendingShotRows,rebindOverlayResolution} from "./p07_overlay_resolution.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
@@ -20,7 +20,7 @@ import {buildAssetUse,buildVarietyProfile,evaluateStoryboardVariety,pacingBands}
 import {buildHoldContext} from "./lib/editorial_shots.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {planVisualMixRepair} from "./lib/p07_mix_repair.mjs";
-import {loadTreatmentRegistry} from "./lib/treatment_registry.mjs";
+import {loadTreatmentRegistry,resolveEnabledTreatments} from "./lib/treatment_registry.mjs";
 import {isFallbackRightsBasis} from "./lib/rights_licenses.mjs";
 import {assessAllocationVisualMix,loadTreatmentCategories,requireVisualMixTargets} from "./lib/media_role_policy.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
@@ -44,6 +44,28 @@ function pacingBenchmarkFor(context){
   return {benchmark,source:"benchmark"};
 }
 function p07SemanticPromptProjection(request){let payload;try{payload=JSON.parse(request.userText);}catch{throw new TypeError("P07 editorial prompt must be JSON for reuse");}return {systemText:request.systemText,userPayload:payload,responseContract:{jsonMode:request.jsonMode,requestedOutputTokens:request.requestedOutputTokens}};}
+function catalogTreatmentPromptRows(beatIds, requirements, choicesByOpportunity) {
+  const selected = new Set(beatIds), byBeat = new Map();
+  for (const requirement of requirements.filter(row => selected.has(row.beatId))) {
+    const rows = byBeat.get(requirement.beatId) || new Map();
+    for (const item of choicesByOpportunity[requirement.opportunityId] || []) {
+      if (!rows.has(item.catalogItemId)) rows.set(item.catalogItemId, {id: item.treatmentId, catalogItemId: item.catalogItemId, treatmentId: item.treatmentId, whenToUse: item.whenToUse, slots: item.slots, rank: item.rank});
+    }
+    byBeat.set(requirement.beatId, rows);
+  }
+  return [...byBeat.entries()].map(([beatId, rows]) => ({beatId, items: [...rows.values()].sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id)).slice(0, 24)}));
+}
+function catalogChoicesForPart({inputOps,baseChoices,baseDrops,priorRows,catalogTreatments,wordAlignment,sectionOf={}}={}) {
+  const history=catalogHistoryFromRows(priorRows||[],catalogTreatments||[]),choices={},drops={};
+  for(const requirement of inputOps||[]){
+    const wordIds=requirement.sourceSpan?.wordIds||requirement.wordIds||[],words=wordIds.map(id=>wordAlignment.words.find(word=>word.wordId===id)).filter(Boolean),startMs=words.length?Math.min(...words.map(word=>word.startMs)):0;
+    const beat={...requirement,startSec:startMs/1000,sectionId:requirement.sectionId||sectionOf[requirement.opportunityId]||requirement.sectionName||null};
+    const kept=[],rejected=[...(baseDrops?.[requirement.opportunityId]||[])];
+    for(const choice of baseChoices?.[requirement.opportunityId]||[]){const reason=catalogHistoryCapReason(choice,beat,history);if(reason)rejected.push({treatmentId:choice.treatmentId,catalogItemId:choice.catalogItemId,code:"CATALOG_HISTORY_CAP",reason});else kept.push(choice);}
+    choices[requirement.opportunityId]=kept;drops[requirement.opportunityId]=rejected;
+  }
+  return {choices,drops};
+}
 // Clients are either callables or {complete(request)} (allocateBaseAndSignature accepts both); keep the shape. An
 // ineligible projection (non-JSON prompt) is a reuse miss with the owner's default projection, never a failed call.
 function withP07Projection(request){try{return {...request,reuseProjection:p07SemanticPromptProjection(request)};}catch{return request;}}
@@ -95,14 +117,14 @@ export function batchAllocationGroups(groups){
 }
 
 /** Base and overlays have separate hash-bound checkpoints; an overlay defer reuses the base decision. */
-export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],pendingShots=[],candidates=[],checks=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,platformCompliance=null,designedOverlaySpans=[],context}={}){
+export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stageRunId,inventory,opportunities,wordAlignment,overlayOptions=[],pendingShots=[],candidates=[],checks=[],baseClient,overlayClient,opusBudget,reviewAllocation,reviewOverlays,editorialPolicyHash=null,treatmentRanking=null,variety=null,platformCompliance=null,designedOverlaySpans=[],catalogTreatments=[],catalogTreatmentChoices={},catalogTreatmentDrops={},catalogRegistryHash=null,context}={}){
   if(!root||!/^EP\d{3}$/.test(episodeId||"")||!/^run-v1-[a-f0-9]{64}$/.test(runId||"")||!stageRunId)throw new TypeError("P07 requires current project, episode, run and stage identities");
   const visualMixTargets=context?.runConfig?.inputHashes?.["build/config/channel_target_locks.json"] ? loadChannelTargetLock({root,profile:context.profile}).targets : null;
-  const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot,treatmentRanking};
+  const allocationContext={inventory,opportunities:{episodeId,requirements:opportunities},wordAlignment,capabilitySnapshot:inventory?.capabilitySnapshot,treatmentRanking,catalogTreatmentChoices};
   const implementation=Object.fromEntries(["p07_allocate.mjs","p07_base_allocation.mjs","p07_overlay_resolution.mjs"].map(name=>[name,sha(fs.readFileSync(new URL(name,import.meta.url)))]));
   const episodeUnits=new Set(opportunities.map(opportunityUnitKey)).size,designedOverlay=visualMixTargets&&designedOverlaySpans.length?{spans:designedOverlaySpans,episodeUnits}:null;
   const policy={editorialPolicyHash,lunaPolicy:context?.policy?.productionLunaTransport,opusBudget:opusBudget?.estimatedUsd??null,implementation,...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedOverlay?{designedOverlay}:{})};
-  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,policy,...(treatmentRanking?{rankingHash:treatmentRanking.rankingHash}:{}),...(variety?{variety}:{})});
+  const baseInputHash=renderGraphHash({inventory,opportunities,alignment:wordAlignment,capability:inventory?.capabilitySnapshot,policy,...(treatmentRanking?{rankingHash:treatmentRanking.rankingHash}:{}),catalogTreatmentChoices,catalogTreatmentDrops,catalogRegistryHash,...(variety?{variety}:{})});
   const partCheckpoint=async(kind,chapterId,inputs,produce)=>{
     const inputHash=reuseValueHash({inputs,policy}),file=path.join(root,"build/runtime/pipeline",episodeId,"runs",runId,"allocation/parts",`${kind}-${reuseValueHash(chapterId)}-${inputHash}.json`);
     const prior=readCheckpoint(file,{kind,inputHash,episodeId,runId});
@@ -129,13 +151,13 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
   if(!allocation){
     const parts=[];
     for(const group of groups){
-      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
+      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),priorRows=[...(variety?.priorRows||[]),...parts.flatMap(row=>row.allocation.beats)],catalog= catalogChoicesForPart({inputOps,baseChoices:catalogTreatmentChoices,baseDrops:catalogTreatmentDrops,priorRows,catalogTreatments,wordAlignment,sectionOf:variety?.holds?.sectionOf}),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks,catalogTreatmentChoices:catalog.choices,catalogTreatmentDrops:catalog.drops,catalogRegistryHash});
       const partVariety=partVarietyFor(inputOps,inputs,parts);
       const saved=await partCheckpoint("P07_BASE_PART",group.chapterId,{...inputs,variety:partVariety,prefix:variety?parts.map(row=>row.inputHash):[]},async inputHash=>producedAndReviewed({
         produce:extra=>allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets,platformCompliance,designedOverlay,partId:group.chapterId,...extra}),
         previous:part=>({previousBeats:previousBeatsOf(part)}),
         review:async part=>reviewBasePart(part,inputHash,group.chapterId)}));
-      const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment});
+      const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment,catalogTreatmentChoices:inputs.catalogTreatmentChoices});
       if(!check.ok)throw Object.assign(new Error(`P07 part is stale: ${check.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
       validIndependentReview(saved.review,{context,episodeId,runId,scope:"P07_BASE",producerIdentity:editorialProducerIdentity(saved.allocation.opusDecisionReceipt),inputHash:saved.inputHash});
       parts.push(saved);
@@ -195,7 +217,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const pinned=new Set(allocation.beats.filter(beat=>(overlays.overlays||[]).some(row=>row.beatId===beat.beatId&&row.wordStartMs>=beat.wordStartMs&&row.wordEndMs<=beat.wordEndMs&&(row.requiresTracking||row.selectedCandidateId===beat.candidateId))).map(beat=>`${beat.beatId}@${beat.wordStartMs}`));
     const unitOptions=new Map(),partOf=new Map(),partInputs=new Map();
     for(const group of groups){
-      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks});
+      const inputOps=group.opportunities.map(({wordStartMs,wordEndMs,...row})=>row),groupStart=Math.min(...group.opportunities.map(row=>row.wordStartMs)),priorRows=[...(variety?.priorRows||[]),...(allocationCheckpoint?.reviews||[]).filter(part=>part.allocation.beats.every(beat=>beat.wordStartMs<groupStart)).flatMap(part=>part.allocation.beats)],catalog=catalogChoicesForPart({inputOps,baseChoices:catalogTreatmentChoices,baseDrops:catalogTreatmentDrops,priorRows,catalogTreatments,wordAlignment,sectionOf:variety?.holds?.sectionOf}),inputs=projectBaseAllocationInputs({inventory,opportunities:inputOps,wordAlignment,treatmentRanking,candidates,checks,catalogTreatmentChoices:catalog.choices,catalogTreatmentDrops:catalog.drops,catalogRegistryHash});
       partInputs.set(group.chapterId,{inputOps,inputs});
       for(const unit of baseAllocationUnits({...inputs,treatmentRanking,pacing:variety?.pacing||null}).groups.values()){const key=`${unit.beatId}@${unit.wordStartMs}`;partOf.set(key,group.chapterId);if(!pinned.has(key))unitOptions.set(key,unit.options.map(({candidateId,treatmentId})=>({candidateId,treatmentId})));}
     }
@@ -220,7 +242,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
         produce:extra=>allocateBaseAndSignature({episodeId,...inputs,opusClient:withP07EditorialReuse(baseClient),opusBudget,treatmentRanking,variety:partVariety,visualMixTargets,platformCompliance,designedOverlay,partId:row.chapterId,...extra,repair:extra.repair?{...repairRequest,...extra.repair,instruction:`${instruction}\n${extra.repair.instruction}`}:repairRequest}),
         previous:part=>({previousBeats:previousBeatsOf(part)}),
         review:async part=>reviewBasePart(part,inputHash,row.chapterId)}));
-      const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment});
+      const check=validateStoryboardAllocation(saved.allocation,{...allocationContext,inventory:inputs.inventory,opportunities:inputs.opportunities,wordAlignment:inputs.wordAlignment,catalogTreatmentChoices:inputs.catalogTreatmentChoices});
       if(!check.ok)throw Object.assign(new Error(`P07 mix-repair part is invalid: ${check.errors.join("; ")}`),{code:"QA_BLOCK"});
       newParts.push(saved);
     }
@@ -328,17 +350,28 @@ export async function produceP07(context){
   const channelMemory=readChannelMediaMemory(context.root),p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items.map(row=>{const priorUse=priorUseFlag(channelMemory,row,{episodeId:context.episode});return priorUse?{...row,priorUse}:row;});
   const p06Checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const adaptiveContract=loadPersistedAdaptiveContract(context.root),assetUse=buildAssetUse({inventory,checks:p06Checks,contract:adaptiveContract});
-  const variety={profile:buildVarietyProfile({registry:loadTreatmentRegistry(context.root),fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse,pacing};
+  const treatmentRegistry=loadTreatmentRegistry(context.root),enabledTreatments=resolveEnabledTreatments(context.root),enabledTreatmentIds=new Set(enabledTreatments.ids);
+  const variety={profile:buildVarietyProfile({registry:treatmentRegistry,fitPolicy:fitCatalog.policy,capabilitySnapshot:context.capabilitySnapshot}),signatureOpportunityIds:requirements.filter(row=>row.kind==="signature").map(row=>row.opportunityId).sort(),fairUseCandidateIds:p06Candidates.filter(row=>isFallbackRightsBasis(row?.rights?.license)).map(row=>row.candidateId).sort(),assetUse,pacing};
   // W710 D: footage continuing across a beat boundary inside its section is one held shot (lib/editorial_shots.mjs).
   variety.holds=buildHoldContext({candidates:p06Candidates,requirements});
+  const catalogTreatments=treatmentRegistry.treatments.filter(row=>row.kind==="catalog-generic"&&enabledTreatmentIds.has(row.id)),catalogHistory=catalogHistoryFromRows(variety.priorRows||[],catalogTreatments),catalogTreatmentChoices={},catalogTreatmentDrops={};
+  for(const requirement of requirements){
+    const words=(requirement.sourceSpan?.wordIds||requirement.wordIds||[]).map(id=>alignment.words.find(word=>word.wordId===id)).filter(Boolean);
+    const wordStartMs=words.length?Math.min(...words.map(word=>word.startMs)):Number(requirement.timing?.startMs||0);
+    const sectionId=requirement.sectionId||variety.holds?.sectionOf?.[requirement.opportunityId]||requirement.sectionName||null;
+    const ranked=rankCatalogTreatmentsForBeat({root:context.root,beat:{...requirement,wordStartMs,startSec:wordStartMs/1000,sectionId},catalogTreatments,profile:context.profile,history:catalogHistory,topK:24});
+    catalogTreatmentChoices[requirement.opportunityId]=ranked.items;
+    catalogTreatmentDrops[requirement.opportunityId]=ranked.dropped;
+  }
   const route=context.services?.pRouteClients||createPRouteClients({context});
   const pendingShots=pendingShotRows({requirements,ladderPending:inv.ladderPending||[],wordAlignment:alignment,isOverlayRequirement:requiresOverlay});
   const overlayOptions=buildOverlayOptions({options:optionSet.items,requirements,alignment,inventory:inv,treatmentRanking,pendingShots,root:context.root});
   const checkpointReview=async({scope,payload,inputHash,baseAllocation=null,chapterId=null})=>{
     const beatIds=[...new Set((payload?.beats||payload?.overlays||[]).map(row=>row.beatId).filter(Boolean))].sort(),overlayOptionIds=(payload?.overlays||[]).map(row=>row.optionId).sort();
     const selectedLineage=scope==="P07_OVERLAY"?overlayOptions.filter(option=>overlayOptionIds.includes(option.optionId)):[];
+    const catalogTreatmentOptions=catalogTreatmentPromptRows(beatIds,requirements,catalogTreatmentChoices);
     const reviewWords=alignment.words.filter(word=>(payload?.beats||payload?.overlays||[]).some(row=>word.startMs<row.wordEndMs&&word.endMs>row.wordStartMs));
-    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 chapter substep. Return strict JSON verdict PASS or FAIL, bounded findings, and exact beatIds and overlayOptionIds reviewed. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,chapterId,payload,baseAllocation,selectedLineage,expectedBeatIds:beatIds,expectedOverlayOptionIds:overlayOptionIds,requirements:requirements.filter(row=>beatIds.includes(row.beatId)),alignment:{...alignment,words:reviewWords},profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","beatIds","overlayOptionIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:12,items:{type:"string",maxLength:500}},beatIds:{type:"array",items:{type:"string",maxLength:120}},overlayOptionIds:{type:"array",items:{type:"string",maxLength:240}}}},requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
+    const response=await route.lunaClient.complete({task:"p07-independent-review",systemText:"Independently inspect only the supplied current hash-bound P07 chapter substep. Return strict JSON verdict PASS or FAIL, bounded findings, and exact beatIds and overlayOptionIds reviewed. Do not include reviewer, model, session, request, response, or usage provenance.",userText:JSON.stringify({episodeId:context.episode,runId:context.runId,scope,chapterId,payload,baseAllocation,selectedLineage,catalogTreatmentOptions,expectedBeatIds:beatIds,expectedOverlayOptionIds:overlayOptionIds,requirements:requirements.filter(row=>beatIds.includes(row.beatId)),alignment:{...alignment,words:reviewWords},profile:context.profile,capabilitySnapshot:context.capabilitySnapshot}),jsonMode:true,responseJsonSchema:{type:"object",additionalProperties:false,required:["verdict","findings","beatIds","overlayOptionIds"],properties:{verdict:{enum:["PASS","FAIL"]},findings:{type:"array",maxItems:12,items:{type:"string",maxLength:500}},beatIds:{type:"array",items:{type:"string",maxLength:120}},overlayOptionIds:{type:"array",items:{type:"string",maxLength:240}}}},requestedOutputTokens:route.getTaskSpec("p07-independent-review").maxTokens});
     if(response?.transportStatus&&response.transportStatus!=="complete"||response?.errorClass||response?.error)throw Object.assign(new Error(response.reason||"P07 independent substep review transport failed"),{code:response.code||response.errorClass||"AUTH_UNAVAILABLE",errorClass:response.errorClass});
     const decision=typeof response?.text==="string"?parsePModelJson(response,{root:context.root,taskName:"p07-independent-review"}).value:response,receipt=response.routeEvidence,check=validateLunaReceipt(receipt,{context,taskName:"p07-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});if(!check.ok)throw Object.assign(new Error(check.reason),{code:"QA_BLOCK"});
     if(JSON.stringify([...(decision.beatIds||[])].sort())!==JSON.stringify(beatIds)||JSON.stringify([...(decision.overlayOptionIds||[])].sort())!==JSON.stringify(overlayOptionIds))throw Object.assign(new Error("P07 reviewer did not attest complete exact beat and overlay option coverage"),{code:"QA_BLOCK"});
@@ -350,7 +383,7 @@ export async function produceP07(context){
   // tell the base editor which shots will carry an essential designed overlay so it budgets designed bases for the rest.
   const designedCategories=new Set(["maps","threeDimensional","data","designed"]),treatmentCategories=loadTreatmentCategories(context.root),wordById=new Map(alignment.words.map(word=>[word.wordId,word]));
   const designedOverlaySpans=requirements.filter(row=>requiresOverlay(row)&&row.requiredness==="essential"&&(row.candidateTreatmentIds||[]).length&&row.candidateTreatmentIds.every(id=>designedCategories.has(treatmentCategories[id]?.category))).map(row=>{const words=(row.sourceSpan?.wordIds||row.wordIds||[]).map(id=>wordById.get(id)).filter(Boolean);return words.length?{opportunityId:row.opportunityId,wordStartMs:Math.min(...words.map(word=>word.startMs)),wordEndMs:Math.max(...words.map(word=>word.endMs))}:null;}).filter(Boolean);
-  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,platformCompliance,designedOverlaySpans,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)&&!requiresOverlay(row)),wordAlignment:alignment,overlayOptions,pendingShots,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
+  const stepped=await allocateWithSeparateCheckpoints({treatmentRanking,variety,platformCompliance,designedOverlaySpans,catalogTreatments,catalogTreatmentChoices,catalogTreatmentDrops,catalogRegistryHash:treatmentRegistry.metadata?.sha256||null,candidates:p06Candidates,checks:p06Checks,root:context.root,episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,inventory,opportunities:requirements.filter(row=>!pendingIds.has(row.opportunityId)&&!requiresOverlay(row)),wordAlignment:alignment,overlayOptions,pendingShots,baseClient:route.opusClient,overlayClient:route.opusClient,opusBudget:route.opusBudget,editorialPolicyHash:context.policy?.editorialModelOptions?.policyHash||null,context,reviewAllocation:args=>checkpointReview({scope:"P07_BASE",payload:args.allocation,inputHash:args.inputHash,chapterId:args.chapterId}),reviewOverlays:args=>checkpointReview({scope:"P07_OVERLAY",payload:args.overlays,inputHash:args.inputHash,chapterId:args.chapterId,baseAllocation:args.allocation.beats.filter(beat=>args.overlays.overlays.some(row=>row.beatId===beat.beatId))})});
   const allocation=stepped.allocation,overlays=stepped.overlays;const {allocationCheckpoint,overlayCheckpoint}=stepped;
   if(context.runConfig?.inputHashes?.["build/config/channel_target_locks.json"]){
     const {targets}=loadChannelTargetLock({root:context.root,profile:context.profile});
