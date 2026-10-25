@@ -77,7 +77,7 @@ try{
   const launches=[];
   const spawnImpl=(command,argv,options)=>{
     const child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();child.stdin={end(){}};child.kill=()=>{};
-    const home=options.env.CODEX_HOME,out=argv[argv.indexOf("-o")+1];launches.push({home,effort:argv.find(arg=>arg.startsWith("model_reasoning_effort")),image:argv[argv.indexOf("--image")+1]});
+    const home=options.env.CODEX_HOME,out=argv[argv.indexOf("-o")+1];launches.push({home,effort:argv.find(arg=>arg.startsWith("model_reasoning_effort")),image:argv.includes("--image")?argv[argv.indexOf("--image")+1]:null});
     setImmediate(()=>{
       if(launches.length===1){child.stdout.emit("data",JSON.stringify({type:"error",message:"429 rate limit reached"})+"\n");child.emit("close",1);return;}
       fs.writeFileSync(out,JSON.stringify({verdicts:[]}));child.stdout.emit("data",JSON.stringify({type:"thread.started",thread_id:"t-2"})+"\n"+JSON.stringify({type:"turn.completed"})+"\n");child.emit("close",0);
@@ -90,9 +90,34 @@ try{
   assert.notEqual(launches[0].home,launches[1].home);assert.equal(launches[0].effort,'model_reasoning_effort="xhigh"');assert.equal(launches[0].image,sheetFile);
   assert.equal(answer.sessionId,"t-2");assert.ok(LUNA.accounts.includes(answer.accountId),"only the configured accounts are used");
   assert.throws(()=>p05LunaJudgeConfig({lunaJudge:{...LUNA,accounts:["codex-z"]}}),{code:"SCHEMA_MISMATCH"});
+  await transport({systemText:"s",userText:"u",imageAttachments:[],schema:P05_LUNA_ANSWER_SCHEMA,reasoningEffort:"high"});
+  assert.equal(launches.at(-1).effort,'model_reasoning_effort="high"',"a pool task may run at its own declared effort");
+  assert.equal(launches.at(-1).image,null,"a text-only call attaches no images");
+  assert.throws(()=>p05LunaJudgeConfig({lunaJudge:{...LUNA,poolReasoningEffort:"max"}}),{code:"SCHEMA_MISMATCH"});
   const parked=accounts.find(id=>fs.existsSync(codexCooldownMarker(root,id)));
   assert.ok(parked&&Date.parse(fs.readFileSync(codexCooldownMarker(root,parked),"utf8"))>Date.now(),"the rate-limited account carries a future cooldown marker");
   const source=fs.readFileSync(new URL("./lib/p05_luna_judge.mjs",import.meta.url),"utf8");
   assert.equal(/^import[^\n]*(codex_text_client|autopilot_supervisor)/m.test(source),false,"the Codex client loads lazily: a static import drags the supervisor graph into every P05 judge importer (ship 20261025b)");
+  // Adaptive concurrency: one account starting at 1 slot grows while latency stays flat, and a rate limit halves it.
+  {
+    let inFlight=0,peak=0,rateLimitNext=false;const peaks=[];
+    const fakeSpawn=(command,argv)=>{
+      const child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();child.stdin={end(){}};child.kill=()=>{};
+      const out=argv[argv.indexOf("-o")+1];inFlight++;peak=Math.max(peak,inFlight);const limited=rateLimitNext;rateLimitNext=false;
+      setTimeout(()=>{inFlight--;if(limited){child.stdout.emit("data",JSON.stringify({type:"error",message:"429 rate limit"})+"\n");child.emit("close",1);return;}
+        fs.writeFileSync(out,"{\"verdicts\":[]}");child.stdout.emit("data",JSON.stringify({type:"turn.completed"})+"\n");child.emit("close",0);},20);
+      return child;
+    };
+    const adaptiveRoot=fs.realpathSync(makeTestTempDir("w748-aimd"));
+    try{
+      const config={...LUNA,accounts:["codex-b"],perAccount:1,adaptive:{maxPerAccount:6,latencyInflation:1.5,increasePerSuccess:1,minFreeMemoryMb:256}};
+      const aimd=createP05LunaJudgeTransport({root:adaptiveRoot,config,spawnImpl:fakeSpawn,launcher:{command:"node",args:["codex.js"]}});
+      const call=()=>aimd({systemText:"s",userText:"u",imageAttachments:[],schema:P05_LUNA_ANSWER_SCHEMA});
+      for(let round=0;round<4;round++){peak=0;await Promise.all(Array.from({length:12},call));peaks.push(peak);}
+      assert.ok(peaks.at(-1)>1&&peaks.at(-1)<=6,`slots grow from 1 under flat latency up to the cap (peaks ${peaks})`);
+      rateLimitNext=true;await call().catch(()=>{});
+      assert.ok(fs.existsSync(codexCooldownMarker(adaptiveRoot,"codex-b")),"a rate limit parks the account");
+    }finally{removeTempDirSafe(adaptiveRoot);}
+  }
   console.log("test_w748_luna_judge: PASS");
 }finally{removeTempDirSafe(root);}

@@ -4,6 +4,7 @@
 // 0-40 ok/min under 429 waves. This transport launches the repo-pinned Codex CLI (the global CLI hides gpt-6 models) with the sheets
 // as image attachments, rotates the Codex accounts, and parks an account that reports a usage or rate limit.
 import crypto from "node:crypto";
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import {spawn as nodeSpawn} from "node:child_process";
@@ -20,7 +21,8 @@ export function p05LunaJudgeConfig(demandConfig){
   const value=demandConfig?.lunaJudge;
   if(value===undefined||value?.enabled===false)return null;
   const second=value?.secondOpinion;
-  const ok=value&&value.enabled===true&&value.model==="gpt-6-luna"&&EFFORTS.has(value.reasoningEffort)&&Number.isSafeInteger(value.perAccount)&&value.perAccount>=1&&value.perAccount<=4
+  const ok=value&&value.enabled===true&&value.model==="gpt-6-luna"&&EFFORTS.has(value.reasoningEffort)&&Number.isSafeInteger(value.perAccount)&&value.perAccount>=1&&value.perAccount<=8&&(value.poolReasoningEffort===undefined||EFFORTS.has(value.poolReasoningEffort))
+    &&(value.adaptive===undefined||(Number.isSafeInteger(value.adaptive.maxPerAccount)&&value.adaptive.maxPerAccount>=value.perAccount&&value.adaptive.maxPerAccount<=64&&value.adaptive.latencyInflation>1&&value.adaptive.latencyInflation<=4&&value.adaptive.increasePerSuccess>0&&value.adaptive.increasePerSuccess<=2&&Number.isSafeInteger(value.adaptive.minFreeMemoryMb)&&value.adaptive.minFreeMemoryMb>=256))
     &&Number.isSafeInteger(value.timeoutMs)&&value.timeoutMs>=30000&&value.timeoutMs<=900000&&Number.isSafeInteger(value.rateLimitCooldownMs)&&value.rateLimitCooldownMs>0&&Number.isSafeInteger(value.quotaCooldownMs)&&value.quotaCooldownMs>0
     &&second&&Number.isSafeInteger(second.minScore)&&Number.isSafeInteger(second.maxScore)&&second.minScore>=0&&second.maxScore<=59&&second.minScore<=second.maxScore&&Array.isArray(second.hardFlags)
     &&Array.isArray(value.accounts)&&value.accounts.length>0&&value.accounts.every(id=>codexAccountIds().includes(id))&&new Set(value.accounts).size===value.accounts.length;
@@ -61,14 +63,31 @@ function accountState(root,clock,allowed){
  * account -> LUNA_UNAVAILABLE, which the batch judge answers with the Gemini-first path.
  */
 export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clock=Date.now,env=process.env,launcher=null}={}){
-  const busy=new Map(),waiting=[];
+  // User 2026-10-25: "isn't it up to luna to tell us what can run in parallel?" - adaptive concurrency (AIMD, as TCP congestion
+  // control): each account starts at perAccount, gains a slot per flat-latency success while its slots are full, shrinks when a
+  // call's latency inflates past latencyInflation x the task's best recent latency, and halves on a rate or usage limit (the
+  // account is also parked). adaptive.maxPerAccount is a safety cap, not a target; a free-memory floor protects this machine.
+  const adaptive=config.adaptive||null,busy=new Map(),limits=new Map(),best=new Map(),waiting=[];
+  const limitOf=id=>limits.get(id)??config.perAccount;
+  const wakeAll=()=>{for(const next of waiting.splice(0))next();};
   const release=id=>{busy.set(id,(busy.get(id)||1)-1);const next=waiting.shift();if(next)next();};
+  const memoryOk=()=>!adaptive||os.freemem()>=adaptive.minFreeMemoryMb*1024*1024||[...busy.values()].every(count=>!count);
+  const adapt=(id,task,outcome,ms)=>{
+    if(!adaptive)return;
+    const limit=limitOf(id);
+    if(outcome==="limited"){limits.set(id,Math.max(1,Math.floor(limit/2)));return;}
+    const recent=best.get(task)||[];recent.push(ms);if(recent.length>20)recent.shift();best.set(task,recent);
+    const floor=Math.min(...recent);
+    if(recent.length>=3&&ms>floor*adaptive.latencyInflation)limits.set(id,Math.max(1,limit*0.85));
+    else if((busy.get(id)||0)>=Math.floor(limit)-1){limits.set(id,Math.min(adaptive.maxPerAccount,limit+adaptive.increasePerSuccess));if(Math.floor(limitOf(id))>Math.floor(limit))wakeAll();}
+  };
   const acquire=async(tried)=>{
     for(;;){
       const accounts=accountState(root,clock,config.accounts).filter(row=>row.eligible&&!tried.has(row.id));
       if(!accounts.length)throw fail("LUNA_UNAVAILABLE",tried.size?"every eligible Codex account failed this Luna judge batch":"no Codex account is eligible for the Luna judge");
-      const free=accounts.filter(row=>(busy.get(row.id)||0)<config.perAccount).sort((a,b)=>(busy.get(a.id)||0)-(busy.get(b.id)||0));
-      if(free.length){busy.set(free[0].id,(busy.get(free[0].id)||0)+1);return free[0];}
+      const free=memoryOk()?accounts.filter(row=>(busy.get(row.id)||0)<Math.floor(limitOf(row.id))).sort((a,b)=>(busy.get(a.id)||0)/limitOf(a.id)-(busy.get(b.id)||0)/limitOf(b.id)):[];
+      if(!free.length&&!memoryOk())await new Promise(resolve=>setTimeout(resolve,2000));
+      else if(free.length){busy.set(free[0].id,(busy.get(free[0].id)||0)+1);return free[0];}
       await new Promise(resolve=>waiting.push(resolve));
     }
   };
@@ -76,14 +95,14 @@ export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clo
   let cliPending=null;
   const resolveCli=async()=>launcher||(cliPending??=codexDeps().then(({client,supervisor})=>client.codexCliLauncher(root,env,supervisor.resolveCodexLauncher)));
   // Every call is a spend-ledger row (task p05-luna-judge) so stage_pulse sees Luna throughput and errors like any other P05 route.
-  const ledger=(request,account,started,outcome,extra)=>import("./llm_client.mjs").then(({appendSpendLedger})=>appendSpendLedger(root,{at:new Date().toISOString(),task:request.task||"p05-luna-judge",episode:request.episode||null,provider:"codex-subscription",model:config.model,routeId:`codex-subscription/${config.model}`,promptTokens:extra.usage?.input_tokens||0,completionTokens:extra.usage?.output_tokens||0,cachedTokens:extra.usage?.cached_input_tokens||0,costUsd:0,priced:false,rateSource:"subscription",attempts:1,durationMs:clock()-started,outcome,errorClass:extra.errorClass||null,errorMessage:extra.errorMessage||null,accountId:account.id,reasoningEffort:config.reasoningEffort})).catch(()=>{/* telemetry never fails a judgement */});
+  const ledger=(request,account,started,outcome,extra)=>import("./llm_client.mjs").then(({appendSpendLedger})=>appendSpendLedger(root,{at:new Date().toISOString(),task:request.task||"p05-luna-judge",episode:request.episode||null,provider:"codex-subscription",model:config.model,routeId:`codex-subscription/${config.model}`,promptTokens:extra.usage?.input_tokens||0,completionTokens:extra.usage?.output_tokens||0,cachedTokens:extra.usage?.cached_input_tokens||0,costUsd:0,priced:false,rateSource:"subscription",attempts:1,durationMs:clock()-started,outcome,errorClass:extra.errorClass||null,errorMessage:extra.errorMessage||null,accountId:account.id,reasoningEffort:request.reasoningEffort||config.reasoningEffort,concurrencyLimit:extra.concurrencyLimit??null})).catch(()=>{/* telemetry never fails a judgement */});
   const once=async(account,request)=>{const started=clock(),[cli,{client}]=await Promise.all([resolveCli(),codexDeps()]);
-    try{const answer=await onceWith(cli,client.classifyCodex,account,request);await ledger(request,account,started,"ok",{usage:answer.usage});return answer;}
-    catch(error){await ledger(request,account,started,"error",{errorClass:error.code||null,errorMessage:String(error.message||"").slice(0,240)});throw error;}};
-  const onceWith=(cli,classifyCodex,account,{systemText,userText,imageAttachments,schema})=>new Promise((resolve,reject)=>{
+    try{const answer=await onceWith(cli,client.classifyCodex,account,request);adapt(account.id,`${request.task||"p05-luna-judge"}:${request.imageAttachments?.length||0}`,"ok",clock()-started);await ledger(request,account,started,"ok",{usage:answer.usage,concurrencyLimit:limitOf(account.id)});return answer;}
+    catch(error){if(["RATE_LIMIT","QUOTA_EXHAUSTED"].includes(error.code))adapt(account.id,request.task,"limited",0);await ledger(request,account,started,"error",{errorClass:error.code||null,errorMessage:String(error.message||"").slice(0,240)});throw error;}};
+  const onceWith=(cli,classifyCodex,account,request)=>new Promise((resolve,reject)=>{const {systemText,userText,imageAttachments,schema}=request;
     const scratch=path.join(root,"build","runtime","codex-judge",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});
     const schemaFile=path.join(scratch,"schema.json"),output=path.join(scratch,"answer.json");fs.writeFileSync(schemaFile,JSON.stringify(schema),{flag:"wx"});
-    const argv=[...cli.args,"exec","--json","--ephemeral","--skip-git-repo-check","-m",config.model,"-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort="${config.reasoningEffort}"`,
+    const argv=[...cli.args,"exec","--json","--ephemeral","--skip-git-repo-check","-m",config.model,"-s","read-only","-c","approval_policy=\"never\"","-c","model_provider=\"openai\"","-c",`model_reasoning_effort="${request.reasoningEffort&&EFFORTS.has(request.reasoningEffort)?request.reasoningEffort:config.reasoningEffort}"`,
       "-c","notify=[]","-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false","-c","features.shell_tool=false","-c","features.unified_exec=false",
       "--output-schema",schemaFile,"-o",output,...(imageAttachments?.length?["--image",imageAttachments.map(row=>path.resolve(root,row.path)).join(",")]:[]),"-"];
     const childEnv={...env,CODEX_HOME:account.home};for(const key of ["OPENAI_API_KEY","CODEX_API_KEY","OPENAI_BASE_URL","OPENAI_ORG_ID","OPENAI_PROJECT_ID"])delete childEnv[key];
