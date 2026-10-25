@@ -74,6 +74,46 @@ export function nextSearchSteps({order = [], stages = [], attempted = new Set(),
   return rows;
 }
 
+// W741: provider coverage is a contract, not a heuristic. For each open beat it states which planned providers were asked (seeded
+// by P04 or replenished here) and which never were, so a beat can never close as options-exhausted with planned providers unasked.
+// stages === null means the search plan was never built (the budget expired before the first replenish): coverage is unknown.
+export function providerCoverage({requirementIds = [], stages = null, attempted = new Set()} = {}) {
+  if (stages === null) return {status:"plan-unavailable", rows:requirementIds.map(requirementId => ({requirementId, planned:null, asked:null, unasked:null})), byProvider:{}, planned:0, asked:0};
+  const open = new Set(requirementIds), planned = new Map(), asked = new Map();
+  for (const stage of stages) for (const value of stage.queries || []) {
+    const query = queryOf(value);
+    if (!open.has(query?.requirementId)) continue;
+    if (!planned.has(query.requirementId)) planned.set(query.requirementId, new Set());
+    planned.get(query.requirementId).add(query.providerId);
+  }
+  for (const key of attempted) {
+    const [requirementId, providerId] = String(key).split("\0");
+    if (!open.has(requirementId)) continue;
+    if (!asked.has(requirementId)) asked.set(requirementId, new Set());
+    asked.get(requirementId).add(providerId);
+  }
+  const byProvider = {}, rows = [];
+  let plannedPairs = 0, askedPairs = 0;
+  for (const requirementId of requirementIds) {
+    const want = [...(planned.get(requirementId) || [])].sort(), got = asked.get(requirementId) || new Set();
+    const unasked = want.filter(providerId => !got.has(providerId));
+    for (const providerId of want) {
+      const row = byProvider[providerId] ||= {planned:0, asked:0};
+      row.planned++; plannedPairs++;
+      if (got.has(providerId)) { row.asked++; askedPairs++; }
+    }
+    rows.push({requirementId, planned:want, asked:want.filter(providerId => got.has(providerId)), unasked});
+  }
+  return {status:"planned", rows, byProvider, planned:plannedPairs, asked:askedPairs};
+}
+
+export function coverageLine(coverage) {
+  if (coverage.status !== "planned") return `P05_COVERAGE status=${coverage.status} openBeats=${coverage.rows.length}`;
+  const providers = Object.entries(coverage.byProvider).sort(([a], [b]) => a.localeCompare(b)).map(([id, row]) => `${id}:${row.asked}/${row.planned}`).join(",");
+  const incomplete = coverage.rows.filter(row => row.unasked.length).length;
+  return `P05_COVERAGE asked=${coverage.asked}/${coverage.planned} openBeats=${coverage.rows.length} incompleteBeats=${incomplete} providers=${providers || "none"}`;
+}
+
 export function anchorOverlap(a, b) {
   const left = requirementAnchorNames(a);
   for (const value of requirementAnchorNames(b)) if (left.has(value)) return true;

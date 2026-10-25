@@ -7387,6 +7387,25 @@
       "status": "enforced"
     },
     {
+      "id": "p05-provider-coverage-contract",
+      "statement": "P05 states provider coverage for every open beat (planned providers asked vs never asked, P05_COVERAGE line, demand summary and per-gap providerCoverage); a beat with an unasked planned provider, or with no search plan, is reported coverage-incomplete and never options-exhausted (W741).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: P05 replenishment is provider-first; coverage becomes a contract (W741)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p05_replenish.mjs",
+          "symbol": "providerCoverage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_p05_sourcing_loop.mjs",
+          "symbol": "providerCoverage",
+          "assertion": "assert.deepEqual(cov.rows.find(row=>row.requirementId===\"beat-a\").unasked,[\"web-discovery\",\"wikimedia\"]);"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ship-stale-release-lock-cleared",
       "statement": "A release-worktree index.lock left by a git killed during preship never fails the release: before the release git steps the ship removes a regular-file lock older than 120 s (logged SHIP_STALE_LOCK) and leaves a younger lock or a link untouched.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A killed preship git never fails the release (W736)",

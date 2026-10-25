@@ -19,7 +19,7 @@ import {discoverMotionOptions,shortlistMotionOptions,p04Model3dCandidateMatchesE
 import {loadP04DemandConfig,orderDemandQueries,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
 import {contentClassFor} from "./lib/sourcing_query_planner.mjs";
 import {p03PlannerFields} from "./lib/p_provider_requests.mjs";
-import {anchorOverlap,nextSearchSteps,orderOpenBeats,measuredAcceptRate} from "./lib/p05_replenish.mjs";
+import {anchorOverlap,nextSearchSteps,orderOpenBeats,measuredAcceptRate,providerCoverage,coverageLine} from "./lib/p05_replenish.mjs";
 export {checkpointPair,TRANSPORT_FAILURE,ROUTE_DRIFT} from "./lib/p05_pair.mjs";
 import {stagePauseRequested,stagePauseError} from "./lib/autopilot_drain.mjs";
 
@@ -272,6 +272,12 @@ export async function produceP05(context){
   if(checkOutcomes>=5&&capabilityDeferred/checkOutcomes>P05_CAPABILITY_OUTAGE_SHARE)throw Object.assign(new Error(`P05 capability outage: ${capabilityDeferred} of ${checkOutcomes} candidate check outcomes deferred CAPABILITY_UNAVAILABLE`),{code:"CAPABILITY_UNAVAILABLE"});
   const reason=budget.expired()?"budget":"options-exhausted";
   const demand=p05Handoff(requirements,queues,finished,config,reason,coverage);
+  // W741: an open beat whose planned providers were not all asked is coverage-incomplete, never options-exhausted (EP001
+  // 2026-10-25: 528 of 1,432 planned beat/provider pairs asked; web-discovery and openverse never). A missing plan is unknown coverage.
+  const providerCov=providerCoverage({requirementIds:demand.gaps.map(gap=>gap.requirementId),stages:searchStages,attempted});
+  const providerCovByReq=new Map(providerCov.rows.map(row=>[row.requirementId,row]));
+  for(const gap of demand.gaps){const row=providerCovByReq.get(gap.requirementId);gap.providerCoverage={planned:row?.planned??null,asked:row?.asked??null,unasked:row?.unasked??null};if(gap.reason==="options-exhausted"&&(!Array.isArray(row?.unasked)||row.unasked.length))gap.reason="coverage-incomplete";}
+  console.log(coverageLine(providerCov));
   const notNeeded=new Map(demand.notNeeded.map(row=>[`${row.candidateId}\0${row.requirementId}`,row.reason]));
   const markedOptions=set(context.episode,context.runId,"motionOptions",optionLedgers.map(ledger=>({...ledger,options:ledger.options.map(option=>{const reason=notNeeded.get(`${option.candidateId}\0${ledger.requirementId}`);return reason?{...option,status:"not-needed",reason}:option;})})));
   const notNeededOptions=markedOptions.items.flatMap(ledger=>ledger.options.filter(option=>option.status==="not-needed").map(option=>({optionId:option.optionId,requirementId:ledger.requirementId,candidateId:option.candidateId,status:option.status,reason:option.reason})));
@@ -294,7 +300,7 @@ export async function produceP05(context){
     {role:"candidate-ledger",relativePath:`${base}/candidate_ledger.json`,payload:set(context.episode,context.runId,"candidateLedger",candidateLedger),schema:"PipelineArtifactSetV1"},
     {role:"candidates",relativePath:`${base}/candidates.json`,payload:set(context.episode,context.runId,"candidates",candidateRecords.map(row=>measuredCandidates.get(row.candidateId)||row)),schema:"PipelineArtifactSetV1"},
     {role:"motion-options",relativePath:`${base}/motion_options.json`,payload:markedOptions,schema:"PipelineArtifactSetV1"},
-    {role:"demand",relativePath:`${base}/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:context.episode,runId:context.runId,summary:{met:demand.met,unmet:demand.unmet,notNeeded:notNeededOptions.length,checked,reused,reason},requirements:demand.states,gaps:demand.gaps,notNeeded:notNeededOptions},schema:"P05DemandSetV1"},
+    {role:"demand",relativePath:`${base}/demand.json`,payload:{schemaVersion:"P05DemandSetV1",episodeId:context.episode,runId:context.runId,summary:{met:demand.met,unmet:demand.unmet,notNeeded:notNeededOptions.length,checked,reused,reason,providerCoverage:{status:providerCov.status,planned:providerCov.planned,asked:providerCov.asked,byProvider:providerCov.byProvider}},requirements:demand.states,gaps:demand.gaps,notNeeded:notNeededOptions},schema:"P05DemandSetV1"},
     {role:"checks",relativePath:`${base}/checks.json`,payload:set(context.episode,context.runId,"checks",finalChecks),schema:"PipelineArtifactSetV1"},
     {role:"check-contexts",relativePath:`${base}/check_contexts.json`,payload:set(context.episode,context.runId,"checkContexts",contexts),schema:"PipelineArtifactSetV1"},
     {role:"rejections",relativePath:`${base}/rejections.json`,payload:rejections,schema:"RejectionLedgerV2"},

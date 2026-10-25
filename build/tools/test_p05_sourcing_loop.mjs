@@ -251,3 +251,23 @@ await assert.rejects(runFixture({requirements:[requirement(1),requirement(2),req
   assert.equal(picks.length,18,"rounds = max(config 2, ceil(14 providers / 2 steps) + 2) = 9 rounds x 2 steps");
 }
 console.log("P05 sourcing loop tests passed");
+// W741: provider coverage contract - planned vs asked per open beat; an unasked planned provider is reported, and a missing plan
+// is unknown coverage (never silently complete).
+{
+  const {providerCoverage,coverageLine}=await import("./lib/p05_replenish.mjs");
+  const q=(requirementId,providerId)=>({queryVariant:{requirementId,providerId,variantId:`${providerId}-v`}});
+  const stages=[{tier:1,providerId:"dpla",page:1,variantIndex:0,queries:[q("beat-a","dpla"),q("beat-b","dpla")]},{tier:2,providerId:"wikimedia",page:1,variantIndex:0,queries:[q("beat-a","wikimedia")]},{tier:9,providerId:"web-discovery",page:2,variantIndex:0,queries:[q("beat-a","web-discovery")]}];
+  const attempted=new Set([["beat-a","dpla","dpla-v",1],["beat-b","dpla","dpla-v",1],["met-beat","nara","nara-v",1]].map(row=>row.join("\0")));
+  const cov=providerCoverage({requirementIds:["beat-a","beat-b"],stages,attempted});
+  assert.equal(cov.status,"planned");assert.equal(cov.planned,4);assert.equal(cov.asked,2);
+  assert.deepEqual(cov.rows.find(row=>row.requirementId==="beat-a").unasked,["web-discovery","wikimedia"]);
+  assert.deepEqual(cov.rows.find(row=>row.requirementId==="beat-b").unasked,[]);
+  assert.deepEqual(cov.byProvider,{dpla:{planned:2,asked:2},wikimedia:{planned:1,asked:0},"web-discovery":{planned:1,asked:0}});
+  assert.match(coverageLine(cov),/^P05_COVERAGE asked=2\/4 openBeats=2 incompleteBeats=1 providers=dpla:2\/2,web-discovery:0\/1,wikimedia:0\/1$/);
+  const unknown=providerCoverage({requirementIds:["beat-a"],stages:null,attempted});
+  assert.equal(unknown.status,"plan-unavailable");assert.equal(unknown.rows[0].unasked,null);
+  const source=fs.readFileSync(path.resolve("build/tools/p05_checks.mjs"),"utf8");
+  assert.ok(source.includes('if(gap.reason==="options-exhausted"&&(!Array.isArray(row?.unasked)||row.unasked.length))gap.reason="coverage-incomplete";'),"P05 never reports options-exhausted for a beat with unasked planned providers");
+  assert.ok(source.includes("console.log(coverageLine(providerCov));"),"P05 prints its coverage line");
+}
+console.log("P05 W741 coverage tests passed");
