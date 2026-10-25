@@ -8183,3 +8183,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Mandate made durable: CLAUDE.md "VALIDATION EPISODE" paragraph + memory project_validation_episode_20261025.md. User 2026-10-26:
   keep working through compaction; at 5-hour exhaustion wait for reset and continue.
 - Next: collect W757b; watch lanes (monitor to re-arm); write W764 canary + stage scorecard order; ship when the train is clear.
+
+## UPDATE 624 (2026-10-26 ~00:50 SAST) W757b collected; W764 + W765 dispatched (scorecard; engine pulse)
+- W757b collected c515f7c35: Remotion Free License grant widened (director) to every official remotion.dev page and remotion-dev
+  repo; UNLICENSED/NONE third-party rows risk-accepted with truthful labels; licence gaps 100 -> 1 (CUSTOM). licence_grants.json
+  HARDCODED + config-governance rule. Worktree close pending (lane_close W757b once its 15-min activity window passes).
+- W764 dispatched 838e4d4b7 (validation scorecard, defect ledger, CLEAN exit criterion, canary capture).
+- User 2026-10-26: "the agent needs a pulse ... the entire engine aswell" + keep making speed fixes. DECISIONS row + W765 order
+  40e3c6876: outcome pulse moves into the engine, runs in the autopilot watch loop, every map stage profiled (default profile),
+  engine probes (route degraded, bridge lapse, disk margin, stale locks, rate-limit storms, reuse misses, over budget). Dispatched.
+- Running lanes: W751a, W755a, W760, W762, W764, W765 (monitor bmjrpnabs). Queue: W763 (after W755a+W751a), W761 (after
+  W760+W751a). Ship once the W611 train is clear; then clear the pause; draft P04->P13.
