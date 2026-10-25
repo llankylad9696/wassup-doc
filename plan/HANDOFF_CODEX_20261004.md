@@ -7991,3 +7991,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   judge-starved (Gemini 10 ok/min); the ship pauses it at its next dispatch check (W720) and adopts.
 - After adoption: rebind reopens P04/P05; watch P05_POOL / P05_COVERAGE / lunaCalls; pulse should show Luna judge throughput.
 - Reddit threads still unread (built-in pane blocks reddit; Claude in Chrome not connected).
+
+## UPDATE 610 (2026-10-25 ~12:05 SAST) ship 20261025b preship running (full); deps deferred; Luna 4/account
+- ship_20261025a refused SHIP_PROFILE_UNQUALIFIED: package-lock.json is a treatment-qualification input, so the security deps made
+  all 16 profile treatments unqualified. b7510e34b reverted package.json/lock (deps -> own dependency release + treatment
+  requalification; drained-install ship step kept).
+- Ramp on B+C (256 pairs, 16/call): 8 parallel 93.9 pairs/min, 12 parallel 112.6, 0 failures, p50 flat ~57 s.
+  7e46edc70 lunaJudge.perAccount 4 (8 calls, ~135 pairs/min sustained, ~70% of the tested 6/account).
+- ship_20261025b (plan/orders/W449/ship_20261025b_runner.out) full preship from 12:03; then P05 pause (W720) + adoption + rebind.
+  Route requal: p12-watchthrough-image (Luna) qualified; p12-actual-media and p09-audio still unqualified (were before): check
+  before P09.
