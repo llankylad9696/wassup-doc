@@ -7425,6 +7425,25 @@
       "status": "enforced"
     },
     {
+      "id": "stage-retry-store-database",
+      "statement": "Stage attempts and work units live in one SQLite database (build/runtime/pipeline/stage_retries.sqlite, WAL, synchronous FULL, busy timeout) opened per operation; a read never creates it; a prefix listing is one indexed range scan; the pre-database row-file store is imported once under the migration lock, archived, and never walked by the stale-state sweep (W741 item 6).",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: The stage retry store is one SQLite database (W741 item 6)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/stage_retry_store.mjs",
+          "symbol": "openStageRetryStore"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_retry_store.mjs",
+          "symbol": "openStageRetryStore",
+          "assertion": "assert.equal(fs.existsSync(dir),false,\"the row-file store is archived after the import\");"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "ship-stale-release-lock-cleared",
       "statement": "A release-worktree index.lock left by a git killed during preship never fails the release: before the release git steps the ship removes a regular-file lock older than 120 s (logged SHIP_STALE_LOCK) and leaves a younger lock or a link untouched.",
       "source": "plan/ONE_SHOT_BUILD/DECISIONS.md: A killed preship git never fails the release (W736)",

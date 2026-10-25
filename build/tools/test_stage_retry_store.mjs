@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import {spawn} from "node:child_process";
 import {openStageRetryStore} from "./lib/stage_retry_store.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
@@ -60,12 +61,32 @@ test("work-unit replacement protects unchanged identity and sharded updates leav
     store.writeWorkUnit("run:P05:one",row);store.writeWorkUnit("run:P05:two",{...row});
     store.writeWorkUnit("__proto__",{...row});
     assert.deepEqual(store.listWorkUnits({prefix:"__proto__"})["__proto__"],row);
-    const unitsDir=path.join(root,"build/runtime/pipeline/stage_retries.d/units");
-    const shard=fs.readdirSync(unitsDir)[0],complete=fs.readdirSync(path.join(unitsDir,shard))[0];
-    fs.writeFileSync(path.join(unitsDir,shard,`${complete}.123.00000000-0000-4000-8000-000000000000.tmp`),"{");
-    assert.equal(Object.keys(store.listWorkUnits({prefix:"run:P05:"})).length,2,"an interrupted atomic write is ignored");
+    assert.equal(Object.keys(store.listWorkUnits({prefix:"run:P05:"})).length,2);
+    assert.equal(fs.existsSync(path.join(root,"build/runtime/pipeline/stage_retries.sqlite")),true,"W741: rows live in one database file");
     assert.throws(()=>store.writeWorkUnit("run:P05:one",{...row,outputBytesHash:"other"}),{code:"STALE_CHECKPOINT"});
     assert.deepEqual(store.listWorkUnits({prefix:"run:P05:"}),{"run:P05:one":row,"run:P05:two":row});
+  }finally{removeTempDirSafe(root);}
+});
+
+test("W741: a pre-database row-file store is read before the import, imported once, and archived",()=>{
+  const root=makeTestTempDir("stage-retry-import-");
+  try{
+    const dir=path.join(root,"build/runtime/pipeline/stage_retries.d");
+    const put=(kind,key,value)=>{const h=crypto.createHash("sha256").update(key).digest("hex"),file=path.join(dir,kind,h.slice(0,2),`${h}.json`);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify({key,value})+String.fromCharCode(10));return file;};
+    for(let i=0;i<40;i++)put("units",`EP999:P05:pair:${i}`,{outputBytesHash:`b${i}`});
+    const last=put("units","EP999:P06:unit",{outputBytesHash:"p6"});
+    fs.writeFileSync(`${last}.123.00000000-0000-4000-8000-000000000000.tmp`,"{");
+    const identity={episodeId:"EP999",stageId:"P05",inputIdentityHash:`sha256:${"c".repeat(64)}`};put("stages",`EP999:P05:${identity.inputIdentityHash}`,{...identity,attempt:3});
+    const before=openStageRetryStore({root,readOnly:true});
+    assert.equal(Object.keys(before.listWorkUnits({episode:"EP999",stageId:"P05"})).length,40,"read-only before the import reads the row files");
+    assert.equal(fs.existsSync(path.join(root,"build/runtime/pipeline/stage_retries.sqlite")),false,"a read-only open never creates the database");
+    const store=openStageRetryStore({root});
+    assert.equal(fs.existsSync(dir),false,"the row-file store is archived after the import");
+    assert.equal(fs.readdirSync(path.dirname(dir)).filter(name=>name.startsWith("stage_retries.d.migrated-")).length,1);
+    assert.equal(Object.keys(store.listWorkUnits({episode:"EP999",stageId:"P05"})).length,40,"a stage prefix lists only its own rows");
+    assert.equal(store.readWorkUnit("EP999:P06:unit").outputBytesHash,"p6","an interrupted temp file is ignored, its row kept");
+    assert.equal(store.readStageAttempt(identity).attempt,3);
+    assert.equal(Object.keys(openStageRetryStore({root,readOnly:true}).listWorkUnits({prefix:"EP999:"})).length,41,"read-only after the import reads the database");
   }finally{removeTempDirSafe(root);}
 });
 

@@ -278,7 +278,7 @@ export async function produceP05(context){
     const file=path.join(work,`${crypto.createHash("sha256").update(`${candidate.candidateId}\0${url}`).digest("hex")}.img`);
     if(!fs.existsSync(file)){const downloader=context.services?.downloadMedia||(await import("./lib/p_production_media_services.mjs")).createProductionMediaServices({context}).downloadMedia;
       await hostLimit({...candidate,directUrl:url,sourceUrl:url},()=>downloader(url,`${file}.part`,{maxBytes:poolConfig.logMaxPreviewBytes,timeoutMs:60000,expectedKind:"image"}));fs.renameSync(`${file}.part`,file);}
-    const bytes=fs.readFileSync(file),mimeType=imageMimeOf(bytes);return mimeType?{mimeType,base64:bytes.toString("base64")}:null;
+    const bytes=fs.readFileSync(file),mimeType=imageMimeOf(bytes);if(!mimeType){fs.rmSync(file,{force:true});return null;}return {mimeType,base64:bytes.toString("base64"),file};
   };
   // One description per asset from its provider preview (batched); a failed fetch or answer is retried once in a later placement.
   const logAssets=async candidates=>{
@@ -293,7 +293,7 @@ export async function produceP05(context){
       if(routeConfigError(response))throw Object.assign(new Error(`P05 asset log route is invalid: ${response.reason||""}`),{code:"route-config-invalid"});
       poolStats.logCalls++;
       if(typeof response?.text!=="string"){poolStats.logFailures++;return;}
-      parseAssetLogAnswer({text:response.text,count:items.length}).forEach((log,i)=>{if(!log)return;const candidate=items[i].candidate;logByCandidate.set(candidate.candidateId,log);assetLogs.write(assetLogKey(candidate,previewOf(candidate)),{candidateId:candidate.candidateId,log,requestId:response.routeProvenance?.requestId||null,loggedAt:new Date().toISOString()});poolStats.logged++;});
+      parseAssetLogAnswer({text:response.text,count:items.length}).forEach((log,i)=>{if(!log)return;const candidate=items[i].candidate;fs.rmSync(items[i].file,{force:true});/* storage: a logged preview is not kept */logByCandidate.set(candidate.candidateId,log);assetLogs.write(assetLogKey(candidate,previewOf(candidate)),{candidateId:candidate.candidateId,log,requestId:response.routeProvenance?.requestId||null,loggedAt:new Date().toISOString()});poolStats.logged++;});
     })));
   };
   // A placed asset becomes a pair for the beat through its own search provenance (the shareAccepted rebinding), so P05 artifacts keep

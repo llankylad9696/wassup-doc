@@ -584,3 +584,12 @@ placement, so neither the log nor the editor can accept; a beat is placed again 
 only for beats still starved (pickups, W741 coverage contract), and a provider request another beat already sent is not sent again.
 Prefilter recall of accepted EP001 pairs (judge captions as log): 0.52 at 40, 0.66 at 80, 0.79 at 150, so the editor pass makes the
 choice. Live check 2026-10-25: 7 previews logged in 14 s, placement answer in 7 s. 0.55 unchanged.
+
+## 2026-10-25 The stage retry store is one SQLite database (W741 item 6)
+One JSON file per key under stage_retries.d (73,957 files, 97% EP001 P05 pair units) made every prefix listing read every file with an
+lstat walk of each ancestor: rebind 7 spent 332 s of 454 s listing, and a ship restart took 31 min against a 50 s baseline (copying the
+store took 323 s). Rule: rows live in build/runtime/pipeline/stage_retries.sqlite (node:sqlite, WAL, synchronous FULL, busy timeout
+60 s), a connection per operation (no handle held between calls), reads never create the database, writes and read-modify-writes run in
+BEGIN IMMEDIATE transactions, and a prefix listing is one indexed range scan. The row-file store is imported once under the existing
+migration lock (rows already in the database win), archived as stage_retries.d.migrated-<ms>, registered as an owned sweep subtree (never
+walked), and deleted by the director after the database has carried one verified P05 run.
