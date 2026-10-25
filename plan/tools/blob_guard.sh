@@ -26,6 +26,6 @@ while IFS= read -r -d '' staged_path; do
       "$staged_path" "$blob_bytes" "$path_limit" >&2
     failed=1
   fi
-done < <(git diff --cached --name-only -z --)
+done < <(git diff --cached --name-only --diff-filter=d -z --)  # deletions stage no blob (W753c 2026-10-25)
 
 exit "$failed"

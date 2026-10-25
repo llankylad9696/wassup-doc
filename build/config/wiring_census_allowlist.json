@@ -445,6 +445,26 @@
       "path": "build/treatments/_example.mjs",
       "reason": "Example treatment source documents the catalog module shape; it is not registered as a production treatment.",
       "owner": "W753c"
+    },
+    {
+      "path": "build/tools/lib/data_adapters/geonames.mjs",
+      "reason": "built by W753a/W753d; production hook lands with W753e collection",
+      "owner": "W753e"
+    },
+    {
+      "path": "build/tools/lib/data_adapters/sketchfab.mjs",
+      "reason": "built by W753a/W753d; production hook lands with W753e collection",
+      "owner": "W753e"
+    },
+    {
+      "path": "build/tools/lib/p08_image_work_orders.mjs",
+      "reason": "built by W753a/W753d; production hook lands with W753e collection",
+      "owner": "W753e"
+    },
+    {
+      "path": "build/tools/lib/p10_look_layer.mjs",
+      "reason": "built by W753a/W753d; production hook lands with W753e collection",
+      "owner": "W753e"
     }
   ]
 }

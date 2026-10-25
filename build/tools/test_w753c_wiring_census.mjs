@@ -12,16 +12,22 @@ const relative = file => path.relative(ROOT, file).split(path.sep).join("/");
 const isTestModule = file => /(?:^|\/)(?:test_[^/]*|[^/]*\.test|[^/]*\.spec)\.mjs$/i.test(relative(file));
 const isInside = (file, dir) => file === dir || file.startsWith(`${dir}${path.sep}`);
 
+// Iterative and source-only: the main checkout holds lane worktrees, runtime state and archives (recursive spread overflowed
+// the stack there, 2026-10-25); links are never followed.
+const SKIP_DIRS = new Set(["node_modules", ".git", ".worktrees", ".tmp", "archive", "runtime"]);
 function walk(directory) {
   if (!fs.existsSync(directory)) return [];
-  const result = [];
-  for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (entry.name === "node_modules" || entry.name === ".git") continue;
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) result.push(...walk(fullPath));
-    else if (entry.isFile()) result.push(fullPath);
+  const result = [], stack = [directory];
+  while (stack.length) {
+    const current = stack.pop();
+    for (const entry of fs.readdirSync(current, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (SKIP_DIRS.has(entry.name) || entry.isSymbolicLink()) continue;
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(fullPath);
+      else if (entry.isFile()) result.push(fullPath);
+    }
   }
-  return result;
+  return result.sort();
 }
 
 const targetModules = TARGET_ROOTS.flatMap(walk).filter(file => file.endsWith(".mjs"));
