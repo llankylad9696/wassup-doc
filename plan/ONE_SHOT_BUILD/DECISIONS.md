@@ -695,3 +695,16 @@ competitor standards, its domain strategy and the audience brief; allocation and
 engine-wide layer invariants (one text graphic plus captions, one animated overlay outside hero beats, read-time floors, first-
 introduction lower thirds, safe areas, spacing, rest after heavy, stillness before climax) and fails closed; P12 adds a pacing
 rubric with targeted section repair. No channel-specific numbers are hard-coded; every budget is derived and sourced.
+
+## 2026-10-25 Current Titanic Works EP001 is the engine validation episode; the published EP001 starts fresh afterwards (user)
+
+User 2026-10-25 (verbatim): "use this episode 1 as a drafting and fixing episode use its assets etc to simply make sure the system
+is working as intended ... it has all you need to test stages like script etc etc so fully fix the engine using our episode 1
+assets you can also test new assets ... After the engine is fully functional and optimised we will begin research and everything
+for the real episode 1 one that will end up on the channel". Decision: the current EP001 state is a validation episode and is never
+published. Validation order: (1) draft P04->P13 on the current script (later stages, new installs); (2) rerun the authoring front
+end A01-A04 (topic, research, archive pull, script loop) on the same topic, then A05 with the voice id the user already gave for
+EP001, then the whole chain again, which proves the fresh path and stage reuse; (3) any stage may be forced to rerun on new assets
+to test it. Every failure is fixed at its root in the engine, with a test. Exit criterion: one uninterrupted A01->P13 pass with
+zero director intervention and every stage within its wall-clock budget; only then does research for the real EP001 begin, in a
+clean episode state (the validation state is archived, not reused as published work).

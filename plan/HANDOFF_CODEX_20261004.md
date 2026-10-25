@@ -8165,3 +8165,6 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   right after adoption). Monitor bqqoe0boi.
 - Scripting/beat-filling upgrades: P01-P04 ran on today's engine (16:26-16:41); P04 reruns on f-1. The authoring front end
   A01-A05 (topic, research, script loop, TTS) runs in the real restart; decide with the user whether to validate it first on EP002.
+- UPDATE 622a (user, ~23:20): current EP001 = VALIDATION episode (DECISIONS row). Order: draft P04->P13 -> authoring A01-A04
+  rerun on same topic -> A05 (user's existing EP001 voice id) -> full chain again -> exit when one A01->P13 pass needs zero
+  intervention. Then a clean real EP001 (archive the validation state).
