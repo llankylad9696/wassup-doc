@@ -7953,3 +7953,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   25.16.0, undici 8.12.3, maplibre-gl 6.15.0; npm install NOT run yet). Baseline render_treatment_fixture --pixel-only --fast on
   0.8.67 running; frames copied to the session scratchpad hfreg/base. FIXTURE_ROOT is one fixed %TEMP% path: run the candidate
   render only after the baseline finishes.
+
+## UPDATE 607 (2026-10-25 ~11:35 SAST) pulse ALERTs on P05 read; candidate render running
+- Pulse ALERT 11:01: p05-gemini-judge 90% errors (212/235: 144 "unknown", 68 rate-limit). stderr + rate_limit_events: Google
+  RESOURCE_EXHAUSTED 429 wave on gemini-3.5-flash-lite keys 11/14/16 (W737 class, not fixable locally; paid-tier judge key is the
+  user's open decision). "unknown" errors fail fast (p50 1.8 s) and the spend ledger stores no message: instrumentation gap ->
+  next batch: record a redacted error head in llm_spend rows so "unknown" is diagnosable.
+- Deferrals 56/178: claude-desktop-unavailable is the designed no-wait fallback (bridge left unregistered per UPDATE 597);
+  wikimedia/NARA TRANSPORT_FAILURE + CAPABILITY_UNAVAILABLE still to classify.
+- W744 item 4: baseline 0.8.67 render_treatment_fixture PIXEL-PASSED (32 beats, 539 s) saved to scratchpad hfreg/base; candidate
+  install + render running in .worktrees/W744d (task bs081uw2f), output hfreg/cand. Next: frame MAD compare base vs cand.
