@@ -62,24 +62,33 @@ function accountState(root,clock,allowed){
  * <root>/.tmp, the same markers lane.sh and the Luna text route read) and the batch moves to the next account. No eligible
  * account -> LUNA_UNAVAILABLE, which the batch judge answers with the Gemini-first path.
  */
+const WAIT_RECHECK_MS=5000,LATENCY_WINDOW=10;
 export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clock=Date.now,env=process.env,launcher=null}={}){
   // User 2026-10-25: "isn't it up to luna to tell us what can run in parallel?" - adaptive concurrency (AIMD, as TCP congestion
   // control): each account starts at perAccount, gains a slot per flat-latency success while its slots are full, shrinks when a
   // call's latency inflates past latencyInflation x the task's best recent latency, and halves on a rate or usage limit (the
   // account is also parked). adaptive.maxPerAccount is a safety cap, not a target; a free-memory floor protects this machine.
-  const adaptive=config.adaptive||null,busy=new Map(),limits=new Map(),best=new Map(),waiting=[];
+  // EP001 2026-10-25 P05 exited 0 without a result after 52 minutes (event loop drained). release() woke only one waiter, which could
+  // be waiting on another account (its tried set) and go back to sleep: a timerless lost wakeup. Every release now wakes every waiter
+  // and every wait is timer-backed, so a missed wakeup costs at most WAIT_RECHECK_MS and never lets the loop drain.
+  // Latency is judged on a rolling median against the best median seen (single calls vary 16-45 s with content, not load: per-call
+  // comparison collapsed the limit to ~2), and latency alone never takes an account below perAccount; only a rate limit does.
+  const adaptive=config.adaptive||null,busy=new Map(),limits=new Map(),windows=new Map(),waiting=[];
   const limitOf=id=>limits.get(id)??config.perAccount;
   const wakeAll=()=>{for(const next of waiting.splice(0))next();};
-  const release=id=>{busy.set(id,(busy.get(id)||1)-1);const next=waiting.shift();if(next)next();};
+  const release=id=>{busy.set(id,(busy.get(id)||1)-1);wakeAll();};
+  const waitForSlot=()=>new Promise(resolve=>{const timer=setTimeout(resolve,WAIT_RECHECK_MS);waiting.push(()=>{clearTimeout(timer);resolve();});});
   const memoryOk=()=>!adaptive||os.freemem()>=adaptive.minFreeMemoryMb*1024*1024||[...busy.values()].every(count=>!count);
   const adapt=(id,task,outcome,ms)=>{
     if(!adaptive)return;
     const limit=limitOf(id);
     if(outcome==="limited"){limits.set(id,Math.max(1,Math.floor(limit/2)));return;}
-    const recent=best.get(task)||[];recent.push(ms);if(recent.length>20)recent.shift();best.set(task,recent);
-    const floor=Math.min(...recent);
-    if(recent.length>=3&&ms>floor*adaptive.latencyInflation)limits.set(id,Math.max(1,limit*0.85));
-    else if((busy.get(id)||0)>=Math.floor(limit)-1){limits.set(id,Math.min(adaptive.maxPerAccount,limit+adaptive.increasePerSuccess));if(Math.floor(limitOf(id))>Math.floor(limit))wakeAll();}
+    const row=windows.get(task)||{recent:[],bestMedian:Infinity};row.recent.push(ms);if(row.recent.length>LATENCY_WINDOW)row.recent.shift();windows.set(task,row);
+    if(row.recent.length>=LATENCY_WINDOW){
+      const sorted=[...row.recent].sort((a,b)=>a-b),median=sorted[Math.floor(sorted.length/2)];row.bestMedian=Math.min(row.bestMedian,median);
+      if(median>row.bestMedian*adaptive.latencyInflation){limits.set(id,Math.max(config.perAccount,limit*0.85));row.recent=[];return;}
+    }
+    if((busy.get(id)||0)>=Math.floor(limit)-1){limits.set(id,Math.min(adaptive.maxPerAccount,limit+adaptive.increasePerSuccess));if(Math.floor(limitOf(id))>Math.floor(limit))wakeAll();}
   };
   const acquire=async(tried)=>{
     for(;;){
@@ -88,7 +97,7 @@ export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clo
       const free=memoryOk()?accounts.filter(row=>(busy.get(row.id)||0)<Math.floor(limitOf(row.id))).sort((a,b)=>(busy.get(a.id)||0)/limitOf(a.id)-(busy.get(b.id)||0)/limitOf(b.id)):[];
       if(!free.length&&!memoryOk())await new Promise(resolve=>setTimeout(resolve,2000));
       else if(free.length){busy.set(free[0].id,(busy.get(free[0].id)||0)+1);return free[0];}
-      await new Promise(resolve=>waiting.push(resolve));
+      await waitForSlot();
     }
   };
   const park=(account,ms)=>{const file=codexCooldownMarker(root,account.id);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,new Date(clock()+ms).toISOString());};

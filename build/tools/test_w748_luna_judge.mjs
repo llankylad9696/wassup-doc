@@ -119,5 +119,29 @@ try{
       assert.ok(fs.existsSync(codexCooldownMarker(adaptiveRoot,"codex-b")),"a rate limit parks the account");
     }finally{removeTempDirSafe(adaptiveRoot);}
   }
+  // EP001 2026-10-25 lost wakeup: a waiter that already tried the released account went back to sleep and the waiter that could use
+  // it was never woken; with nothing in flight the event loop drained and P05 exited without a result. Every call must settle.
+  {
+    let launchesSeen=0;
+    const flakySpawn=(command,argv)=>{
+      const child=new EventEmitter();child.stdout=new EventEmitter();child.stderr=new EventEmitter();child.stdin={end(){}};child.kill=()=>{};
+      const out=argv[argv.indexOf("-o")+1],failNow=launchesSeen++%3===0;
+      setTimeout(()=>{if(failNow){child.stdout.emit("data",JSON.stringify({type:"error",message:"stream disconnected"})+"\n");child.emit("close",1);return;}
+        fs.writeFileSync(out,"{\"verdicts\":[]}");child.stdout.emit("data",JSON.stringify({type:"turn.completed"})+"\n");child.emit("close",0);},5+launchesSeen%7);
+      return child;
+    };
+    const wakeRoot=fs.realpathSync(makeTestTempDir("w748-wake"));
+    try{
+      const config={...LUNA,accounts:["codex-b","codex-c"],perAccount:1,adaptive:{maxPerAccount:1,latencyInflation:1.5,increasePerSuccess:1,minFreeMemoryMb:256}};
+      const queue=createP05LunaJudgeTransport({root:wakeRoot,config,spawnImpl:flakySpawn,launcher:{command:"node",args:["codex.js"]}});
+      let timer;const settled=Promise.allSettled(Array.from({length:24},()=>queue({systemText:"s",userText:"u",imageAttachments:[],schema:P05_LUNA_ANSWER_SCHEMA})));
+      const outcome=await Promise.race([settled,new Promise(resolve=>{timer=setTimeout(()=>resolve("hung"),20000);})]);clearTimeout(timer);
+      assert.notEqual(outcome,"hung","every queued Luna call settles: no waiter sleeps through a free slot");
+      const source=fs.readFileSync(new URL("./lib/p05_luna_judge.mjs",import.meta.url),"utf8");
+      assert.equal(/waiting\.push\(resolve\)/.test(source),false,"every slot wait is timer-backed");
+    }finally{removeTempDirSafe(wakeRoot);}
+  }
+  // A stage producer that awaits a promise nothing can settle gets a typed result instead of a silent exit 0.
+  assert.ok(/process\.once\("beforeExit",onDrain\)/.test(fs.readFileSync(new URL("./lib/p_stage_runtime.mjs",import.meta.url),"utf8")),"the P stage runtime turns a drained event loop into a typed failure");
   console.log("test_w748_luna_judge: PASS");
 }finally{removeTempDirSafe(root);}

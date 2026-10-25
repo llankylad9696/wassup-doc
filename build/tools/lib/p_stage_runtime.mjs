@@ -257,6 +257,7 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
   let stageOutputs=null;
   let stageReceipt=null;
   let ledgerStatus="FAILED";
+  let onDrain=null;
   try {
     context=await timed("context",()=>resolveContext({root,stageId,argv,env,services}));
     let storage;
@@ -270,7 +271,10 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     }
     const pre=await timed("pre-gate",()=>hooks.validatePreGate?hooks.validatePreGate({context,outputs:[],phase:"pre"}):validatePxx[stageId]?.({context,outputs:[],phase:"pre"}));if(pre&&!pre.ok)throw new Error(`pre-stage gate failed: ${pre.errors.join("; ")}`);
     if(typeof produce!=="function") throw new Error("stage producer is required");
-    const {receipt,reused}=await timed("produce-commit",()=>completeStage({context,produce:async stageContext=>{const produced=await produce(stageContext);if(Array.isArray(produced?.outputs))stageOutputs=produced.outputs;return produced;}}));
+    // EP001 2026-10-25: a producer awaiting a promise nothing could settle let the event loop drain; Node exited 0 with no result and
+    // the supervisor held the stage as nonretryable. A drained loop while the producer is pending is now a typed, bounded retry.
+    const {receipt,reused}=await timed("produce-commit",()=>Promise.race([completeStage({context,produce:async stageContext=>{const produced=await produce(stageContext);if(Array.isArray(produced?.outputs))stageOutputs=produced.outputs;return produced;}}),
+      new Promise((_,reject)=>{onDrain=()=>reject(Object.assign(new Error("EVENT_LOOP_DRAINED: the stage producer awaited a promise that nothing can settle"),{code:"TRANSPORT_FAILURE"}));process.once("beforeExit",onDrain);})]));
     stageReceipt=receipt;if(Array.isArray(receipt?.outputs))stageOutputs=receipt.outputs;
     const receiptPath=`build/runtime/pipeline/${context.episode}/receipts/${stageId}.json`;
     const receiptHash=hashFile(contained(root,receiptPath));
@@ -298,6 +302,7 @@ export async function runPStage({stageId,argv=[],env=process.env,root=process.cw
     else {const written=writePreRunStageResult({root,stageId,argv,env,error:classified.error,classified});writePhaseTimes(written.payload.episodeId);try{const cpu=process.cpuUsage(cpuAtStart);atomic(path.join(path.dirname(contained(root,written.path)),"wallclock_metrics.json"),`${JSON.stringify({processCpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:process.resourceUsage().maxRSS*(process.platform==="darwin"?1:1024),workUnits:{fresh:null,reused:null,failed:1,total:null},provider:{calls:null,latencyMs:null},modelCalls:null})}\n`);}catch{}ledgerStatus=written.payload.status;return written.payload;}
     ledgerStatus=payload.status;return payload;
   } finally {
+    if(onDrain)process.removeListener("beforeExit",onDrain);
     if(context?.episode&&context?.runId){
       const endedAt=new Date(),outputs=Array.isArray(stageReceipt?.outputs)?stageReceipt.outputs:stageOutputs||[];
       try{
