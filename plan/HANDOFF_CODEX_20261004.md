@@ -7978,3 +7978,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   heat exhaustion, generic smokestack for the cooling plant), too strict on 1 (unfinished-dam aerial for the river beat).
   Volume test (192 pairs, 16/call, 6 parallel) running (task b7o0t30uv).
 - Live: P05 judge 100% errors at 11:22 (429 + unknown), deferrals ~45% (claude-desktop-unavailable = designed no-wait fallback).
+
+## UPDATE 609 (2026-10-25 ~12:00 SAST) W748 Luna-first judge committed; batch ship STARTED
+- 73ccd4912 W748 (user: "luna judges first and then haiku can be the decider"; "stick to accounts B and C"): lib/p05_luna_judge.mjs
+  (pinned codex 0.156.1, --skip-git-repo-check, sheets as --image, strict schema, accounts codex-b/codex-c x2, cooldown markers);
+  P05 judge / tie-break / asset log / placement Luna first; Haiku decides near misses (35-59, no hard flag) when a bridge answerer
+  is live, else Luna stands; Gemini only with no eligible Codex account (receipt lunaFallback). Shadow through the production judge:
+  96/96 real EP001 pairs, 0 errors, 50.6 pairs/min. p05_demand.json: maxCandidatesPerJudgeCall 16, judgeBatchWaitMs 2000, lunaJudge.
+- W749 order: remaining 26 Gemini routes; audio stays Gemini (codex cannot attach audio, probed with a WAV).
+- Ship running: plan/tools/ship_release.sh titanic-works EP001 -> plan/orders/W449/ship_20261025a_runner.out (batch: W741 1-2+6,
+  W742, W744 1-3 + item 2 + 4a security deps (installed by the ship after the drain), W745f, W748). P05 (W740) still running,
+  judge-starved (Gemini 10 ok/min); the ship pauses it at its next dispatch check (W720) and adopts.
+- After adoption: rebind reopens P04/P05; watch P05_POOL / P05_COVERAGE / lunaCalls; pulse should show Luna judge throughput.
+- Reddit threads still unread (built-in pane blocks reddit; Claude in Chrome not connected).
