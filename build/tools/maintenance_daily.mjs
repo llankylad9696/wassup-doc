@@ -14,6 +14,7 @@ import {renameWithRetry} from "./lib/files.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib/stage_timing.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
+import {refreshSkills} from "./lib/maintenance.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -200,7 +201,7 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return [];
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
@@ -222,7 +223,14 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     ? {status: "skipped", checkedAt: now.toISOString(), reason: "active-render"}
     : {status: "not-configured", checkedAt: now.toISOString(), models: []};
   const skipped = render.active ? render : null;
+  // W744 (2026-10-25: 6 HyperFrames skills outdated and 13 removed upstream went unnoticed for weeks): agent guidance is
+  // auto-applied daily (class 1), never deferred to a reader of this report.
+  // A channel project resolves the engine skills (it never holds its own tree), so only the engine refreshes them.
+  const channelProject = fs.existsSync(path.join(root, "build", "channel_project.json"));
+  let skillsRefresh = render.active ? {status: "skipped", reason: "active-render"} : channelProject ? {status: "engine-owned"} : {status: "not-run"};
   if (!render.active) {
+    if (!channelProject) try { const result = skillsRefresher({root}); skillsRefresh = {status: result.refreshed ? "refreshed" : "current", before: result.before?.summary || null, after: result.after?.summary || null, syncedRoots: result.syncedRoots || []}; }
+    catch (error) { skillsRefresh = {status: "failed", error: redact(error?.message || error, secrets).slice(0, 300)}; }
     const registryPolicy = readJson(path.join(root, "build", "config", "maintenance_policy.json"), null);
     const registryIndexPath = path.join(root, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
     const priorRegistryIndexSha256 = sha256File(registryIndexPath);
@@ -269,6 +277,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     ...(liveQualifications.status === "deferred" || liveQualifications.status === "config-invalid" ? [{type: "gemini-live-qualification", severity: "medium", message: "One or more configured Gemini Live models need a current fixture qualification before production can use that lane."}] : []),
     ...(hyperframesRegistry.status === "deferred" ? [{type: "hyperframes-registry-deferred", severity: "medium", message: "HyperFrames registry refresh was deferred; the last successful catalog index remains in use."}] : []),
     ...(hyperframesRegistry.status === "failed" ? [{type: "hyperframes-registry-refresh-failed", severity: hyperframesRegistry.lastIndexPreserved ? "medium" : "high", message: hyperframesRegistry.lastIndexPreserved ? "HyperFrames registry refresh failed; the last successful catalog index remains intact." : "HyperFrames registry refresh failed and the prior catalog index was not preserved."}] : []),
+    ...(skillsRefresh.status === "failed" ? [{type: "skills-refresh-failed", severity: "high", message: `HyperFrames skills could not be refreshed: ${skillsRefresh.error}`}] : []),
     ...deprecatedReferenceFindings(root),
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
     ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
@@ -278,7 +287,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), skillsRefresh, hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

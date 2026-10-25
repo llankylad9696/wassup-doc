@@ -40,7 +40,7 @@ const skillDoc=({stale=false}={})=>JSON.stringify({location:path.join(root,"fixt
 }
 {const doc=missing=>JSON.stringify({location:path.join(root,"fixture-skills"),summary:{current:8,outdated:0,missing:missing.length,removed:0,coreMissing:0},skills:missing.map(name=>({name,status:"missing",latestHash:"0"}))});
 const optional=inspectSkills({root,runHyperframes:()=>({status:0,stdout:doc(["figma","talking-head-recut"]),stderr:"",signal:null})});assert.equal(optional.stale,false,"a newly published OPTIONAL skill that is not installed is reported, not a stale toolchain");assert.deepEqual(optional.optionalMissing,["figma","talking-head-recut"]);
-const required=inspectSkills({root,runHyperframes:()=>({status:0,stdout:doc(["hyperframes-core"]),stderr:"",signal:null})});assert.equal(required.stale,true,"a missing REQUIRED skill still fails closed");}
+const required=inspectSkills({root,runHyperframes:()=>({status:0,stdout:doc(["hyperframes-cli"]),stderr:"",signal:null})});assert.equal(required.stale,true,"a missing REQUIRED skill still fails closed");}
 {let calls=0;assert.throws(()=>inspectSkills({root,runHyperframes:()=>{calls++;return{status:0,stdout:"",stderr:"",signal:null};}}),/empty stdout.*status=0/);assert.equal(calls,2,"two unexplained empty checks fail closed after one retry");}
 const mediaRoot=makeTestTempDir("media-review-sweep-"), mediaReview=path.join(mediaRoot,"build","runtime","media-cache","review"), mediaBatch=value=>crypto.createHash("sha256").update(value).digest("hex").slice(0,24), staleBatch="a".repeat(64), preservedBatch="b".repeat(64), freshBatch="c".repeat(64);
 fs.mkdirSync(path.join(mediaReview,mediaBatch(staleBatch)),{recursive:true});fs.writeFileSync(path.join(mediaReview,mediaBatch(staleBatch),"source.bin"),Buffer.alloc(128));

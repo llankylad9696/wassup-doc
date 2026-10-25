@@ -80,6 +80,10 @@ export async function inspectRoutes({ routing = {}, catalogs = {}, qualifier, au
         continue;
       }
       if (!missing) continue;
+      // W744: a route with no model listing (desktop bridge, Codex subscription) cannot be judged missing from a catalog; its route
+      // health and qualification ledger judge it (2026-10-25: 30 false "routed-model-unavailable" findings buried the real ones).
+      const listing = catalogs?.providers?.[provider] || catalogs?.[provider];
+      if (provider !== "gemini" && !(Number(listing?.modelCount) > 0)) { row.status = "uncatalogued"; continue; }
       const candidates = sameTierCandidates({ provider, model, catalogs, task });
       let replacement = null;
       const paid = provider !== "gemini";

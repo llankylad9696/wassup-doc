@@ -182,7 +182,9 @@ function retryableEmptySkillsCheck(result){
 // Skills the pipeline depends on. Upstream may publish new optional skills (e.g. figma,
 // talking-head-recut) that `skills update` does not install; a missing OPTIONAL skill is reported,
 // never treated as a stale toolchain. Missing required/core skills still fail closed.
-const REQUIRED_HYPERFRAMES_SKILLS=["hyperframes","hyperframes-core","hyperframes-animation","hyperframes-keyframes","hyperframes-creative","media-use","hyperframes-cli","hyperframes-registry"];
+// W744 (2026-10-25): upstream folded hyperframes-core/-animation/-keyframes/-creative (and nine workflow skills) into the published
+// set; requiring them kept a removed skill "required" forever.
+const REQUIRED_HYPERFRAMES_SKILLS=["hyperframes","media-use","hyperframes-cli","hyperframes-registry"];
 
 export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}){
   let result=runHyperframes(root,["skills","check","--json"]);
@@ -191,12 +193,35 @@ export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}
   return{ok:staleCount===0,stale:staleCount>0,exitCode:result.status,summary,version:doc._meta?.version||null,latestVersion:doc._meta?.latestVersion||null,packageUpdateAvailable:doc._meta?.updateAvailable===true,location:doc.location||null,skills,optionalMissing};
 }
 
+// W744: the repo's project copies (.agents/skills, linked from .claude/skills by junctions) follow the refreshed global set too, and a
+// skill removed upstream is removed there. Never through a link: a link is only unlinked; a real folder is replaced or removed only
+// when nothing inside it is a link (rmSync does not follow links; the check keeps a link-holding folder for a person to review).
+const isLink=file=>{try{return fs.lstatSync(file).isSymbolicLink();}catch{return false;}};
+function holdsLink(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const child=path.join(dir,entry.name);if(entry.isSymbolicLink()||isLink(child))return true;if(entry.isDirectory()&&holdsLink(child))return true;}return false;}
+export function syncProjectSkillCopies({root,sourceLocation,published=[],removed=[]}={}){
+  const project=path.join(root,".agents","skills"),links=path.join(root,".claude","skills"),changed=[],kept=[];
+  if(!sourceLocation||!fs.existsSync(sourceLocation)||!fs.existsSync(project)||isLink(project))return{changed,kept};
+  for(const skill of published){
+    const source=path.join(sourceLocation,skill),target=path.join(project,skill);
+    if(!fs.existsSync(source)||path.resolve(source)===path.resolve(target))continue;
+    if(fs.existsSync(target)){if(isLink(target)||holdsLink(target)){kept.push(target);continue;}fs.rmSync(target,{recursive:true,force:true});}
+    fs.cpSync(source,target,{recursive:true,force:true,verbatimSymlinks:true});changed.push(target);
+  }
+  for(const skill of removed){
+    const link=path.join(links,skill);if(isLink(link)){fs.unlinkSync(link);changed.push(link);}
+    const target=path.join(project,skill);if(!fs.existsSync(target))continue;
+    if(isLink(target)){fs.unlinkSync(target);changed.push(target);continue;}
+    if(holdsLink(target)){kept.push(target);continue;}
+    fs.rmSync(target,{recursive:true,force:true});changed.push(target);
+  }
+  return{changed,kept};
+}
 function syncRequiredSkillRoots({sourceLocation}){
   if(!sourceLocation||!fs.existsSync(sourceLocation))return[];
   const required=REQUIRED_HYPERFRAMES_SKILLS, homes=[path.join(os.homedir(),".agents","skills"),path.join(os.homedir(),".codex","skills"),path.join(os.homedir(),".claude","skills")], changed=[];
   for(const skill of required){
     const source=path.join(sourceLocation,skill);if(!fs.existsSync(source))continue;
-    for(const targetRoot of homes){const target=path.join(targetRoot,skill);if(path.resolve(target)===path.resolve(source))continue;fs.mkdirSync(targetRoot,{recursive:true});fs.cpSync(source,target,{recursive:true,force:true});changed.push(target);}
+    for(const targetRoot of homes){const target=path.join(targetRoot,skill);if(path.resolve(target)===path.resolve(source)||isLink(target))continue;fs.mkdirSync(targetRoot,{recursive:true});fs.cpSync(source,target,{recursive:true,force:true});changed.push(target);}
   }
   return changed;
 }
@@ -210,14 +235,16 @@ export function skillsRefreshFailureWithinGrace({stamp,now=new Date(),graceHours
 
 export function refreshSkills({root=process.cwd(),runHyperframes=hyperframes,syncRoots=syncRequiredSkillRoots}={}){
   const before=inspectSkills({root,runHyperframes});
-  if(!before.stale)return{refreshed:false,before,after:before,syncedRoots:[]};
+  const names=(doc,status)=>(doc.skills||[]).filter(skill=>status.includes(skill.status)).map(skill=>skill.name);
+  if(!before.stale){const project=syncProjectSkillCopies({root,sourceLocation:before.location,published:names(before,["current"])});return{refreshed:false,before,after:before,syncedRoots:project.changed,keptForReview:project.kept};}
   let update=runHyperframes(root,["skills","update","--json"]);
   if(update.status!==0&&retryableSkillsUpdateFailure(update))update=runHyperframes(root,["skills","update","--json"]);
   if(update.status!==0)throw new Error(`HyperFrames skills update failed: ${(update.stderr||update.stdout||`exit ${update.status}`).trim().slice(-600)}`);
   const updated=parseJsonStdout(update,"HyperFrames skills update"), sourceLocation=updated.location||before.location||null, syncedRoots=syncRoots({sourceLocation});
   const after=inspectSkills({root,runHyperframes});
   if(after.stale)throw new Error("HyperFrames skills remained stale/missing after update");
-  return{refreshed:true,before,after,syncedRoots:syncedRoots.map(String)};
+  const project=syncProjectSkillCopies({root,sourceLocation,published:names(after,["current"]),removed:names(before,["removed"])});
+  return{refreshed:true,before,after,syncedRoots:[...syncedRoots.map(String),...project.changed],keptForReview:project.kept};
 }
 
 function freshRuntime(file,{dateField,maxAgeSeconds,sourceHash,now}){
