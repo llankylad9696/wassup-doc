@@ -10,22 +10,23 @@ import crypto from "node:crypto";
 export const SHIP_PREFLIGHT_MAX_JSON_BYTES = 400 * 1024 * 1024;
 const ADOPT_READ_JSON = /^(?:build\/[^/]+\.json|build\/runtime\/[^/]+\.json|production\/jobs\/[^/]+\/job\.json)$/;
 
+// Only the locations ADOPT_READ_JSON can match are listed (build/*.json, build/runtime/*.json, production/jobs/*/job.json).
+// The full-tree walk stat'ed 1,074,205 channel JSON files (EP001 run and check caches) per ship to parse ~100 (ship f-1,
+// 2026-10-25: preflight 485 s vs a 70 s baseline); nothing read the other rows.
 function channelJsonFiles(root) {
   const files = [];
-  const visit = directory => {
-    // W586: the autopilot keeps rewriting run state while preflight walks it (ship 129 2026-10-15 failed on an
-    // alignment_binding.json that an engine rebind archived mid-walk). A path that vanishes during the walk is skipped.
-    let entries; try { entries = fs.readdirSync(directory, {withFileTypes: true}); } catch (error) { if (error?.code === "ENOENT") return; throw error; }
-    for (const entry of entries) {
-      if (entry.isSymbolicLink() || entry.name === ".git" || entry.name === "node_modules") continue;
-      // Sealed invocation-ledger segments are hash-chained archives; sync, adopt and the supervisor never load them.
-      if (entry.isDirectory() && entry.name === "tool_invocation_log.segments") continue;
-      const absolute = path.join(directory, entry.name);
-      if (entry.isDirectory()) visit(absolute);
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith(".json")) files.push(absolute);
-    }
-  };
-  visit(root);
+  // W586: the autopilot keeps rewriting run state while preflight walks it (ship 129 2026-10-15 failed on an
+  // alignment_binding.json that an engine rebind archived mid-walk). A path that vanishes during the walk is skipped.
+  const entries = directory => { try { return fs.readdirSync(directory, {withFileTypes: true}); } catch (error) { if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return []; throw error; } };
+  for (const directory of [path.join(root, "build"), path.join(root, "build", "runtime")]) {
+    for (const entry of entries(directory)) if (entry.isFile() && entry.name.toLowerCase().endsWith(".json")) files.push(path.join(directory, entry.name));
+  }
+  const jobs = path.join(root, "production", "jobs");
+  for (const entry of entries(jobs)) {
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+    const job = path.join(jobs, entry.name, "job.json");
+    try { if (fs.lstatSync(job).isFile()) files.push(job); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+  }
   return files.sort();
 }
 
