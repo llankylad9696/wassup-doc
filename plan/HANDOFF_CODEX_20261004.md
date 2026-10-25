@@ -8001,3 +8001,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - ship_20261025b (plan/orders/W449/ship_20261025b_runner.out) full preship from 12:03; then P05 pause (W720) + adoption + rebind.
   Route requal: p12-watchthrough-image (Luna) qualified; p12-actual-media and p09-audio still unqualified (were before): check
   before P09.
+
+## UPDATE 611 (2026-10-25 ~13:05 SAST) batch SHIPPED + adopted (release ade6aa1, from 5412e0e); P01 reopen, P05 next on Luna
+- ship_20261025b preship failed: test_p_recovery_memo_closed (bisect -> 73ccd4912: static codex_text_client import in
+  p05_luna_judge pulled the supervisor graph ahead of a module mock). 32ef2d0b9 lazy import + guard test (5412e0eb1).
+- ship_20261025c: preship 728 s OK; P05 paused in 20 s; adopted 12:57; rebind 291 s (listing 19 ms on SQLite; plan 189 s, archive
+  102 s) reopening from P01 (32 engine paths). Old P05 ended paused (no old-engine P06).
+- Ship wall-clock review items: engine:release 789 s vs 93 s baseline; preflight 186 s vs 85 s; autopilot stop took ~8 min after the
+  pause (12:46 -> 12:54); preship REUSE_DEFECT test_w593_lineage_incremental / test_p_supervisor unchanged-identity cache misses.
+- Gap: Luna judge calls are not written to llm_spend.jsonl, so stage_pulse cannot see Luna throughput (judge via units/P05_POOL).
+- Watching: stage_pulse (bcn3680wo) + watcher key lines (b8m4l2f0z). Next: P05 on Luna -> P05_POOL/COVERAGE -> P06 vs 0.55.
