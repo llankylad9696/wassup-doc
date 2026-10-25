@@ -8152,3 +8152,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   Joins batch f BEFORE EP001 P07 (P07 has not run). Dispatch after W755a + W751a are collected.
 - Running: W751a, W755a, W756b, W760, W762, W757b (monitor bojrw9lb0). Queue: W763, W761, W758b (fixture measurements after
   W760 + Remotion sidecar), W755 Remotion sidecar order (to write).
+
+## UPDATE 622 (2026-10-25 ~23:15 SAST) DRAFT EP001 run (user): ship f-1 started; draft runs P04->P13 hands-off
+- User: run EP001 from where it is as a DRAFT to validate every stage and all new installs; then restart EP001 from the beginning
+  as the real, zero-intervention run. Director plan: ship what is merged (batch f-1), let the supervisor rerun what the new engine
+  invalidates (P04 for W753e/W756 Sketchfab, P05 finalize via the W754 plateau stop), then P06-P13 with no P07 hold; fix every
+  failure at its root and rerun only that stage; lanes still running ship in at a stage boundary when they land; retrospective;
+  then the real EP001.
+- Collected since 621: W756+W756b 64107004d (Sketchfab model3d provider; live W287 probe PASS in main; model3d materializable);
+  44334ba94 (W753c collection completed: deleted side-lane config + SOT modules out of tiers/registry; governance rows).
+- Hold script brnkbryfw stopped. Ship: plan/orders/W449/ship_20261025f_runner.out (task brwe3wu4k clears the director pause file
+  right after adoption). Monitor bqqoe0boi.
+- Scripting/beat-filling upgrades: P01-P04 ran on today's engine (16:26-16:41); P04 reruns on f-1. The authoring front end
+  A01-A05 (topic, research, script loop, TTS) runs in the real restart; decide with the user whether to validate it first on EP002.
