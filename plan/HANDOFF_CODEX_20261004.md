@@ -7831,3 +7831,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - P05 at t=62m: search round (P04-style discovery for unmet requirements), judge idle, ~27% CPU. Budget end ~06:57.
 - NEXT: P05 end -> read P05_DEMAND met/unmet + profile -> P06 vs 0.55. Next ship candidates: W726 item 6 (unit store partition),
   W733 item 1 (deferral messages).
+
+## UPDATE 598 (2026-10-25 07:20 SAST) P05 COMPLETE (met 246/379); P06 BLOCKED 0.4966 < 0.55 -> director reopen of P05
+- P05 attempt 2b89b731 completed 06:47 (budget end): met 246, unmet 133, checked 7,246, transportRequeued 4,264, transportDeferred 348;
+  wall 13.6 M ms. P06 (443 s) BLOCKED COVERAGE_BLOCK P06_MIX_SHORTFALL: minimumRealVisualShare actual 0.4966 target 0.55;
+  longest designed-only spans 19:00-19:12, 15:53-15:59, 2:48-2:53, 18:25-18:30. No automatic reopen applies (W515 covers P06 replan
+  requests and P10 overlays only). 0.55 is never lowered.
+- Decision (FINAL_SYSTEM_PLAN: P04 breadth only after the pool is judged): the pool is NOT fully judged (overnight Gemini throttling
+  deferred pairs) -> director reopen P05 onward (reopenPStages cause director-reopen; scratch reopen_p05.mjs) so P05 re-judges the
+  deferred pairs (judged pairs replay from episode units) and searches unmet requirements; then P06. If P06 is still short: P04
+  breadth for the designed-only spans.
+- Watcher 10012 is in long synchronous passes after the P06 failure (drain timed out at 2 min); stop with 15-min wait running
+  (btlju2176), then reopen, then `ship_release.sh titanic-works EP001 --restart-only`.
+- Capacity note for the user (W737): a paid-tier Gemini project as the judge's first key would end the throttling waves.
