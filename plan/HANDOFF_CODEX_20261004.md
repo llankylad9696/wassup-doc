@@ -7963,3 +7963,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   wikimedia/NARA TRANSPORT_FAILURE + CAPABILITY_UNAVAILABLE still to classify.
 - W744 item 4: baseline 0.8.67 render_treatment_fixture PIXEL-PASSED (32 beats, 539 s) saved to scratchpad hfreg/base; candidate
   install + render running in .worktrees/W744d (task bs081uw2f), output hfreg/cand. Next: frame MAD compare base vs cand.
+
+## UPDATE 608 (2026-10-25 ~11:30 SAST) security deps committed; Luna xhigh judge benchmark; P05 judge at 100% 429
+- b351549ac: puppeteer-core 25.16.0 / undici 8.12.3 / maplibre-gl 6.15.0 (audit 4 high -> 0; render regression 192 frames max
+  MAD 0.002). NOT installed in the engine yet: channel node_modules is a junction to the engine's, so ship_release.sh now installs a
+  lockfile change only after the drain (queued adoption refuses). HyperFrames 0.8.196 needs its own order (cli.js split into 325
+  chunks; network-isolation anchor gone; 0.8.67 literal in ~12 files -> single source).
+- 68dda6a3a W745f error head in spend rows. fe281083e W745 all six approved.
+- Codex: global codex 0.147.0 hides gpt-6 models; pinned build/runtime/tools/codex-cli 0.156.1 lists gpt-6-luna on default (free
+  plan), B and C (Plus; also astra/sol). Probes must use the pinned client.
+- Luna xhigh judge benchmark (scratch luna_bench/bench.mjs, real EP001 judged pairs, P05 Haiku request + codex --image):
+  48 pairs, 8/call, 3 parallel: 48/48 judged, 0 failures, 30.4 pairs/min, p50 34 s/call, 2.5k input tokens/pair; agreement 79%,
+  all 10 disagreements Gemini accept -> Luna reject; director check: Luna right on 2 clear false accepts (Boulder City houses for
+  heat exhaustion, generic smokestack for the cooling plant), too strict on 1 (unfinished-dam aerial for the river beat).
+  Volume test (192 pairs, 16/call, 6 parallel) running (task b7o0t30uv).
+- Live: P05 judge 100% errors at 11:22 (429 + unknown), deferrals ~45% (claude-desktop-unavailable = designed no-wait fallback).
