@@ -38,6 +38,12 @@ if [ "$kind_check" = implementation ]; then
     echo "lane refused: design changes a schema but has no Consumers: line" >&2
     exit 70
   fi
+  # 2026-10-25: this refusal used to fire only after `git worktree add`, so four refused orders left empty worktrees that looked
+  # like live lanes until the sweep retired them. Refuse here, before any worktree exists (the later check stays authoritative).
+  case "$model" in *luna*)
+    case "$design_check" in *.astra.md|*.opus.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.opus.md' (director decision spec) or <spec>.astra.md" >&2; exit 66 ;; esac
+    [ -f "$design_path" ] || { echo "lane refused: design spec not found: $design_check" >&2; exit 66; } ;;
+  esac
 fi
 # Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
