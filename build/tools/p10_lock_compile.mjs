@@ -17,11 +17,22 @@ import {enhancePSelectedMedia} from "./lib/p_media_enhance.mjs";
 import {approvedSourceSpans,momentOffsetsForGraph} from "./lib/p05_moment_index.mjs";
 import {buildEditorialShots,buildHoldContext,continueHeldShots,heldUnits} from "./lib/editorial_shots.mjs";
 import {validateOnScreenNumbers} from "./lib/onscreen_numbers.mjs";
+import {catalogIsolationCsp, materializeGenericCatalogEmission, verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** Compile and verify one catalog-generic treatment against the same chapter contract P10 locks. */
+export function compileP10CatalogGenericTreatment(input = {}) {
+  const emission = materializeGenericCatalogEmission(input);
+  const beatId = input.beatId, chapterHtml = input.chapterHtml || `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${catalogIsolationCsp()}"></head><body><main data-composition-id="p10-catalog-fixture">${emission.markup}</main></body></html>`;
+  const beat = input.storyboardBeat || {id: beatId, timelineStartSec: Number(input.absoluteStartSec ?? input.startSec), timelineEndSec: Number(input.absoluteEndSec ?? Number(input.startSec) + Number(input.durationSec)), media: input.media};
+  const verification = verifyGenericCatalogChapter({root: input.root || ROOT, chapterDir: input.chapterDir, episodeRoot: input.episodeRoot, storyboard: {beats: [beat]}, html: chapterHtml});
+  if (verification.status !== "verified" || verification.verified !== 1) throw new Error(`P10 catalog-generic chapter verification did not cover beat ${beatId}`);
+  return {...emission, chapterHtml, verification, p10Compile: {status: "compiled", itemId: emission.itemId, type: emission.type || "legacy", beatId}};
+}
 const narrationWordCount=value=>(String(value||"").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length;
 function quotedWordShareFromNarration({scriptPackage,alignment}={}){
   const texts=[(scriptPackage?.beats||[]).map(row=>row?.narration).filter(value=>typeof value==="string").join(" "),(alignment?.words||[]).map(row=>row?.text).filter(value=>typeof value==="string").join(" ")].filter(Boolean);

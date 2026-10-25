@@ -1274,6 +1274,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_p05_batch_relevance.mjs",
   "build/tools/test_p05_claude_judge.mjs",
   "build/tools/test_w748_luna_judge.mjs",
+  "build/tools/test_w751c_registry_native_emission.mjs",
   "build/tools/test_w688e_graphic_verdict.mjs",
   "build/tools/test_claude_local_direct.mjs",
   "build/tools/test_p05_budget_carry.mjs",
