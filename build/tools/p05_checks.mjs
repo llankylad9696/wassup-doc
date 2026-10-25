@@ -357,6 +357,9 @@ export async function produceP05(context){
   if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)),{replay:true});
   const cachedFallback=[...pairs.values()].filter(pair=>{if(!isFallbackRightsBasis(pair.candidate.rights?.license))return false;const fairUse=buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})});return fairUse.admitted&&Boolean(priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,fairUse)}`]);});
   if(cachedFallback.length)await runWave(cachedFallback.map(pair=>(pair.dispatched=true,pair)),{replay:true});
+  // W742: the editor pass runs over every open beat before the first new wave, so placed bin assets (queued first) are judged before
+  // a beat spends judge calls on its own weaker search options.
+  await placeFromPool();
   for(let fallback=false;;){
     pauseAtBoundary();
     if(!p05DispatchAllowed(context.root,budget))break;
