@@ -7860,3 +7860,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - 07:49 the director-reopened P05 rerun (old code) completed in 23 min: rounds 11, searchSteps 1,272, met 223 / unmet 156 (down from
   246/133 - investigate after the W740 run: possibly re-scored pairs or met-state accounting after the reopen). P06 will block again
   until W740 adopts; the ship's rebind reopens P05 (p05_replenish.mjs is in its read set).
+
+## UPDATE 600 (2026-10-25 ~09:00 SAST) coverage measured; W741 items 1-2 committed (not shipped); W742 pool-first ordered
+- Live: W740 release 37ccddf adopted 08:08; watcher pid 27436 (npm 19096). Startup 15 min (stale-state sweep 478 s) + rebind 7
+  454 s (unit-store listing 332 s) = SHIP_RESTART_TREND 1,843 s vs 50 s baseline. Rebind 7 reopened P02; P02-P03 reused; P04 running
+  ~08:41; P05 under W740 next (fresh 4 h wall budget: demandConfig hash changed).
+- Measured (plan/orders/W741/W741.opus.md): 528/1,432 planned beat/provider searches asked; web-discovery, openverse never; loc
+  blocked by Cloudflare challenge (never bypassed); usgs/noaa-photo probes failed; 93 variants dropped as unbuildable. Pool 4,603
+  candidates, 1,643 judged, 5,448 pair checks, 114/379 beats never checked.
+- Committed, NOT shipped: 1bb4bfce4 (W741 item 1 provider-first replenish), 229ab6023 (W741 item 2 coverage contract,
+  P05_COVERAGE, coverage-incomplete; schema P05DemandSetV1 additive). Tests: test_p05_sourcing_loop, test_p05_demand,
+  test_p05_claude_judge, test_p05_budget_carry, test_rule_registry PASS.
+- User (08:50) asked for pool-first: W742 ordered (plan/orders/W742/W742.opus.md): bin -> log once per asset -> place (assignment)
+  -> verify placements -> section pickups. Next: user go on W742 vs letting the W740 P05 run finish; then W741 item 6 (unit store
+  -> node:sqlite, sqlite 3.53 available) and the batch ship.
