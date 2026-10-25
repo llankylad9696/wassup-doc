@@ -161,6 +161,7 @@
     {
       "path": "build/schemas/PJudgeReceiptSetV1.schema.json",
       "tests": [
+        "build/tools/test_p05_judge_receipt_schema.mjs",
         "build/tools/test_p05_pair_checkpoint.mjs",
         "build/tools/test_p05_claude_judge.mjs",
         "build/tools/test_p03_p06_pipeline.mjs",
@@ -3511,7 +3512,7 @@
     },
     {
       "path": "build/tools/lib/p05_claude_judge.mjs",
-      "tests": ["build/tools/test_w602_gemini_request_format.mjs", "build/tools/test_p05_claude_judge.mjs"]
+      "tests": ["build/tools/test_w602_gemini_request_format.mjs", "build/tools/test_p05_claude_judge.mjs", "build/tools/test_p05_judge_receipt_schema.mjs"]
     },
     {
       "path": "build/tools/lib/provider_qualification_release.mjs",
