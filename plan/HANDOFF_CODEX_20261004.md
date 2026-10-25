@@ -8204,3 +8204,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   + checks_cache (~77k); free disk 40.7 GB vs 32.2 GB floor. Retire superseded run dirs via the stale-state sweeper after the
   validation pass, proving no reuse path reads them.
 - Lanes running: W751a, W755a, W760, W762, W764, W765 (monitor b03zmxy01). Ship once the W611 train is clear.
+
+## UPDATE 626 (2026-10-26 ~01:30 SAST) YouTube monetization priority (user): W766 ordered
+- User: monetization policy compliance is a major priority throughout. Audit: W688 gate covers A01/A04/P03/P07/P10/P12; Sketchfab
+  commercial-only licences OK; W755a generated images disclosed (ai-reconstruction) OK. GAP: originality accounting counts only
+  designed cards (removed) or old treatment categories and projects only visual nodes, so catalog/kinetic/chart/map/3D content is
+  invisible -> likely false P12 block in this draft. GAP: no policy-page watch (sources 2026-10-19).
+- DECISIONS + W766 order f3843aee6 (content-class table, every-layer projection, weekly policy watch, P12 monetization readiness
+  report). Dispatch after W751a + W755a are collected; must land before the draft reaches P10.
+- Queue now: W763 (after W755a+W751a), W766 (after W755a+W751a), W761 (after W760+W751a).
