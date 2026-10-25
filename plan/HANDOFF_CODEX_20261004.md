@@ -7857,3 +7857,6 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Director reopen of P05 done 07:23 (reopen_archive/1); the P05 rerun (07:26) will be paused by this ship and resume on W740.
 - Ship: task bdgswh9mg, log scratchpad ship_w740.log, monitor bfvbnzz4i.
 - NEXT: adoption -> P05 (expect wide provider searches on open beats, gaps falling) -> P06 vs 0.55.
+- 07:49 the director-reopened P05 rerun (old code) completed in 23 min: rounds 11, searchSteps 1,272, met 223 / unmet 156 (down from
+  246/133 - investigate after the W740 run: possibly re-scored pairs or met-state accounting after the reopen). P06 will block again
+  until W740 adopts; the ship's rebind reopens P05 (p05_replenish.mjs is in its read set).
