@@ -722,3 +722,14 @@ the execution and authoring maps is monitored by outcome (explicit or default pr
 provider route, bridge lapse, disk margin, stale locks, rate-limit storms, reuse misses, stage over budget). Alerts are recorded,
 stage-scoped alerts write a repair brief, minutes lost feed the wall-clock review; the pulse never mutates production state;
 an unreadable signal is a fault. Speed and efficiency fixes stay continuous (existing W528/W530 rules), now fed by the pulse.
+
+## 2026-10-26 YouTube monetization compliance is a release-blocking priority across every stage (user, W766)
+User (verbatim): "Also just a remember a major priority is YouTube guidelines and policies for monetization these videos are to be
+monetized so we need to make sure of this throughout the system".
+Decision (director): W688 compliance (topic, script, plan, allocation, compile, packaging) stays the gate. It is extended so it
+sees every content kind the engine now places (one protected content-class table; unknown kind fails closed; decoration without
+bound content never counts as original), projects every on-screen layer, watches the YouTube policy sources weekly (change ->
+maintenance order for the director; stale source -> pulse fault), and P12 emits a monetization readiness report (reused-content
+position, inauthentic/templating distance, AI disclosure, advertiser-friendly checks, Content ID risk, credits completeness) that
+must PASS before P13. Any new content kind must add its compliance row in the same change. The validation draft must show the
+readiness report PASS. Policy numbers and the protected lock are unchanged.
