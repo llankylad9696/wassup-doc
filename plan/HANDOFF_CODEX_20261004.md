@@ -7820,3 +7820,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - P05 at t=14m: cache replay 1,885 units (189 eligible), then judge err=0, 2.2 in flight = demand-limited; worker at 2.6 cores
   (materialization/scene sheets). The judge is no longer the constraint; the per-key 429 waves now log Google's message (W737).
 - NEXT: watch P05 to its end; at the end read its wall-clock profile (next limiter) and rate_limit_events messages; then P06 vs 0.55.
+
+## UPDATE 597 (2026-10-25 04:05 SAST) P05 continuing; W737 concluded; Haiku bridge trial
+- W737 conclusion (plan/orders/W737): the judge 429 waves are Google-side, time-bound per-project throttling of heavy free-tier
+  multimodal requests (RESOURCE_EXHAUSTED, no details; 0-4 calls/key/min before them; same key passes tiny requests and, minutes
+  later, every heavy variant). Not fixable locally. User decision offered: one paid-tier project as the judge's first key.
+- Haiku fallback trial: bridge registered 03:54-04:24 (scratch fresh_bridge.mjs lists only requests < 19 min, the 2,961 orphans are
+  skipped); 3 requests answered by bridge-haiku agents (~35-47k tokens each) and submitted. Low volume, and a registered bridge makes
+  the caller wait up to 20 min holding P05 slots, so the registration is left to lapse at 04:24 (plain deferral resumes).
+- P05 at t=62m: search round (P04-style discovery for unmet requirements), judge idle, ~27% CPU. Budget end ~06:57.
+- NEXT: P05 end -> read P05_DEMAND met/unmet + profile -> P06 vs 0.55. Next ship candidates: W726 item 6 (unit store partition),
+  W733 item 1 (deferral messages).
