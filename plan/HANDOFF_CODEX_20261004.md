@@ -8213,3 +8213,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - DECISIONS + W766 order f3843aee6 (content-class table, every-layer projection, weekly policy watch, P12 monetization readiness
   report). Dispatch after W751a + W755a are collected; must land before the draft reaches P10.
 - Queue now: W763 (after W755a+W751a), W766 (after W755a+W751a), W761 (after W760+W751a).
+
+## UPDATE 627 (2026-10-26 ~02:30 SAST) W762 + W764 + W765 integrated in main (uncommitted until affected suite passes)
+- W762: bake-off (2,377 judged pairs) found no open embedding model safe for P05 pre-rank (top-8 ~95% global, min 0% per beat):
+  cascade stays OFF with a disabledReason; the 366 MB @huggingface/transformers dependency was NOT taken (dynamic import, fails
+  closed if enabled). Director turned ON closeOnGoodEnough + warmIndex (independent of embeddings, tested both ways).
+- W764: validation scorecard / defect ledger / canary capture + rule validation-scorecard-clean-pass; npm scripts
+  validation:scorecard, canary:capture. A01-A06 provisional duration budgets added (no fresh measured authoring run exists).
+- W765: engine pulse in the engine. DIRECTOR FIX: stages run under spawnSync, so a post-pass tick only sees between-stage state;
+  added build/tools/engine_pulse_sidecar.mjs (60 s ticks, single instance per channel, exits with the watcher) started at watch
+  start; live tick 107 ms. config-policy-engine-pulse-policy registered HARDCODED.
+- Affected suite running (task b4cr6qkw3, out $TEMP/batch_affected.out). On PASS: commit, COLLECTED markers, lane_close W762/W764/W765.
+- Still running lanes: W751a, W755a, W760. Queue: W763 + W766 (after W755a+W751a), W761 (after W760+W751a).
