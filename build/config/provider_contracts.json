@@ -22,38 +22,72 @@
       "rightsPolicy": "Wikidata data is CC0; retain QID, source URL, label and disambiguation evidence"
     },
     "natural-earth": {
-      "endpoint": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/",
+      "endpoint": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson",
       "officialDocs": [
         "https://github.com/nvkelso/natural-earth-vector",
+        "https://www.naturalearthdata.com/downloads/",
         "https://www.naturalearthdata.com/about/terms-of-use/"
       ],
-      "auth": "none; acquisition-time official GitHub mirror",
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; official project repository GeoJSON mirror",
       "operations": [
-        "land",
-        "admin-0-countries",
-        "admin-1-states-110m",
-        "admin-1-states-50m"
+        "GET ne_110m_admin_0_countries.geojson"
       ],
-      "responseShape": "GeoJSON FeatureCollection with feature properties ISO_A3 / iso_3166_2",
-      "rightsPolicy": "Natural Earth public domain; retain mirror URL, source hash and attribution"
+      "queryProfile": {
+        "id": "admin-0-country-feature-exact-v1",
+        "layer": "admin-0-countries",
+        "scale": "110m",
+        "matchFields": [
+          "ADMIN",
+          "NAME",
+          "ISO_A3",
+          "ADM0_A3"
+        ],
+        "extract": "exactly one polygon feature by region label or ISO3"
+      },
+      "ratePolicy": {
+        "documentedLimit": "No numeric request-rate limit stated for downloads",
+        "clientPolicy": "one concurrent request and one request per second; one layer per query"
+      },
+      "responseShape": "GeoJSON FeatureCollection; adapter returns only unique matching Polygon or MultiPolygon with ISO_A3 identity",
+      "rightsPolicy": "Natural Earth vectors are public domain; retain source URL and hash; attribution optional and recorded as Natural Earth",
+      "probeEvidence": "plan/orders/W753b/probes/natural-earth.recorded.json"
     },
     "ncei-access": {
       "endpoint": "https://www.ncei.noaa.gov/access/services/data/v1",
       "officialDocs": [
         "https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"
       ],
+      "docsReviewedOn": "2026-10-25",
       "auth": "none for public datasets",
       "operations": [
-        "dataset query with stations, dates, dataTypes, bbox, format, includeAttributes, station name/location, and units"
+        "GET /access/services/data/v1"
       ],
-      "responseShape": "format-specific data payload plus provenance(dataset, stations, dates, request URL)",
+      "queryProfile": {
+        "id": "central-park-daily-precipitation-v1",
+        "dataset": "daily-summaries",
+        "station": "USW00094728",
+        "dataTypes": [
+          "PRCP"
+        ],
+        "startDate": "2024-01-01",
+        "endDate": "2024-01-03",
+        "format": "json",
+        "units": "metric"
+      },
+      "ratePolicy": {
+        "documentedLimit": "No numeric request-rate limit stated in API documentation",
+        "clientPolicy": "one concurrent request and one request per second; bounded station, datatype and dates"
+      },
+      "responseShape": "JSON array of date, station and requested datatype fields",
       "errorShape": "HTTP 400 JSON error object retained as providerError",
       "media": false,
-      "rightsPolicy": "data only; preserve dataset/stations/dates/request URL with chart or statistic callouts; never treat as visual media",
+      "rightsPolicy": "NOAA public-domain data; attribute NOAA National Centers for Environmental Information; retain dataset, station, dates and request URL; data only",
+      "probeEvidence": "plan/orders/W753b/probes/ncei-access.recorded.json",
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"
+          "url": "https://www.ncei.noaa.gov/access/services/data/v1?dataset=daily-summaries&stations=USW00094728&dataTypes=PRCP&format=json&startDate=2024-01-01&endDate=2024-01-03&units=metric"
         },
         "assertions": [
           {
@@ -62,6 +96,180 @@
           }
         ]
       }
+    },
+    "usbr-rise": {
+      "endpoint": "https://data.usbr.gov/rise/api/result",
+      "officialDocs": [
+        "https://data.usbr.gov/help/a608cbaa-3a2a-41b5-8c6b-10df27ed0b93",
+        "https://data.usbr.gov/visualizations/reservoir-conditions/"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; JSON:API GET",
+      "operations": [
+        "GET /rise/api/result"
+      ],
+      "queryProfile": {
+        "id": "lake-mead-elevation-daily-v1",
+        "locationId": 3514,
+        "parameterId": 2,
+        "startDate": "2024-01-01",
+        "endDate": "2024-01-03",
+        "maxItems": 10,
+        "filter": "observed only"
+      },
+      "ratePolicy": {
+        "documentedLimit": "No numeric request-rate limit stated; default page size is 25 results",
+        "clientPolicy": "one concurrent request and one request per second; page size ten"
+      },
+      "responseShape": "JSON:API result.data rows with locationId, parameterId, dateTime, result and observed result type",
+      "rightsPolicy": "US federal government data; attribute U.S. Bureau of Reclamation; retain location, parameter, interval, result ids and request URL",
+      "probeEvidence": "plan/orders/W753b/probes/usbr-rise.recorded.json"
+    },
+    "usgs-water-services": {
+      "endpoint": "https://waterservices.usgs.gov/nwis/iv/",
+      "officialDocs": [
+        "https://waterservices.usgs.gov/docs/instantaneous-values/instantaneous-values-details/",
+        "https://waterservices.usgs.gov/"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; public instantaneous values",
+      "operations": [
+        "GET /nwis/iv/"
+      ],
+      "queryProfile": {
+        "id": "lees-ferry-discharge-instantaneous-v1",
+        "siteId": "09380000",
+        "parameterCode": "00060",
+        "startDate": "2024-01-01",
+        "endDate": "2024-01-02",
+        "format": "json"
+      },
+      "ratePolicy": {
+        "documentedLimit": "No numeric rate limit stated; requests support bounded site and time selections",
+        "clientPolicy": "one concurrent request and one request per second"
+      },
+      "responseShape": "WaterML JSON timeSeries with exact siteCode, variableCode, unitCode and timestamped values",
+      "rightsPolicy": "US federal government data; attribute U.S. Geological Survey; retain site, parameter, interval, qualifiers and request URL",
+      "lifecycleNote": "USGS announces WaterServices decommissioning on 2027-02-22; migrate before that date",
+      "probeEvidence": "plan/orders/W753b/probes/usgs-water-services.recorded.json"
+    },
+    "world-bank-indicators": {
+      "endpoint": "https://api.worldbank.org/v2/country/{country}/indicator/{indicator}",
+      "officialDocs": [
+        "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api",
+        "https://datahelpdesk.worldbank.org/knowledgebase/articles/898581-api-basic-call-structures"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; API keys are not required",
+      "operations": [
+        "GET /v2/country/{country}/indicator/{indicator}"
+      ],
+      "queryProfile": {
+        "id": "us-gdp-per-capita-current-usd-v1",
+        "countryCode": "USA",
+        "indicatorCode": "NY.GDP.PCAP.CD",
+        "startYear": 2020,
+        "endYear": 2024,
+        "format": "json",
+        "pageSize": 100
+      },
+      "ratePolicy": {
+        "documentedLimit": "No numeric request-rate limit stated in Indicators API documentation",
+        "clientPolicy": "one concurrent request and one request per second; bounded country, indicator and years"
+      },
+      "responseShape": "JSON v2 envelope [metadata, observations[]] with countryiso3code, indicator.id, date and numeric value",
+      "rightsPolicy": "World Bank open data under CC BY 4.0; attribute World Bank and retain country, indicator, date and source URL",
+      "probeEvidence": "plan/orders/W753b/probes/world-bank-indicators.recorded.json"
+    },
+    "eurostat": {
+      "endpoint": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{dataset}",
+      "officialDocs": [
+        "https://ec.europa.eu/eurostat/en/web/user-guides/data-browser/api-data-access/api-getting-started/api",
+        "https://ec.europa.eu/eurostat/web/user-guides/data-browser/information-on-data-reuse"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; public Statistics REST API",
+      "operations": [
+        "GET /api/dissemination/statistics/1.0/data/{dataset}"
+      ],
+      "queryProfile": {
+        "id": "germany-real-gdp-annual-v1",
+        "dataset": "nama_10_gdp",
+        "dimensions": {
+          "freq": "A",
+          "unit": "CLV10_MEUR",
+          "na_item": "B1GQ",
+          "geo": "DE"
+        },
+        "years": [
+          "2020",
+          "2021",
+          "2022",
+          "2023",
+          "2024"
+        ],
+        "language": "EN",
+        "format": "JSON-stat 2.0"
+      },
+      "ratePolicy": {
+        "documentedLimit": "Free public API; no numeric request limit stated in API documentation",
+        "clientPolicy": "one concurrent request and one request per second; one series and five years"
+      },
+      "responseShape": "JSON-stat 2.0 dataset with ordered dimensions, category indices, values and status flags",
+      "rightsPolicy": "Eurostat reuse policy requires source acknowledgement; retain Eurostat attribution, dataset, dimensions, status flags and request URL",
+      "probeEvidence": "plan/orders/W753b/probes/eurostat.recorded.json"
+    },
+    "oecd-sdmx": {
+      "endpoint": "https://sdmx.oecd.org/public/rest/data/{agency},{dataflow}/{dimensionKey}",
+      "officialDocs": [
+        "https://www.oecd.org/en/data/insights/data-explainers/2024/09/api.html",
+        "https://sdmx.oecd.org/public/swagger/index.html?urls.primaryName=v1"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; free subject to OECD Terms and Conditions",
+      "operations": [
+        "GET /public/rest/data/{agency},{dataflow}/{dimensionKey}"
+      ],
+      "queryProfile": {
+        "id": "composite-leading-indicator-monthly-v1",
+        "dataflow": "OECD.SDD.STES,DSD_STES@DF_CLI",
+        "dimensionKey": ".M.LI...AA...H",
+        "startPeriod": "2023-02",
+        "endPeriod": "2024-02",
+        "format": "jsondata"
+      },
+      "ratePolicy": {
+        "documentedLimit": "Rate limiting is active, but overview publishes no numeric limit",
+        "clientPolicy": "one concurrent request and one request per second; bounded dataflow, key and periods"
+      },
+      "responseShape": "SDMX-JSON dataSets/series/observations with TIME_PERIOD structure dimension",
+      "rightsPolicy": "Use subject to OECD Terms and Conditions; retain OECD attribution, dataflow, dimensions, periods and request URL",
+      "probeEvidence": "plan/orders/W753b/probes/oecd-sdmx.failure.json"
+    },
+    "nominatim": {
+      "endpoint": "https://nominatim.openstreetmap.org/search",
+      "officialDocs": [
+        "https://operations.osmfoundation.org/policies/nominatim/"
+      ],
+      "docsReviewedOn": "2026-10-25",
+      "auth": "none; identifying User-Agent required",
+      "operations": [
+        "GET /search?format=jsonv2&q={single-place-label}&limit=1"
+      ],
+      "queryProfile": {
+        "id": "nominatim-single-place-search-v1",
+        "format": "jsonv2",
+        "limit": 1,
+        "bulk": false,
+        "userAgent": "WassupDocDataRouter/1.0"
+      },
+      "ratePolicy": {
+        "documentedLimit": "Absolute maximum one request per second; no heavy or systematic use; recurring app requests considered bulk",
+        "clientPolicy": "one concurrent request, one second minimum, no batch/autocomplete/retry loop"
+      },
+      "responseShape": "JSONv2 array with exact place name, decimal lat/lon, osm_type and osm_id",
+      "rightsPolicy": "OpenStreetMap data is ODbL; display ? OpenStreetMap contributors and retain OSM object link",
+      "probeEvidence": "plan/orders/W753b/probes/nominatim.recorded.json"
     },
     "protomaps": {
       "endpoint": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt",

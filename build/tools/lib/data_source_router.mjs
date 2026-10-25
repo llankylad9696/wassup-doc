@@ -3,6 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import {requestJson, withRequestPolicy} from "./http.mjs";
 import {resolveWikidataPlace, withProviderDispatch, normalizeLabel} from "./geodata_adapters.mjs";
+import {usbrRiseAdapter} from "./data_adapters/usbr-rise.mjs";
+import {usgsWaterServicesAdapter} from "./data_adapters/usgs-water-services.mjs";
+import {nceiAccessAdapter} from "./data_adapters/ncei-access.mjs";
+import {worldBankIndicatorsAdapter} from "./data_adapters/world-bank-indicators.mjs";
+import {eurostatAdapter} from "./data_adapters/eurostat.mjs";
+import {oecdSdmxAdapter} from "./data_adapters/oecd-sdmx.mjs";
+import {naturalEarthAdapter} from "./data_adapters/natural-earth.mjs";
+import {nominatimAdapter} from "./data_adapters/nominatim.mjs";
 
 export const DATA_SOURCE_REGISTRY_FILE = "build/config/data_source_registry.json";
 export const EVIDENCE_FED_DATA_KINDS = Object.freeze(["entity", "numeric-series", "paired-states", "source-claim"]);
@@ -33,7 +41,17 @@ const urlOrNull = value => value === null || (typeof value === "string" && value
 const unique = values => Array.isArray(values) && new Set(values).size === values.length;
 const message = (errors, id, field, reason) => errors.push(`${id || "registry"}.${field}: ${reason}`);
 
-export const DATA_SOURCE_ADAPTERS = Object.freeze({"wikidata-p625-v1": wikidataP625Adapter});
+export const DATA_SOURCE_ADAPTERS = Object.freeze({
+  "wikidata-p625-v1": wikidataP625Adapter,
+  "usbr-rise-v1": usbrRiseAdapter,
+  "usgs-water-services-v1": usgsWaterServicesAdapter,
+  "ncei-access-v1": nceiAccessAdapter,
+  "world-bank-indicators-v1": worldBankIndicatorsAdapter,
+  "eurostat-v1": eurostatAdapter,
+  "oecd-sdmx-v1": oecdSdmxAdapter,
+  "natural-earth-v1": naturalEarthAdapter,
+  "nominatim-search-v1": nominatimAdapter,
+});
 
 export function validateDataSourceRegistry(registry) {
   const errors = [];
