@@ -7893,3 +7893,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Next: when P05 ends -> if P06 passes 0.55 continue; either way run ship_release.sh with the batch (preship full suite), adoption
   imports the store once (~2 min), rebind reopens P04 (planner changed) then P05 on W742; verify P05_POOL / P05_COVERAGE lines.
 - Scratch to clean by the user (outside repo, ~800 MB): the storebench folder in this session's scratchpad.
+
+## UPDATE 602 (2026-10-25 ~10:00 SAST) skills cleaned + W744 maintenance; quota 90% (5h) -> resume at 12:10 SAST reset
+- User approved (09:50): after the W741/W742 batch, upgrade HyperFrames to latest in its own release with a render regression, run
+  hyperframes skills update and remove the 13 skills removed upstream. User (09:55): these must auto-update through the agent.
+- Done: 13 stale skills removed link-safe from repo .agents/.claude (junctions unlinked only), ~/.claude, ~/.agents, ~/.codex;
+  `hyperframes skills update` -> 6 current (figma on demand); repo .agents/skills copies mirrored and hash-verified.
+- W744 (plan/orders/W744/W744.opus.md): 51cc7d9d6 daily maintenance now auto-applies skills (link-safe project sync, removals pruned,
+  required set = hyperframes/media-use/hyperframes-cli/hyperframes-registry) and no longer reports bridge/subscription models as
+  unavailable (30 false alarms). Engine-root only (channel projects skip). NOT yet: item 2 (findings -> auto orders + digest +
+  notification); the junction-safety test block for test_maintenance.mjs is written (scratchpad w744_test.cjs) but the file was
+  locked by the background affected-test run - apply it after that run ends.
+- Dependency release (after the batch, own release): hyperframes 0.8.196, puppeteer-core 25.16.0, undici 8.12.3 (npm audit high x4),
+  maplibre-gl 6.15.0; render regression with --gpu.
+- Live: P05 (W740) still running (~1 h in; Gemini 429 rotation). Background: affected tests vs d43bc8d5d (task bjfhk1pw3).
+- Next at reset: read P05 result; ship W741+W742 batch (ship_release.sh); apply junction test; W744 item 2; dependency release.
