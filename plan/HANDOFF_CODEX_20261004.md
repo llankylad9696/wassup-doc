@@ -8047,3 +8047,26 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   when a new P06 receipt appears, so the watcher stops at P07. CLEAR THAT FILE right before ship f starts the new watcher.
 - W750 (Remotion map): port gap elements post-EP001; Cesium terrain flyover as sidecar. RAM: 19 orphaned monitor tails killed.
 - Monitor bd1qhvhsd (ship e tail, P05 key lines, lane reports).
+
+## UPDATE 615 (2026-10-25 ~18:30 SAST) P05 running at Luna speed; big batch-f build in lanes; hold before P07 armed
+- P05 (affce06) t~105m: Luna judge 20-36 calls/min, AIMD 11-13 slots/account, 0 errors; CPU 100% (machine is the ceiling).
+  Coverage 17:55: 379 reqs, 230 filled (base 197/262, signature 33/45), data 72 (P07/P08 treatments), ~42 media never reviewed.
+  Replenish waves idle the judge 5-8 min each -> W754 (search-ahead, never-reviewed first, page-chrome prefilter; not dispatched
+  yet - dispatch at next free lane slot).
+- User directives today (DECISIONS rows 2026-10-25): engine carries FULL HyperFrames + Remotion ecosystems; channels get the full
+  toolset, catalogPolicy = guardrails only (no preferItems), director chooses per episode, cross-episode variety tracked; catalog
+  segments replace designed cards as gap fill (W755); everything built gets wired or deleted (W753 + census test).
+- Collected in main: W751c partial (5e7f9da17: generic emission + P10 helper; W69 ports stay - registry push-in dropped our still),
+  W753b a59b76786 (8 data adapters, disabled: numeric-series evidence-fed; OECD 500), W753d ace63aca8 (GeoNames + Sketchfab data
+  adapters, live PASS; keys in .env), W753a 77415ed93 (look layer, spatial routing, P08 image work orders; hooks pending),
+  W753c 58cd9a59d (superseded S-era modules deleted; census test), f0d66163b (census walk fix, blob guard skips deletions),
+  9a2c5f98f (pulse Gemini floor standby while Luna answers).
+- Lanes running (collect with plan/tools/collect_lane.sh or cherry-pick their worktree commit; move main's untracked
+  plan/orders/<id>/report.md lane summary aside first): W751a (448-item index+qualification; 448 installed in cache),
+  W751b (treatment surface + P07/P08 selection), W753e (apply W753a/b/d hooks + rows), W756 (Sketchfab as P04 model3d
+  provider + W287 receipt), W757 (ecosystem capability map + census), W759 (read every HyperFrames + Remotion docs page;
+  usage-gap audit). Designs pending lanes: W755 (fill ladder after W751b; Remotion sidecar), W758 (overlap audit after W757/W759).
+- Hold: scratchpad hold_before_p07.mjs (task brnkbryfw) writes the channel's build/runtime/autopilot_pause_request.json when a new
+  P06 receipt appears. Clear it right before batch ship f starts the watcher. Modal probe (W752) runs during the hold:
+  node cloud/modal_render/probe.mjs --profile=munyad123 in the channel; enable render_backends.json if it passes.
+- Disk 60 GB free (88%); run the lane close sweep after collection.
