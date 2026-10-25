@@ -8085,3 +8085,25 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   W761 after W760+W751a. Render backend: after W760 lands, benchmark local P11 at HyperFrames latest (workers, frame ranges)
   against the Modal probe during the P07 hold; keep the faster one as default (Modal off if local is enough).
 - Monitors: bmy3iwwt1 (pulse), b1yyee9j9 (stage events + lane reports + hold), brnkbryfw (hold script). Quota 5h 78%, weekly 24%.
+
+## UPDATE 617 (2026-10-25 ~20:00 SAST) Lanes re-dispatched after silent refusals; W753e + W759 collected; guard restored
+- DIRECTOR FAILURE FOUND: W754, W756, W757, W760 never ran. lane.sh refuses a Luna implementation order unless the Design: line
+  is exactly one existing *.opus.md path; the refusal happens after the worktree is created, so the empty worktrees looked live
+  until the 30-min sweep retired them (archive/worktree-patches-20261025/*.patch are 0 bytes). Fixed orders (f6f4e1abb: Design:
+  one .opus.md, extras on "Design refs:"; new W754.opus.md) and re-dispatched ~19:46. Rule for every dispatch: read
+  plan/orders/<id>/dispatch.out and confirm a lane runner process within 3 min. Follow-up (when no lane runs; lane.sh copies
+  itself to /tmp so editing is safe anyway): move the Kind/Design validation before `git worktree add`.
+- Collected: W759 9579e3a30 (1,854 docs pages + usage_gaps.md), W753e 6515e88a9 (P04 spatial catalog, P08 image work orders,
+  P10 look layer, P11 grade; GeoNames + Sketchfab data adapters enabled) + 7ff5728d6 (four stale tests updated; model3d case
+  offline; hooked modules off the census allowlist).
+- 391fd14a5: W753c had deleted the undefined-identifier guard (test-only use read as "unreached") and swapped it out of
+  CRITICAL_TESTS; restored, wired as npm lint:identifiers, and it immediately caught a dangling film-restore reference W753c left
+  in legacy/test_w29_vis.mjs (fixed). W758 should re-check W753c's other deletions (voice_isolation, sot_safety, film_restore,
+  performance_metrics, review_funnel) against the full-ecosystem decision.
+- W755 design amended 5f1a99b36 (rung meanings; images/data/maps/3D bound to catalog items). Orders: W755a (fill ladder, no
+  designed cards) dispatched; W761 (auto-adopt) waits for W760 + W751a and needs a W761.opus.md before dispatch.
+- Running lanes: W751a, W754, W756, W757, W760 (+ W755a re-dispatch with trace, dispatch.trace). Codex-B quota marker says
+  exhausted until 21:44 (lanes and P05 lean on C until then).
+- P05 at ~190 min, still in judge/replenish cycles; ~93% of candidates rejected (page chrome; W754 prefilter fixes).
+- Affected suite since 9579e3a30 running -> .tmp/affected_w753e_followup.log. Monitors: bz3prd1y4 (pulse), bpqzln01t (lanes +
+  missing worktree + hold), brnkbryfw (hold script). Quota 5h 90% (reset 20:40), weekly 26%.
