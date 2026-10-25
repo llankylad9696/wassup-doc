@@ -7803,3 +7803,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   a P05 process in the previous attempt). Director tooling live: W733 pulse demand-limited verdict 5dd2d8e68.
 - 5h quota 85% at 01:36; wake bisv9ev15 at 02:01. Pulse bd57banod.
 - NEXT: after reset build W737 item 1 (per-429 evidence) -> one ship at a boundary with W726/W738; P05 end -> P06 vs 0.55.
+
+## UPDATE 595 (2026-10-25 ~02:20 SAST) batch ship running: W726 listing, W737 evidence, W738 limiter, W739 P05 main thread
+- P05 CPU profile (previous attempt): main thread at one core; readFileUtf8 19.5% = llm_rate_tracker re-reading quota baselines per
+  quotaHeadroom call -> W739 9bf32fc47 caches them (mtime/size, 2 s recheck). Expected: more judge calls in flight, higher P05 rate.
+- W737 item 1 036fb36d8: rate-limit events now carry Google's bounded message + status (diagnose the per-key RESOURCE_EXHAUSTED
+  windows from logs). W738 6cd9ea0eb, W726 f7f078500 ride along.
+- Ship: `PRESHIP_FAIL_FAST=0 bash plan/tools/ship_release.sh titanic-works EP001` (task baewzfw1y, log scratchpad ship_w739.log;
+  monitor bnolq01jp). W736 lock guard live.
+- NEXT: adoption -> REBIND_TIMING line (expect listings=1) -> P01-P04 -> P05: compare avg in-flight / ok-per-min vs 6.9 / ~27 ->
+  P05 end -> P06 vs 0.55. Read rate_limit_events messages at the next wave.
