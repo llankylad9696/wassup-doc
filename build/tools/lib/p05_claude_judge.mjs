@@ -327,7 +327,7 @@ export async function corroborateP05Assessment({assessment,candidate,requirement
       try{
         const luna=buildP05LunaJudgeRequest({items:[{candidateId:candidate.candidateId,candidateHash:sha(candidate),providerId:candidate.providerId,sheet,requirement}]});
         const catalogue=request.userText.slice(request.userText.lastIndexOf("Catalogue record"));
-        const response=await lunaSetup.transport({systemText:P05_TIEBREAK_SYSTEM,userText:luna.userText+String.fromCharCode(10)+catalogue,imageAttachments:luna.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA});
+        const response=await lunaSetup.transport({systemText:P05_TIEBREAK_SYSTEM,userText:luna.userText+String.fromCharCode(10)+catalogue,imageAttachments:luna.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA,episode:context.episode,task:"p05-luna-tiebreak"});
         let verdict;try{verdict=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items})[0];}catch{verdict=null;}
         if(verdict?.status==="VALUE")row={key,grade:verdict.grade,requestId:response.sessionId||null,outcome:null,model:P05_LUNA_JUDGE_MODEL};else outcome="tiebreak-unparsed";
       }catch(error){if(error?.code==="route-config-invalid")throw error;lastError=error;}
@@ -447,7 +447,7 @@ export function createP05ClaudeBatchJudge({context,cache,transport=null,estimate
     const lunaJudge=async part=>{
       const items=part.map(row=>({candidateId:row.candidate.candidateId,candidateHash:sha(row.candidate),providerId:row.candidate.providerId,sheet:row.sheet,requirement:row.requirement}));
       const request=buildP05LunaJudgeRequest({items});
-      const response=await lunaSetup.transport({systemText:request.systemText,userText:request.userText,imageAttachments:request.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA});
+      const response=await lunaSetup.transport({systemText:request.systemText,userText:request.userText,imageAttachments:request.imageAttachments,schema:P05_LUNA_ANSWER_SCHEMA,episode:context.episode,task:"p05-luna-judge"});
       const requestId=response.sessionId||null,verdicts=parseP05JudgeAnswer({text:bindP05GeminiAnswer({text:response.text,items}),items});
       return part.map((row,index)=>({verdict:verdicts[index],model:P05_LUNA_JUDGE_MODEL,requestId,receipt:{provider:"codex-subscription",transport:"codex-exec",selectedModel:P05_LUNA_JUDGE_MODEL,reasoningEffort:lunaSetup.config.reasoningEffort,accountId:response.accountId||null,requestId,responseHash:response.responseHash||sha(response.text),durationMs:response.durationMs??null,judgedAt:new Date().toISOString()}}));
     };

@@ -75,7 +75,11 @@ export function createP05LunaJudgeTransport({root,config,spawnImpl=nodeSpawn,clo
   const park=(account,ms)=>{const file=codexCooldownMarker(root,account.id);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,new Date(clock()+ms).toISOString());};
   let cliPending=null;
   const resolveCli=async()=>launcher||(cliPending??=codexDeps().then(({client,supervisor})=>client.codexCliLauncher(root,env,supervisor.resolveCodexLauncher)));
-  const once=async(account,request)=>{const [cli,{client}]=await Promise.all([resolveCli(),codexDeps()]);return onceWith(cli,client.classifyCodex,account,request);};
+  // Every call is a spend-ledger row (task p05-luna-judge) so stage_pulse sees Luna throughput and errors like any other P05 route.
+  const ledger=(request,account,started,outcome,extra)=>import("./llm_client.mjs").then(({appendSpendLedger})=>appendSpendLedger(root,{at:new Date().toISOString(),task:request.task||"p05-luna-judge",episode:request.episode||null,provider:"codex-subscription",model:config.model,routeId:`codex-subscription/${config.model}`,promptTokens:extra.usage?.input_tokens||0,completionTokens:extra.usage?.output_tokens||0,cachedTokens:extra.usage?.cached_input_tokens||0,costUsd:0,priced:false,rateSource:"subscription",attempts:1,durationMs:clock()-started,outcome,errorClass:extra.errorClass||null,errorMessage:extra.errorMessage||null,accountId:account.id,reasoningEffort:config.reasoningEffort})).catch(()=>{/* telemetry never fails a judgement */});
+  const once=async(account,request)=>{const started=clock(),[cli,{client}]=await Promise.all([resolveCli(),codexDeps()]);
+    try{const answer=await onceWith(cli,client.classifyCodex,account,request);await ledger(request,account,started,"ok",{usage:answer.usage});return answer;}
+    catch(error){await ledger(request,account,started,"error",{errorClass:error.code||null,errorMessage:String(error.message||"").slice(0,240)});throw error;}};
   const onceWith=(cli,classifyCodex,account,{systemText,userText,imageAttachments,schema})=>new Promise((resolve,reject)=>{
     const scratch=path.join(root,"build","runtime","codex-judge",crypto.randomUUID());fs.mkdirSync(scratch,{recursive:true});
     const schemaFile=path.join(scratch,"schema.json"),output=path.join(scratch,"answer.json");fs.writeFileSync(schemaFile,JSON.stringify(schema),{flag:"wx"});

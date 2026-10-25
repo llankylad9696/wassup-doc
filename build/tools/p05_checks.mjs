@@ -279,7 +279,7 @@ export async function produceP05(context){
   const runPoolTask=async(task,input)=>{
     if(context.services?.p05PoolTransport)return context.services.p05PoolTransport(task,input);
     if(lunaPool){
-      try{const answer=await lunaPool.transport({systemText:input.systemText,userText:input.userText,imageAttachments:(input.imageFiles||[]).map(file=>({path:file})),schema:strictAnswerSchema(input.responseJsonSchema)});
+      try{const answer=await lunaPool.transport({systemText:input.systemText,userText:input.userText,imageAttachments:(input.imageFiles||[]).map(file=>({path:file})),schema:strictAnswerSchema(input.responseJsonSchema),episode:context.episode,task:`${task}-luna`});
         poolStats.lunaCalls=(poolStats.lunaCalls||0)+1;return {text:answer.text,routeProvenance:{provider:"codex-subscription",model:lunaPool.config.model,requestId:answer.sessionId||null,accountId:answer.accountId||null}};}
       catch(error){if(error?.code==="SCHEMA_MISMATCH")throw error;poolStats.lunaFallbacks=(poolStats.lunaFallbacks||0)+1;}
     }

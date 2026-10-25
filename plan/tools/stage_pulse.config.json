@@ -16,6 +16,7 @@
       "warmupSeconds": 420,
       "warmupBasis": "W733: P05 prepares ~5.5 min (pool load, pair planning, checkpoint replay) before its first judge call (EP001 2026-10-24 22:45-22:49); a 180 s warm-up raised a false throughput alert at t=3m every start",
       "throughputFloors": {
+        "p05-luna-judge": {"targetOkPerMinute": 8, "alertBelowShare": 0.5, "basis": "W748: 8 Codex calls in flight (B+C x 4) at ~57 s each = ~8.4 calls/min, 16 pairs per call (~135 pairs/min)", "saturatedInFlight": 8},
         "p05-gemini-judge": {"targetOkPerMinute": 150, "alertBelowShare": 0.5, "basis": "W722 target: 19 keys at flash-lite, >= 150 judge calls/min; half the target is a fault, not noise", "saturatedInFlight": 24, "demandLimitedMaxErrorShare": 0.2, "demandBasis": "W733: EP001 P05 01:13-01:21 on W735 ran 125/126 ok at avg 6.9 in flight (adaptive cap 64): fewer than 24 calls in flight with <= 20% errors means the judge waits for pairs, not a judge fault"}
       },
       "deferredShare": {"minUnits": 20, "max": 0.3},
