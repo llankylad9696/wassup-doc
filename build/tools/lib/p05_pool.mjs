@@ -104,9 +104,13 @@ export function logFromJudgeCaption(caption) {
 // ---- placement: the editor pass over the bin for a batch of beats --------------------------------------------------------------
 export const P05_PLACEMENT_SCHEMA = Object.freeze({type: "object", properties: {placements: {type: "array", items: {type: "object", properties: {
   beat: {type: "integer"}, assets: {type: "array", items: {type: "integer"}}}, required: ["beat", "assets"]}}}, required: ["placements"]});
-export const P05_PLACEMENT_SYSTEM = "You are a documentary editor placing logged archive and stock media onto narrated beats. For each beat pick the assets whose " +
-  "logged content could show what the beat needs (subject, place, era, look); prefer the best match first. Never pick an asset whose log contradicts the beat " +
-  "(wrong place, wrong era look, or something the beat must avoid). An empty list is correct when nothing fits; a later judge verifies every pick.";
+// Recall, not precision: the pair judge verifies every pick (EP001 shadow run 2026-10-25: a strict editor prompt placed 2 of 8 open
+// beats from 160 logged assets; this one placed all 8).
+export const P05_PLACEMENT_SYSTEM = "You are a documentary editor placing logged archive and stock media onto narrated beats. A strict judge verifies every pick " +
+  "against its beat, so your job is recall: for each beat pick every asset whose logged content could plausibly serve it (same subject, " +
+  "place or era, or a fitting establishing, process or context shot), best match first, up to the limit. Skip assets whose log contradicts " +
+  "the beat (wrong place, wrong era look, or something the beat must avoid) and never add unrelated assets to fill the list. Leave a beat " +
+  "empty only when no asset could plausibly serve it.";
 export function buildPlacementRequest({beats, assets, perBeat}) {
   const body = {
     beats: beats.map((row, i) => {const plan = row.requirement.visualPlan || {}; return {beat: i + 1, subject: plan.subject || null, idealShot: plan.idealShot || null, place: plan.place || null, era: plan.era?.label || null, mustShow: plan.mustShow || [], mustAvoid: plan.mustAvoid || [], needsFootage: Boolean(row.wantsFootage)};}),
