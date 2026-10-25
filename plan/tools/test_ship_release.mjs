@@ -101,6 +101,24 @@ test("restart-only validates current adoption and packet identity before startin
   assert.match(source.slice(restart, watcher),/adopted engine tree differs from executed channel bytes/);
 });
 
+test("W744: dependencies install only after the drain and a queued adoption refuses a dependency change", () => {
+  const helperAt = source.indexOf("deps_differ() {"), stopAt = source.indexOf('say "stopping autopilot for $slug"');
+  const queueRefusal = source.indexOf("needs a drained stop; queued adoption cannot install it");
+  const queueAt = source.indexOf("pending_adoption.mjs\" --queue"), installAt = source.indexOf("installing dependency change while drained");
+  const syncAt = source.indexOf('say "sync $slug to $tag"');
+  assert(helperAt >= 0 && helperAt < stopAt, "the lockfile comparison is defined before the stop");
+  assert(queueRefusal > stopAt && queueRefusal < queueAt, "a timed-out drain with a dependency change refuses before queueing");
+  assert(installAt > queueAt && installAt < syncAt, "the install runs after the drain succeeded and before the channel sync");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "w744-deps-")); tempRoots.push(dir);
+  const helperText = source.slice(helperAt, source.indexOf("\n}\n", helperAt) + 3);
+  fs.writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify({packages: {"": {}, "node_modules/a": {version: "2.0.0"}, "node_modules/d": {version: "1.0.0", dev: true}}}));
+  fs.mkdirSync(path.join(dir, "node_modules/a"), {recursive: true});
+  const run = version => { fs.writeFileSync(path.join(dir, "node_modules/a/package.json"), JSON.stringify({version})); return spawnSync("bash", ["-c", `root=${bashQuote(dir)}\n${helperText}\ndeps_differ`],{encoding: "utf8", windowsHide: true}); };
+  const stale = run("1.0.0");
+  assert.equal(stale.status, 0); assert.match(stale.stdout, /a@2\.0\.0/);
+  assert.equal(run("2.0.0").status, 1, "an installed tree matching the lockfile (dev entries ignored) needs no install");
+});
+
 test.after(() => {
   for (const dir of tempRoots) fs.rmSync(dir, {recursive: true, force: true});
 });

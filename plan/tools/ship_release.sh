@@ -456,6 +456,12 @@ NODE
     exit 0
   fi
 fi
+# W744 item 4 (2026-10-25): channel node_modules is a junction to the engine's, so a dependency change applied while a stage runs is a
+# hot swap under the live episode. Dependencies are installed only here, after the drain, and only when the committed lockfile differs
+# from the installed packages (each package.json version). The queued-adoption path cannot install, so it refuses a dependency change.
+deps_differ() {
+  (cd "$root" && node -e 'const fs=require("fs"),path=require("path");const want=JSON.parse(fs.readFileSync("package-lock.json","utf8")).packages||{};const installed=k=>{try{return JSON.parse(fs.readFileSync(path.join(k,"package.json"),"utf8")).version;}catch{return null;}};const diff=Object.entries(want).filter(([k,v])=>k.startsWith("node_modules/")&&!v.dev&&!v.optional&&!v.devOptional&&!v.link&&installed(k)!==v.version);if(diff.length){console.log(diff.slice(0,8).map(([k,v])=>`${k.slice(13)}@${v.version}`).join(" "));process.exit(0);}process.exit(1);')
+}
 say "stopping autopilot for $slug"
 stop_rc=0; stop_output="$(SHIP_QUEUE_ON_TIMEOUT=1 SHIP_DRAIN_WAIT_MS="${SHIP_DRAIN_WAIT_MS:-60000}" stop_autopilot 2>&1)" || stop_rc=$?
 # W720 (2026-10-24): a long P stage (P05: 4 h budget) ignores the drain until its own end. Pause it at its next dispatch check
@@ -471,6 +477,12 @@ if [ "$stop_rc" != 0 ] && [[ "$stop_output" == *"autopilot drain timed out"* ]];
 fi
 if [ "$stop_rc" = 0 ]; then
   printf '%s\n' "$stop_output"
+elif [[ "$stop_output" == *"autopilot drain timed out"* ]] && pending_deps="$(deps_differ)"; then
+  release_ship_pause
+  printf '%s
+' "$stop_output" | tail -1
+  say "refused: dependency change ($pending_deps) needs a drained stop; queued adoption cannot install it (W744)"
+  exit 1
 elif [[ "$stop_output" == *"autopilot drain timed out"* ]]; then
   release_ship_pause
   printf '%s\n' "$stop_output" | tail -1
@@ -494,6 +506,13 @@ fi
 # they are >= 30 s old, so wait that out once when needed and let channel_sync perform its authoritative sweep.
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
   say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
+fi
+if pending_deps="$(deps_differ)"; then
+  say "installing dependency change while drained: $pending_deps"
+  deps_started=$(date +%s)
+  (cd "$root" && npm install --no-audit --no-fund >"$root/.tmp/ship_deps.log" 2>&1) || { tail -15 "$root/.tmp/ship_deps.log"; say "dependency install FAILED; autopilot stays stopped"; exit 9; }
+  ! deps_differ >/dev/null || { say "dependency install left the tree different from the lockfile; autopilot stays stopped"; exit 9; }
+  echo "SHIP_DEPS installed in $(( $(date +%s) - deps_started )) s"
 fi
 git -C "$rel" reset -q --hard ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
