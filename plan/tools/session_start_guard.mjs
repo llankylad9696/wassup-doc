@@ -14,7 +14,8 @@ const run = args => {
   const text = `${result.stdout || ""}${result.stderr || ""}`.trim();
   return {ok: result.status === 0, text: text || (result.error ? String(result.error.message) : "")};
 };
-const checks = [["memory", run(["memory", memory])], ["handoff", run(["handoff"])]];
+// W744: maintenance runs from the episode run; its open high findings reach every account here, not a report nobody reads.
+const checks = [["memory", run(["memory", memory])], ["handoff", run(["handoff"])], ["maintenance", run(["maintenance"])]];
 const lines = checks.map(([name, r]) => r.ok ? `director_guard ${name}: OK` : `director_guard ${name}: ATTENTION\n${r.text.split(/\r?\n/).slice(0, 15).join("\n")}`);
 const context = ["Hard rules live in build/config/rule_registry.json + DECISIONS.md (W541); memory is only a pointer.", ...lines].join("\n");
 process.stdout.write(JSON.stringify({hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: context}}));

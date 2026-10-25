@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {test} from "node:test";
-import {checkCrlf,checkHandoff,checkMemory,checkWorkitems,checkWatch} from "./director_guard.mjs";
+import {checkCrlf,checkHandoff,checkMaintenance,checkMemory,checkWorkitems,checkWatch} from "./director_guard.mjs";
+import {writeMaintenanceDigest} from "../../build/tools/lib/maintenance_digest.mjs";
 
 function fixture(fn){const root=fs.mkdtempSync(path.join(os.tmpdir(),"director-guard-"));try{return fn(root);}finally{fs.rmSync(root,{recursive:true,force:true});}}
 function write(root,name,body){const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);return file;}
@@ -85,3 +86,13 @@ test("lane effort: Luna on the Fast tier, high for facts/mechanical, xhigh for i
   assert.match(source,/\*luna\*\) default_tier=priority ;;/);
   assert.match(source,/LANE_EFFORT '\$LANE_EFFORT' is not allowed[^\n]*exit 67/);
 });
+
+test("maintenance shows unlinked high findings until a director order names the auto order (W744)",()=>fixture(root=>{
+  fs.mkdirSync(path.join(root,"plan/tools"),{recursive:true});
+  const now=new Date("2026-10-25T06:00:00Z");
+  const digest=writeMaintenanceDigest({root,findings:[{type:"npm-audit-high",severity:"high",message:"4 high"}],now});
+  let result=checkMaintenance(root,{now:now.getTime()});
+  assert.equal(result.ok,false);assert.match(result.lines[0],/npm-audit-high/);
+  write(root,"plan/orders/W1/W1.opus.md",`dependency release covers ${digest.high[0].orderPath}`);
+  assert.equal(checkMaintenance(root,{now:now.getTime()}).ok,true);
+}));

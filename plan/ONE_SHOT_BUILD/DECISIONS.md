@@ -593,3 +593,17 @@ store took 323 s). Rule: rows live in build/runtime/pipeline/stage_retries.sqlit
 BEGIN IMMEDIATE transactions, and a prefix listing is one indexed range scan. The row-file store is imported once under the existing
 migration lock (rows already in the database win), archived as stage_retries.d.migrated-<ms>, registered as an owned sweep subtree (never
 walked), and deleted by the director after the database has carried one verified P05 run.
+
+## 2026-10-25 Maintenance runs from the episode run; every finding gets an order (W744; user: "triggered by us trying to run an episode")
+
+User (2026-10-25 ~09:55): "we should also make sure these kind of things auto update all through the agent". User (~11:00): "the
+updates shouldn't happen at a certain time they should be triggered by us trying to run an episode that ensures all is on like wifi
+my device etc if auto updates are at a specific time my laptop may be off at that time". Rule: the episode run (each autopilot watcher
+pass) triggers maintenance_daily for the channel and its engine whenever the last report is 20 h old, at any hour; an offline pass
+writes offline_deferred.json, never a report, and retries 15 min later. The 06:30 scheduled task is disabled (not deleted). Three
+update classes by blast radius: skills auto-applied (link-safe); engine dependencies prepared as orders and shipped only in the next
+batched release (never hot-swapped under a live episode); provider/model routes judged by route health. Every non-info finding opens
+one deduplicated order plan/orders/auto/maintenance-<type>-<key>.md (written once, removed when the finding clears); each run writes
+build/runtime/maintenance/digest.{json,md}; the SessionStart guard (director_guard maintenance) shows open high findings until a
+director order names their order file, and a digest older than 48 h. Registry rows maintenance-triggered-by-episode-run and
+maintenance-findings-tied-to-orders.

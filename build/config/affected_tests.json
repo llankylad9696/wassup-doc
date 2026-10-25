@@ -1937,12 +1937,27 @@
       "path": "build/tools/maintenance_daily.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_job_revision.mjs"
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_maintenance_digest.mjs",
+        "build/tools/test_channel_projects.mjs"
       ]
     },
     {
       "path": "build/tools/lib/maintenance_routes.mjs",
       "tests": []
+    },
+    {
+      "path": "build/tools/lib/maintenance_digest.mjs",
+      "tests": [
+        "build/tools/test_maintenance_digest.mjs",
+        "plan/tools/test_director_guard.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_maintenance_digest.mjs",
+      "tests": [
+        "build/tools/test_maintenance_digest.mjs"
+      ]
     },
     {
       "path": "build/tools/lib/test_timeouts.mjs",

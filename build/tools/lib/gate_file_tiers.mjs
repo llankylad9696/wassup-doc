@@ -23,6 +23,9 @@ export const GATE_FILES_HARDCODED = [
   // policy remains read-only during maintenance.
   "build/tools/maintenance_daily.mjs",
   "build/tools/lib/maintenance_routes.mjs",
+  // W744: ties every maintenance finding to one order and decides what the session start guard shows.
+  "build/tools/lib/maintenance_digest.mjs",
+  "build/tools/test_maintenance_digest.mjs",
   "package.json",
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.

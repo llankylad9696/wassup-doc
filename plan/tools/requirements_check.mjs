@@ -79,9 +79,12 @@ if (process.platform === "win32") {
     const bad = t.state === "Disabled" || ![0, 267009, 267011].includes(Number(t.result));
     add("schedules", name, bad ? "WARN" : "OK", `${t.state}; last ${t.last || "never"} (result ${t.result}); next ${t.next || "-"}`);
   }
-  const hasMaintenance = tasks.some((t) => /maint/i.test(t.name));
-  add("schedules", "daily maintenance (model/package/provider updates)", hasMaintenance ? "OK" : "WARN",
-    hasMaintenance ? "registered" : "no scheduled trigger for maintenance_daily yet (R10)");
+  // W744 (user 2026-10-25): maintenance is triggered by running an episode, never by a clock the laptop may sleep through.
+  const timed = tasks.filter((t) => /maint/i.test(t.name) && t.state !== "Disabled");
+  const digest = rel("build/runtime/maintenance/digest.json");
+  const digestAge = fs.existsSync(digest) ? ageHours(digest) : null;
+  add("schedules", "maintenance (episode-run trigger)", timed.length ? "WARN" : "OK",
+    `${timed.length ? `timed task still enabled: ${timed.map((t) => t.name).join(", ")}; ` : ""}digest ${digestAge == null ? "none yet" : `${digestAge.toFixed(1)} h old`}`);
 }
 
 // --- Services.

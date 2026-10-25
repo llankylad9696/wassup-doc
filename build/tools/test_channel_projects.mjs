@@ -122,6 +122,7 @@ try {
     dependencyCollector: () => ({ schemaVersion: 1, failures: [], upgradeProposals: [], npmAuditProduction: { metadata: { vulnerabilities: { high: 0 } } } }),
     registryWatcher: async () => ({ status: "fresh", checkedAt: "2026-09-23T04:00:00.000Z" }),
     staleSweep: options => { sweepCalls.push(options); return {ok: true, inspected: 0, cleaned: 0}; },
+    onlineCheck: async () => true,
   });
   assert.deepEqual(sweepCalls.map(row => [row.deep, row.pruneOwnedStores, path.resolve(row.root)]), [[true, false, path.resolve(channelDir)]], "daily maintenance runs the full unpruned stale-state sweep in the channel (W596)");
   assert.equal(maintenance.status, "PASS", JSON.stringify(maintenance.findings));

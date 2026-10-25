@@ -6,6 +6,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL,fileURLToPath} from "node:url";
 import {selectWatchJob,readWatchSnapshot,classifyWatchSnapshot} from "./watch_p_job.mjs";
+import {maintenanceAttention} from "../../build/tools/lib/maintenance_digest.mjs";
 
 const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 function git(root,args){const r=spawnSync("git",args,{cwd:root,encoding:"buffer",shell:false});if(r.status!==0)throw new Error(`git ${args[0]} failed: ${String(r.stderr).trim()}`);return r.stdout;}
@@ -70,6 +71,8 @@ export function checkWorkitems(root=process.cwd(),{now=Date.now(),ageMs=86400000
   }
   return fail(bad);
 }
+// W744: open high maintenance findings that no director order names yet, and a digest the episode run stopped refreshing.
+export function checkMaintenance(root=process.cwd(),options={}){return fail(maintenanceAttention(root,options));}
 export async function checkWatch(root,logPath,{jobId=null,snapshotReader=readWatchSnapshot}={}){
   const selected=selectWatchJob({root,jobId}),snapshot=await snapshotReader({root:path.resolve(root),episode:selected.episode,job:selected.job});
   const expected=classifyWatchSnapshot(snapshot),lines=[];
@@ -97,10 +100,11 @@ export async function main(args=process.argv.slice(2),{root=process.cwd()}={}){
     else if(command==="handoff")result=checkHandoff(rest[0]||root);
     else if(command==="memory")result=checkMemory(rest[0]||defaultMemory(root));
     else if(command==="workitems")result=checkWorkitems(rest[0]||root);
+    else if(command==="maintenance")result=checkMaintenance(rest[0]||root);
     else if(command==="watch"){
       if(rest.length<2)throw new Error("watch needs <channel-root> <watcher-log> [job-id]");
       result=await checkWatch(rest[0],rest[1],{jobId:rest[2]||null});
-    }else throw new Error("usage: director_guard.mjs crlf|handoff|memory|watch|workitems [arguments]");
+    }else throw new Error("usage: director_guard.mjs crlf|handoff|maintenance|memory|watch|workitems [arguments]");
   }catch(error){console.error(error.message);return 2;}
   for(const line of result.lines)console.error(line);
   if(result.ok)console.log(`${command}: OK`);

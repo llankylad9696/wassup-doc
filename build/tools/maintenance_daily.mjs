@@ -15,6 +15,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib/stage_timing.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {refreshSkills} from "./lib/maintenance.mjs";
+import {writeMaintenanceDigest} from "./lib/maintenance_digest.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -201,8 +202,21 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return [];
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills } = {}) {
+// W744: the episode run triggers maintenance (autopilot.mjs), so the device may wake offline. An offline pass records
+// offline_deferred.json and leaves the last report untouched: unreachable registries must never read as "current" or open
+// a burst of false "check failed" orders. The watcher retries 15 minutes later.
+async function registryReachable(fetchImpl, timeoutMs = 6000) {
+  try { const response = await fetchImpl("https://registry.npmjs.org/-/ping", {method: "GET", signal: AbortSignal.timeout(timeoutMs)}); return response.status > 0; }
+  catch { return false; }
+}
+
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills, onlineCheck = () => registryReachable(fetchImpl) } = {}) {
   const startedAt = Date.now();
+  if (!(await onlineCheck())) {
+    const deferred = {schemaVersion: 1, kind: "maintenance-offline-deferred", checkedAt: now.toISOString(), reason: "registry-unreachable", status: "DEFERRED-OFFLINE", findings: []};
+    writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "offline_deferred.json"), deferred);
+    return deferred;
+  }
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
   const currentEpisode = requestedEpisode ? episodeFrom(root, requestedEpisode) : null;
@@ -293,6 +307,8 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
   writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);
   fs.writeFileSync(path.join(maintenanceDir, "daily_summary.md"), summaryMarkdown(report), "utf8");
+  // W744 item 2: every non-info finding is tied to one deduplicated order; the digest is what the session guard reads.
+  report.digest = writeMaintenanceDigest({root, findings, now, skillsRefresh});
   if (routeHealth.changes?.length) writeJsonAtomic(path.join(maintenanceDir, "routing_changes.json"), { schemaVersion: 1, checkedAt: now.toISOString(), changes: routeHealth.changes });
   return report;
 }
@@ -300,7 +316,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
 if (path.basename(process.argv[1] || "") === "maintenance_daily.mjs") {
   const args = new Set(process.argv.slice(2));
   runDaily({ autoApply: !args.has("--no-apply") }).then((report) => {
-    console.log(JSON.stringify({ status: report.status, findings: report.findings.length, skipped: Boolean(report.skipped), report: "build/runtime/maintenance/daily_report.json" }));
+    console.log(JSON.stringify({ status: report.status, findings: report.findings.length, skipped: Boolean(report.skipped), digest: report.digest?.counts || null, report: "build/runtime/maintenance/daily_report.json" }));
     process.exitCode = 0;
   }).catch((error) => { console.error(`maintenance_daily: ${redact(error?.stack || error, keySecrets(ROOT))}`); process.exitCode = 1; });
 }

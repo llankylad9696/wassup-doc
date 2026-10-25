@@ -8874,6 +8874,44 @@
         {"kind":"test","file":"build/tools/test_w705b_trace_cache_ignore.mjs","symbol":"verified memo cache observations do not enter trace input identity","assertion":"verified memo cache observations do not enter trace input identity"}
       ],
       "status": "enforced"
+    },
+    {
+      "id": "maintenance-triggered-by-episode-run",
+      "statement": "Daily maintenance is triggered by running an episode (watcher pass), due by age (20 h) at any hour, for the channel and its engine; offline defers and retries, never writes a report that reads as current.",
+      "source": "User 2026-10-25: \"the updates shouldn't happen at a certain time they should be triggered by us trying to run an episode that ensures all is on like wifi my device etc\"",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/autopilot.mjs",
+          "symbol": "dailyMaintenanceDue"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_maintenance_digest.mjs",
+          "symbol": "an episode run refreshes the channel and its engine",
+          "assertion": "an episode run refreshes the channel and its engine"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "maintenance-findings-tied-to-orders",
+      "statement": "Every non-info maintenance finding opens exactly one deduplicated order (plan/orders/auto/maintenance-*), the run writes a digest of new and resolved findings, and the session start guard shows open high findings until a director order names their order.",
+      "source": "W744 (2026-10-25): the daily report was written every morning and read by nobody; a report nobody reads counts as a dead gate",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/maintenance_digest.mjs",
+          "symbol": "writeMaintenanceDigest"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_maintenance_digest.mjs",
+          "symbol": "a director order naming the order acknowledges it",
+          "assertion": "a director order naming the order acknowledges it"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

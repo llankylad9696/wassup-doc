@@ -276,21 +276,34 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxPhases=Number.
   }
 }
 // DAILY MAINTENANCE (2026-09-23, user-directed automatic daily model/API/routing updates): the
-// watch loop launches build/tools/maintenance_daily.mjs once per local day after 04:00 as a
-// detached child so production never waits on it; the tool itself defers while a render or
-// delivery stage is active and only auto-applies qualified free routing replacements.
-let dailyMaintenanceRunning=false;
-const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// watch loop launches build/tools/maintenance_daily.mjs as a detached child so production never
+// waits on it; the tool itself defers while a render or delivery stage is active and only
+// auto-applies qualified free routing replacements.
+// W744 (user 2026-10-25: "the updates shouldn't happen at a certain time they should be triggered by us trying to run
+// an episode ... my laptop may be off at that time"): running an episode is the trigger, not a clock. Due = no report
+// in the last 20 h, at any hour; offline (the tool writes offline_deferred.json) retries 15 min later. The channel and
+// its engine each run their own pass, so engine-owned skills and director orders update from the episode run too.
+const MAINTENANCE_DUE_MS=20*60*60*1000,MAINTENANCE_OFFLINE_RETRY_MS=15*60*1000;
+const dailyMaintenanceRunning=new Set();
+const maintenanceStamp=(root,name)=>{try{return Date.parse(JSON.parse(fs.readFileSync(path.join(root,"build","runtime","maintenance",name),"utf8"))?.checkedAt||"");}catch{return NaN;}};
 export function dailyMaintenanceDue(root,now=new Date()){
-  if(now.getHours()<4)return false;
-  try{const report=JSON.parse(fs.readFileSync(path.join(root,"build","runtime","maintenance","daily_report.json"),"utf8"));if(report?.checkedAt&&localDay(new Date(report.checkedAt))===localDay(now))return false;}catch{}
+  const at=now.getTime(),report=maintenanceStamp(root,"daily_report.json"),offline=maintenanceStamp(root,"offline_deferred.json");
+  if(Number.isFinite(report)&&at-report<MAINTENANCE_DUE_MS)return false;
+  if(Number.isFinite(offline)&&offline>(Number.isFinite(report)?report:-Infinity)&&at-offline<MAINTENANCE_OFFLINE_RETRY_MS)return false;
   return true;
 }
+export function maintenanceRoots(root){
+  const engine=resolveEngineRoot(root);
+  return [...new Set([path.resolve(root),engine].filter(dir=>fs.existsSync(path.join(dir,"build","tools","maintenance_daily.mjs"))))];
+}
 function maybeRunDailyMaintenance(root,now=new Date()){
-  if(dailyMaintenanceRunning||!dailyMaintenanceDue(root,now))return;
-  dailyMaintenanceRunning=true;
-  try{const child=spawn(process.execPath,[path.join(root,"build","tools","maintenance_daily.mjs")],{cwd:root,stdio:"ignore",windowsHide:true,shell:false});child.on("exit",()=>{dailyMaintenanceRunning=false;});child.on("error",()=>{dailyMaintenanceRunning=false;});}
-  catch(error){dailyMaintenanceRunning=false;console.error(`daily maintenance launch failed: ${error.message}`);}
+  for(const dir of maintenanceRoots(root)){
+    if(dailyMaintenanceRunning.has(dir)||!dailyMaintenanceDue(dir,now))continue;
+    dailyMaintenanceRunning.add(dir);
+    const done=()=>dailyMaintenanceRunning.delete(dir);
+    try{const child=spawn(process.execPath,[path.join(dir,"build","tools","maintenance_daily.mjs")],{cwd:dir,stdio:"ignore",windowsHide:true,shell:false});child.on("exit",done);child.on("error",done);}
+    catch(error){done();console.error(`daily maintenance launch failed (${dir}): ${error.message}`);}
+  }
 }
 export function watchDelayFor(result,{nowMs=Date.now()}={}) {
   if(result?.status==="progressed")return 0;
