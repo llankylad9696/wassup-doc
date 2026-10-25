@@ -3554,7 +3554,7 @@
     },
     {
       "path": "build/tools/p05_checks.mjs",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_w754_p05_search_ahead.mjs"]
     },
     {
       "path": "build/tools/lib/p05_demand.mjs",
@@ -3586,7 +3586,19 @@
     },
     {
       "path": "build/config/p05_demand.json",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs", "build/tools/test_w754_p05_search_ahead.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_replenish.mjs",
+      "tests": ["build/tools/test_p05_sourcing_loop.mjs", "build/tools/test_w754_p05_search_ahead.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_candidate_prefilter.mjs",
+      "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
+    },
+    {
+      "path": "build/tools/test_w754_p05_search_ahead.mjs",
+      "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
     },
     {
       "path": "build/tools/test_gemini_routing.mjs",

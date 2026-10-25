@@ -914,6 +914,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/p05_demand.mjs",
   "build/tools/lib/p05_claude_judge.mjs",
   "build/tools/lib/p05_luna_judge.mjs",
+  "build/tools/lib/p05_candidate_prefilter.mjs",
+  "build/tools/test_w754_p05_search_ahead.mjs",
   "build/tools/lib/record_era.mjs",
   "build/tools/p05_checks.mjs",
   "build/tools/lib/p05_pair.mjs",
