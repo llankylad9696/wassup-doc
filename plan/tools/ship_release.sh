@@ -100,6 +100,11 @@ NODE
 channel="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; import {resolveQualificationTarget} from "./build/tools/lib/provider_qualification_release.mjs"; const engineRoot=process.argv[1],slug=process.argv[2],episode=process.argv[3],row=channelBySlug(readRegistry(engineRoot),slug); console.log(resolveQualificationTarget({engineRoot,targetRoot:row.root,targetSlug:slug,targetEpisode:episode}).root)' "$root" "$slug" "$episode")"
 channel_branch="$(cd "$root" && node --input-type=module -e 'import {readRegistry,channelBySlug} from "./build/tools/lib/channel_projects.mjs"; const row=channelBySlug(readRegistry(process.argv[1]),process.argv[2]); if(!row.branch)process.exit(2); console.log(row.branch)' "$root" "$slug")"
 [ "$channel_branch" = "channel/$slug" ] || { echo "registered channel branch $channel_branch does not match the canonical channel/$slug branch" >&2; exit 8; }
+# W611 (user 2026-10-15): one batched release train - refuse while dispatched lane work is uncollected unless SHIP_HOTFIX_REASON
+# names the live blocker. Runs before the qualification lineage read (ship f-1 2026-10-25 spent 25 min there, then refused here).
+if [ "$only_restart" = 0 ]; then
+  node "$root/build/tools/lib/release_train.mjs" "$root" || { echo "[ship $(date +%H:%M:%S)] refused: W611 release train has uncollected lane work (see JSON above)"; exit 3; }
+fi
 if [ "$only_restart" = 0 ] && [ "$genesis" = 0 ]; then
   (cd "$root" && node --input-type=module -e 'import fs from "node:fs"; import path from "node:path"; import {readQualificationPredecessor} from "./build/tools/lib/provider_qualification_release.mjs"; const root=process.argv[1],episode=process.argv[2],project=JSON.parse(fs.readFileSync(path.join(root,"build/channel_project.json"),"utf8")); readQualificationPredecessor({root,target:{slug:project.slug,episodeId:episode}})' "$channel" "$episode") || { echo "qualification lineage unavailable; authenticated migration is required before release/export" >&2; exit 8; }
 fi
@@ -206,8 +211,6 @@ else
   node "$root/build/tools/storage_preflight.mjs" --root "$root"
 fi
 say "ship preflight"
-# W611 (user 2026-10-15): one batched release train - refuse while dispatched lane work is uncollected unless SHIP_HOTFIX_REASON names the live blocker.
-node "$root/build/tools/lib/release_train.mjs" "$root" || { say "refused: W611 release train has uncollected lane work (see JSON above)"; exit 3; }
 node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
 
 # Refuse a release when the approved channel profile is bound to a stale qualification snapshot.

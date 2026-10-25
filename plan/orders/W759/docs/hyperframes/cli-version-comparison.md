@@ -1,10 +1,10 @@
-# HyperFrames CLI command and option inventory
+﻿# HyperFrames CLI command and option inventory
 
-Inspection date: 2026-10-25. Pinned CLI was executed from `node_modules/hyperframes` (0.8.67). Latest CLI was fetched from the npm registry in this worktree from the `latest` dist-tag (0.8.198), then the temporary package was removed. This command inventory is generated from each executable’s `--help`; command flags below are the exposed long-option names. Run that version’s help for accepted values, aliases and semantics.
+Inspection date: 2026-10-25. Pinned CLI was executed from `node_modules/hyperframes` (0.8.67). Latest CLI was fetched from the npm registry in this worktree from the `latest` dist-tag (0.8.198), then the temporary package was removed. This command inventory is generated from each executableâ€™s `--help`; command flags below are the exposed long-option names. Run that versionâ€™s help for accepted values, aliases and semantics.
 
 ## Version delta
 
-Root commands present only in 0.8.67: .
+Root commands present only in 0.8.67: none.
 Root commands present only in 0.8.198: `open`, `catch-up`, `audio`, `history`, `clean`, `models`.
 Added latest commands are project `open`, `catch-up`, `audio`, `history`, tooling `clean`, and AI `models`; no root command was removed from the pinned command set.
 
@@ -15,7 +15,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Install a block or component from the registry; USAGE hyperframes add [OPTIONS] <NAME>; flags: --clipboard, --dir, --force, --json, --no-clipboard, --vars
 - 0.8.198: Install a block or component from the registry; USAGE hyperframes add [OPTIONS] <NAME>; flags: --clipboard, --dir, --force, --json, --no-clipboard, --vars
 
-### `audio` — latest only
+### `audio` â€” latest only
 
 - 0.8.198: Measure where sounds land: onsets, hits, loudness, silence, in film time; USAGE hyperframes audio [OPTIONS] [FILES]; flags: --at, --band, --dir, --element, --full, --hop-ms, --json, --only, --onset-method, --onset-ratio, --place-at, --provider, --quality, --range, --read, --silence-db, --skip-file-seconds, --tail-db, --threshold, --transcript
 
@@ -49,7 +49,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Browse and install blocks and components; USAGE hyperframes catalog [OPTIONS] ; flags: --human-friendly, --json, --on-device, --query, --tag, --type, --yes
 - 0.8.198: Browse and install blocks and components; USAGE hyperframes catalog [OPTIONS] [WORDS]; flags: --human-friendly, --json, --on-device, --query, --tag, --type, --yes
 
-### `catch-up` — latest only
+### `catch-up` â€” latest only
 
 - 0.8.198: See what was done in the desktop app since you last looked; USAGE hyperframes catch-up [OPTIONS] [DIR]; flags: --json
 
@@ -58,7 +58,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Run lint, runtime validation, and layout inspection as one gate; USAGE hyperframes check [OPTIONS] [DIR]; flags: --at, --at-transitions, --browser-gpu, --caption-zone, --collapse-static, --contrast, --frame-check, --json, --layout, --max-issues, --max-transition-samples, --no-browser-gpu, --no-collapse-static, --no-contrast, --proxy, --samples, --snapshots, --strict, --timeout, --tolerance
 - 0.8.198: Run lint, runtime validation, and layout inspection as one gate; USAGE hyperframes check [OPTIONS] [DIR]; flags: --at, --at-transitions, --browser-gpu, --caption-zone, --collapse-static, --components, --contrast, --frame-check, --json, --layout, --max-issues, --max-transition-samples, --no-browser-gpu, --no-collapse-static, --no-contrast, --prepare-media, --proxy, --range, --samples, --snapshots, --strict, --timeout, --tolerance
 
-### `clean` — latest only
+### `clean` â€” latest only
 
 - 0.8.198: Find and remove what HyperFrames left on disk; USAGE hyperframes clean [OPTIONS] [DIR]; flags: --dry-run, --json, --snapshots
 
@@ -102,7 +102,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Render candidate color grades onto a reference frame as one labeled comparison PNG; USAGE hyperframes grade-compare [OPTIONS] --for=<for>; flags: --baseline, --for, --grades, --json, --luts, --no-baseline, --out, --project, --timeout
 - 0.8.198: Render candidate color grades onto a reference frame as one labeled comparison PNG; USAGE hyperframes grade-compare [OPTIONS] --for=<for>; flags: --baseline, --for, --grades, --json, --luts, --no-baseline, --out, --project, --timeout
 
-### `history` — latest only
+### `history` â€” latest only
 
 - 0.8.198: List, undo and restore the project's recorded changes; USAGE hyperframes history [OPTIONS] show|undo|restore|peek|pin|begin|end; flags: --dir, --help, --json, --limit, --since, --who
 
@@ -141,7 +141,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Discover, apply, or clear deterministic media treatments on one media element; USAGE hyperframes media-treatment [OPTIONS] ; flags: --all, --analyze, --apply, --capabilities, --capability, --clear, --dry-run, --file, --grading, --json, --project, --selector, --selector-index
 - 0.8.198: Discover, apply, or clear deterministic media treatments on media elements; USAGE hyperframes media-treatment [OPTIONS] ; flags: --all, --analyze, --apply, --capabilities, --capability, --clear, --dry-run, --file, --grading, --json, --project, --selector, --selector-index
 
-### `models` — latest only
+### `models` â€” latest only
 
 - 0.8.198: List or download on-device models (models list, models install parakeet); USAGE hyperframes models [OPTIONS] <ACTION> [NAME]; flags: --json
 
@@ -150,7 +150,7 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 - 0.8.67: Match one authored audio clip's loudness to another using integrated LUFS; USAGE hyperframes normalize-audio [OPTIONS] [DIR] --reference=<reference> --target=<target>; flags: --json, --reference, --target, --tolerance, --write
 - 0.8.198: Match one authored audio clip's loudness to another using integrated LUFS; USAGE hyperframes normalize-audio [OPTIONS] [DIR] --target=<target>; flags: --json, --lufs, --reference, --target, --tolerance, --write
 
-### `open` — latest only
+### `open` â€” latest only
 
 - 0.8.198: Open a project in the HyperFrames desktop app; USAGE hyperframes open [OPTIONS] [DIR]; flags: --json
 
@@ -224,3 +224,4 @@ Added latest commands are project `open`, `catch-up`, `audio`, `history`, toolin
 Commands with incomplete help output (often nested commands or startup dependency errors):
 - Pinned: none
 - Latest: none
+

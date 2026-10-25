@@ -4,7 +4,7 @@ Fetch date: 2026-10-25
 
 Each listed page has one concise digest with its URL, fetch date, title, and section structure. Detailed instructions, examples, and current command options remain at the linked official source page.
 
-Pages: 1854; successful: 1854; failed: 0.
+Pages: 1934; successful: 1934; failed: 0.
 
 ## Hyperframes
 
@@ -1865,6 +1865,89 @@ Pages: 1854; successful: 1854; failed: 0.
 - [zColor()](remotion/docs-zod-types-z-color.md) — https://www.remotion.dev/docs/zod-types/z-color — 2026-10-25
 - [zMatrix()](remotion/docs-zod-types-z-matrix.md) — https://www.remotion.dev/docs/zod-types/z-matrix — 2026-10-25
 - [zTextarea()](remotion/docs-zod-types-z-textarea.md) — https://www.remotion.dev/docs/zod-types/z-textarea — 2026-10-25
+
+### Remotion templates and Elements catalogs
+
+- [Remotion Elements](remotion/elements.md) — https://www.remotion.dev/elements/ — 2026-10-25
+- [Audio](remotion/elements-audio.md) — https://www.remotion.dev/elements/audio/ — 2026-10-25
+- [Mirrored Spectrum](remotion/elements-audio-mirrored-spectrum.md) — https://www.remotion.dev/elements/audio/mirrored-spectrum/ — 2026-10-25
+- [Oscilloscope](remotion/elements-audio-oscilloscope.md) — https://www.remotion.dev/elements/audio/oscilloscope/ — 2026-10-25
+- [Voice Note](remotion/elements-audio-waveform-progress.md) — https://www.remotion.dev/elements/audio/waveform-progress/ — 2026-10-25
+- [Backgrounds](remotion/elements-backgrounds.md) — https://www.remotion.dev/elements/backgrounds/ — 2026-10-25
+- [Liquid Contours](remotion/elements-backgrounds-liquid-contours.md) — https://www.remotion.dev/elements/backgrounds/liquid-contours/ — 2026-10-25
+- [Moving Waves](remotion/elements-backgrounds-moving-waves.md) — https://www.remotion.dev/elements/backgrounds/moving-waves/ — 2026-10-25
+- [Moving Zigzags](remotion/elements-backgrounds-moving-zigzags.md) — https://www.remotion.dev/elements/backgrounds/moving-zigzags/ — 2026-10-25
+- [Notebook Paper](remotion/elements-backgrounds-notebook-paper.md) — https://www.remotion.dev/elements/backgrounds/notebook-paper/ — 2026-10-25
+- [Paper Texture](remotion/elements-backgrounds-paper-texture.md) — https://www.remotion.dev/elements/backgrounds/paper-texture/ — 2026-10-25
+- [Rotating Starburst](remotion/elements-backgrounds-rotating-starburst.md) — https://www.remotion.dev/elements/backgrounds/rotating-starburst/ — 2026-10-25
+- [Captions](remotion/elements-captions.md) — https://www.remotion.dev/elements/captions/ — 2026-10-25
+- [Basic Captions](remotion/elements-captions-basic-captions.md) — https://www.remotion.dev/elements/captions/basic-captions/ — 2026-10-25
+- [Moving Pill Captions](remotion/elements-captions-moving-pill-captions.md) — https://www.remotion.dev/elements/captions/moving-pill-captions/ — 2026-10-25
+- [Popping Word Captions](remotion/elements-captions-popping-word-captions.md) — https://www.remotion.dev/elements/captions/popping-word-captions/ — 2026-10-25
+- [Rounded Captions](remotion/elements-captions-rounded-captions.md) — https://www.remotion.dev/elements/captions/rounded-captions/ — 2026-10-25
+- [Word Highlight Captions](remotion/elements-captions-word-highlight-captions.md) — https://www.remotion.dev/elements/captions/word-highlight-captions/ — 2026-10-25
+- [Effects](remotion/elements-commerce.md) — https://www.remotion.dev/elements/commerce/ — 2026-10-25
+- [Peel](remotion/elements-commerce-peel.md) — https://www.remotion.dev/elements/commerce/peel/ — 2026-10-25
+- [Rotating Cards](remotion/elements-commerce-product-collection.md) — https://www.remotion.dev/elements/commerce/product-collection/ — 2026-10-25
+- [Wiggling Callout](remotion/elements-commerce-product-discount-callout.md) — https://www.remotion.dev/elements/commerce/product-discount-callout/ — 2026-10-25
+- [Shine](remotion/elements-commerce-shine.md) — https://www.remotion.dev/elements/commerce/shine/ — 2026-10-25
+- [Tear apart](remotion/elements-commerce-tear.md) — https://www.remotion.dev/elements/commerce/tear/ — 2026-10-25
+- [Charts & Data](remotion/elements-data.md) — https://www.remotion.dev/elements/data/ — 2026-10-25
+- [Horizontal Bar Chart](remotion/elements-data-horizontal-bar-chart.md) — https://www.remotion.dev/elements/data/horizontal-bar-chart/ — 2026-10-25
+- [Line Chart](remotion/elements-data-line-chart.md) — https://www.remotion.dev/elements/data/line-chart/ — 2026-10-25
+- [Number Counter](remotion/elements-data-number-counter.md) — https://www.remotion.dev/elements/data/number-counter/ — 2026-10-25
+- [Pie Chart](remotion/elements-data-pie-chart.md) — https://www.remotion.dev/elements/data/pie-chart/ — 2026-10-25
+- [Vertical Bar Chart](remotion/elements-data-vertical-bar-chart.md) — https://www.remotion.dev/elements/data/vertical-bar-chart/ — 2026-10-25
+- [Layouts](remotion/elements-layouts.md) — https://www.remotion.dev/elements/layouts/ — 2026-10-25
+- [Picture in Picture Transition](remotion/elements-layouts-picture-in-picture-transition.md) — https://www.remotion.dev/elements/layouts/picture-in-picture-transition/ — 2026-10-25
+- [Slide to Split Screen](remotion/elements-layouts-slide-to-split-screen.md) — https://www.remotion.dev/elements/layouts/slide-to-split-screen/ — 2026-10-25
+- [More Elements](remotion/elements-libraries.md) — https://www.remotion.dev/elements/libraries — 2026-10-25
+- [Maps](remotion/elements-maps.md) — https://www.remotion.dev/elements/maps/ — 2026-10-25
+- [A-to-B Map Flyover](remotion/elements-maps-map-flyover.md) — https://www.remotion.dev/elements/maps/map-flyover/ — 2026-10-25
+- [Spinning Globe](remotion/elements-maps-spinning-globe.md) — https://www.remotion.dev/elements/maps/spinning-globe/ — 2026-10-25
+- [Watercolor Map](remotion/elements-maps-watercolor-map.md) — https://www.remotion.dev/elements/maps/watercolor-map/ — 2026-10-25
+- [Overlays](remotion/elements-overlays.md) — https://www.remotion.dev/elements/overlays/ — 2026-10-25
+- [Location Lower Third](remotion/elements-overlays-location-lower-third.md) — https://www.remotion.dev/elements/overlays/location-lower-third/ — 2026-10-25
+- [Name Lower Third](remotion/elements-overlays-name-lower-third.md) — https://www.remotion.dev/elements/overlays/name-lower-third/ — 2026-10-25
+- [Social Safe Zones](remotion/elements-overlays-social-safe-zones.md) — https://www.remotion.dev/elements/overlays/social-safe-zones/ — 2026-10-25
+- [Storytelling](remotion/elements-storytelling.md) — https://www.remotion.dev/elements/storytelling/ — 2026-10-25
+- [On-Screen Messages](remotion/elements-storytelling-on-screen-messages.md) — https://www.remotion.dev/elements/storytelling/on-screen-messages/ — 2026-10-25
+- [Polaroid Pictures](remotion/elements-storytelling-polaroid-pictures.md) — https://www.remotion.dev/elements/storytelling/polaroid-pictures/ — 2026-10-25
+- [Speed Lines](remotion/elements-storytelling-speed-lines.md) — https://www.remotion.dev/elements/storytelling/speed-lines/ — 2026-10-25
+- [Text Effects](remotion/elements-text.md) — https://www.remotion.dev/elements/text/ — 2026-10-25
+- [Circle Marker](remotion/elements-text-circle-marker.md) — https://www.remotion.dev/elements/text/circle-marker/ — 2026-10-25
+- [Crossed Off](remotion/elements-text-crossed-off.md) — https://www.remotion.dev/elements/text/crossed-off/ — 2026-10-25
+- [Cylinder Text](remotion/elements-text-cylinder-text.md) — https://www.remotion.dev/elements/text/cylinder-text/ — 2026-10-25
+- [News Article Highlight](remotion/elements-text-news-article-highlight.md) — https://www.remotion.dev/elements/text/news-article-highlight/ — 2026-10-25
+- [Spinning Text Wheel](remotion/elements-text-spinning-text-wheel.md) — https://www.remotion.dev/elements/text/spinning-text-wheel/ — 2026-10-25
+- [Strike Through](remotion/elements-text-strike-through.md) — https://www.remotion.dev/elements/text/strike-through/ — 2026-10-25
+- [Text Marker](remotion/elements-text-text-marker.md) — https://www.remotion.dev/elements/text/text-marker/ — 2026-10-25
+- [YouTube](remotion/elements-youtube.md) — https://www.remotion.dev/elements/youtube/ — 2026-10-25
+- [YouTube Comment Highlight](remotion/elements-youtube-youtube-comment-highlight.md) — https://www.remotion.dev/elements/youtube/youtube-comment-highlight/ — 2026-10-25
+- [YouTube End Card](remotion/elements-youtube-youtube-end-card.md) — https://www.remotion.dev/elements/youtube/youtube-end-card/ — 2026-10-25
+- [YouTube Subscribe Nudge](remotion/elements-youtube-youtube-subscribe-nudge.md) — https://www.remotion.dev/elements/youtube/youtube-subscribe-nudge/ — 2026-10-25
+- [Starter Templates](remotion/templates.md) — https://www.remotion.dev/templates/ — 2026-10-25
+- [Audiogram](remotion/templates-audiogram.md) — https://www.remotion.dev/templates/audiogram — 2026-10-25
+- [Blank](remotion/templates-blank.md) — https://www.remotion.dev/templates/blank — 2026-10-25
+- [Code Hike](remotion/templates-code-hike.md) — https://www.remotion.dev/templates/code-hike — 2026-10-25
+- [Remotion | Make videos programmatically](remotion/templates-editor-starter.md) — https://www.remotion.dev/templates/editor-starter — 2026-10-25
+- [Electron](remotion/templates-electron.md) — https://www.remotion.dev/templates/electron — 2026-10-25
+- [Element Library](remotion/templates-element-library.md) — https://www.remotion.dev/templates/element-library — 2026-10-25
+- [Hello World](remotion/templates-hello-world.md) — https://www.remotion.dev/templates/hello-world — 2026-10-25
+- [Music Visualization](remotion/templates-music-visualization.md) — https://www.remotion.dev/templates/music-visualization — 2026-10-25
+- [Next.js](remotion/templates-next.md) — https://www.remotion.dev/templates/next — 2026-10-25
+- [Overlay](remotion/templates-overlay.md) — https://www.remotion.dev/templates/overlay — 2026-10-25
+- [Prompt to Motion Graphics SaaS Starter Kit](remotion/templates-prompt-to-motion-graphics.md) — https://www.remotion.dev/templates/prompt-to-motion-graphics — 2026-10-25
+- [Prompt to Video](remotion/templates-prompt-to-video.md) — https://www.remotion.dev/templates/prompt-to-video — 2026-10-25
+- [React Router](remotion/templates-react-router.md) — https://www.remotion.dev/templates/react-router — 2026-10-25
+- [Recorder](remotion/templates-recorder.md) — https://www.remotion.dev/templates/recorder — 2026-10-25
+- [Render Server](remotion/templates-render-server.md) — https://www.remotion.dev/templates/render-server — 2026-10-25
+- [Skia](remotion/templates-skia.md) — https://www.remotion.dev/templates/skia — 2026-10-25
+- [Stargazer](remotion/templates-stargazer.md) — https://www.remotion.dev/templates/stargazer — 2026-10-25
+- [Still images](remotion/templates-still.md) — https://www.remotion.dev/templates/still — 2026-10-25
+- [React Three Fiber](remotion/templates-three.md) — https://www.remotion.dev/templates/three — 2026-10-25
+- [TikTok](remotion/templates-tiktok.md) — https://www.remotion.dev/templates/tiktok — 2026-10-25
+- [Next.js (Vercel Sandbox)](remotion/templates-vercel.md) — https://www.remotion.dev/templates/vercel — 2026-10-25
 
 ## Audit supplements
 
