@@ -631,3 +631,17 @@ never an engine-level exclusion; it lives in each channel's catalogPolicy and th
 automatically (maintenance census against the upstream catalogs). Director failure recorded: the 46-item W69 subset, the SVG stand-ins
 and the "wire after EP001" deferral (W698g) under-delivered an instruction the user had given repeatedly. Orders: W751, W753, W755,
 W757 (ecosystem inventory + census). Supersedes the W69 "excluded by doctrine" engine list (moved to the documentary catalogPolicy).
+
+## 2026-10-25 Channels get the full toolset; the director chooses per episode; variety is tracked across episodes (director, user-delegated)
+
+User 2026-10-25 (verbatim): "we shouldn't limit the channel to few choices won't that make the system hit youtube repetitive content
+flags? It should always have the full capabilities and then our director who decides storyboard and everything determines what is
+appropriate for the channel and episode and audience niche ... You decide what a top professional would do in this case".
+Decision: every channel sees every qualified capability. A channel's catalogPolicy shrinks to identity GUARDRAILS only (hard avoids
+that would break the channel's brand or audience trust, each with a stated reason, e.g. meme/emoji/UI-mockup items for a premium
+engineering documentary); static preferItems lists are removed. The storyboard director (P07/P08) ranks the full qualified set per beat
+from the episode's story, audience and niche. Variety is enforced, not hoped for: per-episode variation caps plus a cross-episode
+treatment history per channel (no signature sequence or treatment mix repeats across consecutive episodes; YouTube's reused /
+repetitious-content policy targets near-identical templated videos). Brand consistency comes from the channel look (grade, type,
+palette, sound identity), not from a small fixed treatment list. W751 design item 7 is amended accordingly (the Titanic Works review
+removes preferItems and keeps only reasoned guardrails).
