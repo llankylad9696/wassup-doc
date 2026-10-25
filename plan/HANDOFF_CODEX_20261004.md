@@ -7930,3 +7930,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   high); (4) dependency release in its own ship: hyperframes 0.8.196, puppeteer-core 25.16.0, undici 8.12.3, maplibre-gl 6.15.0,
   render regression with --gpu; (5) W743 lane B borrow-ideas read (OpenMontage, mortiflix QC). Later: delete
   build/runtime/pipeline/stage_retries.d.migrated-* after one verified P05 run on the DB.
+
+## UPDATE 605 (2026-10-25 ~11:00 SAST) W744 item 2 + episode-run maintenance trigger committed (NOT shipped)
+- 6b5069f67: maintenance findings -> one deduplicated order each (plan/orders/auto/maintenance-<type>-<key>.md, written once,
+  removed when cleared) + build/runtime/maintenance/digest.{json,md}; SessionStart guard runs `director_guard maintenance`
+  (open high findings no director order names + digest older than 48 h). User (~11:00): updates triggered by running an
+  episode, not a clock (laptop may be off): autopilot watcher pass runs maintenance for channel AND engine when the report is
+  20 h old, any hour; offline -> offline_deferred.json, retry 15 min. Scheduled task "WassupDoc daily maintenance" DISABLED
+  (not deleted). Registry rows maintenance-triggered-by-episode-run, maintenance-findings-tied-to-orders; DECISIONS row.
+- a3ec61ff8: first digest (179 s): 8 open / 5 high; acknowledged in W744 order; twelve-labs (403 spec, not on any production
+  route) left open on the guard.
+- Live: EP001 P05 (W740) still running since ~08:55 (watcher pid 27436). Background br in this session waits for the P05/P06 lines.
+- Next: P05/P06 result -> ship W741+W742+W744 batch (ship_release.sh) -> dependency release (W744 item 4).
