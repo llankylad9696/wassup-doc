@@ -708,3 +708,8 @@ EP001, then the whole chain again, which proves the fresh path and stage reuse; 
 to test it. Every failure is fixed at its root in the engine, with a test. Exit criterion: one uninterrupted A01->P13 pass with
 zero director intervention and every stage within its wall-clock budget; only then does research for the real EP001 begin, in a
 clean episode state (the validation state is archived, not reused as published work).
+Amended (director, user asked for the top-professional version): the validation episode becomes a permanent CANARY. After the
+validation pass, its frozen inputs (script, narration, alignment, judged pool, catalog choices) are captured as a golden episode
+fixture; every future engine release replays it A01->P13 (reusing paid/model outputs by identity, re-running engine logic) and is
+scored per stage (valid output, wall clock vs budget, quality checks, render diff vs the last accepted release) before the
+release may reach a live channel. A stage scorecard (pass/fail, minutes, defects found, fix commit) is kept per validation pass.
