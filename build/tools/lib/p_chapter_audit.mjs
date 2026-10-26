@@ -22,6 +22,23 @@ function textOutsideTitleSafeFindings(issues,chapterId){
   });
 }
 
+function motionIntentFindings(issues,chapterId){
+  const findings=[],seen=new Set();
+  const visit=value=>{
+    if(Array.isArray(value)){for(const row of value)visit(row);return;}
+    if(!value||typeof value!=="object"||seen.has(value))return;
+    seen.add(value);
+    if(typeof value.code==="string"&&value.code.startsWith("motion_")){
+      const selector=value.selector||value.elementSelector||value.element||value.target||"unknown selector";
+      const sampleTime=value.timestamp??value.sampleTime??value.sampledAt??value.timeSec??value.time??value.timeMs??"unknown time";
+      const prefix=value.code==="motion_selector_missing"?"P10_EMITTER_MOTION_SELECTOR_MISSING":"MOTION_INTENT";
+      findings.push(`${prefix} chapter ${chapterId} motionCode=${value.code} selector=${selector} sampleTime=${sampleTime}`);
+    }
+    for(const child of Object.values(value))visit(child);
+  };
+  visit(issues);return findings;
+}
+
 // P11 audit identity excludes only reverse audit bindings. Artifact receipts still
 // bind the full serialized manifest bytes; P12 continues to use that full hash.
 export function p11ManifestContentHash(manifest) {
@@ -40,6 +57,16 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   const findings=[],chapterDir=path.join(root,"videos",context.episode,"chapters",chapterInput.chapterId),index=path.join(chapterDir,"index.html"),timelineFile=path.join(chapterDir,"timeline.json");
   if(!fs.existsSync(index)||!fs.existsSync(timelineFile))fail("QA_BLOCK","emitted chapter composition or timeline is missing");
   const html=fs.readFileSync(index,"utf8"),timeline=JSON.parse(fs.readFileSync(timelineFile,"utf8")),items=timeline.items;
+  const hasMotionBinding=composition?.motion!==undefined||/href="\.\/index\.motion\.json"/i.test(html);
+  if(composition?.schemaVersion==="PChapterManifestV1"&&hasMotionBinding){
+    const motionFile=path.join(chapterDir,"index.motion.json"),expectedMotionPath=`videos/${context.episode}/chapters/${chapterInput.chapterId}/index.motion.json`;
+    if(!fs.existsSync(motionFile))findings.push(`P10_EMITTER_MOTION_SIDECAR_MISSING chapter ${chapterInput.chapterId}`);
+    else try{
+      const motion=JSON.parse(fs.readFileSync(motionFile,"utf8"));
+      if(composition.motion?.path!==expectedMotionPath||composition.motion?.sha256!==sha256File(motionFile)||!HASH.test(composition.motion?.sha256||""))findings.push(`P10_EMITTER_MOTION_SIDECAR_UNBOUND chapter ${chapterInput.chapterId}`);
+      if(!Number.isFinite(motion.duration)||motion.duration!==(chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000||!Array.isArray(motion.assertions))findings.push(`P10_EMITTER_MOTION_SIDECAR_INVALID chapter ${chapterInput.chapterId}`);
+    }catch(error){findings.push(`P10_EMITTER_MOTION_SIDECAR_INVALID chapter ${chapterInput.chapterId} reason=${error.message}`);}
+  }
   const expected=renderGraph.nodes.filter(row=>row.kind==="visual"&&row.wordStartMs<chapterInput.presentationEndMs&&row.wordEndMs>chapterInput.presentationStartMs).map(row=>row.nodeId);
   const actual=[...html.matchAll(/data-node-id="([^"]+)"/g)].map(row=>row[1]);
   const offsetRows=(chapterInput.overlays||[]).filter(row=>Number.isInteger(row.sourceOffsetMs)&&Math.max(row.wordStartMs,chapterInput.presentationStartMs)<Math.min(row.wordEndMs,chapterInput.presentationEndMs));
@@ -60,6 +87,7 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
   checks.media=checks.media&&sourceOffsetsValid&&!new RegExp('<video\\b(?![^>]*\\bmuted\\b)[^>]*>','i').test(html);
   if(hyperframesCheck?.status!=="PASS")findings.push(`pinned HyperFrames check failed: ${hyperframesCheck?.errors?.join("; ")||"status not PASS"}`);
   findings.push(...textOutsideTitleSafeFindings(hyperframesCheck?.issues,chapterInput.chapterId));
+  findings.push(...motionIntentFindings(hyperframesCheck?.issues,chapterInput.chapterId));
   for(const name of checkNames)if(!checks[name])findings.push(`${name} audit failed`);
   if(composition?.schemaVersion==="PChapterManifestV1"&&timeline.schemaVersion!=="PChapterTimelineV1")findings.push("premium audit requires current PChapterTimelineV1");
   if(timeline.schemaVersion==="PChapterTimelineV1"){

@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { margin: 0; width: 640px; height: 360px; overflow: hidden; background: #101827; color: #fff; font: 32px Arial, sans-serif; }
+    #late-overlay { position: absolute; left: 80px; top: 120px; opacity: 0; }
+  </style>
+  <link rel="alternate" type="application/json" href="./index.motion.json" title="HyperFrames motion intent">
+</head>
+<body>
+  <main data-composition-id="w777-late-overlay" data-start="0" data-fps="30" data-duration="4" data-width="640" data-height="360">
+    <div id="late-overlay" data-node-id="late-overlay">Late overlay</div>
+  </main>
+  <script src="./gsap.min.js"></script>
+  <script>
+    const timeline = window.gsap.timeline({ paused: true });
+    timeline.set("#late-overlay", { opacity: 0 }, 0);
+    timeline.to("#late-overlay", { opacity: 1, duration: 0.12 }, 2.5);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["w777-late-overlay"] = timeline;
+  </script>
+</body>
+</html>

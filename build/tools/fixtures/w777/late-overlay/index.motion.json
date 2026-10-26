@@ -1,0 +1,7 @@
+{
+  "duration": 4,
+  "assertions": [
+    { "kind": "appearsBy", "selector": "#late-overlay", "bySec": 0.4 },
+    { "kind": "appearsBy", "selector": "#late-overlay-typo", "bySec": 0.4 }
+  ]
+}
