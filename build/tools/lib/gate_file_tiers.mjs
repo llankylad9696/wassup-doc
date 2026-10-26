@@ -44,6 +44,10 @@ export const GATE_FILES_HARDCODED = [
   // W744: ties every maintenance finding to one order and decides what the session start guard shows.
   "build/tools/lib/maintenance_digest.mjs",
   "build/tools/test_maintenance_digest.mjs",
+  // W761: gated auto-adopt (isolated exact-version branch, gates, pending-release evidence) and its dependency inputs.
+  "build/tools/lib/maintenance_auto_adopt.mjs",
+  "build/tools/lib/maintenance_dependencies.mjs",
+  "build/tools/test_w761_auto_adopt.mjs",
   "package.json",
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.

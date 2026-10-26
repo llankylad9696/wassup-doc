@@ -9057,6 +9057,25 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "auto-adopt-isolated-gated-branch",
+      "statement": "Engine package, HyperFrames registry and Remotion library updates are prepared only on an isolated exact-version auto/adopt-<date> branch, must pass the audit, fixture-render, affected-test and requalification gates, write pending-release evidence only after green gates, and never change the source checkout or any channel (W761).",
+      "source": "plan/orders/W761/W761.md; DECISIONS 2026-10-25 Engine dependencies, catalogs, templates and skills update themselves through a gated pipeline",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/maintenance_auto_adopt.mjs",
+          "symbol": "runAutoAdopt"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w761_auto_adopt.mjs",
+          "symbol": "the source checkout HEAD remains unchanged",
+          "assertion": "the source checkout HEAD remains unchanged"
+        }
+      ],
+      "status": "enforced"
     }
   ],
   "memoryCoverage": {

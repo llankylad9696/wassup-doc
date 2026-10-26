@@ -3762,6 +3762,18 @@
     {
       "path": "build/tools/lib/data_source_router.mjs",
       "tests": ["build/tools/test_data_source_router.mjs", "build/tools/test_w753b_data_adapters.mjs", "build/tools/test_w753d_keyed_adapters.mjs", "build/tools/test_w753e_collection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/maintenance_auto_adopt.mjs",
+      "tests": ["build/tools/test_w761_auto_adopt.mjs"]
+    },
+    {
+      "path": "build/tools/lib/maintenance_dependencies.mjs",
+      "tests": ["build/tools/test_w761_auto_adopt.mjs", "build/tools/test_maintenance.mjs"]
+    },
+    {
+      "path": "build/config/maintenance_policy.json",
+      "tests": ["build/tools/test_w761_auto_adopt.mjs", "build/tools/test_hyperframes_registry_watch.mjs", "build/tools/test_maintenance.mjs"]
     }
   ],
   "excludedTests": []
