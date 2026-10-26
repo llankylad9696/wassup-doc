@@ -39,8 +39,7 @@
       "inventoryFile": "build/runtime/maintenance/hyperframes_registry_inventory.json",
       "indexFile": "build/config/hyperframes_catalog_index.json",
       "reviewFile": "build/runtime/maintenance/hyperframes_registry_review.json",
-      "pinnedVersion": "0.8.200",
-      "autoAdopt": false
+      "intakeFile": "build/qualification/catalog_items/intake.json"
     },
     "providerSearchCache": {
       "ttlSeconds": 86400,
@@ -69,6 +68,68 @@
       "maxBytesPerStartup": 2147483648,
       "maxScansPerStartup": 64,
       "maxFilesPerDir": 20000
+    }
+  },
+  "autoAdopt": {
+    "schemaVersion": 1,
+    "enabled": true,
+    "schedule": "daily",
+    "majorVersion": "gated-same",
+    "packages": [
+      "hyperframes",
+      "remotion",
+      "@remotion/animation-utils",
+      "@remotion/bundler",
+      "@remotion/captions",
+      "@remotion/cli",
+      "@remotion/fonts",
+      "@remotion/gif",
+      "@remotion/google-fonts",
+      "@remotion/gsap",
+      "@remotion/layout-utils",
+      "@remotion/licensing",
+      "@remotion/light-leaks",
+      "@remotion/lottie",
+      "@remotion/media-parser",
+      "@remotion/media-utils",
+      "@remotion/motion-blur",
+      "@remotion/noise",
+      "@remotion/paths",
+      "@remotion/renderer",
+      "@remotion/rough-notation",
+      "@remotion/sfx",
+      "@remotion/shapes",
+      "@remotion/three",
+      "@remotion/transitions",
+      "@remotion/video-matting",
+      "@remotion/zod-types",
+      "maplibre-gl",
+      "pmtiles",
+      "three",
+      "d3",
+      "puppeteer-core",
+      "sharp",
+      "ffmpeg-static",
+      "undici"
+    ],
+    "excludedPackages": [
+      "@remotion/lambda",
+      "@remotion/cloudrun",
+      "@remotion/vercel"
+    ],
+    "catalogs": {
+      "hyperframesRegistry": {
+        "enabled": true,
+        "inventoryFile": "build/runtime/maintenance/hyperframes_registry_inventory.json",
+        "indexFile": "build/config/hyperframes_catalog_index.json"
+      },
+      "remotionLibrary": {
+        "enabled": true,
+        "kind": "remotion-sidecar",
+        "sourceConfig": "build/config/remotion_library_intake.json",
+        "entrypoint": "build/tools/remotion_library_intake.mjs",
+        "licenseAllowlist": ["MIT", "MIT-0"]
+      }
     }
   }
 }

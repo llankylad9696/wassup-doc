@@ -70,11 +70,13 @@ export function inspectHyperFramesRegistryWatch({ root = process.cwd(), now = ne
   return { fresh: fresh && indexFresh, lastCheckedAt, status: inventory?.status || "missing", indexFresh, indexCount: index?.counts?.total || 0, pendingIntakeCount, pendingReviewCount:pendingIntakeCount };
 }
 
-/** Daily, read-only registry inventory comparison. It never installs or enables catalog items. */
-export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(), policy, runHyperFrames } = {}) {
+/** Daily registry inventory comparison. Differences are handed to the isolated auto-adopt gate. */
+export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(), policy, runHyperFrames, persistCatalogIntake = true } = {}) {
   const settings = policy?.domains?.hyperframesRegistry;
   if (!settings) throw new Error("maintenance_policy.json requires domains.hyperframesRegistry");
-  if (settings.pinnedVersion !== PIN || settings.autoAdopt !== false) throw new Error(`hyperframes-registry-watch: policy must pin ${PIN} and disable auto-adoption`);
+  // The W760 version module and package.json are the source of truth. Honor an old optional
+  // pin only as a mismatch detector while older callers/tests migrate to the new policy shape.
+  if (settings.pinnedVersion && settings.pinnedVersion !== PIN) throw new Error(`hyperframes-registry-watch: configured legacy pin must match pin ${PIN}`);
   const installed = pinnedHyperFrames(root);
   const invoke = runHyperFrames || ((_root, args) => spawnSync(process.execPath, [installed.bin, ...args], { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 32 * 1024 * 1024 }));
   const prior = lastInventory(root, settings.inventoryFile, settings.baselineInventoryFile);
@@ -99,9 +101,9 @@ export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(
     const previous=priorMap.get(identity(item));
     return{...item,intakeId:`registry:${item.type}:${item.name}`,status:"pending",changeKind:previous?"changed":"new",firstSeenAt:intakeMap.get(identity(item))?.firstSeenAt||now.toISOString(),sourceInventory:prior.source,pinnedVersion:installed.version,registryIdentityHash:catalogIdentityHash(item)};
   });
-  for(const row of discovered)intakeMap.set(identity(row),{...intakeMap.get(identity(row)),...row,status:"pending",autoAdoption:false});
+  for(const row of discovered)intakeMap.set(identity(row),{...intakeMap.get(identity(row)),...row,status:"pending",autoAdoption:"gated"});
   const removed=prior.items.filter(row=>!liveIds.has(identity(row)));
-  for(const row of removed){
+  for(const row of persistCatalogIntake ? removed : []){
     const recordFile=path.join(root,"build/qualification/catalog_items",`${row.name}.json`);
     const record=json(recordFile);
     if(record){
@@ -127,6 +129,8 @@ export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(
     removedSincePrior: removed.map(row => identity(row)).sort(),
   };
   atomic(path.join(root, settings.inventoryFile), inventory);
-  atomic(path.join(root,intakeFile),{schemaVersion:1,status:intakeItems.some(row=>row.status==="pending")?"pending":"clear",updatedAt:now.toISOString(),source:"pinned hyperframes catalog",autoAdoption:false,items:intakeItems});
-  return { status: "current", checkedAt: inventory.checkedAt, discovered: discovered.filter(row=>row.changeKind==="new").length, changed:discovered.filter(row=>row.changeKind==="changed").length, removed: inventory.removedSincePrior.length, intakeFile, inventoryFile: settings.inventoryFile, indexFile: settings.indexFile || "build/config/hyperframes_catalog_index.json", indexCount:live.length, itemCount: live.length };
+  if(persistCatalogIntake)atomic(path.join(root,intakeFile),{schemaVersion:1,status:intakeItems.some(row=>row.status==="pending")?"pending":"clear",updatedAt:now.toISOString(),source:"pinned hyperframes catalog",autoAdoption:"gated",items:intakeItems});
+  const changedItems=discovered.map(row=>({...row}));
+  const removedItems=removed.map(row=>({...row,intakeId:`registry:${String(row.type||row.sourceRecordType||"").replace(/^hyperframes:/,"")}:${row.name}`,changeKind:"removed",status:"stale"}));
+  return { status: "current", checkedAt: inventory.checkedAt, discovered: discovered.filter(row=>row.changeKind==="new").length, changed:discovered.filter(row=>row.changeKind==="changed").length, removed: inventory.removedSincePrior.length, changes:changedItems, removedItems, intakeFile, inventoryFile: settings.inventoryFile, indexFile: settings.indexFile || "build/config/hyperframes_catalog_index.json", indexCount:live.length, itemCount: live.length };
 }

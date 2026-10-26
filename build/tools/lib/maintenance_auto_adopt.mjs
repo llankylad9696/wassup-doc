@@ -1,0 +1,591 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { redactSecretText } from "./secret_redaction.mjs";
+
+const REMOTION_CLOUD_PACKAGES = new Set(["@remotion/lambda", "@remotion/cloudrun", "@remotion/vercel"]);
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const DAY = value => value.toISOString().slice(0, 10).replaceAll("-", "");
+const normalize = value => String(value || "").replaceAll("\\", "/");
+
+function readJson(file, fallback = null) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
+  fs.renameSync(temporary, file);
+}
+
+function safeDiagnostic(value, root) {
+  return redactSecretText(String(value || "").trim(), { root }).slice(0, 5000);
+}
+
+function npmInvocation(args) {
+  const cli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+  if (process.platform === "win32" && fs.existsSync(cli)) return { command: process.execPath, args: [cli, ...args] };
+  return { command: process.platform === "win32" ? "npm.cmd" : "npm", args };
+}
+
+function invoke(command, args, { cwd, timeout = 30 * 60 * 1000, env = process.env, spawn = spawnSync } = {}) {
+  const result = spawn(command, args, {
+    cwd, env, encoding: "utf8", timeout, windowsHide: true, shell: false,
+    maxBuffer: 48 * 1024 * 1024,
+  });
+  return {
+    status: result.status,
+    signal: result.signal || null,
+    stdout: safeDiagnostic(result.stdout, cwd),
+    stderr: safeDiagnostic(result.stderr || result.error?.message, cwd),
+    error: result.error ? safeDiagnostic(result.error.message, cwd) : null,
+  };
+}
+
+function git(root, args, options = {}) {
+  const result = invoke("git", args, { cwd: root, timeout: options.timeout || 120000, spawn: options.spawn || spawnSync });
+  if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+  return result.stdout.trim();
+}
+
+function parseJsonOutput(value, label) {
+  const text = String(value || "").trim();
+  try { return JSON.parse(text); } catch { /* CLI may print progress before its final JSON row. */ }
+  for (const line of text.split(/\r?\n/).reverse()) {
+    if (!line.startsWith("{")) continue;
+    try { return JSON.parse(line); } catch { /* continue to the next complete line */ }
+  }
+  throw new Error(`${label} did not emit valid JSON`);
+}
+
+function exactMajor(version) {
+  const match = String(version || "").match(/^(\d+)\./);
+  return match ? Number(match[1]) : null;
+}
+
+export function validateAutoAdoptPolicy(root = process.cwd(), policy = readJson(path.join(root, "build/config/maintenance_policy.json"))) {
+  const auto = policy?.autoAdopt;
+  const project = readJson(path.join(root, "package.json"));
+  if (!project || auto?.schemaVersion !== 1 || auto.enabled !== true || auto.schedule !== "daily" || auto.majorVersion !== "gated-same") {
+    throw new Error("maintenance auto-adopt policy is missing, disabled, or malformed");
+  }
+  if (!Array.isArray(auto.packages) || !auto.packages.length || new Set(auto.packages).size !== auto.packages.length) {
+    throw new Error("maintenance auto-adopt package list must be nonempty and unique");
+  }
+  const tracked = new Set([...Object.keys(project.dependencies || {}), ...Object.keys(project.devDependencies || {})]);
+  const excluded = new Set(auto.excludedPackages || []);
+  const untracked = auto.packages.filter(name => !tracked.has(name));
+  const cloud = auto.packages.filter(name => REMOTION_CLOUD_PACKAGES.has(name) || excluded.has(name));
+  const remotion = [...tracked].filter(name => name === "remotion" || name.startsWith("@remotion/"));
+  const omittedRemotion = remotion.filter(name => !auto.packages.includes(name) && !REMOTION_CLOUD_PACKAGES.has(name));
+  if (untracked.length || cloud.length || omittedRemotion.length) {
+    throw new Error(`maintenance auto-adopt package set is inconsistent: untracked=${untracked.join(",") || "none"}; excluded=${cloud.join(",") || "none"}; omitted-remotion=${omittedRemotion.join(",") || "none"}`);
+  }
+  const libraries = auto.catalogs?.remotionLibrary;
+  if (!auto.catalogs?.hyperframesRegistry?.enabled || !libraries?.enabled || libraries.kind !== "remotion-sidecar" || !libraries.sourceConfig || !libraries.entrypoint || JSON.stringify(libraries.licenseAllowlist) !== JSON.stringify(["MIT", "MIT-0"])) {
+    throw new Error("maintenance auto-adopt catalog policy is malformed");
+  }
+  return { auto, project, tracked: [...auto.packages], remotion: remotion.filter(name => !REMOTION_CLOUD_PACKAGES.has(name)) };
+}
+
+export function resolveAutoAdoptPackageUpdates({ root = process.cwd(), policy, dependencies } = {}) {
+  const validated = validateAutoAdoptPolicy(root, policy);
+  const auto = validated.auto;
+  const configured = new Set(validated.tracked);
+  const rows = dependencies?.upgradeProposals;
+  if (!Array.isArray(rows)) throw new Error("npm outdated result is missing its tracked package rows");
+  const byName = new Map(rows.map(row => [String(row.name), row]));
+  const lock = readJson(path.join(root, "package-lock.json"));
+  if (!lock?.packages || typeof lock.packages !== "object") throw new Error("package-lock.json is missing the v2/v3 package map needed for exact current versions");
+  const remotionRows = rows.filter(row => validated.remotion.includes(row.name) && row.current && row.latest && row.current !== row.latest);
+  const remotionTargets = new Set(remotionRows.map(row => String(row.latest)));
+  if (remotionTargets.size > 1) throw new Error(`Remotion latest versions are not aligned: ${[...remotionTargets].sort().join(", ")}`);
+  const remotionTarget = remotionTargets.values().next().value || null;
+  const updates = [];
+  for (const name of validated.tracked) {
+    if (!configured.has(name)) continue;
+    const row = byName.get(name);
+    const spec = String(validated.project.dependencies?.[name] || validated.project.devDependencies?.[name] || "");
+    const current = String(lock.packages[`node_modules/${name}`]?.version || row?.current || "");
+    if (!spec || !current || !EXACT_VERSION.test(current)) throw new Error(`tracked package ${name} must have a locked exact current version`);
+    const isRemotion = validated.remotion.includes(name);
+    const latest = isRemotion && remotionTarget ? remotionTarget : row?.latest;
+    if (row && row.current && row.current !== current) throw new Error(`npm outdated identity mismatch for ${name}: lock=${current}, registry=${row.current}`);
+    if (row && row.latest && !EXACT_VERSION.test(String(row.latest))) throw new Error(`npm latest is not an exact version for ${name}`);
+    if (!latest || latest === current) continue;
+    if (!EXACT_VERSION.test(String(latest))) throw new Error(`npm latest is not an exact version for ${name}`);
+    updates.push({ name, current, latest: String(latest), major: exactMajor(current) !== exactMajor(latest) });
+  }
+  return updates;
+}
+
+function registryChanges(registry) {
+  if (registry?.status === "failed") throw new Error(`HyperFrames registry comparison failed: ${registry.error || registry.reason || "unknown error"}`);
+  if (registry?.status === "deferred") return { changes: [], removed: [], deferred: registry.reason || "registry-unavailable" };
+  if (registry?.status !== "current") throw new Error(`HyperFrames registry comparison is not current: ${registry?.status || "missing"}`);
+  if (!Array.isArray(registry.changes) || !Array.isArray(registry.removedItems)) throw new Error("HyperFrames registry comparison omitted its exact change lists");
+  const unique = new Set();
+  for (const row of [...registry.changes, ...registry.removedItems]) {
+    const key = `${row.changeKind}:${row.type || row.sourceRecordType}:${row.name}`.toLowerCase();
+    if (!row.name || unique.has(key)) throw new Error("HyperFrames registry change set contains a malformed or duplicate item");
+    unique.add(key);
+  }
+  return { changes: registry.changes, removed: registry.removedItems, deferred: null };
+}
+
+function discoverRemotion({ root, auto, spawn }) {
+  const policy = auto.catalogs.remotionLibrary;
+  const sourceConfig = path.join(root, policy.sourceConfig);
+  const entrypoint = path.join(root, policy.entrypoint);
+  if (!fs.existsSync(sourceConfig) || !fs.existsSync(entrypoint)) {
+    return { status: "intake-not-built", sourceConfig: policy.sourceConfig, entrypoint: policy.entrypoint, changes: [], excluded: [] };
+  }
+  const result = invoke(process.execPath, [entrypoint, "--discover", "--json"], { cwd: root, timeout: 10 * 60 * 1000, spawn });
+  if (result.status !== 0) throw new Error(`Remotion library discovery failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+  const discovered = parseJsonOutput(result.stdout, "Remotion library discovery");
+  const changes = discovered.changes;
+  if (!Array.isArray(changes)) throw new Error("Remotion library discovery must return a changes array");
+  const allow = new Set(policy.licenseAllowlist);
+  const accepted = [], excluded = [];
+  for (const row of changes) {
+    if (!row?.id || !row?.license) throw new Error("Remotion library discovery returned an item without an id or license");
+    (allow.has(String(row.license).toUpperCase()) ? accepted : excluded).push(row);
+  }
+  return { status: "current", sourceConfig: policy.sourceConfig, entrypoint: policy.entrypoint, changes: accepted, excluded };
+}
+
+function expectedBranchResult(root, branch) {
+  const result = spawnSync("git", ["show", `${branch}:build/runtime/auto_adopt/pending_release.json`], { cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 1024 * 1024 });
+  if (result.status !== 0) return null;
+  try { return JSON.parse(result.stdout); } catch { return null; }
+}
+
+function currentTrackedChanges(root) {
+  return git(root, ["status", "--porcelain", "--untracked-files=no"]).split(/\r?\n/).filter(Boolean);
+}
+
+function assertWorktreeTarget(root, target) {
+  const base = path.resolve(root, ".worktrees");
+  const resolved = path.resolve(target);
+  const relative = path.relative(base, resolved);
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("auto-adopt worktree target escaped the engine's .worktrees directory");
+  if (fs.existsSync(base) && fs.lstatSync(base).isSymbolicLink()) throw new Error("auto-adopt refuses a symlinked .worktrees directory");
+  fs.mkdirSync(base, { recursive: true });
+  return resolved;
+}
+
+function packageInstall(root, update, spawn = spawnSync) {
+  const invocation = npmInvocation(["install", "--save-exact", `${update.name}@${update.latest}`]);
+  const result = invoke(invocation.command, invocation.args, { cwd: root, timeout: 30 * 60 * 1000, spawn });
+  if (result.status !== 0) throw new Error(`npm install failed for ${update.name}@${update.latest}: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+  const project = readJson(path.join(root, "package.json"));
+  const exact = project?.dependencies?.[update.name] || project?.devDependencies?.[update.name];
+  if (exact !== update.latest) throw new Error(`npm install did not save exact ${update.name}@${update.latest}; saved=${exact || "missing"}`);
+  const lock = readJson(path.join(root, "package-lock.json"));
+  const lockVersion = lock?.packages?.["node_modules/" + update.name]?.version;
+  if (lockVersion !== update.latest) throw new Error(`package-lock.json did not bind ${update.name}@${update.latest}; locked=${lockVersion || "missing"}`);
+  return { name: update.name, from: update.current, to: update.latest, major: update.major, lockVersion };
+}
+
+function runNode(root, relative, args = [], { spawn = spawnSync, timeout = 30 * 60 * 1000 } = {}) {
+  const result = invoke(process.execPath, [path.join(root, relative), ...args], { cwd: root, timeout, spawn });
+  if (result.status !== 0) throw new Error(`${relative} failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+  return result;
+}
+
+function loadFixtureSummary(relative) {
+  const file = path.join(os.tmpdir(), ...relative.split("/"));
+  const summary = readJson(file);
+  if (!summary) throw new Error(`fixture summary is missing or malformed: ${file}`);
+  return summary;
+}
+
+function contactRows(summary, kind) {
+  const rows = kind === "treatment" ? summary.results : summary.results;
+  if (!Array.isArray(rows)) throw new Error(`${kind} fixture omitted result rows`);
+  return rows.map(row => ({
+    id: kind === "treatment" ? `${row.treatmentId}:${row.variant || "default"}` : String(row.id),
+    contactSheet: row.contactSheet,
+  })).filter(row => row.id && row.contactSheet);
+}
+
+function resolveFixturePath(root, value) {
+  const raw = String(value || "");
+  if (!raw) throw new Error("fixture summary contains an empty contact-sheet path");
+  return path.isAbsolute(raw) ? raw : path.resolve(root, raw);
+}
+
+async function snapshotBaselineFixtures(root, adapters = {}) {
+  if (adapters.snapshotBaselineFixtures) return adapters.snapshotBaselineFixtures(root);
+  runNode(root, "build/tools/render_treatment_fixture.mjs", ["--pixel-only"]);
+  runNode(root, "build/tools/render_catalog_adopted_fixture.mjs", ["--pixel-only"]);
+  const treatment = loadFixtureSummary("wassupdoc-treatment-fixture-render/summary.json");
+  const catalog = loadFixtureSummary("wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json");
+  if (treatment.pixelChecksPassed !== true || catalog.pixelsPassed !== true || catalog.render?.gpu !== true || catalog.deterministicGatePassed !== true) {
+    throw new Error("current-release baseline fixture did not pass pixel, determinism, and GPU checks");
+  }
+  const snapshotRoot = path.join(root, ".tmp", "auto-adopt-baseline", crypto.randomUUID());
+  const snapshots = { treatment: new Map(), catalog: new Map(), snapshotRoot };
+  for (const [kind, summary] of [["treatment", treatment], ["catalog", catalog]]) {
+    for (const row of contactRows(summary, kind)) {
+      const source = resolveFixturePath(root, row.contactSheet);
+      if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`current-release ${kind} fixture contact sheet is missing: ${row.contactSheet}`);
+      const target = path.join(snapshotRoot, kind, `${crypto.createHash("sha256").update(row.id).digest("hex")}.jpg`);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(source, target);
+      snapshots[kind].set(row.id, target);
+    }
+  }
+  if (!snapshots.treatment.size || !snapshots.catalog.size) throw new Error("current-release baseline has no comparable fixture contact sheets");
+  return snapshots;
+}
+
+async function compareFixtureSnapshots(root, baseline, adapters = {}) {
+  if (adapters.compareFixtureSnapshots) return adapters.compareFixtureSnapshots(root, baseline);
+  runNode(root, "build/tools/render_treatment_fixture.mjs", ["--pixel-only"]);
+  runNode(root, "build/tools/render_catalog_adopted_fixture.mjs", ["--pixel-only"]);
+  const treatment = loadFixtureSummary("wassupdoc-treatment-fixture-render/summary.json");
+  const catalog = loadFixtureSummary("wassupdoc-catalog-fixture/catalog-adopted-fixture-summary.json");
+  if (treatment.pixelChecksPassed !== true || catalog.pixelsPassed !== true || catalog.render?.gpu !== true || catalog.deterministicGatePassed !== true) {
+    throw new Error("updated fixture failed pixel, determinism, or GPU checks");
+  }
+  const require = createRequire(path.join(root, "package.json"));
+  const sharpModule = require("sharp");
+  const sharp = sharpModule.default || sharpModule;
+  const compareKind = async (kind, summary) => {
+    const output = [];
+    const current = new Map(contactRows(summary, kind).map(row => [row.id, row.contactSheet]));
+    for (const [id, baselineFile] of baseline[kind]) {
+      const changedPath = current.get(id);
+      if (!changedPath) throw new Error(`updated ${kind} fixture dropped a current-release case: ${id}`);
+      const currentFile = resolveFixturePath(root, changedPath);
+      if (!fs.existsSync(currentFile)) throw new Error(`updated ${kind} fixture contact sheet is missing: ${changedPath}`);
+      const [left, right] = await Promise.all([
+        sharp(baselineFile).resize({ width: 320, height: 180, fit: "fill" }).greyscale().raw().toBuffer(),
+        sharp(currentFile).resize({ width: 320, height: 180, fit: "fill" }).greyscale().raw().toBuffer(),
+      ]);
+      if (left.length !== right.length || !left.length) throw new Error(`cannot compare ${kind} fixture contact sheet ${id}`);
+      let meanLeft = 0, meanRight = 0;
+      for (let index = 0; index < left.length; index++) { meanLeft += left[index]; meanRight += right[index]; }
+      meanLeft /= left.length; meanRight /= right.length;
+      let varianceLeft = 0, varianceRight = 0, covariance = 0, identical = true;
+      for (let index = 0; index < left.length; index++) {
+        const a = left[index] - meanLeft, b = right[index] - meanRight;
+        varianceLeft += a * a; varianceRight += b * b; covariance += a * b;
+        if (left[index] !== right[index]) identical = false;
+      }
+      varianceLeft /= left.length - 1; varianceRight /= left.length - 1; covariance /= left.length - 1;
+      const c1 = (0.01 * 255) ** 2, c2 = (0.03 * 255) ** 2;
+      const ssim = ((2 * meanLeft * meanRight + c1) * (2 * covariance + c2)) / ((meanLeft ** 2 + meanRight ** 2 + c1) * (varianceLeft + varianceRight + c2));
+      if (!Number.isFinite(ssim)) throw new Error(`SSIM comparison is invalid for ${kind} fixture ${id}`);
+      output.push({ id, status: identical ? "identical" : "changed", contactSheetSsim: Number(ssim.toFixed(6)) });
+    }
+    for (const id of current.keys()) if (!baseline[kind].has(id)) output.push({ id, status: "added", contactSheetSsim: null });
+    return output;
+  };
+  return {
+    status: "passed",
+    baseline: "same candidate worktree before package/catalog update (current HEAD)",
+    method: "W760 per-case frame/contact-sheet comparison; contact sheets resized to 320x180 grayscale for global SSIM",
+    gpu: { treatment: "HyperFrames render wrapper --gpu", catalog: catalog.render.gpu },
+    treatment: await compareKind("treatment", treatment),
+    catalog: await compareKind("catalog", catalog),
+  };
+}
+
+function auditCounts(audit) {
+  const row = audit?.metadata?.vulnerabilities || audit?.vulnerabilities || {};
+  return { high: Number(row.high || 0), critical: Number(row.critical || 0), total: Number(row.total || 0) };
+}
+
+function parseAuditResult(result) {
+  if (result.status !== 0 && result.status !== 1) throw new Error(`npm audit failed: ${result.stderr || `exit ${result.status}`}`);
+  const audit = parseJsonOutput(result.stdout, "npm audit");
+  return audit;
+}
+
+async function defaultRunGate(name, context) {
+  const { root, spawn = spawnSync } = context;
+  if (name === "audit") {
+    const invocation = npmInvocation(["audit", "--omit=dev", "--json"]);
+    const result = invoke(invocation.command, invocation.args, { cwd: root, timeout: 10 * 60 * 1000, spawn });
+    const candidate = parseAuditResult(result);
+    const before = auditCounts(context.baselineAudit);
+    const after = auditCounts(candidate);
+    if (after.high > before.high || after.critical > before.critical) throw new Error(`npm audit introduced high/critical vulnerabilities (baseline high=${before.high} critical=${before.critical}; candidate high=${after.high} critical=${after.critical})`);
+    return { status: "passed", baseline: before, candidate: after };
+  }
+  if (name === "fixture-render-regression") return compareFixtureSnapshots(root, context.baselineFixtures, context.adapters);
+  if (name === "affected-tests") {
+    const invocation = npmInvocation(["run", "test:affected", "--", "--base", "HEAD"]);
+    const result = invoke(invocation.command, invocation.args, { cwd: root, timeout: 90 * 60 * 1000, spawn });
+    if (result.status !== 0) throw new Error(`npm run test:affected failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+    return { status: "passed", output: result.stdout.slice(-10000) };
+  }
+  if (name === "treatment-requalification") {
+    const result = invoke("bash", ["plan/tools/qualify_treatments.sh"], { cwd: root, timeout: 90 * 60 * 1000, spawn });
+    if (result.status !== 0) throw new Error(`treatment requalification failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+    return { status: "passed", output: result.stdout.slice(-10000) };
+  }
+  throw new Error(`unknown auto-adopt gate: ${name}`);
+}
+
+function catalogBuild(root, spawn = spawnSync) {
+  return runNode(root, "build/tools/build_catalog_index.mjs", [], { spawn, timeout: 90 * 60 * 1000 });
+}
+
+function catalogQualify(root, itemNames, spawn = spawnSync) {
+  const names = [...new Set(itemNames)].sort();
+  if (!names.length) return { status: "not-required", count: 0 };
+  return runNode(root, "build/tools/qualify_catalog_items.mjs", ["--only", names.join(",")], { spawn, timeout: 90 * 60 * 1000 });
+}
+
+function remotionIntake(root, auto, itemIds, spawn = spawnSync) {
+  if (!itemIds.length) return { status: "not-required", count: 0 };
+  const policy = auto.catalogs.remotionLibrary;
+  if (!fs.existsSync(path.join(root, policy.sourceConfig)) || !fs.existsSync(path.join(root, policy.entrypoint))) {
+    throw new Error("Remotion items changed but the W755 intake config/runner is not built");
+  }
+  return runNode(root, policy.entrypoint, ["--intake", "--kind", "remotion-sidecar", "--json", "--items", itemIds.join(",")], { spawn, timeout: 90 * 60 * 1000 });
+}
+
+function allowedCandidatePath(value) {
+  const file = normalize(value);
+  return file === "package.json" || file === "package-lock.json"
+    || file === "build/config/hyperframes_catalog_index.json"
+    || file === "build/config/treatment_registry.json"
+    || /^build\/config\/remotion_[A-Za-z0-9._/-]+\.json$/.test(file)
+    || /^build\/qualification\/catalog_items\/[A-Za-z0-9._/-]+$/.test(file)
+    || /^build\/qualification\/remotion\/[A-Za-z0-9._/-]+$/.test(file)
+    || /^build\/qualification\/treatments\/[A-Za-z0-9._/-]+$/.test(file);
+}
+
+function changedCandidatePaths(root, spawn = spawnSync) {
+  const tracked = invoke("git", ["diff", "--name-only", "HEAD"], { cwd: root, spawn });
+  if (tracked.status !== 0) throw new Error(`cannot inspect auto-adopt candidate changes: ${tracked.stderr}`);
+  const untracked = invoke("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, spawn });
+  if (untracked.status !== 0) throw new Error(`cannot inspect untracked auto-adopt changes: ${untracked.stderr}`);
+  const files = [...new Set(`${tracked.stdout}\n${untracked.stdout}`.split(/\r?\n/).map(normalize).filter(Boolean))].sort();
+  const forbidden = files.filter(file => !allowedCandidatePath(file));
+  if (forbidden.length) throw new Error(`auto-adopt candidate changed paths outside its allowlist: ${forbidden.join(", ")}`);
+  return files;
+}
+
+function writeAdoptReport(root, report) {
+  const file = path.join(root, "build/runtime/auto_adopt", `report-${report.date}.md`);
+  const lines = [
+    `# Auto-adopt ${report.date}`, "", `- Base: ${report.baseHead}`, `- Branch: ${report.branch}`,
+    `- Status: ${report.status}`, `- Remotion intake: ${report.remotionIntake.status}`,
+    "", "## Package versions", "",
+    ...(report.packages.length ? report.packages.map(row => `- ${row.name}: ${row.current} -> ${row.latest}${row.major ? " (major version; full gates applied)" : ""}`) : ["- none"]),
+    "", "## HyperFrames registry changes", "",
+    ...(report.registryItems.length ? report.registryItems.map(row => `- ${row.changeKind}: ${row.type}/${row.name}`) : ["- none"]),
+    "", "## Remotion items", "",
+    ...(report.remotionItems.length ? report.remotionItems.map(row => `- ${row.id}: ${row.license}`) : ["- none"]),
+    "", "## Gates", "",
+    ...Object.entries(report.gates).map(([name, result]) => `- ${name}: ${result.status || "passed"}${result.detail ? ` — ${result.detail}` : ""}`), "",
+  ];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.join("\n"));
+  return normalize(path.relative(root, file));
+}
+
+function stageAndCommit(root, branch, pending, reportPath, spawn = spawnSync) {
+  const files = changedCandidatePaths(root, spawn);
+  if (!files.includes("package.json") && !files.includes("package-lock.json") && !files.includes("build/config/hyperframes_catalog_index.json") && !files.some(file => file.startsWith("build/qualification/"))) {
+    throw new Error("auto-adopt produced no tracked package/catalog/qualification changes");
+  }
+  const add = invoke("git", ["add", "-A", "--", ...files], { cwd: root, spawn });
+  if (add.status !== 0) throw new Error(`cannot stage auto-adopt files: ${add.stderr}`);
+  const force = invoke("git", ["add", "-f", "--", "build/runtime/auto_adopt/pending_release.json", reportPath], { cwd: root, spawn });
+  if (force.status !== 0) throw new Error(`cannot stage auto-adopt pending release: ${force.stderr}`);
+  const commit = invoke("git", ["commit", "-m", `auto-adopt: gated engine updates ${pending.date}`], { cwd: root, timeout: 120000, spawn });
+  if (commit.status !== 0) throw new Error(`auto-adopt commit failed: ${commit.stderr || commit.stdout}`);
+  const head = git(root, ["rev-parse", "HEAD"], { spawn });
+  if (git(root, ["branch", "--show-current"], { spawn }) !== branch) throw new Error("auto-adopt worktree branch changed before commit");
+  return head;
+}
+
+function writeFailureOrder(root, { date, baseHead, updates, registry, remotion, gate, diagnostic }) {
+  const directory = path.join(root, "plan/orders/auto");
+  fs.mkdirSync(directory, { recursive: true });
+  let file = path.join(directory, `auto-adopt-${date}.md`), suffix = 1;
+  while (fs.existsSync(file)) file = path.join(directory, `auto-adopt-${date}-${++suffix}.md`);
+  const lines = [
+    `# Auto-adopt blocked ${date}`, "", `- Base HEAD: ${baseHead}`, `- Failing gate: ${gate}`,
+    "", "## Exact package versions", "", ...(updates.length ? updates.map(row => `- ${row.name}: ${row.current} -> ${row.latest}`) : ["- none"]),
+    "", "## Catalog differences", "", ...(registry.changes.length ? registry.changes.map(row => `- ${row.changeKind}: ${row.type}/${row.name}`) : ["- none"]),
+    "", "## Remotion intake", "", `- Status: ${remotion.status}`,
+    ...(remotion.changes.length ? remotion.changes.map(row => `- ${row.id}: ${row.license}`) : ["- no eligible item changes reported"]),
+    "", "## Failing output", "", "```text", safeDiagnostic(diagnostic, root), "```", "",
+    "The prior engine release remains active. No auto-adopt branch was retained.", "",
+  ];
+  fs.writeFileSync(file, lines.join("\n"));
+  return normalize(path.relative(root, file));
+}
+
+function removeCandidate(root, branch, target, spawn = spawnSync) {
+  const base = path.resolve(root, ".worktrees");
+  const full = path.resolve(target);
+  const relative = path.relative(base, full);
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
+  if (fs.existsSync(full)) {
+    const removed = invoke("git", ["worktree", "remove", "--force", full], { cwd: root, timeout: 120000, spawn });
+    if (removed.status !== 0 || fs.existsSync(full)) throw new Error(`failed to remove rejected auto-adopt worktree: ${removed.stderr || full}`);
+  }
+  const deleted = invoke("git", ["branch", "-D", branch], { cwd: root, timeout: 120000, spawn });
+  if (deleted.status !== 0) throw new Error(`failed to delete rejected auto-adopt branch: ${deleted.stderr || branch}`);
+}
+
+export async function runAutoAdopt({
+  root = process.cwd(), policy = readJson(path.join(root, "build/config/maintenance_policy.json")), dependencies,
+  hyperframesRegistry, dryRun = false, now = new Date(), adapters = {},
+} = {}) {
+  const date = DAY(now);
+  let validated, packages, registry, remotion;
+  try {
+    validated = validateAutoAdoptPolicy(root, policy);
+    packages = resolveAutoAdoptPackageUpdates({ root, policy, dependencies });
+    registry = registryChanges(hyperframesRegistry);
+    remotion = discoverRemotion({ root, auto: validated.auto, spawn: adapters.spawn || spawnSync });
+  } catch (error) {
+    const diagnostic = safeDiagnostic(error?.stack || error?.message || error, root);
+    const fallbackUpdates = (dependencies?.upgradeProposals || []).filter(row => row?.name && row?.current && row?.latest).map(row => ({
+      name: String(row.name), current: String(row.current), latest: String(row.latest), major: exactMajor(row.current) !== exactMajor(row.latest),
+    }));
+    if (dryRun) return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", dryRun: true, failedGate: "discovery", error: diagnostic, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"}, wouldAdopt: fallbackUpdates.length };
+    const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
+    const orderPath = writeFailureOrder(root, { date, baseHead, updates: fallbackUpdates, registry: {changes: [], removed: []}, remotion: {status: "unknown", changes: [], excluded: []}, gate: "discovery", diagnostic });
+    return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", failedGate: "discovery", error: diagnostic, orderPath, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"} };
+  }
+  const candidates = packages.length + registry.changes.length + registry.removed.length + remotion.changes.length;
+  const majorUpdates = packages.filter(row => row.major);
+  const common = {
+    schemaVersion: 1, checkedAt: now.toISOString(), date, status: "current", dryRun,
+    packages, registryItems: [...registry.changes, ...registry.removed], remotionItems: remotion.changes,
+    remotionIntake: { status: remotion.status, sourceConfig: remotion.sourceConfig, entrypoint: remotion.entrypoint, excluded: remotion.excluded },
+    majorVersionUpdates: majorUpdates.map(({ name, current, latest }) => ({ name, current, latest })),
+    wouldAdopt: candidates,
+  };
+  const failBeforeWorktree = (gate, error) => {
+    const diagnostic = safeDiagnostic(error, root);
+    if (dryRun) return { ...common, status: "failed", failedGate: gate, error: diagnostic };
+    const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
+    const orderPath = writeFailureOrder(root, { date, baseHead, updates: packages, registry, remotion, gate, diagnostic });
+    return { ...common, status: "failed", failedGate: gate, error: diagnostic, orderPath };
+  };
+  if (dependencies?.failures?.length) return failBeforeWorktree("dependency-discovery", dependencies.failures.map(row => `${row.check}: ${row.error}`).join("; "));
+  if (dryRun) return { ...common, status: candidates ? "dry-run" : registry.deferred ? "deferred" : "current", registryDeferred: registry.deferred };
+  if (!candidates) return { ...common, status: registry.deferred ? "deferred" : "current", registryDeferred: registry.deferred };
+  if (registry.deferred && packages.some(row => row.name === "hyperframes")) return failBeforeWorktree("registry-discovery", registry.deferred);
+
+  const branch = `auto/adopt-${date}`;
+  let target;
+  try { target = assertWorktreeTarget(root, path.join(root, ".worktrees", `auto-adopt-${date}`)); }
+  catch (error) { return failBeforeWorktree("worktree-path", error.message); }
+  const hasBranch = spawnSync("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: root, shell: false }).status === 0;
+  if (hasBranch) {
+    const pending = expectedBranchResult(root, branch);
+    if (pending?.branch === branch) return { ...common, status: "pending", branch, pendingRelease: pending, existing: true };
+    return failBeforeWorktree("branch-identity", `branch ${branch} already exists without a valid pending_release.json`);
+  }
+  if (currentTrackedChanges(root).length) return failBeforeWorktree("clean-base", "source checkout has tracked changes; refusing to build auto-adopt branch from an ambiguous base");
+  const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
+  let created = false, gate = "worktree-create", diagnostic = "", remotionIntakeStatus = remotion.status;
+  const gates = {};
+  const adapterContext = { adapters, spawn: adapters.spawn || spawnSync };
+  try {
+    if (fs.existsSync(target)) throw new Error(`auto-adopt worktree path already exists: ${target}`);
+    const add = invoke("git", ["worktree", "add", "-b", branch, target, baseHead], { cwd: root, timeout: 120000, spawn: adapterContext.spawn });
+    if (add.status !== 0) throw new Error(`cannot create auto-adopt worktree: ${add.stderr || add.stdout}`);
+    created = true;
+    gate = "baseline-dependencies";
+    if (adapters.installBaselineDependencies) await adapters.installBaselineDependencies({ root: target });
+    else {
+      const invocation = npmInvocation(["ci"]);
+      const install = invoke(invocation.command, invocation.args, { cwd: target, timeout: 45 * 60 * 1000, spawn: adapterContext.spawn });
+      if (install.status !== 0) throw new Error(`current-release npm ci failed: ${install.stderr || install.stdout || `exit ${install.status}`}`);
+    }
+    let candidateAudit = dependencies?.npmAuditProduction?.metadata ? dependencies.npmAuditProduction : null;
+    if (!candidateAudit || dependencies?.failures?.some(row => row.check === "npm-audit")) throw new Error("current npm audit baseline is unavailable");
+    const baselineAudit = { metadata: { vulnerabilities: candidateAudit.metadata.vulnerabilities || {} } };
+    gate = "baseline-fixture-render";
+    const baselineFixtures = await snapshotBaselineFixtures(target, adapters);
+    for (const update of packages) {
+      gate = `install:${update.name}`;
+      if (adapters.installPackage) await adapters.installPackage({ root: target, update });
+      else packageInstall(target, update, adapterContext.spawn);
+    }
+
+    if (registry.changes.length || packages.some(row => row.name === "hyperframes")) {
+      gate = "hyperframes-catalog-build";
+      if (adapters.buildCatalog) await adapters.buildCatalog({ root: target });
+      else catalogBuild(target, adapterContext.spawn);
+      const names = registry.changes.map(row => String(row.name));
+      if (packages.some(row => row.name === "hyperframes")) {
+        const index = readJson(path.join(target, "build/config/hyperframes_catalog_index.json"));
+        const known = new Set((index?.items || []).filter(row => row.type !== "example-port").map(row => row.id));
+        for (const id of known) if (!names.includes(id)) names.push(id);
+      }
+      gate = "hyperframes-item-qualification";
+      if (adapters.qualifyCatalog) await adapters.qualifyCatalog({ root: target, itemNames: names });
+      else catalogQualify(target, names, adapterContext.spawn);
+    }
+
+    if (remotion.changes.length) {
+      gate = "remotion-library-intake";
+      if (adapters.intakeRemotion) await adapters.intakeRemotion({ root: target, itemIds: remotion.changes.map(row => row.id) });
+      else remotionIntake(target, validated.auto, remotion.changes.map(row => row.id), adapterContext.spawn);
+      remotionIntakeStatus = "completed";
+    }
+
+    for (const name of ["audit", "fixture-render-regression", "affected-tests", "treatment-requalification"]) {
+      gate = name;
+      const outcome = adapters.runGate
+        ? await adapters.runGate(name, { root: target, baselineAudit, baselineFixtures, packages, registry, remotion, ...adapterContext })
+        : await defaultRunGate(name, { root: target, baselineAudit, baselineFixtures, packages, registry, remotion, ...adapterContext });
+      if (!outcome || outcome.status && !["passed", "not-required"].includes(outcome.status)) throw new Error(`${name} did not return a passing result`);
+      gates[name] = outcome.status ? outcome : { status: "passed", ...outcome };
+    }
+
+    const report = {
+      ...common, status: "pending", branch, baseHead, gates,
+      remotionIntake: { ...common.remotionIntake, status: remotionIntakeStatus },
+    };
+    const reportPath = writeAdoptReport(target, report);
+    const pending = {
+      schemaVersion: 1, status: "pending-release", branch, date, baseHead,
+      packages, registryItems: common.registryItems.map(row => ({ id: row.name, type: row.type, changeKind: row.changeKind })),
+      remotionItems: remotion.changes.map(row => ({ id: row.id, license: row.license, kind: "remotion-sidecar" })),
+      majorVersionUpdates: common.majorVersionUpdates, reportPath, createdAt: now.toISOString(),
+    };
+    writeJson(path.join(target, "build/runtime/auto_adopt/pending_release.json"), pending);
+    const commit = adapters.commit
+      ? await adapters.commit({ root: target, branch, pending, reportPath })
+      : stageAndCommit(target, branch, pending, reportPath, adapterContext.spawn);
+    if (commit && typeof commit === "object" && commit.status && commit.status !== "passed") throw new Error(`auto-adopt commit failed: ${commit.error || commit.status}`);
+    const adoptedHead = adapters.commit ? String(commit?.head || git(target, ["rev-parse", "HEAD"], { spawn: adapterContext.spawn })) : commit;
+    const rootHeadAfter = git(root, ["rev-parse", "HEAD"], { spawn: adapterContext.spawn });
+    if (rootHeadAfter !== baseHead) throw new Error("source checkout HEAD changed while auto-adopt was running");
+    return {
+      ...report, status: "pending", adoptedHead, pendingRelease: pending,
+      autoAppliedPackages: packages.map(row => row.name), pendingReleaseFile: "build/runtime/auto_adopt/pending_release.json",
+    };
+  } catch (error) {
+    diagnostic = safeDiagnostic(error?.stack || error?.message || error, root);
+    if (created) {
+      try { removeCandidate(root, branch, target, adapterContext.spawn); }
+      catch (cleanupError) { diagnostic = `${diagnostic}\nAuto-adopt cleanup failed: ${safeDiagnostic(cleanupError.message, root)}`; }
+    }
+    let orderPath = null;
+    const failureRegistry = registry || {changes: [], removed: []};
+    const failureRemotion = remotion || {status: "unknown", changes: [], excluded: []};
+    try { orderPath = writeFailureOrder(root, { date, baseHead, updates: packages, registry: failureRegistry, remotion: { ...failureRemotion, status: remotionIntakeStatus }, gate, diagnostic }); }
+    catch (orderError) { diagnostic = `${diagnostic}\nCould not write auto order: ${safeDiagnostic(orderError.message, root)}`; }
+    return { ...common, status: "failed", failedGate: gate, error: diagnostic, orderPath, gates };
+  }
+}

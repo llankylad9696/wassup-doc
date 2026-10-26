@@ -16,6 +16,7 @@ import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {refreshSkills} from "./lib/maintenance.mjs";
 import {writeMaintenanceDigest} from "./lib/maintenance_digest.mjs";
+import {runAutoAdopt} from "./lib/maintenance_auto_adopt.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -170,13 +171,22 @@ function summaryMarkdown(report) {
   const findings = report.findings || [];
   const registry = report.hyperframesRegistry || {};
   const registryCount = Number.isFinite(Number(registry.indexCount)) ? `, ${registry.indexCount} indexed entries` : "";
-  const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- HyperFrames registry: ${registry.status || "unknown"}${registryCount}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
+  const autoAdopt = report.autoAdopt || {};
+  const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- HyperFrames registry: ${registry.status || "unknown"}${registryCount}`, `- Auto-adopt: ${autoAdopt.status || "not-run"}${autoAdopt.branch ? ` (${autoAdopt.branch})` : ""}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
   if (report.skipped?.activeRender) lines.push(`Skipped live refresh because an active render was detected: ${report.skipped.stages.map((row) => row.stage).join(", ") || "unknown stage"}.`, "");
   if (report.stageTiming) {
     const top = report.stageTiming.topTimeSinks[0];
       lines.push("## Episode stage timing", "", `- Episode: ${report.stageTiming.episode}`, `- Top time sink: ${top ? `${top.name} (${(top.wallClockMs / 60000).toFixed(1)} min)` : "no timing runs recorded"}`, `- Duration budget alerts: ${report.stageTiming.budgetExceeded.length} (observational; not a failure)`, `- Recovered evidence: ${report.stageTiming.recoveredRuns} stage run(s), ${report.stageTiming.reasoningObservations} reasoning-call observation(s), ${report.stageTiming.revisionRowsWithoutDuration || 0} revision row(s) without duration.`, "");
   }
   if (findings.length) { lines.push("## Findings", ""); for (const finding of findings.slice(0, 25)) lines.push(`- [${finding.severity || "info"}] ${finding.type}: ${finding.message || finding.model || finding.task || "see report"}`); lines.push(""); }
+  if (report.autoAdopt?.wouldAdopt || report.autoAdopt?.packages?.length || report.autoAdopt?.registryItems?.length || report.autoAdopt?.remotionItems?.length) {
+    lines.push("## Auto-adopt", "");
+    for (const row of report.autoAdopt.packages || []) lines.push(`- package ${row.name}: ${row.current} -> ${row.latest}${row.major ? " (major; same gates)" : ""}`);
+    for (const row of report.autoAdopt.registryItems || []) lines.push(`- HyperFrames ${row.changeKind}: ${row.type}/${row.name}`);
+    for (const row of report.autoAdopt.remotionItems || []) lines.push(`- Remotion ${row.id}: ${row.license}`);
+    if (report.autoAdopt.remotionIntake?.status === "intake-not-built") lines.push("- Remotion library intake: intake-not-built");
+    lines.push("");
+  }
   if (report.dependencies?.upgradeProposals?.length) { lines.push("## Dependency proposals", ""); for (const row of report.dependencies.upgradeProposals.slice(0, 20)) lines.push(`- ${row.name}: ${row.current || "unknown"} -> ${row.latest || row.wanted || "unknown"} (${row.changelog})`); lines.push(""); }
   return `${lines.join("\n")}\n`;
 }
@@ -210,12 +220,50 @@ async function registryReachable(fetchImpl, timeoutMs = 6000) {
   catch { return false; }
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills, onlineCheck = () => registryReachable(fetchImpl) } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, autoAdoptDryRun = false, autoAdopter = runAutoAdopt, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills, onlineCheck = () => registryReachable(fetchImpl) } = {}) {
   const startedAt = Date.now();
   if (!(await onlineCheck())) {
     const deferred = {schemaVersion: 1, kind: "maintenance-offline-deferred", checkedAt: now.toISOString(), reason: "registry-unreachable", status: "DEFERRED-OFFLINE", findings: []};
     writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "offline_deferred.json"), deferred);
     return deferred;
+  }
+  const channelProject = fs.existsSync(path.join(root, "build", "channel_project.json"));
+  if (autoAdoptDryRun && channelProject) {
+    const report = {
+      schemaVersion: 1, kind: "daily-auto-adopt-dry-run", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
+      status: "PASS", findings: [], autoAdopt: {schemaVersion: 1, status: "engine-owned", dryRun: true, packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}},
+      policy: {autoAdoptOnly: true, noWorktreeCreated: true, noPackageInstall: true},
+    };
+    const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
+    writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);
+    fs.writeFileSync(path.join(maintenanceDir, "daily_summary.md"), summaryMarkdown(report), "utf8");
+    return report;
+  }
+  if (autoAdoptDryRun) {
+    const registryPolicy = readJson(path.join(root, "build", "config", "maintenance_policy.json"), null);
+    let hyperframesRegistry;
+    try { hyperframesRegistry = await registryWatcher({root, now, policy: registryPolicy, runHyperFrames, persistCatalogIntake: false}); }
+    catch (error) { hyperframesRegistry = {status: "failed", error: redact(error?.message || error, keySecrets(root)).slice(0, 600)}; }
+    let dependencies;
+    try { dependencies = dependencyCollector({root, spawn, env: process.env, secrets: keySecrets(root)}); }
+    catch (error) { dependencies = {schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [], failures: [{check: "dependency-discovery", error: redact(error?.message || error, keySecrets(root))}]}; }
+    dependencies.upgradeProposals = rankUpgradeProposals(dependencies);
+    let autoAdopt;
+    try { autoAdopt = await autoAdopter({root, now, policy: registryPolicy, dependencies, hyperframesRegistry, dryRun: true}); }
+    catch (error) { autoAdopt = {schemaVersion: 1, checkedAt: now.toISOString(), status: "failed", dryRun: true, failedGate: "auto-adopt-dry-run", error: redact(error?.message || error, keySecrets(root)).slice(0, 1000)}; }
+    for (const row of dependencies.upgradeProposals || []) {
+      row.autoApplied = false;
+      row.autoAdoptStatus = autoAdopt.status === "dry-run" ? "would-adopt" : autoAdopt.status;
+    }
+    const report = {
+      schemaVersion: 1, kind: "daily-auto-adopt-dry-run", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
+      status: autoAdopt.status === "failed" ? "FINDINGS" : "PASS", findings: autoAdopt.status === "failed" ? [{type: "auto-adopt-failed", severity: "high", message: autoAdopt.error || autoAdopt.failedGate}] : [],
+      hyperframesRegistry, dependencies, autoAdopt, policy: {autoAdoptOnly: true, noWorktreeCreated: true, noPackageInstall: true},
+    };
+    const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
+    writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);
+    fs.writeFileSync(path.join(maintenanceDir, "daily_summary.md"), summaryMarkdown(report), "utf8");
+    return report;
   }
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
@@ -228,6 +276,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   let catalogs = { schemaVersion: 1, checkedAt: now.toISOString(), providers: {} };
   let routeHealth = { schemaVersion: 1, health: [], findings: [], changes: [] };
   let dependencies = { schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [] };
+  let autoAdopt = render.active ? {status: "skipped", reason: "active-render", packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}} : {status: "not-run", packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}};
   let rateLimits = { schemaVersion: 1, configuredCount: 0, findings: [] };
   let providerDocsWatch = {status: "skipped", providers: [], degraded: [], reason: "provider contract files unavailable"};
   let hyperframesRegistry = render.active
@@ -240,7 +289,6 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   // W744 (2026-10-25: 6 HyperFrames skills outdated and 13 removed upstream went unnoticed for weeks): agent guidance is
   // auto-applied daily (class 1), never deferred to a reader of this report.
   // A channel project resolves the engine skills (it never holds its own tree), so only the engine refreshes them.
-  const channelProject = fs.existsSync(path.join(root, "build", "channel_project.json"));
   let skillsRefresh = render.active ? {status: "skipped", reason: "active-render"} : channelProject ? {status: "engine-owned"} : {status: "not-run"};
   if (!render.active) {
     if (!channelProject) try { const result = skillsRefresher({root}); skillsRefresh = {status: result.refreshed ? "refreshed" : "current", before: result.before?.summary || null, after: result.after?.summary || null, syncedRoots: result.syncedRoots || []}; }
@@ -249,7 +297,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     const registryIndexPath = path.join(root, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
     const priorRegistryIndexSha256 = sha256File(registryIndexPath);
     try {
-      const result = await registryWatcher({root, now, policy: registryPolicy, runHyperFrames});
+      const result = await registryWatcher({root, now, policy: registryPolicy, runHyperFrames, persistCatalogIntake: false});
       const currentRegistryIndexSha256 = sha256File(registryIndexPath);
       hyperframesRegistry = result && typeof result === "object"
         ? {...result, lastIndexPreserved: priorRegistryIndexSha256 ? currentRegistryIndexSha256 === priorRegistryIndexSha256 : currentRegistryIndexSha256 === null}
@@ -280,6 +328,18 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     if (autoApply && routeHealth.changes?.length) routeHealth.applied = applyRoutingChanges(root, routeHealth.changes, { now });
     dependencies = dependencyCollector({ root, spawn, env: process.env, secrets });
     dependencies.upgradeProposals = rankUpgradeProposals(dependencies);
+    try {
+      autoAdopt = channelProject
+        ? {status: "engine-owned", packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}}
+        : await autoAdopter({root, now, policy: registryPolicy, dependencies, hyperframesRegistry, dryRun: false});
+    } catch (error) {
+      autoAdopt = {schemaVersion: 1, checkedAt: now.toISOString(), status: "failed", failedGate: "auto-adopt", error: redact(error?.message || error, secrets).slice(0, 1000), packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"}};
+    }
+    const applied = new Set(autoAdopt.status === "pending" ? autoAdopt.autoAppliedPackages || [] : []);
+    for (const row of dependencies.upgradeProposals || []) {
+      row.autoApplied = applied.has(row.name);
+      row.autoAdoptStatus = applied.has(row.name) ? "pending-release" : autoAdopt.status;
+    }
     rateLimits = inspectRateLimits({ routing, catalogs });
   }
   // W596: watcher start and channel sync prune lifecycle-owned stores; the full unpruned deep sweep runs here once a day.
@@ -294,29 +354,40 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     ...(skillsRefresh.status === "failed" ? [{type: "skills-refresh-failed", severity: "high", message: `HyperFrames skills could not be refreshed: ${skillsRefresh.error}`}] : []),
     ...deprecatedReferenceFindings(root),
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
-    ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
+    ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current && !row.autoApplied).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available; auto-adopt status=${row.autoAdoptStatus || autoAdopt.status}.` })),
+    ...(autoAdopt.status === "failed" ? [{type: "auto-adopt-failed", severity: "high", message: `Gated auto-adopt failed at ${autoAdopt.failedGate || "unknown gate"}; the prior release remains active.`, error: String(autoAdopt.error || "").slice(0, 500)}] : []),
     ...(providerDocsWatch.degraded || []).map(provider => ({type: "provider-contract-degraded", severity: "high", provider, message: `${provider} provider contract watch degraded the route; preflight must skip it.`})),
     ...(staleStateFullSweep.ok ? [] : [{type: "stale-state-full-sweep-failed", severity: "medium", message: "The daily unpruned stale-state sweep did not complete safely; owned stores were not audited today.", error: staleStateFullSweep.error || null}]),
     ...(routeHealth.findings || []), ...(dependencies.npmAuditProduction?.metadata?.vulnerabilities?.high ? [{ type: "npm-audit-high", severity: "high", message: "Production npm audit reports high vulnerabilities; see dependency evidence." }] : []), ...(rateLimits.findings || []),
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), skillsRefresh, hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
-    policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), skillsRefresh, hyperframesRegistry, autoAdopt, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
+    policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, packageInstalls: "isolated-gated-worktree-only" },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
   writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);
   fs.writeFileSync(path.join(maintenanceDir, "daily_summary.md"), summaryMarkdown(report), "utf8");
   // W744 item 2: every non-info finding is tied to one deduplicated order; the digest is what the session guard reads.
   report.digest = writeMaintenanceDigest({root, findings, now, skillsRefresh});
+  report.digest.autoAdopt = {
+    status: autoAdopt.status,
+    branch: autoAdopt.branch || null,
+    packageCount: autoAdopt.autoAppliedPackages?.length || 0,
+    registryItemCount: autoAdopt.registryItems?.length || 0,
+    remotionItemCount: autoAdopt.remotionItems?.length || 0,
+  };
+  writeJsonAtomic(path.join(root, "build/runtime/maintenance/digest.json"), report.digest);
+  fs.appendFileSync(path.join(root, "build/runtime/maintenance/digest.md"), `\n## Gated auto-adopt\n\n- Status: ${autoAdopt.status}${autoAdopt.branch ? ` (${autoAdopt.branch})` : ""}\n- Packages adopted to pending release: ${report.digest.autoAdopt.packageCount}\n- HyperFrames items: ${report.digest.autoAdopt.registryItemCount}\n- Remotion items: ${report.digest.autoAdopt.remotionItemCount}\n`);
   if (routeHealth.changes?.length) writeJsonAtomic(path.join(maintenanceDir, "routing_changes.json"), { schemaVersion: 1, checkedAt: now.toISOString(), changes: routeHealth.changes });
   return report;
 }
 
 if (path.basename(process.argv[1] || "") === "maintenance_daily.mjs") {
   const args = new Set(process.argv.slice(2));
-  runDaily({ autoApply: !args.has("--no-apply") }).then((report) => {
-    console.log(JSON.stringify({ status: report.status, findings: report.findings.length, skipped: Boolean(report.skipped), digest: report.digest?.counts || null, report: "build/runtime/maintenance/daily_report.json" }));
+  const autoAdoptDryRun = args.has("--auto-adopt-dry-run");
+  runDaily({ autoApply: !args.has("--no-apply") && !autoAdoptDryRun, autoAdoptDryRun }).then((report) => {
+    console.log(JSON.stringify({ status: report.status, findings: report.findings?.length || 0, skipped: Boolean(report.skipped), autoAdopt: report.autoAdopt || null, digest: report.digest?.counts || null, report: "build/runtime/maintenance/daily_report.json" }));
     process.exitCode = 0;
   }).catch((error) => { console.error(`maintenance_daily: ${redact(error?.stack || error, keySecrets(ROOT))}`); process.exitCode = 1; });
 }
