@@ -8238,3 +8238,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   design plan/orders/W767/W767.opus.md (root cause: channel_profile_builder turns competitor observations into per-trigger
   minCount mandates = template). Dispatch after W766.
 - Queue: W763 + W766 after W755b; W751d + W761 after W760b; W767 after W766. Then ONE ship, then draft P04->P13 with scorecard.
+
+## UPDATE 629 (2026-10-26 ~03:40 SAST) W760b collected (HyperFrames 0.8.200, Remotion 4.0.538 full set)
+- c63c4c49e (cherry-pick of worktree commit 7d3d81e93): pin + shared version constant, render wrapper for the new CLI layout,
+  index rebuilt (452), 26 Remotion packages incl. video-matting (peer @huggingface/transformers 4.2.0 is REQUIRED by the official
+  @remotion/video-matting - full-ecosystem decision; W762's refusal was only for the P05 embedding cascade). npm audit 19 advisories
+  (16 high) are in Remotion dev tooling/transitive deps; no downgrade (aligned latest set). Remotion smoke: NVENC absent on MX570A,
+  software encode. A Chrome Headless Shell 157 download landed in the user cache outside the repo (not deleted, per rule).
+- fe22b304e director fix: qualifyCatalogItem default implementationHash referenced an unbound name (ReferenceError); browser
+  globals for its fixture-page callbacks scoped in undefined_identifiers.mjs. test_undefined_identifiers PASS.
+- NOT YET DONE: main node_modules is still HyperFrames 0.8.67. Run `npm install` in main ONLY after W755b finishes (its worktree
+  shares main's node_modules via junction and is on the old pin). Then dispatch W751d + W761 (disjoint), and W763 + W766 after
+  W755b is collected; W767 after W766. Retire .worktrees/W760 with lane_close W760 --superseded-by c63c4c49e.
+- Running: W755b (task b1536ykhj, worktree .worktrees/W755a); stall watcher b2aomo7jl.
