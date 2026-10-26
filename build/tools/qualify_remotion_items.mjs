@@ -64,6 +64,62 @@ function networkCheck(result) {
   return {pass: missing.length === 0 && gpu, reason: missing.length ? "browser-network-isolation-missing" : !gpu ? "browser-gpu-flags-missing" : null, missing, gpu};
 }
 
+function sourcePathsForItem(root, item) {
+  const sourceRoot = evidencePath(root, item?.sourceRootRelative || "");
+  if (!sourceRoot) return {sourceRoot: null, files: []};
+  const files = [];
+  for (const relative of Array.isArray(item.scanFiles) ? item.scanFiles : []) {
+    if (typeof relative !== "string" || !relative || path.isAbsolute(relative) || path.win32.isAbsolute(relative)
+      || relative.replaceAll("\\", "/").split("/").some(part => !part || part === "." || part === "..")) continue;
+    const file = path.resolve(sourceRoot, relative);
+    if (file.startsWith(`${sourceRoot}${path.sep}`) && fs.existsSync(file) && fs.statSync(file).isFile()) files.push(file);
+  }
+  return {sourceRoot, files};
+}
+
+export function scanRemotionDeterminism({root = process.cwd(), item} = {}) {
+  const {sourceRoot, files} = sourcePathsForItem(root, item);
+  if (!sourceRoot || !files.length) {
+    const failure = {pass: false, reason: "item-source-files-unavailable", evidence: []};
+    return {pass: false, criteria: {sourceFiles: failure, mathRandom: failure, wallClock: failure, frameIndependentScheduling: failure, cssMotion: failure, cssImageMotion: failure, fonts: failure, asyncAssets: failure}, sourceHash: null};
+  }
+  const rows = files.map(file => ({path: path.relative(sourceRoot, file).replaceAll("\\", "/"), text: fs.readFileSync(file, "utf8")}));
+  const source = rows.map(row => row.text).join("\n");
+  const matches = pattern => rows.flatMap(row => [...row.text.matchAll(pattern)].map(match => ({file: row.path, token: match[0].slice(0, 100)})));
+  const makeCheck = (evidence, reason) => ({pass: evidence.length === 0, reason: evidence.length ? reason : null, evidence});
+  const random = matches(/\bMath\s*\.\s*random\s*\(/g);
+  const wallClock = matches(/\bDate\s*\.\s*now\s*\(|\bnew\s+Date\s*\(|\bperformance\s*\.\s*now\s*\(/g);
+  const scheduling = matches(/\brequestAnimationFrame\s*\(|\bsetTimeout\s*\(|\bsetInterval\s*\(/g);
+  const cssMotion = matches(/\b(?:animation(?:-[\w-]+)?|transition(?:-[\w-]+)?)\s*:/gi);
+  const imageMotion = rows.flatMap(row => /\b(?:background-image|mask-image|backgroundImage|maskImage)\s*:/i.test(row.text)
+    && /\b(?:animation(?:-[\w-]+)?|transition(?:-[\w-]+)?)\s*:/i.test(row.text)
+    ? [{file: row.path, token: "background-image or mask-image combined with animation/transition"}] : []);
+  const fontUse = /@font-face|\bfontFamily\b|\bfont-family\s*:|\bloadFont\s*\(|\bFontFace\s*\(/i.test(source);
+  const fontPackage = /@remotion\/(?:fonts|google-fonts)/.test(source);
+  const fontWait = /\b(?:delayRender|useDelayRender)\s*\(/.test(source);
+  const fonts = {pass: !fontUse || fontPackage && fontWait,
+    reason: !fontUse ? null : !fontPackage ? "font-loading-does-not-use-an-approved-Remotion-font-package" : !fontWait ? "font-loading-is-not-gated-by-delayRender" : null,
+    status: fontUse ? "checked" : "not-applicable", usesApprovedPackage: fontPackage, waitsForRender: fontWait,
+    evidence: fontUse ? rows.filter(row => /@font-face|\bfontFamily\b|\bfont-family\s*:|\bloadFont\s*\(|\bFontFace\s*\(|@remotion\/(?:fonts|google-fonts)|\b(?:delayRender|useDelayRender)\s*\(/i.test(row.text)).map(row => row.path) : []};
+  const asyncAssets = matches(/\bfetch\s*\(|\bnew\s+Image\s*\(|\b(?:load|onload)\s*=|\bloadFont\s*\(/g);
+  const renderWait = /\b(?:delayRender|useDelayRender)\s*\(/.test(source);
+  const assetCheck = {pass: asyncAssets.length === 0 || renderWait,
+    reason: asyncAssets.length > 0 && !renderWait ? "asynchronous-assets-are-not-gated-by-delayRender" : null,
+    status: asyncAssets.length ? "checked" : "not-applicable", waitsForRender: renderWait, evidence: asyncAssets};
+  const sourceHash = sha256(JSON.stringify(rows.map(row => [row.path, sha256(row.text)])));
+  const criteria = {
+    sourceFiles: {pass: true, reason: null, files: rows.map(row => row.path), sourceHash},
+    mathRandom: makeCheck(random, "Math.random-is-not-deterministic-use-remotion-random"),
+    wallClock: makeCheck(wallClock, "wall-clock-time-is-not-frame-deterministic"),
+    frameIndependentScheduling: makeCheck(scheduling, "timer-or-animation-frame-scheduling-is-not-remotion-frame-driven"),
+    cssMotion: makeCheck(cssMotion, "CSS-animation-or-transition-is-not-frame-driven"),
+    cssImageMotion: makeCheck(imageMotion, "background-image-or-mask-image-animation-is-not-frame-driven"),
+    fonts,
+    asyncAssets: assetCheck,
+  };
+  return {pass: Object.values(criteria).every(check => check.pass), criteria, sourceHash};
+}
+
 function appendFailure(failures, check, failureClass, message) {
   if (!check?.pass) failures.push({class: failureClass, reason: check?.reason || message});
 }
@@ -71,10 +127,11 @@ function appendFailure(failures, check, failureClass, message) {
 export async function qualifyRemotionItem({
   root = process.cwd(), item, renderer = renderRemotionSidecar, analyze = analyzeRemotionVideo, now = () => new Date(),
 } = {}) {
-  const implementationHash = remotionQualifierImplementationHash(root), packageLockHash = remotionPackageLockHash(root), failures = {};
+  const implementationHash = remotionQualifierImplementationHash(root), packageLockHash = remotionPackageLockHash(root), failures = [];
   const checks = {
     license: licenseEvidenceCheck(root, item),
     placeholder: placeholderCheck(item?.defaultProps || {}),
+    sourceDeterminism: scanRemotionDeterminism({root, item}),
   };
   const runId = crypto.randomUUID();
   const runRootRel = `build/runtime/remotion_qualification_tmp/${item?.id || "invalid"}/${runId}`;
@@ -93,12 +150,19 @@ export async function qualifyRemotionItem({
     checks.network = networkCheck(rendered[0].result);
     checks.render = {pass: rendered.every(row => row.result?.status === "rendered" && HASH.test(String(row.result.sha256 || "")) && HASH.test(String(row.result.itemHash || "")) && row.result.itemHash === item.itemHash), reason: null};
     if (!checks.render.pass) checks.render.reason = "render-output-or-item-hash-invalid";
-    checks.determinism = {pass: rendered[0].analysis.fingerprint === rendered[1].analysis.fingerprint && Array.isArray(rendered[0].analysis.frameHashes) && rendered[0].analysis.frameHashes.length === rendered[1].analysis.frameHashes.length,
-      reason: rendered[0].analysis.fingerprint === rendered[1].analysis.fingerprint ? null : "decoded-frame-fingerprint-mismatch",
+    const firstHashes = rendered[0].analysis.frameHashes, secondHashes = rendered[1].analysis.frameHashes;
+    const sameFrameHashes = Array.isArray(firstHashes) && Array.isArray(secondHashes) && firstHashes.length === secondHashes.length
+      && firstHashes.every((hash, index) => hash === secondHashes[index]);
+    checks.determinism = {pass: checks.sourceDeterminism.pass && sameFrameHashes,
+      reason: !checks.sourceDeterminism.pass ? "static-source-determinism-scan-failed" : sameFrameHashes ? null : "decoded-frame-comparison-mismatch",
+      sourceCriteria: checks.sourceDeterminism.criteria,
+      frameComparison: {pass: sameFrameHashes, reason: sameFrameHashes ? null : "decoded-frame-hash-sequence-differs",
+        firstFrameHashes: firstHashes, secondFrameHashes: secondHashes,
+        firstFingerprint: rendered[0].analysis.fingerprint, secondFingerprint: rendered[1].analysis.fingerprint},
       firstFingerprint: rendered[0].analysis.fingerprint, secondFingerprint: rendered[1].analysis.fingerprint};
     checks.nonBlank = {pass: rendered.every(row => row.analysis.nonBlank === true && Array.isArray(row.analysis.samples) && row.analysis.samples.length > 0), reason: null};
     if (!checks.nonBlank.pass) checks.nonBlank.reason = "alpha-aware-frame-sample-is-blank";
-    checks.placeholderRender = placeholderCheck([item.defaultProps, ...rendered.map(row => row.result?.boundProps || {})]);
+    checks.placeholderRender = placeholderCheck([item.defaultProps, ...rendered.map(row => row.result?.inputProps || row.result?.boundProps || {})]);
   } catch (error) {
     checks.render = {pass: false, reason: String(error?.code || error?.message || "Remotion render failed").slice(0, 300)};
     checks.network ||= {pass: false, reason: error?.code === "REMOTION_NETWORK_DECLARED" ? "composition-network-api-declared" : "network-isolation-not-proven"};
@@ -109,6 +173,7 @@ export async function qualifyRemotionItem({
     if (fs.existsSync(runRoot)) fs.rmSync(runRoot, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
   }
   appendFailure(failures, checks.license, "policy-rights", "licence was not verified");
+  appendFailure(failures, checks.sourceDeterminism, "determinism", "static Remotion determinism requirements failed");
   appendFailure(failures, checks.placeholder, "placeholder", "bound props contain a residual placeholder");
   appendFailure(failures, checks.placeholderRender, "placeholder", "render props contain a residual placeholder");
   appendFailure(failures, checks.network, "network", "Remotion render did not prove network isolation");
@@ -127,7 +192,10 @@ export async function qualifyRemotionItem({
     implementationHash,
     packageLockHash,
     qualifiedAt: now().toISOString(),
-    renders: rendered.map(row => ({sha256: row.result.sha256, frameFingerprint: row.analysis.fingerprint, frameCount: row.analysis.frameCount})),
+    calculatedMetadata: rendered[0]?.result?.selectedMetadata || null,
+    renders: rendered.map(row => ({sha256: row.result.sha256, frameFingerprint: row.analysis.fingerprint, frameCount: row.analysis.frameCount,
+      frameHashes: row.analysis.frameHashes, frameSheet: row.analysis.frameSheet, frameSheetSha256: row.analysis.frameSheetSha256,
+      selectedMetadata: row.result.selectedMetadata || null})),
   };
   return record;
 }
@@ -179,4 +247,3 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch(error => { process.stderr.write(`${String(error?.message || error).replace(/[\r\n]+/g, " ")}\n`); process.exitCode = 1; });
 }
-

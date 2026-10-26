@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "kind": "w769b-official-remotion-render-evidence",
+  "generatedAt": "2026-10-26T15:41:31.083Z",
+  "network": "No live intake or external asset fetch was invoked; render inputs came from installed local packages.",
+  "renders": [
+    {
+      "id": "remotion-official-light-leaks-lightleak",
+      "source": {
+        "package": "@remotion/light-leaks",
+        "export": "LightLeak",
+        "ref": "v4.0.538"
+      },
+      "schemaSource": "typescript-derived",
+      "selectedMetadata": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 24,
+        "durationInFrames": 48
+      },
+      "propsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "bundleIdentity": "36ac28609b11dffb60be818f56e790915db313a64bf37a7ecba045e597248ee5",
+      "bundleHash": "b733aa447bef824b7c928bcdd5d4555282661dce406329be44ec2aa088b7c7fe",
+      "browserExecutable": "C:\\Users\\munya\\.cache\\hyperframes\\chrome\\chrome-headless-shell\\win64-152.0.7977.30\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+      "networkIsolationArgs": [
+        "--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1,EXCLUDE ::1",
+        "--proxy-server=http://127.0.0.1:9",
+        "--proxy-bypass-list=localhost;127.0.0.1;[::1]",
+        "--disable-background-networking",
+        "--disable-webrtc"
+      ],
+      "video": {
+        "path": "plan/orders/W769b/proto/remotion-official-remotion-official-light-leaks-lightleak.mp4",
+        "sha256": "b1e521be691593f9f912fd087ed0859e23b45893679cfa2ccc9a15fa988152a9",
+        "bytes": 61559,
+        "frameCount": 48,
+        "frameFingerprint": "c68b2d3385282dc1e31ce15632d835c13f00e93ba84ba47123abe5f863fbd252"
+      },
+      "frameSheet": {
+        "path": "plan/orders/W769b/proto/remotion-official-remotion-official-light-leaks-lightleak-frame-sheet.jpg",
+        "sha256": "91c127c0a557c2dda92a5a254529f51f300287847f12bd92ddc6ac2b3593f44b"
+      }
+    },
+    {
+      "id": "remotion-shapes-circle",
+      "source": {
+        "package": "@remotion/shapes",
+        "export": "Circle",
+        "ref": "v4.0.538"
+      },
+      "schemaSource": "typescript-derived",
+      "selectedMetadata": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 24,
+        "durationInFrames": 48
+      },
+      "propsHash": "46df1377f9ab0e0c93ce2ff3922251913dfa53c5c5ab94c1c775eaa1adc8ecbd",
+      "bundleIdentity": "f1ed4b290f22eedcbcea227b485c353fe6aead5b4461b8cd670d7b590bfaef9e",
+      "bundleHash": "808447ebf4bc536126024b51c34f031e6877ad0c2c0266d4ee2805e9d8087547",
+      "browserExecutable": "C:\\Users\\munya\\.cache\\hyperframes\\chrome\\chrome-headless-shell\\win64-152.0.7977.30\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+      "networkIsolationArgs": [
+        "--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1,EXCLUDE ::1",
+        "--proxy-server=http://127.0.0.1:9",
+        "--proxy-bypass-list=localhost;127.0.0.1;[::1]",
+        "--disable-background-networking",
+        "--disable-webrtc"
+      ],
+      "video": {
+        "path": "plan/orders/W769b/proto/remotion-official-remotion-shapes-circle.mp4",
+        "sha256": "183d434c3082f6340fa7ee75518674c9045e009660175fec7bd8c25467d7c176",
+        "bytes": 6612,
+        "frameCount": 48,
+        "frameFingerprint": "2e6aa7a0eb993cf001151e69d79cb53832239dc2106a320c9ff1e160b82daa71"
+      },
+      "frameSheet": {
+        "path": "plan/orders/W769b/proto/remotion-official-remotion-shapes-circle-frame-sheet.jpg",
+        "sha256": "3a0172f5abd34dc77013fae0a7ccc8664ed4840331c557589fe00580a591bdc9"
+      }
+    }
+  ]
+}

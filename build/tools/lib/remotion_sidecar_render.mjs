@@ -4,6 +4,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {bundle} from "@remotion/bundler";
 import {renderMedia, selectComposition} from "@remotion/renderer";
+import {z} from "zod";
 import sharp from "sharp";
 import {hyperframesBrowserLaunchArgs, HYPERFRAMES_NETWORK_ISOLATION_ARGS, resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 
@@ -28,30 +29,24 @@ function collectStrings(value, out = []) {
   return out;
 }
 
-export function validateRemotionProps(item, props = {}) {
-  if (!object(item?.propsSchema) || !object(item.propsSchema.properties) || !object(props)) throw new TypeError("Remotion item props schema and bound props must be objects");
-  const schema = item.propsSchema, properties = schema.properties;
-  const missing = (schema.required || []).filter(name => !Object.hasOwn(props, name) && !Object.hasOwn(item.defaultProps || {}, name));
-  if (missing.length) throw Object.assign(new Error(`missing required Remotion props: ${missing.join(", ")}`), {code: "REMOTION_PROPS_INVALID"});
-  for (const key of Object.keys(props)) {
-    if (!Object.hasOwn(properties, key)) throw Object.assign(new Error(`unknown Remotion prop: ${key}`), {code: "REMOTION_PROPS_INVALID"});
-  }
-  const merged = {...structuredClone(item.defaultProps || {}), ...structuredClone(props)};
-  for (const [key, value] of Object.entries(merged)) {
-    const descriptor = properties[key];
-    if (!object(descriptor)) throw Object.assign(new Error(`Remotion prop ${key} is absent from the schema`), {code: "REMOTION_PROPS_INVALID"});
-    const rawType = Array.isArray(descriptor.type) ? descriptor.type.find(type => type !== "null") : descriptor.type;
-    const valid = rawType === "string" ? typeof value === "string"
-      : rawType === "number" ? Number.isFinite(value)
-      : rawType === "integer" ? Number.isInteger(value)
-      : rawType === "boolean" ? typeof value === "boolean"
-      : rawType === "array" ? Array.isArray(value)
-      : rawType === "object" ? object(value)
-      : false;
-    if (!valid) throw Object.assign(new Error(`Remotion prop ${key} has the wrong type`), {code: "REMOTION_PROPS_INVALID"});
-    if (typeof value === "number" && (descriptor.minimum !== undefined && value < descriptor.minimum || descriptor.maximum !== undefined && value > descriptor.maximum)) throw Object.assign(new Error(`Remotion prop ${key} is outside its declared range`), {code: "REMOTION_PROPS_INVALID"});
-    if (Array.isArray(descriptor.enum) && !descriptor.enum.includes(value)) throw Object.assign(new Error(`Remotion prop ${key} is outside its declared enum`), {code: "REMOTION_PROPS_INVALID"});
-  }
+function assertJsonValue(value, seen = new Set()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number" && Number.isFinite(value)) return;
+  if (typeof value !== "object" || seen.has(value)) throw Object.assign(new TypeError("Remotion inputProps must be finite, acyclic JSON data"), {code: "REMOTION_PROPS_INVALID"});
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) throw Object.assign(new TypeError("Remotion inputProps must be plain JSON data"), {code: "REMOTION_PROPS_INVALID"});
+  seen.add(value);
+  for (const child of Array.isArray(value) ? value : Object.values(value)) assertJsonValue(child, seen);
+  seen.delete(value);
+}
+
+/** Merge caller values with documented defaults; Remotion's selected composition schema validates the result. */
+export function resolveRemotionInputProps(item, props = {}) {
+  if (!object(item?.defaultProps) || !object(props)) throw Object.assign(new TypeError("Remotion item defaults and inputProps must be objects"), {code: "REMOTION_PROPS_INVALID"});
+  assertJsonValue(item.defaultProps);
+  assertJsonValue(props);
+  const merged = {...structuredClone(item.defaultProps), ...structuredClone(props)};
+  assertJsonValue(merged);
   return merged;
 }
 
@@ -67,14 +62,74 @@ function assertNetworkIsolationArgs(args) {
   if (missing.length) throw new Error(`Remotion browser network isolation args are missing: ${missing.join(", ")}`);
 }
 
-function encodeEntryPoint(item, width, height, fps, durationInFrames) {
+function zodSchemaCode(schema) {
+  if (!object(schema) || schema.type !== "object" || !object(schema.properties)) throw new TypeError("generated Remotion item requires a TypeScript-derived object schema");
+  const required = new Set(schema.required || []);
+  const fields = Object.entries(schema.properties).map(([name, descriptor]) => {
+    if (!object(descriptor) || !/^[A-Za-z_$][\w$]*$/.test(name)) throw new TypeError("generated Remotion props schema contains an unsupported field");
+    const type = Array.isArray(descriptor.type) ? descriptor.type.find(value => value !== "null") : descriptor.type;
+    let expression = type === "string" ? "z.string()" : type === "number" ? descriptor.integer === true ? "z.number().int()" : "z.number()" : type === "integer" ? "z.number().int()"
+      : type === "boolean" ? "z.boolean()" : type === "array" ? "z.array(z.unknown())" : type === "object" ? "z.record(z.string(), z.unknown())" : null;
+    if (!expression) throw new TypeError(`generated Remotion schema has unsupported type for ${name}`);
+    if (type === "number" || type === "integer") {
+      if (Number.isFinite(descriptor.minimum)) expression += `.min(${descriptor.minimum})`;
+      if (Number.isFinite(descriptor.maximum)) expression += `.max(${descriptor.maximum})`;
+    }
+    if (Array.isArray(descriptor.enum) && descriptor.enum.length > 0) expression = `z.enum(${JSON.stringify(descriptor.enum)})`;
+    if (Object.hasOwn(descriptor, "default")) expression += `.default(${JSON.stringify(descriptor.default)})`;
+    if (!required.has(name) && !Object.hasOwn(descriptor, "default")) expression += ".optional()";
+    return `${JSON.stringify(name)}:${expression}`;
+  });
+  const objectCode = `z.object({${fields.join(",")}})`;
+  return schema.additionalProperties === false ? `${objectCode}.strict()` : objectCode;
+}
+
+function runtimeZodSchema(schema) {
+  if (!object(schema) || schema.type !== "object" || !object(schema.properties)) return null;
+  const shape = {};
+  for (const [name, descriptor] of Object.entries(schema.properties)) {
+    if (!object(descriptor)) return null;
+    const type = Array.isArray(descriptor.type) ? descriptor.type.find(value => value !== "null") : descriptor.type;
+    let field = type === "string" ? z.string() : type === "number" || type === "integer" ? z.number() : type === "boolean" ? z.boolean()
+      : type === "array" ? z.array(z.unknown()) : type === "object" ? z.record(z.string(), z.unknown()) : null;
+    if (!field) return null;
+    if ((type === "number" || type === "integer") && descriptor.integer === true) field = field.int();
+    if ((type === "number" || type === "integer") && Number.isFinite(descriptor.minimum)) field = field.min(descriptor.minimum);
+    if ((type === "number" || type === "integer") && Number.isFinite(descriptor.maximum)) field = field.max(descriptor.maximum);
+    if (Array.isArray(descriptor.enum) && descriptor.enum.length > 0) field = z.enum(descriptor.enum);
+    if (Object.hasOwn(descriptor, "default")) field = field.default(descriptor.default);
+    else if (!(schema.required || []).includes(name)) field = field.optional();
+    shape[name] = field;
+  }
+  const objectSchema = z.object(shape);
+  return schema.additionalProperties === false ? objectSchema.strict() : objectSchema;
+}
+
+function assertCompositionPropsSchema(item, inputProps) {
+  const schema = runtimeZodSchema(item.propsSchema);
+  if (!schema) throw Object.assign(new Error("Remotion composition props schema could not be evaluated"), {code: "REMOTION_SCHEMA_UNAVAILABLE"});
+  const result = schema.safeParse(inputProps);
+  if (!result.success) throw Object.assign(new Error("Remotion composition schema rejected inputProps"), {code: "REMOTION_PROPS_INVALID", issues: result.error.issues});
+}
+
+function encodeEntryPoint(item) {
   if (item.entryPoint !== "generated") return null;
   if (!/^[a-zA-Z_$][\w$]*$/.test(String(item.componentExport || "")) || !/^@[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(String(item.componentPackage || ""))) throw new TypeError("generated Remotion item requires a validated component package and export");
-  if (item.componentPackage !== "@remotion/shapes" || item.componentExport !== "Circle") throw Object.assign(new Error(`no local adapter is registered for ${item.componentPackage}:${item.componentExport}`), {code: "REMOTION_ADAPTER_UNAVAILABLE"});
   const id = JSON.stringify(String(item.compositionId || item.id));
+  const packageName = JSON.stringify(item.componentPackage);
+  const componentExport = String(item.componentExport);
   const defaults = JSON.stringify(item.defaultProps || {}).replace(/</g, "\\u003c");
-  const safeWidth = Number(width), safeHeight = Number(height), safeFps = Number(fps), safeDuration = Number(durationInFrames);
-  return `import React from "react";\nimport {AbsoluteFill, Composition, interpolate, registerRoot, useCurrentFrame} from "remotion";\nimport {Circle} from "@remotion/shapes";\nimport {z} from "zod";\nconst propsSchema=z.object({fill:z.string(),radius:z.number()});\nconst defaults=${defaults};\nconst Visual=({fill,radius})=>{const frame=useCurrentFrame();const scale=interpolate(frame,[0,${Math.max(1, safeDuration - 1)}],[0.68,1],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});return React.createElement(AbsoluteFill,{style:{backgroundColor:"#111820",alignItems:"center",justifyContent:"center"}},React.createElement("div",{style:{transform:"scale("+scale+")"}},React.createElement(Circle,{radius,fill,style:{filter:"drop-shadow(0 18px 30px rgba(0,0,0,.28))"}})));};\nconst Root=()=>React.createElement(Composition,{id:${id},component:Visual,width:${safeWidth},height:${safeHeight},fps:${safeFps},durationInFrames:${safeDuration},defaultProps:defaults,schema:propsSchema});\nregisterRoot(Root);\n`;
+  const metadata = item.compositionSource?.calculatedMetadata || {};
+  const width = Number(metadata.width || item.width), height = Number(metadata.height || item.height);
+  const fps = Number(metadata.fps || item.fps), duration = Number(metadata.durationInFrames || item.durationInFrames);
+  if (![width, height, fps, duration].every(Number.isFinite) || width < 1 || height < 1 || fps <= 0 || duration < 1) throw new TypeError("generated Remotion composition metadata is invalid");
+  const schemaExport = item.publishedZodSchemaExport || null;
+  const schemaImport = schemaExport
+    ? `import {${schemaExport} as __RemotionPublishedSchema} from ${packageName};\n`
+    : "import {z} from \"zod\";\n";
+  const schemaDefinition = schemaExport ? "const propsSchema=__RemotionPublishedSchema;"
+    : `const propsSchema=${zodSchemaCode(item.propsSchema)};`;
+  return `import React from "react";\nimport {Composition,registerRoot} from "remotion";\nimport {${componentExport} as __RemotionVisual} from ${packageName};\n${schemaImport}${schemaDefinition}\nconst defaults=${defaults};\nconst Root=()=>React.createElement(Composition,{id:${id},component:__RemotionVisual,width:${width},height:${height},fps:${fps},durationInFrames:${duration},defaultProps:defaults,schema:propsSchema});\nregisterRoot(Root);\n`;
 }
 
 function directoryHash(directory) {
@@ -90,9 +145,9 @@ function directoryHash(directory) {
   return sha256(JSON.stringify(rows));
 }
 
-async function bundleOnce({root, item, width, height, fps, durationInFrames, bundleFn = bundle} = {}) {
+async function bundleOnce({root, item, bundleFn = bundle} = {}) {
   const packageLockHash = sha256(fs.readFileSync(path.join(root, "package-lock.json")));
-  const identity = sha256(JSON.stringify({itemHash: item.itemHash, packageLockHash, rendererImplementationHash, width, height, fps, durationInFrames}));
+  const identity = sha256(JSON.stringify({itemHash: item.itemHash, packageLockHash, rendererImplementationHash, entryPoint: item.entryPoint, compositionId: item.compositionId}));
   const cacheRel = `build/runtime/remotion_sidecar_bundles/${identity}`;
   const cacheDir = projectFile(root, cacheRel);
   const serveUrl = path.join(cacheDir, "bundle");
@@ -106,7 +161,7 @@ async function bundleOnce({root, item, width, height, fps, durationInFrames, bun
   fs.rmSync(cacheDir, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
   fs.mkdirSync(cacheDir, {recursive: true});
   const entryPoint = path.join(cacheDir, "entry.mjs");
-  const generated = encodeEntryPoint(item, width, height, fps, durationInFrames);
+  const generated = encodeEntryPoint(item);
   if (generated) fs.writeFileSync(entryPoint, generated);
   else {
     const sourceRoot = projectFile(root, String(item.sourceRootRelative || ""));
@@ -114,14 +169,18 @@ async function bundleOnce({root, item, width, height, fps, durationInFrames, bun
     if (!relativeEntry || relativeEntry === "generated" || path.isAbsolute(relativeEntry) || relativeEntry.replaceAll("\\", "/").split("/").includes("..")) throw new TypeError("Remotion composition entrypoint is invalid");
     const sourceEntry = path.resolve(sourceRoot, relativeEntry);
     if (!sourceEntry.startsWith(`${sourceRoot}${path.sep}`) || !fs.existsSync(sourceEntry)) throw new Error("pinned Remotion composition entrypoint is missing");
-    assertNoNetworkAccess(fs.readFileSync(sourceEntry, "utf8"));
-    const localEntryRel = path.relative(root, sourceEntry);
-    return await bundleFn({entryPoint: localEntryRel, outDir: serveUrl, enableCaching: false, logLevel: "error"}).then(url => {
+    for (const relative of item.scanFiles || [relativeEntry]) {
+      const sourceFile = projectFile(sourceRoot, String(relative));
+      assertNoNetworkAccess(fs.readFileSync(sourceFile, "utf8"));
+    }
+    const webpackOverride = config => ({...config, resolve: {...config.resolve, modules: [path.join(root, "node_modules"), ...(Array.isArray(config.resolve?.modules) ? config.resolve.modules : [])]}});
+    const publicDir = path.join(sourceRoot, "public");
+    return await bundleFn({entryPoint: sourceEntry, rootDir: sourceRoot, publicDir: fs.existsSync(publicDir) ? publicDir : null,
+      webpackOverride, outDir: serveUrl, enableCaching: false, logLevel: "error"}).then(url => {
       const hash = directoryHash(serveUrl); fs.writeFileSync(marker, `${JSON.stringify({identity, bundleHash: hash})}\n`); return {serveUrl: url || serveUrl, identity, bundleHash: hash, cached: false};
     });
   }
-  const localEntryRel = path.relative(root, entryPoint);
-  const url = await bundleFn({entryPoint: localEntryRel, outDir: serveUrl, enableCaching: false, logLevel: "error"});
+  const url = await bundleFn({entryPoint, rootDir: root, outDir: serveUrl, enableCaching: false, logLevel: "error"});
   const hash = directoryHash(serveUrl);
   fs.writeFileSync(marker, `${JSON.stringify({identity, bundleHash: hash})}\n`);
   return {serveUrl: url || serveUrl, identity, bundleHash: hash, cached: false};
@@ -154,38 +213,61 @@ function validateRenderOptions({browserExecutable, chromiumArgs, outputPath, roo
 export async function renderRemotionSidecar({
   root = process.cwd(), item, props = {}, width = item?.width || 1920, height = item?.height || 1080,
   fps = item?.fps || 24, durationInFrames = item?.durationInFrames || 48, outputPath,
-  browserExecutable = null, bundleFn = bundle, selectCompositionFn = selectComposition, renderMediaFn = renderMedia,
+  browserExecutable = null, puppeteerInstance = null, bundleFn = bundle, selectCompositionFn = selectComposition, renderMediaFn = renderMedia,
   hardwareProbe = probeHardwareEncoder,
 } = {}) {
   if (!object(item) || item.kind !== "remotion-sidecar" || !item.licenseVerified || !HASH.test(String(item.itemHash || ""))) throw Object.assign(new Error("a hash-bound, licence-verified Remotion item is required"), {code: "REMOTION_ITEM_INVALID"});
-  if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1 || !Number.isFinite(fps) || fps <= 0 || !Number.isInteger(durationInFrames) || durationInFrames < 1) throw new TypeError("Remotion output canvas and frame rate are invalid");
-  const boundProps = validateRemotionProps(item, props);
+  if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) throw new TypeError("Remotion episode output canvas is invalid");
+  const boundProps = resolveRemotionInputProps(item, props);
   if (collectStrings(boundProps).some(value => placeHolderPattern.test(value))) throw Object.assign(new Error("bound Remotion props contain a residual placeholder"), {code: "REMOTION_PLACEHOLDER_PRESENT"});
   const executable = browserExecutable || process.env.HYPERFRAMES_BROWSER_PATH || null;
+  if (!executable) throw Object.assign(new Error("an explicit installed browserExecutable is required; browser auto-download is disabled"), {code: "REMOTION_BROWSER_UNAVAILABLE"});
   const binaries = resolveHyperframesBinaries(executable ? {...process.env, HYPERFRAMES_BROWSER_PATH: executable} : process.env);
   const args = hyperframesBrowserLaunchArgs();
   const target = validateRenderOptions({browserExecutable: executable, chromiumArgs: args, outputPath, root});
-  const bundleResult = await bundleOnce({root, item, width, height, fps, durationInFrames, bundleFn});
+  const bundleResult = await bundleOnce({root, item, bundleFn});
   const inputProps = boundProps;
-  const selected = await selectCompositionFn({serveUrl: bundleResult.serveUrl, id: String(item.compositionId || item.id), inputProps, browserExecutable: executable, chromiumOptions: {args}});
+  let selected;
+  try {
+    selected = await selectCompositionFn({serveUrl: bundleResult.serveUrl, id: String(item.compositionId || item.id), inputProps, browserExecutable: executable,
+      ...(puppeteerInstance ? {puppeteerInstance} : {}), chromiumOptions: {args}, timeoutInMilliseconds: 30000});
+  } catch (error) {
+    const message = String(error?.message || error);
+    if (error?.name === "ZodError" || /zod|invalid_type|expected .* received|too_small|too_big|unrecognized_keys/i.test(message)) {
+      throw Object.assign(new Error("Remotion composition schema rejected inputProps"), {code: "REMOTION_PROPS_INVALID", cause: error});
+    }
+    throw Object.assign(new Error(`Remotion composition selection failed: ${message.slice(0, 240)}`), {code: "REMOTION_SELECTION_FAILED", cause: error});
+  }
+  // Remotion 4 retains Composition.schema for Studio controls, but its SSR selector only checks that props are objects.
+  // Run the intake-bound Zod shape from that composition schema so bad input fails before renderMedia.
+  assertCompositionPropsSchema(item, inputProps);
   if (!selected || selected.id !== String(item.compositionId || item.id)) throw new Error("Remotion selectComposition returned a different composition id");
+  const selectedMetadata = {width: selected.width, height: selected.height, fps: selected.fps, durationInFrames: selected.durationInFrames};
+  if (![selectedMetadata.width, selectedMetadata.height, selectedMetadata.fps, selectedMetadata.durationInFrames].every(Number.isFinite)
+    || selectedMetadata.width < 1 || selectedMetadata.height < 1 || selectedMetadata.fps <= 0 || selectedMetadata.durationInFrames < 1) {
+    throw Object.assign(new Error("selected Remotion composition has invalid calculated metadata"), {code: "REMOTION_COMPOSITION_METADATA_INVALID"});
+  }
   const encoder = hardwareProbe(binaries.ffmpegPath);
   const hardwareAcceleration = encoder?.available === true ? "if-possible" : "disable";
   fs.rmSync(target, {force: true});
-  await renderMediaFn({
-    composition: {...selected, width, height, fps, durationInFrames},
+  const scale = Math.min(width / selectedMetadata.width, height / selectedMetadata.height);
+  const renderOptions = {
+    composition: selected,
     serveUrl: bundleResult.serveUrl,
     codec: "h264",
     outputLocation: target,
     inputProps,
     browserExecutable: executable,
+    ...(puppeteerInstance ? {puppeteerInstance} : {}),
     chromiumOptions: {args},
     hardwareAcceleration,
     crf: encoder?.available === true ? null : 18,
     pixelFormat: "yuv420p",
-    concurrency: 1,
     logLevel: "error",
-  });
+    timeoutInMilliseconds: 30000,
+  };
+  if (Number.isFinite(scale) && Math.abs(scale - 1) > 0.000001) renderOptions.scale = scale;
+  await renderMediaFn(renderOptions);
   if (!fs.existsSync(target) || fs.statSync(target).size < 256) throw Object.assign(new Error("Remotion render output is missing or too small"), {code: "REMOTION_OUTPUT_INVALID"});
   return {
     status: "rendered",
@@ -194,6 +276,10 @@ export async function renderRemotionSidecar({
     bytes: fs.statSync(target).size,
     itemHash: item.itemHash,
     propsHash: sha256(JSON.stringify(boundProps)),
+    inputProps: boundProps,
+    selectedMetadata,
+    schemaSource: item.schemaSource || item.compositionSource?.schemaSource || "registered-composition",
+    compositionId: selected.id,
     bundleIdentity: bundleResult.identity,
     bundleHash: bundleResult.bundleHash,
     bundleCached: bundleResult.cached,
