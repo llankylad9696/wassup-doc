@@ -8414,3 +8414,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   never followed; node_modules verified intact); qualify_catalog_items now sweeps roots older than 6 h at startup (commit above).
 - Work pulse: lanes reported once each (b7da63897). Restart watch after any alert: node plan/tools/work_pulse.mjs --watch.
 - NEXT: collect W771 -> live requalify in main -> commit index + records; collect W769b (Remotion contract) and W761b; ship #1.
+
+## UPDATE 644 (2026-10-26) - W761b collected; Titanic Works profile on V3; release-train fixture fixed
+
+- W761b collected (085c15687 + rows commit above). Its blocker (test_engine_release_train) was real: the fixture wrote "# fixture"
+  placeholders into protected JSON configs, and channel sync now loads the engine freshness policy (W767b). Fixed: protected JSON
+  configs carry real engine bytes (53ebca348). The test then showed sync refusing titanic-works (PROFILE_MIGRATION_REQUIRED):
+  release #1 would have failed. build/config/channel_profiles.json is engine-owned (identical in the channel), so the reviewed
+  channel_profile.mjs migrate dry-run V3 was written into the engine copy (standing user approval carried verbatim, hash valid);
+  sync-gate validation, test_w767*, test_engine_release_train PASS. Channel folder untouched; V3 arrives via release sync.
+- RUNNING: lanes W771 (catalog harness to the official HyperFrames contract) and W769b (Remotion official render contract).
+- NEXT: collect both (contract reviews) -> live catalog requalify in main -> commit index + records -> ship #1 (one batched train
+  carrying W755b..W771) -> channel sync/adopt -> draft P04->P13 with scorecard.
