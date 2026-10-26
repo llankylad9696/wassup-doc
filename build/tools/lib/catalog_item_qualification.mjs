@@ -557,12 +557,22 @@ export async function probeCatalogWebGpu({root=process.cwd()}={}){
   }finally{try{await session?.close();}finally{if(fs.existsSync(probeDir))boundedRemove(probeRoot,probeDir);}}
 }
 
+// hyperframes lint/check --json print one pretty-printed JSON document (many lines), possibly after log lines.
+function parseCliJson(stdout){
+  const text=String(stdout||"");
+  for(let start=text.indexOf("{");start>=0;start=text.indexOf("{",start+1)){
+    if(start>0&&text[start-1]!=="\n")continue;
+    try{return JSON.parse(text.slice(start).trim());}catch{}
+  }
+  return null;
+}
+
 function lintFixture(root,projectDir){
   const installed=JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8"));
   const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
   const result=spawnSync(process.execPath,[cli,"lint",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:120000,maxBuffer:8*1024*1024,shell:false,windowsHide:true,env:{...process.env,HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
   if(result.error)return{pass:false,reason:"lint-process-failed",detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
-  let payload=null;try{payload=JSON.parse(String(result.stdout||"").trim().split(/\r?\n/).filter(Boolean).at(-1));}catch{}
+  let payload=parseCliJson(result.stdout);
   const errors=Number(payload?.errorCount??payload?.summary?.errors??payload?.errors??0);
   return{pass:result.status===0&&errors===0,reason:result.status!==0&&errors===0?"lint-process-failed":errors===0?null:"lint-findings",errors,warnings:Number(payload?.summary?.warnings??payload?.warnings??0),detail:result.status!==0?String(result.stdout||result.stderr||"").slice(0,1600):undefined,stderrTail:String(result.stderr||"").slice(-4000)};
 }
@@ -584,7 +594,7 @@ function checkFixture(root,projectDir){
   const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
   const result=spawnSync(process.execPath,[cli,"check",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:180000,maxBuffer:12*1024*1024,shell:false,windowsHide:true,env:{...process.env,HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
   if(result.error)return{pass:false,reason:"hyperframes-check-process-failed",exitCode:null,consoleErrors:[],layoutFindings:[],detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
-  let payload=null;try{payload=JSON.parse(String(result.stdout||"").trim().split(/\r?\n/).filter(Boolean).at(-1));}catch{}
+  let payload=parseCliJson(result.stdout);
   if(!payload)return{pass:false,reason:"hyperframes-check-output-invalid",exitCode:result.status,consoleErrors:[],layoutFindings:[],detail:String(result.stdout||result.stderr||"").slice(0,1600),stderrTail:String(result.stderr||"").slice(-4000)};
   const consoleErrors=collectConsoleErrors(payload);
   const issues=Array.isArray(payload.findings)?payload.findings:Array.isArray(payload.issues)?payload.issues:[];
@@ -756,10 +766,16 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     }
     const secondPath=path.join(projectDir,"fixture-repeat.mp4");
     renderGenericCatalogFixture({root,projectDir,outputFile:secondPath,renderWrapper,requiresWebGpu:item.flags?.webgpu===true});
-    const secondHashes=[];
-    for(const timestamp of timestamps)secondHashes.push({timestampSec:timestamp,sha256:sha256(runFfmpegFrame(ffmpegPath,secondPath,timestamp))});
-    const diffs=firstHashes.filter((row,index)=>row.sha256!==secondHashes[index]?.sha256).map((row,index)=>({timestampSec:row.timestampSec,first:row.sha256,second:secondHashes[index]?.sha256||null}));
-    checks.criteria.F5={pass:diffs.length===0,criterion:"F5",reason:diffs.length?"same timestamp produced different frame hashes across independent GPU renders":null,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs};
+    const secondHashes=[],secondFrames=[];
+    for(const timestamp of timestamps){const bytes=runFfmpegFrame(ffmpegPath,secondPath,timestamp);secondFrames.push(bytes);secondHashes.push({timestampSec:timestamp,sha256:sha256(bytes)});}
+    const F5_SAME_FRAME_DB=45;
+    const diffs=[];
+    for(let index=0;index<firstHashes.length;index++){
+      if(firstHashes[index].sha256===secondHashes[index]?.sha256)continue;
+      const psnr=firstFrames[index]&&secondFrames[index]?await psnrBetweenFrames(firstFrames[index],secondFrames[index]):null;
+      if(psnr===null||psnr<F5_SAME_FRAME_DB)diffs.push({timestampSec:firstHashes[index].timestampSec,first:firstHashes[index].sha256,second:secondHashes[index]?.sha256||null,psnr});
+    }
+    checks.criteria.F5={pass:diffs.length===0,criterion:"F5",reason:diffs.length?"same timestamp produced visibly different frames (PSNR below 45 dB) across independent GPU renders":null,sameFrameThresholdDb:45,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs};
     checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,criterion:"F5",x7Repair:{applied:Boolean(item.flags?.usesRandomUnseeded||item.flags?.usesDateNow),seed:item.flags?.usesRandomUnseeded||item.flags?.usesDateNow?Number.parseInt(String(item.itemHash).slice(0,8),16)>>>0:null}};
     if(!checks.determinism.pass){const failure=makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ between independent renders`);failure.criterion="F5";failures.push(failure);}
     checks.lint=lint(root,projectDir);

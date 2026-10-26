@@ -145,7 +145,7 @@ async function main(){
   assert(blockMount,"a block mounts through data-composition-src");
   assert.match(blockProjectHtml,/data-composition-id="w771-block"[^>]*data-composition-src="compositions\/w771-block\.html"[^>]*data-start="0"[^>]*data-duration="4"/i);
   const blockValues=JSON.parse(htmlAttribute(blockProjectHtml,"data-variable-values"));
-  assert.equal(blockValues.title,"XXXXX");assert(!Object.hasOwn(blockValues,"ink"));
+  assert.equal(blockValues.title,"VALUE","a content variable is bound to its declared default through data-variable-values (item judged as designed)");assert(!Object.hasOwn(blockValues,"ink"));
   const blockMountEvidence=readJson(path.join(blockProject,"catalog-mount.json"));
   assert.equal(blockMountEvidence.shape,"subcomposition");assert.equal(blockMountEvidence.ground.color,"#111318");
   assert.match(fs.readFileSync(path.join(blockProject,"compositions/w771-block.html"),"utf8"),/"ink"[^}]*"default":"#f4f4f1"|"default":"#f4f4f1"[^}]*"role":"style"/);

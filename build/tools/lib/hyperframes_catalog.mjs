@@ -297,7 +297,8 @@ export function renderGenericCatalogFixture({root=process.cwd(),projectDir,outpu
   return render({root,projectDir,outputFile,networkIsolation:"csp-enforced",requiresWebGpu:requiresWebGpu===true});
 }
 
-function escapeHtml(value) { return String(value).replace(/[&<>\"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char])); }
+// Both quote kinds: variable JSON is written into single-quoted attributes.
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
 
 export function applyGenericCatalogBindings(html,{slots,brandTokens}={}) {
   let output=String(html), bound=new Set();

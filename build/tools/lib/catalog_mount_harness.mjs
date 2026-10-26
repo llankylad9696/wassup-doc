@@ -4,7 +4,8 @@ import path from "node:path";
 import {createRequire} from "node:module";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
-const escapeHtml = value => String(value ?? "").replace(/[&<>\"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char]));
+// Escapes both quote kinds: variable JSON is written into single-quoted attributes (an apostrophe in "What's" ended the attribute).
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const normalize = value => String(value || "").replaceAll("\\", "/");
 const VALID_COLOR_NAMES = new Map([["black","000000"],["white","ffffff"],["transparent",null],["navy","000080"],["purple","800080"],["gray","808080"],["grey","808080"],["silver","c0c0c0"],["maroon","800000"],["teal","008080"],["olive","808000"],["lime","00ff00"],["yellow","ffff00"],["red","ff0000"],["blue","0000ff"],["fuchsia","ff00ff"],["aqua","00ffff"]]);
 
@@ -127,10 +128,11 @@ export function fixtureContentVariableValues(variables = []) {
     const type = String(variable.type || "string");
     const fallback = variable.default;
     if (type === "string") {
+      // The item is judged as designed (quality bar: "mounted by itself ... with its recipe applied"): the declared default is
+      // bound through data-variable-values. Synthetic "XXXX" text broke structured strings (agent-cursor's steps list).
       const defaultText = String(fallback ?? "");
       const declaredMax = Number(variable.maxLength);
-      const limit = Number.isFinite(declaredMax) && declaredMax >= 0 ? Math.min(defaultText.length || declaredMax, declaredMax) : defaultText.length;
-      values[variable.id] = "X".repeat(Math.max(0, Math.min(256, limit)));
+      values[variable.id] = Number.isFinite(declaredMax) && declaredMax >= 0 ? defaultText.slice(0, declaredMax) : defaultText;
     } else if (type === "number") {
       let number = Number(fallback);
       if (!Number.isFinite(number)) continue;
@@ -164,6 +166,13 @@ export function buildSubcompositionHost({item, sourcePath, durationSec, width, h
   return rootDocument({item,duration,width:w,height:h,ground,requiresWebGpu,body:mount});
 }
 
+function declaredRootDimensions(html) {
+  const source = stripComments(String(html));
+  const root = /<[a-z][\w:-]*\b[^>]*\bdata-composition-id\s*=[^>]*>/i.exec(source)?.[0] || "";
+  const read = name => Number(new RegExp(`\\b${name}\\s*=\\s*["']?(\\d+)`,"i").exec(root)?.[1]);
+  return {width: read("data-width"), height: read("data-height")};
+}
+
 function rewriteLocalReferences(html, sourcePath) {
   const base = path.posix.dirname(normalize(sourcePath));
   const resolve = value => {
@@ -191,13 +200,14 @@ function extractTimelineRecipe(html) {
   return "";
 }
 
-function extractSnippet(html, sourcePath) {
+function extractSnippet(html, sourcePath, durationSec = 5) {
   const recipe = extractTimelineRecipe(html);
   const source = rewriteLocalReferences(String(html),sourcePath);
   const styles = [], scripts = [], externalScripts = [];
   let body = source.replace(/<!doctype[^>]*>/gi,"").replace(/<html\b[^>]*>|<\/html\s*>|<head\b[^>]*>|<\/head\s*>|<body\b[^>]*>|<\/body\s*>/gi,"");
   body = body.replace(/<!--([\s\S]*?)-->/g,(whole,comment)=>/timeline\s+integration\s*:/i.test(comment)?"":whole);
   body = body.replace(/<template\b[^>]*>([\s\S]*?)<\/template\s*>/gi,(_whole,content)=>content);
+  body = body.replace(/<meta\b[^>]*>|<title\b[^>]*>[\s\S]*?<\/title\s*>|<base\b[^>]*>/gi,"");
   body = body.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi,(_whole,css)=>{styles.push(css);return "";});
   body = body.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,(whole,attrs,code)=>{
     const src = getAttribute(attrs,"src");
@@ -207,7 +217,7 @@ function extractSnippet(html, sourcePath) {
   });
   const styleMarkup = styles.length ? `<style>${styles.join("\n")}</style>` : "";
   const sourceScripts = scripts.join("\n;\n");
-  const script = `<script>(function(){const gsap=window.gsap;const tl=gsap.timeline({paused:true});${sourceScripts}\n${recipe}\nwindow.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(String("catalog-fixture-root"))}]=tl;})();</script>`;
+  const script = `<script>(function(){const gsap=window.gsap;const tl=gsap.timeline({paused:true});const startTime=0,endTime=${Number(durationSec)||5};${sourceScripts}\n${recipe}\nwindow.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(String("catalog-fixture-root"))}]=tl;})();</script>`;
   return {markup:`${styleMarkup}${body}${externalScripts.join("\n")}${script}`,recipe,sourceScripts};
 }
 
@@ -222,6 +232,26 @@ function localGsap(root, projectRoot) {
   return relative;
 }
 
+const GSAP_PLUGINS = Object.freeze([["MotionPathPlugin",/\bmotionPath\s*:|MotionPathPlugin/],["CustomEase",/\bCustomEase\b/],["CustomWiggle",/\bCustomWiggle\b/],
+  ["CustomBounce",/\bCustomBounce\b/],["Flip",/\bFlip\s*\./],["DrawSVGPlugin",/\bdrawSVG\s*:|DrawSVGPlugin/],["MorphSVGPlugin",/\bmorphSVG\s*:|MorphSVGPlugin/],
+  ["ScrambleTextPlugin",/\bscrambleText\s*:|ScrambleTextPlugin/],["TextPlugin",/\btext\s*:\s*\{|TextPlugin/],["SplitText",/\bSplitText\b/],["Physics2DPlugin",/\bphysics2D\s*:|Physics2DPlugin/],
+  ["PhysicsPropsPlugin",/\bphysicsProps\s*:|PhysicsPropsPlugin/],["EasePack",/\b(?:RoughEase|SlowMo|ExpoScaleEase)\b/]]);
+
+function localGsapPlugins(root, projectRoot, html) {
+  const code = String(html);
+  const wanted = GSAP_PLUGINS.filter(([,pattern])=>pattern.test(code)).map(([name])=>name);
+  const rows = [];
+  for (const name of wanted) {
+    let source = null;
+    for (const require of [createRequire(path.join(root,"package.json")),createRequire(import.meta.url)]) { try { source = require.resolve(`gsap/dist/${name}.min.js`); break; } catch {} }
+    if (!source) throw new Error(`catalog-fixture-gsap-plugin-missing: ${name} is not in the installed gsap package`);
+    const relative = `assets/vendor/gsap-${name}.min.js`, target = path.join(projectRoot,...relative.split("/"));
+    fs.mkdirSync(path.dirname(target),{recursive:true}); fs.copyFileSync(source,target);
+    rows.push({name: name === "EasePack" ? "RoughEase" : name, path: relative});
+  }
+  return rows;
+}
+
 /** Build the isolated HyperFrames project around the selected item shape. */
 export function writeCatalogMountProject({root = process.cwd(), projectRoot, item, registryItem = {}, slots = {}, brandTokens = {}, installedFiles = [], sourcePath = null} = {}) {
   if (!projectRoot || !item?.id || !Array.isArray(installedFiles) || !installedFiles.length) throw new Error("catalog-fixture-project: item and installed registry files are required");
@@ -231,14 +261,15 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
   const htmlFile = path.join(projectRoot,...htmlRelative.split("/"));
   let html = fs.readFileSync(htmlFile,"utf8");
   const shape = itemShape(html);
-  const dimensions = registryItem.dimensions || item.dimensions || item.integratedTreatment?.dimensions || {};
-  const width = validDimension(dimensions.width,1920), height = validDimension(dimensions.height,1080);
+  const declared = shape.kind === "subcomposition" ? declaredRootDimensions(html) : {};
+  const width = validDimension(declared.width,1920), height = validDimension(declared.height,1080);
   const duration = boundedDuration(item,registryItem);
   const ground = itemGround(item,html,item.posterGround,registryItem);
   const variableDefinitions = declaredVariables(html,registryItem);
   const variableValues = item.fixtureVariableValues || fixtureContentVariableValues(variableDefinitions);
   const needsGsap = true;
   const gsapPath = needsGsap ? localGsap(root,projectRoot) : null;
+  const pluginPaths = localGsapPlugins(root,projectRoot,html);
   let indexHtml;
   if (shape.kind === "subcomposition") {
     if(variableDefinitions.length&&!/\bdata-composition-variables\s*=/.test(html)){
@@ -248,11 +279,13 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
     }
     indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions});
   } else {
-    const snippet = extractSnippet(html,htmlRelative);
+    const snippet = extractSnippet(html,htmlRelative,duration);
     const wrapper = `<div id="catalog-item-mount" class="clip" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${width}" data-height="${height}"${valuesAttribute(variableValues)}${variablesAttribute(variableDefinitions)}>${snippet.markup}</div>`;
     indexHtml = rootDocument({item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:wrapper});
   }
-  indexHtml = indexHtml.replace("</head>",`<script src="${gsapPath}"></script></head>`);
+  const pluginTags = pluginPaths.map(row=>`<script src="${row.path}"></script>`).join("");
+  const register = pluginPaths.length ? `<script>gsap.registerPlugin(${pluginPaths.map(row=>row.name).join(",")});</script>` : "";
+  indexHtml = indexHtml.replace("</head>",`<script src="${gsapPath}"></script>${pluginTags}${register}</head>`);
   fs.writeFileSync(path.join(projectRoot,"index.html"),indexHtml);
   fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width,height,fps:30,duration},null,2));
   const evidence = {schemaVersion:1,itemId:item.id,shape:shape.kind,compositionId:shape.compositionId,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:shape.kind==="snippet"?extractTimelineRecipe(html):null,sourcePath:htmlRelative};

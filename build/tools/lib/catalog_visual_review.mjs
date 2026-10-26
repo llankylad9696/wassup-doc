@@ -26,7 +26,8 @@ async function composeReviewFrame({root, destination, frameBytes, contactSheetPa
     const poster=await sharp(posterPath).resize(contextWidth,contextHeight,{fit:"contain",background:"#1b1230"}).jpeg({quality:82}).toBuffer();
     parts.push({input:poster,left:1280,top:245});
   }
-  const output=await sharp({create:{width:1680,height:posterPath?490:245,channels:3,background:"#1b1230"}}).composite(parts).jpeg({quality:84}).toBuffer();
+  // The canvas holds the 1280x720 frame on the left; the contact sheet and poster stack in the 400 px column beside it.
+  const output=await sharp({create:{width:1680,height:720,channels:3,background:"#1b1230"}}).composite(parts).jpeg({quality:84}).toBuffer();
   fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,output);
   return {path:destination,sha256:digest(output)};
 }
