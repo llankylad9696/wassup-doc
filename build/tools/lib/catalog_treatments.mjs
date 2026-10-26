@@ -184,8 +184,16 @@ export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = 
     const record = qualifications.get(`${item.id}.json`);
     if (!record) continue;
     if (record.status !== "PASS") continue;
-    // Fail closed: a root holding PASS records must carry the qualifier implementation it can verify them against.
-    currentImplementation ??= qualifierImplementationHash || catalogQualifierImplementationHash(root);
+    // Fail closed: a PASS record is offered only when the qualifier implementation it is bound to can be verified at this root;
+    // a root without those files (a fixture project) offers no catalog rows.
+    if (currentImplementation === null) {
+      try { currentImplementation = qualifierImplementationHash || catalogQualifierImplementationHash(root); }
+      catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+        currentImplementation = "";
+        console.warn(`catalog_treatments: catalog qualifier implementation is absent at ${root}; no catalog item is selectable`);
+      }
+    }
     if (!catalogQualificationIsCurrent(record, item, currentImplementation)) continue;
     const baseId = normalize(item.id);
     if (engineIds.has(baseId) || engineIds.has(`catalog:${baseId}`)) continue;
