@@ -8325,3 +8325,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - W767 dispatched (codex-c, task bknrm92u6) on the first sparse lane worktree.
 - Pending user answer: apply dedupe_episode_media.mjs --apply on the live EP001 run (23.4 GB) - not done without approval.
 - Running: W751d, W767. Ship #1 after both are collected -> draft P04->P13.
+
+## UPDATE 637 (2026-10-26 ~09:10 SAST) W767 collected; W767b running
+- d439e3265 W767 + rows 7ac1e822e: ChannelProfileV3 (identity anchors + format menu), freshness ledger/gate, A04 angle
+  requirement, V2->V3 migration, sensitive-niche AI-persona refusal, policy-watch orders name affected rows. Proposed Titanic
+  Works V3 profile: plan/orders/W767/titanic-works-channel-profile-v3.proposed.json (not applied to the channel).
+- Gap: P00 still requires ChannelProfileV2 -> W767b (P00-P13 accept V3, `channel_profile.mjs migrate --apply` through the
+  approval binding; dry run only in lane) running (codex-b, task bv36gwew9).
+- Running: W751d (codex-c, 450 qualification records so far), W767b.
+- Ship #1 decision: ship after W751d is collected (W767b may ride if done; V2 keeps working, so the draft does not wait for it).
