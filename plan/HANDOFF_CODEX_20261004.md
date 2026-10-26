@@ -8251,3 +8251,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   shares main's node_modules via junction and is on the old pin). Then dispatch W751d + W761 (disjoint), and W763 + W766 after
   W755b is collected; W767 after W766. Retire .worktrees/W760 with lane_close W760 --superseded-by c63c4c49e.
 - Running: W755b (task b1536ykhj, worktree .worktrees/W755a); stall watcher b2aomo7jl.
+
+## UPDATE 630 (2026-10-26 ~04:05 SAST) W755b collected; deps installed; W751d + W761 + W763 + W766 running
+- c1b35208b W755a/W755b fill ladder (footage > reviewed still+qualified image treatment > catalog treatment > generated
+  illustration; evidence/text cards rejected as fills; content-kind inventory for W766 in plan/orders/W755b/report.md).
+- 325c78897: rule visual-fill-priority statement updated (cards rejected); test_w360 census includes W756 Sketchfab (passes on
+  committed receipts; main's working-tree W287 receipts are a later DEFERRED run, deliberately uncommitted).
+- main `npm install` done (55 s): HyperFrames 0.8.200, Remotion 4.0.538; 8 install scripts not allowlisted (esbuild, sharp,
+  ffmpeg-static, onnxruntime-node ...) but binaries present; test_w760_dependency_upgrade PASS in main.
+- Cleared a stale .git/sequencer (old 10-23 picks already on HEAD) with `git cherry-pick --quit`.
+- Running lanes (fresh HEAD worktrees): W751d (codex-b, task bwctlefjm), W761 (codex-c, baeps7vr1), W763 (bu7xcny8n),
+  W766 (codex-b, b2yljdz7f). Collect each with cherry-pick of its worktree commit; then W767 after W766.
+- Retired worktrees W760, W753a, W744d, W701X-dbg (recovery patches saved). W755a retire pending (recently changed).
+- Storage over budget: worktrees 10.8 GB/8, .tmp 12.9 GB/1, archive 3.9 GB/2; disk free 56 GB. .tmp audit in progress.
+- Next after lanes: one ship (W611 train), then draft P04->P13 with the scorecard.
