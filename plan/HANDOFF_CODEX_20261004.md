@@ -8334,3 +8334,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   approval binding; dry run only in lane) running (codex-b, task bv36gwew9).
 - Running: W751d (codex-c, 450 qualification records so far), W767b.
 - Ship #1 decision: ship after W751d is collected (W767b may ride if done; V2 keeps working, so the draft does not wait for it).
+
+## UPDATE 638 (2026-10-26 ~10:50 SAST) dedupe applied (user-approved); W767b collected; intent-first selection decision (W770)
+- User approved (verbatim): "Yes, run dedupe_episode_media.mjs --apply on the live EP001 run in the titanic-works channel."
+  Applied 08:35 UTC: 1,880 groups / 6,501 files -> hard links, 23,401,193,459 bytes reclaimed; disk free 72.9 -> 96.2 GB.
+  Verified: 219 sampled files across 47 groups hash-correct, none missing. Receipt .tmp/dedupe_apply.json (engine root).
+- 90a04c9e7 W767b + rows 8e9d3643e: P00/P03/P07 accept ChannelProfileV3; `channel_profile.mjs migrate` dry run equals the reviewed
+  proposal (hash 671ff969...). Not applied yet: apply after ship #1 adopts (P00 V3 support must be in the channel's engine first).
+- User question on the fill ladder -> DECISIONS 2026-10-26 "The director chooses the strongest treatment per beat by editorial
+  intent; the fill ladder is only the gap-fill fallback"; rule visual-fill-priority-is-gated-at-census reworded. Facts: P07 already
+  lets Opus choose per beat; gaps are P03 one-role plans with no ranked treatment options (so P04 may never search the article),
+  no intent map, mix repair could swap to weaker shots, no "stronger option missed" check -> W770 (after W751d).
+- Plan: W751d -> dispatch W770 + W769 (disjoint) -> ship #1 (includes W770 so the draft validates it) -> migrate Titanic Works to
+  V3 -> draft P04->P13.

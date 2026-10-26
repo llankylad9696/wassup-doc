@@ -750,3 +750,22 @@ gates repetition across every dimension at channel scope; the protected platform
 W766 policy watch turns any page change into a maintenance order and channel sync re-validates every profile against the current
 policy set. Third-party commentary (e.g. @julianfaceless) is inspiration only; account-linkage evasion (proxies/fingerprint isolation)
 is enforcement circumvention and is never built. Design plan/orders/W767/W767.opus.md; dispatch after W766.
+
+## 2026-10-26 The director chooses the strongest treatment per beat by editorial intent; the fill ladder is only the gap-fill fallback (user, W770)
+
+User 2026-10-26 (verbatim): "how do we ensure that the correct treatment or option is placed if we we use footage first but we had
+an article that could have gone there with a highlighted element or text match etc all these different things then we can't maximize
+the quality of the end product. As the director you should intelligently decide what goes where isn't that the best approach? What
+would a top professional do for the quality we are aiming for."
+Decision (clarifies and supersedes the ranking reading of 2026-10-25 "Designed cards are removed as a fill" and the
+visual-fill-priority rule wording): every shot is planned like a documentary editor plans it - by what the shot must DO for the
+viewer (prove, quote, locate, quantify, compare, explain a process, reveal a detail, establish, rest) - with 2-3 ranked editorial
+options, each naming its source need AND its treatment (e.g. "the 1931 newspaper clipping with the quoted line highlighted, text-match
+from the narrated words" before "construction footage with a lower third"). P04 sources every option, not only the first. P07's
+director picks the option with the strongest editorial fit and names the intent it serves and why the alternatives lose; base and
+overlay are chosen as a pair (footage with an article-highlight inset is one decision). The fill ladder (footage > reviewed still with
+treatment > catalog treatment > generated illustration) applies ONLY when no reviewed option fits the beat (P08 gap fill) and as a
+tie-break between options of comparable fit; visual mix targets are balancing guidance that may swap only between comparable-fit
+options, never force a weaker shot (a missed target is recorded with the editorial reason). Every catalog/Remotion treatment carries
+the editorial intents it serves; an independent editorial check flags beats where a stronger available option was passed over.
+Design plan/orders/W770/W770.opus.md.

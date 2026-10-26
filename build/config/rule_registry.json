@@ -5010,7 +5010,7 @@
     },
     {
       "id": "visual-fill-priority-is-gated-at-census",
-      "statement": "Every visual-primary allocation follows the ordered ladder from real footage through a reviewed still with a qualified image treatment, a content-matched catalog treatment, and a generated illustration as the last resort; evidence-card and text-card fills are rejected, and treatment variety and target mix are checked at census.",
+      "statement": "When no reviewed option fits a beat (gap fill), and as a tie-break between options of comparable editorial fit, the fill ladder runs from real footage through a reviewed still with a qualified image treatment and a content-matched catalog treatment to a generated illustration as the last resort; the director otherwise chooses the strongest treatment per beat by editorial intent (DECISIONS 2026-10-26, W770); evidence-card and text-card fills are rejected, and treatment variety and target mix are checked at census.",
       "source": "build/config/media_review_policy.json: \"visualFillPriority\": {",
       "enforcement": [
         {
