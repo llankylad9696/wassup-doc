@@ -32,10 +32,19 @@ export const WORK_PULSE_POLICY = Object.freeze({
   longJobMinutes: 90,
   realertMinutes: 60,
   intervalSeconds: 300,
+  // Basis (user 2026-10-26, "is the pulse making sure we are always working as a top professional"): W772 named four provider
+  // qualifications that only a networked run in main can do, and nothing ran them because they never became orders. Every blocker a
+  // collected facts report names is transcribed to this ledger with an owner; facts reports older than this are not re-checked.
+  blockersFile: "plan/blockers.json",
+  factsLedgerDays: 7,
 });
 
-// Long director jobs worth watching (suite runs, catalog intake/qualification, releases).
-const JOB_PATTERN = /affected_tests\.mjs|qualify_catalog_items\.mjs|build_catalog_index\.mjs|engine_release\.mjs|ship_release\.[A-Za-z0-9.]*sh/;
+// Long director jobs worth watching: any engine/director tool or session scratch script run from the main checkout (suite runs,
+// catalog intake/qualification, releases, live qualifications, storage purges); long-lived watchers are not jobs.
+const JOB_PATTERN = /affected_tests\.mjs|qualify_catalog_items\.mjs|build_catalog_index\.mjs|engine_release\.mjs|ship_release\.[A-Za-z0-9.]*sh|build[\\/]tools[\\/][\w./\\-]+\.mjs|plan[\\/]tools[\\/][\w./\\-]+\.mjs|[\\/]scratchpad[\\/][\w./\\-]+\.m?js/;
+// The production autopilot supervisor (stage_runner production-autopilot -> autopilot.mjs --watch) is meant to stay up for days.
+const DAEMON_PATTERN = /work_pulse\.mjs|engine_pulse_sidecar\.mjs|claude_bridge\.mjs\s+--watch|autopilot\.mjs\s+--watch|production-autopilot/;
+const BLOCKER_STATUSES = new Set(["open", "ordered", "running", "waiting", "done"]);
 const minutes = ms => Math.round(ms / 60000);
 const readText = file => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 function tail(file, bytes) {
@@ -52,7 +61,7 @@ export function listLaneProcesses() {
     const out = execFileSync("ps", ["-eo", "pid,args"], {encoding: "utf8", windowsHide: true});
     return out.split(/\r?\n/).map(line => line.match(/^\s*(\d+)\s+(.*)$/)).filter(Boolean).map(([, pid, cmd]) => ({pid: Number(pid), cmd}));
   }
-  const script = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'lane\\.[A-Za-z0-9]+\\.sh|${JOB_PATTERN.source}' } | ForEach-Object { "$($_.ProcessId)\`t$($_.CreationDate.ToString('o'))\`t$($_.CommandLine)" }`;
+  const script = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'lane\\.[A-Za-z0-9]+\\.sh|${JOB_PATTERN.source.replaceAll("'", "''")}' } | ForEach-Object { "$($_.ProcessId)\`t$($_.CreationDate.ToString('o'))\`t$($_.CommandLine)" }`;
   const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding: "utf8", windowsHide: true});
   return out.split(/\r?\n/).filter(Boolean).map(line => { const [pid, created, ...rest] = line.split("\t"); return {pid: Number(pid), createdAt: Date.parse(created), cmd: rest.join("\t")}; });
 }
@@ -102,9 +111,10 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
   // Long director jobs (affected-suite runs outside lanes).
   // Director jobs only: the node process itself (not shell wrappers) running in the main checkout (lane suites live in .worktrees).
   // Lane orders run `test:affected -- --base HEAD` inside their worktree; the process list has no cwd, so that form is the lane's.
-  const jobs = processes.filter(row => JOB_PATTERN.test(row.cmd) && /^(?:"[^"]*node(?:\.exe)?"|node(?:\.exe)?)\s/i.test(row.cmd) && !/\.worktrees/.test(row.cmd)
+  const jobs = processes.filter(row => JOB_PATTERN.test(row.cmd) && !DAEMON_PATTERN.test(row.cmd) && /^(?:"[^"]*node(?:\.exe)?"|node(?:\.exe)?)\s/i.test(row.cmd) && !/\.worktrees/.test(row.cmd)
     && !/affected_tests\.mjs --base HEAD/.test(row.cmd) && Number.isFinite(row.createdAt)).map(row => ({pid: row.pid, ageMin: minutes(now - row.createdAt), cmd: row.cmd.slice(0, 160)}));
   for (const job of jobs) if (job.ageMin >= policy.longJobMinutes) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min: ${job.cmd}`});
+  const blockers = blockerAlerts({root, now, policy, alerts, jobs});
   // Orders written recently that no lane has started and nobody collected.
   const running = new Set(lanes.map(lane => lane.id)), undispatched = [];
   for (const id of fs.existsSync(ordersDir) ? fs.readdirSync(ordersDir) : []) {
@@ -120,7 +130,39 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     alerts.push({key: `occupancy:${undispatched.map(row => row.id).join(",")}`, severity: "medium", message: `${lanes.length}/${policy.maxLanes} lanes running while ${undispatched.length} recent order(s) wait: ${undispatched.map(row => `${row.id} [${row.startFrom}]`).join("; ")}`});
   if (!lanes.length && !jobs.length && Number.isFinite(lastCommitAt) && minutes(now - lastCommitAt) >= policy.directorIdleMinutes)
     alerts.push({key: "idle", severity: "high", message: `no lane or job running and no commit for ${minutes(now - lastCommitAt)} min: the build is idle`});
-  return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, alerts};
+  return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, alerts};
+}
+
+/** Every named blocker has an owner: an order, a running job, a stated wait, or done. A missing or malformed ledger fails closed. */
+function blockerAlerts({root, now, policy, alerts, jobs}) {
+  const file = path.join(root, policy.blockersFile), ordersDir = path.join(root, "plan", "orders");
+  let ledger;
+  try { ledger = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { alerts.push({key: "blockers-ledger", severity: "high", message: `${policy.blockersFile} is missing or unreadable (${error.code || error.message}): named blockers have no owner record`}); return []; }
+  const rows = Array.isArray(ledger?.blockers) ? ledger.blockers : null;
+  if (ledger?.schemaVersion !== "BuildBlockersV1" || !rows) { alerts.push({key: "blockers-ledger", severity: "high", message: `${policy.blockersFile} is not a BuildBlockersV1 ledger`}); return []; }
+  const summary = [];
+  for (const row of rows) {
+    const id = String(row?.id || "?"), status = BLOCKER_STATUSES.has(row?.status) ? row.status : "open";
+    summary.push({id, status, source: row?.source || null});
+    const orderDir = row?.order ? path.join(ordersDir, row.order) : null;
+    let problem = null;
+    if (status === "open") problem = "has no order, job or stated wait";
+    else if (status === "ordered" && (!orderDir || !fs.existsSync(path.join(orderDir, `${row.order}.md`)))) problem = `names order ${row?.order || "(none)"}, which does not exist`;
+    else if (status === "ordered" && fs.existsSync(path.join(orderDir, "COLLECTED"))) problem = `its order ${row.order} is collected: mark it done or re-open it with what remains`;
+    else if (status === "running" && !jobs.some(job => row?.job && job.cmd.includes(row.job))) problem = `is marked running but no job matching "${row?.job || ""}" is running`;
+    else if (status === "waiting" && !String(row?.waitingOn || "").trim()) problem = "is waiting without saying on what";
+    if (problem) alerts.push({key: `blocker:${id}`, severity: status === "open" ? "high" : "medium", message: `blocker ${id} (${row?.source || "no source"}) ${problem}: ${String(row?.summary || "").slice(0, 160)}`});
+  }
+  // A collected facts report whose blockers were never transcribed is the gap this ledger exists for.
+  const sources = new Set(rows.map(row => String(row?.source || "").split(/[ #:]/)[0]));
+  for (const id of fs.existsSync(ordersDir) ? fs.readdirSync(ordersDir) : []) {
+    const facts = path.join(ordersDir, id, "facts.md"), collected = path.join(ordersDir, id, "COLLECTED");
+    if (!/^W\d+[a-z]*$/.test(id) || !fs.existsSync(facts) || !fs.existsSync(collected)) continue;
+    if ((now - fs.statSync(collected).mtimeMs) / 86_400_000 > policy.factsLedgerDays || sources.has(id)) continue;
+    alerts.push({key: `facts-unledgered:${id}`, severity: "high", message: `collected facts report ${id} has no rows in ${policy.blockersFile}: transcribe its blockers (or one row saying it named none)`});
+  }
+  return summary;
 }
 
 /** Alerts not raised in the last realertMinutes (by key); updates the ack ledger. */

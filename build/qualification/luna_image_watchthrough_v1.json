@@ -49,21 +49,25 @@
     },
     "build/tools/lib/p_actual_media_review.mjs": {
       "canonical": "fd0e25eae7f0c774c3516b594f707b10b10c40ff593dce3fa0bfef1ff8cf1371",
+      "CATEGORY_STATUS_SCHEMA": "6acc9bb09201143a88ba13ba48d61c4bc82004afdc898b9a2829c34898d5addf",
       "currentWatchMedia": "be5431ec36d06f3a8de7e73eec8df74073f77803c519c7b6531bf9f60635be28",
-      "FRAME_RESPONSE_SCHEMA": "371f75933ffb1b3b6f3d5a29a9c3e1e81db9a290e600c47252fdf8308c049457",
+      "FRAME_RESPONSE_SCHEMA": "bd92ff634dd36ee2abb1b5910ee03f247d7d1a01f6853133716eb9553b6ad985",
       "hashValue": "9780a9a06ee872daee5ed10877e1568e7e31de8ffae8d63155c10b986b6f0456",
-      "imagePrompt": "c9b0c415b79c0ec34c31ffbf52ed203bbf34b736097c260ec3e95366c07e181f",
+      "IMAGE_FINDING_SCHEMA": "9a2fa35530e3e934be17686b4ce96fa5a11ebd45fcde27615aa687add215aa65",
+      "imagePrompt": "81229a045c6039da85fb56e346871a0ae541657d0270cf578aed21d01328832e",
       "inspectPFinalWatchthroughCapability": "08945ce7b828c6467de80252bbb77ba58a6e51a3008240f6db146682dd33fabd",
       "packetFile": "046fd14a9e5e3e92e14d638f8d7f317bfed3d238a73b1ce59abcbd14ae7577f9",
       "readJson": "6b08fdebd24a1db4ae8c2005601af7ccd86d8bc14c59bf8553a43dd5cd685a1f",
       "readWatchCache": "2312e3424c70297156c351955e395f4a0f74ac52fd993c174a2ca3dbd0bd3692",
       "safeFile": "3df0875b3133b5131ba00a4ad13155c6067c35b9a00eeaf602074a4223c3e796",
       "sha": "59b299aab24d9526d35a3fa27e1c2288f8d12e1874daf7282cd9d858ad4a85a4",
-      "validImageCache": "292853c5f6b79857d10f98016515456c6b08c48cd089473083426dfe01368a66",
+      "validImageAdvertiserFields": "8f228ae10a4e099daf6b1796e77a72908784b4717b87ba47ffe998e4090836ab",
+      "validImageCache": "ab28ebbc05b6049cb22d88a9ebf398ef292da5e475bead5baa7e88aed6a6b14b",
+      "VISUAL_ADVERTISER_CATEGORIES": "9ba103c35b4ca75f57e72d110e39cfff94e9827d02a855768e6b412f1b6e6fa5",
       "watchCacheFile": "0388196771074a61c9812731e385bac4356c6c025f902948b9018f73e997fd06",
       "watchHash": "0f1b068f1e12657c09d627b7b282801823ab5cb1c12056a06b34293aa130d4fc",
       "writeWatchCache": "353db3db4370ea7f98016daa6cc782d4f16b31cc5c84786bf61acf3fa9df112f",
-      "watchthroughImagePhase": "3dde6d534cccca7afdfad4ee80b13f2bf75460217a67123875511087297e19f6"
+      "watchthroughImagePhase": "ca886422b953aea4b515e916d94778d01a3120e16a1da7fb317ccde09aa03cab"
     },
     "build/tools/lib/p_codex_admission_services.mjs": {
       "cachePut": "7ecbb6a590782c7e355e41647f68466685f4e20dc43e875b81594fad427efda6",
@@ -112,23 +116,23 @@
     {
       "id": "description",
       "promptSha256": "0e6b6195ad5acb2bdea8f84881e0c7c9ba120393d7002287cd5590b965df9262",
-      "answer": "Image one is a muted steel blue, and image two is a muted plum magenta.",
-      "probeId": "w525-description-a817a0b5-cd02-4fdf-af4a-c9d5d3f0ff65",
+      "answer": "Image one is a muted medium blue; image two is a muted dark magenta.",
+      "probeId": "w525-description-6db1b6f4-da23-485d-b266-81136446e0ec",
       "cliSessionId": null,
-      "responseSha256": "b15fdfb3200be4cbd36a5b94a51029d9fb9be5cfcf2453263c557f6ddb9aafdb",
+      "responseSha256": "860e7b5bc4ca3ad9726dd5b808c14a9b2a97ab1524dc215c8476c6342f6e5d65",
       "pass": true
     },
     {
       "id": "mismatch",
       "promptSha256": "af6a7e0919f5e3c0ee09c0953ef6794714eb97ce33e1d7c151c34e2150c6c826",
-      "answer": "FALSE. The first image is blue; the second is magenta.",
-      "probeId": "w525-mismatch-d4643f97-2a49-48c5-95ea-6885118239af",
+      "answer": "FALSE — the first is blue; the second is magenta.",
+      "probeId": "w525-mismatch-d86a5a08-d634-4fa7-a48b-b37e8f0bd161",
       "cliSessionId": null,
-      "responseSha256": "de82f960d559d74b18d9d93e80f33ecccd5b32d4d39501e9b69842165a7a9e51",
+      "responseSha256": "0ef176dd10d03d2660db82ab3b6b75c58df2c2ae49394014cd2e39948d451beb",
       "pass": true
     }
   ],
-  "createdAt": "2026-10-25T10:02:46.097Z",
+  "createdAt": "2026-10-26T20:28:42.965Z",
   "expiresAt": "2026-12-31T00:00:00.000Z",
-  "evidenceHash": "c2dd2788994c2b590ccc7d83af91d41fddb0031e0fa64109c7b4d5f928c85cff"
+  "evidenceHash": "11d11217010aa60680401dd0e7ec0a42fdd1c89bb16eb6301cc5f3d3bf4a6b09"
 }

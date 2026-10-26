@@ -1,0 +1,16 @@
+# What the HyperFrames desktop app teaches us (Opus, 2026-10-26)
+
+Source: C:\Users\munya\AppData\Local\Programs\HyperFrames (build b491, built 2026-10-26 18:40, HyperFrames 0.8.204 bundled,
+upstream skills vendored at heygen-com/hyperframes 6f90ca15). Read-only inspection; the app's own code and its unreleased
+moment-film skill carry no licence grant (only Electron's MIT notice ships), so nothing of theirs is copied. The vendored
+upstream skills are the public Apache-2.0 repository.
+
+| Finding | Why it matters to us | Action |
+|---|---|---|
+| Upstream ships about every 3 h (0.8.201..0.8.206 on 2026-10-26); we pin 0.8.200 | The fixes hit classes we fought today: orphaned CLI children (#6431), 45 s setup wait without a timeline script (#6436), wrapped composition start (#6435), PNG colour tags in check/snapshot (#6453), mid-animation contrast (#6396), hidden Windows console (#6449), stalled capture fails fast (#6413) | Take 0.8.206 through the gated auto-adopt BEFORE the full catalog requalification, so the 448 items qualify once on the current CLI |
+| Our daily auto-adopt failed at clean-base: any tracked change in the source checkout refuses, and ours always has deliberate ones | The self-update pipeline never ran; we fell behind | W774: read the base from the commit; refuse only on uncommitted package.json/package-lock.json |
+| Catalog verdict identity ignores the HyperFrames/GSAP/sharp/ffmpeg versions | After an upgrade, old PASS records would be reused under a different renderer (reuse-identity HARD RULE) | W774: bind the executed packages' lock entries |
+| The app spawns every CLI through one helper: Windows `.cmd` shim resolved to `node.exe <script>` (no cmd.exe), `windowsHide`, tree kills with `taskkill /T /F`, output caps, stall = no progress | We have 35 raw `.kill(` sites (single pid; Chrome/ffmpeg grandchildren survive) and 3 `shell:true` npx sites (console flashes, quoting risk) | W775: lib/process_tree.mjs + adopt in the render wrapper and the 3 shell sites + ratchet |
+| The app's launch-film gate seeks every frame: freezes, idle gaps, jitter, creep, every line fully on screen, cross-scene text, cuts on motion | We check black and freeze runs only (render_oracle.mjs) | W776 facts: map each concept to our stages, measurability and documentary false-positive risk, then a design with our own sourced thresholds |
+| Skill standards: every default number has a source and says when not to use it; gates print `FAIL <rule>: <what>` then `RESULT`; after the gate, look at frames; an agent never edits a skill mid-run, people merge learned candidates; A/B a large change on 2-3 real prompts before merging | Matches our rules (packaging copies proven winners; an unviewed item is not a pass; canary before release). The A/B habit is the one we lack for engine changes that alter creative output | Use the validation canary as the A/B baseline for creative-output changes (old vs new on the same EP001 inputs) |
+| Skills in our installs are the 04:50 maintenance snapshot; the app's are from 18:37 | Daily cadence is right for production, but a requalification or a skill-driven design should start from current docs | Before each catalog-wide requalification, run the skills refresh |

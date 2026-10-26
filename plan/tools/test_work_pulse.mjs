@@ -49,6 +49,31 @@ try {
   assert.ok(idle.alerts.some(alert => alert.key === "idle"), "no lane, no job and no commit for 50 min is idle");
   assert.ok(idle.alerts.some(alert => alert.key === "occupancy:W7"), "free lane capacity with a waiting order is an occupancy alert");
 
+  // Blocker ledger: absent fails closed; every named blocker needs an owner; a collected facts report must be transcribed.
+  assert.ok(keys.includes("blockers-ledger"), "a missing blocker ledger is an alert, never a silent pass");
+  order("W9", "facts", {markers: ["COLLECTED", "facts.md"]});
+  const jobProcs = [{pid: 88, createdAt: now - 100 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" C:/Users/x/AppData/Local/Temp/claude/s/scratchpad/purge_dry.mjs --apply"},
+    {pid: 89, createdAt: now - 300 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" plan/tools/work_pulse.mjs --watch"},
+    {pid: 90, createdAt: now - 1800 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" build/tools/autopilot.mjs --watch"}];
+  const writeLedger = blockers => fs.writeFileSync(path.join(root, "plan", "blockers.json"), JSON.stringify({schemaVersion: "BuildBlockersV1", blockers}));
+  writeLedger([{id: "B1", source: "W1 facts.md#E1", summary: "provider needs a live run", status: "open"},
+    {id: "B2", source: "W1 facts.md#S1", status: "ordered", order: "W8"},
+    {id: "B3", source: "W1 facts.md#R1", status: "waiting"},
+    {id: "B4", source: "W1 facts.md#G1", status: "done"},
+    {id: "B5", source: "W1 facts.md#X", status: "running", job: "purge_dry.mjs"},
+    {id: "B6", source: "W1 facts.md#Y", status: "ordered", order: "W7"}]);
+  const ledgered = runWorkPulse({root, now, processes: [...processes, ...jobProcs], lastCommitAt: now - 10 * minute});
+  const lkeys = ledgered.alerts.map(alert => alert.key);
+  assert.ok(lkeys.includes("blocker:B1"), "an open blocker with no owner is an alert");
+  assert.ok(lkeys.includes("blocker:B2"), "a blocker whose order was collected must be closed or re-opened");
+  assert.ok(lkeys.includes("blocker:B3"), "a wait must say what it waits on");
+  assert.ok(!lkeys.includes("blocker:B4") && !lkeys.includes("blocker:B5") && !lkeys.includes("blocker:B6"), "done, a matching running job, and a live order are owned");
+  assert.ok(lkeys.includes("facts-unledgered:W9"), "a collected facts report with no ledger rows is an alert");
+  assert.ok(lkeys.includes("job:88") && !lkeys.includes("job:89") && !lkeys.includes("job:90"), "a 100 min scratch job is a long job; the pulse's own watcher and the autopilot supervisor are not");
+  writeLedger([{id: "B4", source: "W9 facts.md (named none)", status: "done"}]);
+  assert.ok(!runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key.startsWith("facts-unledgered") || alert.key.startsWith("blocker")),
+    "a transcribed facts report and owned blockers raise nothing");
+
   const ack = path.join(root, "ack.json");
   assert.equal(newAlerts(report, ack, {now}).length, report.alerts.length, "first sight raises every alert");
   assert.equal(newAlerts(report, ack, {now: now + 10 * minute}).length, 0, "the same alerts are not repeated within the re-alert window");
@@ -56,4 +81,4 @@ try {
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
 }
-console.log("test_work_pulse: PASS (stall, quota wait, overrun, suite loop, environment failures, long job, occupancy, idle, re-alert)");
+console.log("test_work_pulse: PASS (stall, quota wait, overrun, suite loop, environment failures, long job, occupancy, idle, blocker ledger, unledgered facts, re-alert)");
