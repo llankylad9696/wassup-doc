@@ -4,6 +4,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {itemShape, writeCatalogMountProject} from "./catalog_mount_harness.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const text = value => String(value ?? "").trim();
@@ -412,12 +413,13 @@ export async function bindOrFallbackCatalogItem(options={}) {
   }
 }
 
-function ensureCatalogFixtureSubcomposition(html,item,width,height){
+function ensureCatalogFixtureSubcomposition(html,item,width,height,variables=[]){
   const attributes=`data-composition-id="${escapeHtml(item.id)}" data-width="${Number(width)}" data-height="${Number(height)}"`;
   const addDimensions=tag=>{
     let updated=tag;
     if(!/\bdata-width\s*=/.test(updated))updated=updated.replace(/>$/,` data-width="${Number(width)}">`);
     if(!/\bdata-height\s*=/.test(updated))updated=updated.replace(/>$/,` data-height="${Number(height)}">`);
+    if(Array.isArray(variables)&&variables.length&&!/\bdata-composition-variables\s*=/.test(updated))updated=updated.replace(/>$/,` data-composition-variables='${escapeHtml(JSON.stringify(variables))}'>`);
     return updated;
   };
   const bodyMatch=/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(html);
@@ -455,15 +457,18 @@ export function createCatalogFixtureProject({root=process.cwd(),item,slots,brand
     fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);
   }
   const fixtureHtmlPath=path.resolve(projectRoot,htmlSource); let html=fs.readFileSync(fixtureHtmlPath,"utf8");
-  const bound=applyGenericCatalogBindings(html,{slots,brandTokens});html=bound.html;
-  const dimensions=item.integratedTreatment?.dimensions||{};html=ensureCatalogFixtureSubcomposition(html,item,dimensions.width||1920,dimensions.height||1080);fs.writeFileSync(fixtureHtmlPath,html);
-  const escaped=escapeHtml;
-  const tokens={...brandTokens};
-  const css=Object.entries(tokens).map(([key,value])=>`--brand-${key.replace(/[A-Z]/g,char=>`-${char.toLowerCase()}`)}:${escaped(value)}`).join(";");
-  const fixtureHtml=`<main class="brand-fixture" style="${css}"><div data-composition-id="${escaped(item.id)}"${item.flags?.webgpu?" data-requires-webgpu":""} data-composition-src="${escaped(path.relative(projectRoot,fixtureHtmlPath).replaceAll("\\","/"))}" data-start="0" data-duration="${Math.max(1,Number(slots.timing?.durationSec)||Number(slots.durationSec)||5)}" data-width="${item.integratedTreatment?.dimensions?.width||1920}" data-height="${item.integratedTreatment?.dimensions?.height||1080}" data-track-index="1"></div></main>`;
-  fs.writeFileSync(path.join(projectRoot,"index.html"),`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")}}.brand-fixture{position:relative;width:1920px;height:1080px;overflow:hidden;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")};--accent:${escaped(tokens.accent||"#dca64b")};--brand-accent:${escaped(tokens.accent||"#dca64b")};${css}}</style></head><body>${fixtureHtml}</body></html>`);
-  fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width:1920,height:1080,fps:30,duration:Number(slots.timing?.durationSec)||Number(slots.durationSec)||8},null,2));
+  const bound=applyGenericCatalogBindings(html,{slots,brandTokens:brandTokens||{}});html=bound.html;
+  const registryPath=path.join(projectRoot,"registry-item.json");
+  let registryItem={};try{registryItem=readJson(registryPath);}catch{}
+  const shape=itemShape(html);
+  if(shape.kind==="subcomposition"){
+    const dimensions=registryItem.dimensions||item.dimensions||item.integratedTreatment?.dimensions||{};
+    html=ensureCatalogFixtureSubcomposition(html,item,dimensions.width||1920,dimensions.height||1080,registryItem.variables||[]);
+    fs.writeFileSync(fixtureHtmlPath,html);
+  }
+  const mount=writeCatalogMountProject({root,projectRoot,item,registryItem,slots:slots||{},brandTokens:brandTokens||{},installedFiles:installedFiles.map(row=>typeof row==="string"?{path:row}:{...row,path:row.path||row.file})});
   fs.writeFileSync(path.join(projectRoot,"catalog-binding.json"),JSON.stringify({schemaVersion:1,itemId:item.id,itemVersion:item.version,slots,brandTokens,boundSlots:bound.boundSlots},null,2));
+  fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify({shape:mount.shape.kind,compositionId:mount.shape.compositionId,ground:mount.ground,variables:{definitions:mount.variableDefinitions,boundValues:mount.variableValues},durationSec:mount.duration,width:mount.width,height:mount.height,recipe:mount.recipe},null,2)}\n`);
   return projectRoot;
 }
 

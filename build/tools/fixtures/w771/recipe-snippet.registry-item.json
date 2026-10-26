@@ -1,0 +1,7 @@
+{
+  "name": "w771-recipe-snippet",
+  "type": "hyperframes:component",
+  "duration": 4,
+  "dimensions": {"width": 1920, "height": 1080},
+  "files": [{"target": "compositions/components/w771-recipe-snippet.html"}]
+}

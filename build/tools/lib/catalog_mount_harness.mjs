@@ -1,0 +1,307 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const escapeHtml = value => String(value ?? "").replace(/[&<>\"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char]));
+const normalize = value => String(value || "").replaceAll("\\", "/");
+const VALID_COLOR_NAMES = new Map([["black","000000"],["white","ffffff"],["transparent",null],["navy","000080"],["purple","800080"],["gray","808080"],["grey","808080"],["silver","c0c0c0"],["maroon","800000"],["teal","008080"],["olive","808000"],["lime","00ff00"],["yellow","ffff00"],["red","ff0000"],["blue","0000ff"],["fuchsia","ff00ff"],["aqua","00ffff"]]);
+
+function decodeHtml(value) {
+  return String(value).replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&amp;/gi,"&");
+}
+
+function stripComments(html) {
+  return String(html || "").replace(/<!--[\s\S]*?-->/g, "");
+}
+
+function getAttribute(source, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`\\b${escaped}\\s*=\\s*(?:([\"'])([\\s\\S]*?)\\1|([^\\s>]+))`, "i").exec(source);
+  return match ? decodeHtml(match[2] ?? match[3] ?? "") : null;
+}
+
+function parseColor(value) {
+  const input = String(value || "").trim().toLowerCase();
+  let hex = input.startsWith("#") ? input.slice(1) : VALID_COLOR_NAMES.get(input);
+  if (hex === null || hex === undefined) {
+    const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,[^)]*)?\s*\)$/.exec(input);
+    if (rgb) hex = rgb.slice(1,4).map(part => Math.max(0,Math.min(255,Number(part))).toString(16).padStart(2,"0")).join("");
+  }
+  if (!hex || !/^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) return null;
+  if (hex.length === 3 || hex.length === 4) hex = [...hex.slice(0,3)].map(char => char + char).join("");
+  hex = hex.slice(0,6).toLowerCase();
+  const channels = [0,2,4].map(index => Number.parseInt(hex.slice(index,index+2),16)/255).map(value => value <= 0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4);
+  return {hex:`#${hex}`,luminance:0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2]};
+}
+
+function colorFromExpression(expression) {
+  const value = String(expression || "").trim();
+  const direct = parseColor(value);
+  if (direct) return direct;
+  const fallback = /var\(\s*--[\w-]+\s*,\s*([^,)]+)\s*\)/i.exec(value);
+  return fallback ? parseColor(fallback[1]) : null;
+}
+
+function declaredVariables(html, registryItem) {
+  const rows = Array.isArray(registryItem?.variables) ? registryItem.variables : [];
+  const match = /\bdata-composition-variables\s*=\s*(["'])([\s\S]*?)\1/i.exec(String(html || ""));
+  if (!match) return rows;
+  try {
+    const parsed = JSON.parse(decodeHtml(match[2]));
+    const byId=new Map(rows.filter(row=>row?.id).map(row=>[row.id,row]));
+    for(const row of Array.isArray(parsed)?parsed:[])if(row?.id)byId.set(row.id,{...byId.get(row.id),...row});
+    return [...byId.values()];
+  } catch {
+    return [...new Map(rows.filter(row=>row?.id).map(row=>[row.id,row])).values()];
+  }
+}
+
+/** Shape is determined only by whether uncommented source declares a composition id. */
+export function itemShape(html) {
+  const source = stripComments(html);
+  const match = /\bdata-composition-id\s*=\s*(["'])(.*?)\1|\bdata-composition-id\s*=\s*([^\s>]+)/i.exec(source);
+  const compositionId = match ? decodeHtml(match[2] ?? match[3] ?? "").trim() : null;
+  return compositionId ? {kind:"subcomposition",compositionId} : {kind:"snippet",compositionId:null};
+}
+
+/**
+ * Select the qualification canvas in the order fixed by W771. The returned source is kept in
+ * every qualification record so a later reviewer can tell which evidence supplied the ground.
+ */
+export function itemGround(item, html, posterGround = null, registryItem = null) {
+  const clean = stripComments(html);
+  const variables = declaredVariables(clean, registryItem);
+  const tokens = ["--hf-ui-canvas","--_hf-ui-canvas"];
+  for (const token of tokens) {
+    const declared = variables.find(row => row?.id === token.slice(2) && row?.default !== undefined);
+    const cssValue = new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\s*:\\s*([^;}]+)`,"i").exec(clean)?.[1];
+    const color = colorFromExpression(declared?.default ?? cssValue);
+    if (color) return {color:color.hex,source:`item-canvas-token-default:${token}`,inkColor:null,inkSource:null};
+  }
+  const poster = parseColor(posterGround || item?.posterGround);
+  if (poster) return {color:poster.hex,source:"official-preview-poster-dominant-edge",inkColor:null,inkSource:null};
+
+  let ink = null, inkSource = null;
+  for (const token of ["--hf-ui-ink","--_hf-ui-ink","--hf-ink","--_hf-ink","--fg"]) {
+    const declared = variables.find(row => row?.id === token.slice(2) && row?.default !== undefined);
+    const cssValue = new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\s*:\\s*([^;}]+)`,"i").exec(clean)?.[1];
+    const candidate = colorFromExpression(declared?.default ?? cssValue);
+    if (candidate) {ink=candidate;inkSource=`item-ink-token:${token}`;break;}
+  }
+  if (!ink) {
+    const colorProperty = /(?:^|[;{])\s*(?:color|fill)\s*:\s*([^;}]+)/i.exec(clean)?.[1];
+    ink = colorFromExpression(colorProperty);
+    if (ink) inkSource="item-ink-style";
+  }
+  if (!ink) {ink=parseColor("#18181b");inkSource="catalog-default-dark-ink-assumption";}
+  const darkInk = ink.luminance >= 0.5;
+  return {color:darkInk?"#1b1230":"#fcfcfd",source:`registry-shipped-ground:${darkInk?"bold-dark":"neutral-light"}`,inkColor:ink.hex,inkSource};
+}
+
+function boundedDuration(item, registryItem) {
+  const value = Number(registryItem?.duration ?? item?.durationSec ?? item?.duration);
+  return Number.isFinite(value) && value > 0 ? Number(value.toFixed(3)) : 5;
+}
+
+function validDimension(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : fallback;
+}
+
+function variablesAttribute(variables) {
+  if (!Array.isArray(variables) || !variables.length) return "";
+  return ` data-composition-variables='${escapeHtml(JSON.stringify(variables))}'`;
+}
+
+function valuesAttribute(values) {
+  if (!values || !Object.keys(values).length) return "";
+  return ` data-variable-values='${escapeHtml(JSON.stringify(values))}'`;
+}
+
+export function fixtureContentVariableValues(variables = []) {
+  const values = {};
+  for (const variable of Array.isArray(variables) ? variables : []) {
+    if (!variable || variable.role !== "content" || typeof variable.id !== "string") continue;
+    const type = String(variable.type || "string");
+    const fallback = variable.default;
+    if (type === "string") {
+      const defaultText = String(fallback ?? "");
+      const declaredMax = Number(variable.maxLength);
+      const limit = Number.isFinite(declaredMax) && declaredMax >= 0 ? Math.min(defaultText.length || declaredMax, declaredMax) : defaultText.length;
+      values[variable.id] = "X".repeat(Math.max(0, Math.min(256, limit)));
+    } else if (type === "number") {
+      let number = Number(fallback);
+      if (!Number.isFinite(number)) continue;
+      if (Number.isFinite(Number(variable.min))) number = Math.max(number,Number(variable.min));
+      if (Number.isFinite(Number(variable.max))) number = Math.min(number,Number(variable.max));
+      values[variable.id] = number;
+    } else if (type === "enum") {
+      const options = Array.isArray(variable.options) ? variable.options.map(row => row?.value).filter(value => value !== undefined) : [];
+      const defaultValue = options.length && !options.some(value => String(value) === String(fallback)) ? options[0] : (fallback ?? options[0]);
+      if (defaultValue !== undefined) {
+        const defaultLength = String(fallback ?? defaultValue).length;
+        values[variable.id] = String(defaultValue).length <= defaultLength ? defaultValue : (options.find(value => String(value).length <= defaultLength) ?? fallback);
+      }
+    }
+  }
+  return values;
+}
+
+function rootDocument({item, duration, width, height, ground, requiresWebGpu, body, head = "", rootVariables = ""}) {
+  const rootId = "catalog-fixture-root";
+  const background = ground.color;
+  const foreground = ground.inkColor || "#18181b";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground}}.brand-fixture{position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground};--hf-ui-canvas:${background};--_hf-ui-canvas:${background};${item?.flags?.webgpu?"" : ""}}</style>${head}</head><body><main class="brand-fixture" id="${rootId}" data-composition-id="${rootId}" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}"${requiresWebGpu?" data-requires-webgpu":""}${rootVariables}><div class="catalog-ground" style="position:absolute;inset:0;background:${background};pointer-events:none;z-index:0"></div>${body}</main><script>window.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(rootId)}]=window.__timelines[${JSON.stringify(rootId)}]||gsap.timeline({paused:true});</script><script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body></html>`;
+}
+
+export function buildSubcompositionHost({item, sourcePath, durationSec, width, height, ground, variableValues = {}, requiresWebGpu = false, variables = []} = {}) {
+  const id = String(item?.id || "");
+  const w = validDimension(width ?? item?.dimensions?.width,1920), h = validDimension(height ?? item?.dimensions?.height,1080);
+  const duration = Number(durationSec) > 0 ? Number(durationSec) : boundedDuration(item);
+  const mount = `<div id="catalog-item-mount" class="clip" data-composition-id="${escapeHtml(id)}" data-composition-src="${escapeHtml(normalize(sourcePath))}" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${w}" data-height="${h}"${valuesAttribute(variableValues)}></div>`;
+  return rootDocument({item,duration,width:w,height:h,ground,requiresWebGpu,body:mount});
+}
+
+function rewriteLocalReferences(html, sourcePath) {
+  const base = path.posix.dirname(normalize(sourcePath));
+  const resolve = value => {
+    const input = String(value || "").trim();
+    if (!input || /^(?:[a-z][a-z0-9+.-]*:|\/|#|\/\/)/i.test(input)) return value;
+    const [pathname, suffix = ""] = input.split(/(?=[?#])/,2);
+    const target = path.posix.normalize(path.posix.join(base,pathname));
+    if (target === ".." || target.startsWith("../") || path.posix.isAbsolute(target)) return value;
+    return `${target}${suffix}`;
+  };
+  return String(html).replace(/\b(src|href|poster)\s*=\s*(["'])(.*?)\2/gi,(whole,name,quote,value)=>`${name}=${quote}${escapeHtml(resolve(value))}${quote}`)
+    .replace(/url\(\s*(["']?)([^)"']+)\1\s*\)/gi,(whole,quote,value)=>`url(${quote}${escapeHtml(resolve(value))}${quote})`);
+}
+
+function extractTimelineRecipe(html) {
+  const comments = [...String(html).matchAll(/<!--[\s\S]*?-->/g)].map(row=>row[0]);
+  for (const comment of comments) {
+    const index = comment.search(/timeline\s+integration\s*:/i);
+    if (index < 0) continue;
+    const text = comment.slice(index).replace(/^timeline\s+integration\s*:/i,"").replace(/-->$/," ");
+    const start = text.search(/\btl\s*\./);
+    if (start < 0) return "";
+    return text.slice(start).replace(/^\s*\*\s?/gm,"").trim();
+  }
+  return "";
+}
+
+function extractSnippet(html, sourcePath) {
+  const recipe = extractTimelineRecipe(html);
+  const source = rewriteLocalReferences(String(html),sourcePath);
+  const styles = [], scripts = [], externalScripts = [];
+  let body = source.replace(/<!doctype[^>]*>/gi,"").replace(/<html\b[^>]*>|<\/html\s*>|<head\b[^>]*>|<\/head\s*>|<body\b[^>]*>|<\/body\s*>/gi,"");
+  body = body.replace(/<!--([\s\S]*?)-->/g,(whole,comment)=>/timeline\s+integration\s*:/i.test(comment)?"":whole);
+  body = body.replace(/<template\b[^>]*>([\s\S]*?)<\/template\s*>/gi,(_whole,content)=>content);
+  body = body.replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi,(_whole,css)=>{styles.push(css);return "";});
+  body = body.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,(whole,attrs,code)=>{
+    const src = getAttribute(attrs,"src");
+    if (src) {externalScripts.push(whole);return "";}
+    if (code.trim()) scripts.push(code);
+    return "";
+  });
+  const styleMarkup = styles.length ? `<style>${styles.join("\n")}</style>` : "";
+  const sourceScripts = scripts.join("\n;\n");
+  const script = `<script>(function(){const gsap=window.gsap;const tl=gsap.timeline({paused:true});${sourceScripts}\n${recipe}\nwindow.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(String("catalog-fixture-root"))}]=tl;})();</script>`;
+  return {markup:`${styleMarkup}${body}${externalScripts.join("\n")}${script}`,recipe,sourceScripts};
+}
+
+function localGsap(root, projectRoot) {
+  let source=null;
+  for(const require of [createRequire(path.join(root,"package.json")),createRequire(import.meta.url)]){
+    try{source=require.resolve("gsap/dist/gsap.min.js");break;}catch{}
+  }
+  if(!source)throw new Error("catalog-fixture-gsap-missing: project GSAP is unavailable locally");
+  const relative = "assets/vendor/gsap.min.js", target = path.join(projectRoot,...relative.split("/"));
+  fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);
+  return relative;
+}
+
+/** Build the isolated HyperFrames project around the selected item shape. */
+export function writeCatalogMountProject({root = process.cwd(), projectRoot, item, registryItem = {}, slots = {}, brandTokens = {}, installedFiles = [], sourcePath = null} = {}) {
+  if (!projectRoot || !item?.id || !Array.isArray(installedFiles) || !installedFiles.length) throw new Error("catalog-fixture-project: item and installed registry files are required");
+  const htmlRow = installedFiles.find(row => (typeof row === "string" ? row : row.path)?.toLowerCase().endsWith(".html"));
+  if (!htmlRow) throw new Error("catalog-fixture-project: installed registry item has no HTML source");
+  const htmlRelative = normalize(typeof htmlRow === "string" ? htmlRow : htmlRow.path);
+  const htmlFile = path.join(projectRoot,...htmlRelative.split("/"));
+  let html = fs.readFileSync(htmlFile,"utf8");
+  const shape = itemShape(html);
+  const dimensions = registryItem.dimensions || item.dimensions || item.integratedTreatment?.dimensions || {};
+  const width = validDimension(dimensions.width,1920), height = validDimension(dimensions.height,1080);
+  const duration = boundedDuration(item,registryItem);
+  const ground = itemGround(item,html,item.posterGround,registryItem);
+  const variableDefinitions = declaredVariables(html,registryItem);
+  const variableValues = item.fixtureVariableValues || fixtureContentVariableValues(variableDefinitions);
+  const needsGsap = true;
+  const gsapPath = needsGsap ? localGsap(root,projectRoot) : null;
+  let indexHtml;
+  if (shape.kind === "subcomposition") {
+    if(variableDefinitions.length&&!/\bdata-composition-variables\s*=/.test(html)){
+      const rootPattern=new RegExp(`<([a-z][\\w:-]*)([^>]*\\bdata-composition-id\\s*=\\s*(?:["'][^"']*["']|[^\\s>]+)[^>]*)>`,"i");
+      const found=rootPattern.exec(html);
+      if(found){const declaration=` data-composition-variables='${escapeHtml(JSON.stringify(variableDefinitions))}'`;html=html.replace(found[0],`<${found[1]}${found[2]}${declaration}>`);fs.writeFileSync(htmlFile,html);}
+    }
+    indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions});
+  } else {
+    const snippet = extractSnippet(html,htmlRelative);
+    const wrapper = `<div id="catalog-item-mount" class="clip" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${width}" data-height="${height}"${valuesAttribute(variableValues)}${variablesAttribute(variableDefinitions)}>${snippet.markup}</div>`;
+    indexHtml = rootDocument({item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:wrapper});
+  }
+  indexHtml = indexHtml.replace("</head>",`<script src="${gsapPath}"></script></head>`);
+  fs.writeFileSync(path.join(projectRoot,"index.html"),indexHtml);
+  fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width,height,fps:30,duration},null,2));
+  const evidence = {schemaVersion:1,itemId:item.id,shape:shape.kind,compositionId:shape.compositionId,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:shape.kind==="snippet"?extractTimelineRecipe(html):null,sourcePath:htmlRelative};
+  fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify(evidence,null,2)}\n`);
+  return {projectRoot,indexHtml,shape,ground,variableDefinitions,variableValues,duration,width,height,recipe:evidence.recipe,sourcePath:htmlRelative};
+}
+
+export function catalogMechanicalCriteria({item,html,registryItem = {}} = {}) {
+  const clean = stripComments(html).replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"").replace(/<!doctype[^>]*>|<\/?(?:html|head|body|template)\b[^>]*>/gi,"");
+  const shape = itemShape(html);
+  const recipe = extractTimelineRecipe(html);
+  const tags = [...(item?.tags||[]),...(item?.category||[])].join(" ");
+  const description = `${item?.title||""} ${item?.description||""} ${tags}`.toLowerCase();
+  const promisesMotion = /\b(?:animate|animation|motion|transition|wipe|reveal|slide|scale|rotate|bounce|fade|blur|sweep|stagger|kinetic|draw|race|pulse|move|spin|shake|zoom)\b/i.test(description);
+  const deliberateStatic = /\b(?:static|still|passive|non[- ]animated|no motion|without motion)\b/i.test(description);
+  const attachment = /\b(?:attachment|splitter|utility|helper|filter|plugin)\b/i.test(description);
+  const markupCount = [...clean.matchAll(/<[a-z][\w:-]*(?:\s[^>]*)?>/gi)].length;
+  const hasTimelineRegistration = /__timelines/.test(stripComments(html));
+  const x1Exempt = deliberateStatic ? "N3" : attachment && markupCount===0 ? "N6" : null;
+  const x1Pass = shape.kind === "subcomposition" ? hasTimelineRegistration : Boolean(recipe || hasTimelineRegistration || !promisesMotion || x1Exempt);
+  const numberVariables = Array.isArray(registryItem.variables) ? registryItem.variables.filter(row=>row?.type==="number") : [];
+  const unboundedNumbers = numberVariables.filter(row=>!Number.isFinite(Number(row.min))||!Number.isFinite(Number(row.max))).map(row=>row.id);
+  const randomSources = [...new Set((stripComments(html).match(/\b(?:Math\s*\.\s*random|Date\s*\.\s*now|performance\s*\.\s*now|requestAnimationFrame)\b/gi)||[]).map(value=>value.replace(/\s+/g,"")))];
+  const criteria = {
+    X1:{pass:x1Pass,exemption:x1Exempt,shape:shape.kind,hasTimelineRegistration,recipeApplied:Boolean(recipe),reason:x1Pass?null:"motion is promised but no timeline registration or integration recipe is present"},
+    X6:{pass:markupCount>0,exemption:attachment&&markupCount===0?"N6":null,markupElementCount:markupCount,reason:markupCount?null:"source contains no markup after comments, style, and script are removed"},
+    X7:{pass:randomSources.length===0,candidate:randomSources.length>0,sources:randomSources,reason:randomSources.length?"non-deterministic source requires visual seekability review":null},
+    X8:{pass:unboundedNumbers.length===0,candidate:unboundedNumbers.length>0,variables:unboundedNumbers,reason:unboundedNumbers.length?"number variables require both min and max bounds":null},
+  };
+  return {shape,recipe,criteria,markupCount,promisesMotion,deliberateStatic,attachment};
+}
+
+export async function dominantEdgeColor(imageBytes) {
+  if (!Buffer.isBuffer(imageBytes) || !imageBytes.length) return null;
+  try {
+    const {default:sharp}=await import("sharp");
+    const {data,info}=await sharp(imageBytes).resize(40,40,{fit:"fill"}).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    const counts=new Map();
+    for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++){
+      if(x!==0&&x!==info.width-1&&y!==0&&y!==info.height-1)continue;
+      const index=(y*info.width+x)*info.channels;
+      const rgb=[data[index],data[index+1],data[index+2]],key=rgb.map(value=>Math.round(value/8)).join(":");
+      const row=counts.get(key)||{count:0,sum:[0,0,0]};row.count++;for(let channel=0;channel<3;channel++)row.sum[channel]+=rgb[channel];counts.set(key,row);
+    }
+    const winner=[...counts.values()].sort((a,b)=>b.count-a.count)[0];
+    if(!winner)return null;
+    const hex=winner.sum.map(value=>Math.round(value/winner.count).toString(16).padStart(2,"0")).join("");
+    return `#${hex}`;
+  } catch {
+    return null;
+  }
+}

@@ -7,13 +7,14 @@ import {Worker,isMainThread,parentPort,workerData} from "node:worker_threads";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {buildHyperFramesCatalogIndex, installHyperFramesCatalogItem} from "./lib/hyperframes_catalog.mjs";
 import {deriveCatalogItemFields, sha256} from "./lib/catalog_item_qualification.mjs";
+import {dominantEdgeColor} from "./lib/catalog_mount_harness.mjs";
 import {localizeCatalogAssets} from "./lib/generic_catalog_emission.mjs";
 import {HYPERFRAMES_VERSION} from "./lib/hyperframes_version.mjs";
 
 const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
-const ASSET_LOCALIZATION_VERSION=4;
+const ASSET_LOCALIZATION_VERSION=5;
 // A cached localization is valid only for the localizer code and licence grants that produced it (a fix must never be hidden by the cache).
 const TOOL_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const LOCALIZER_IDENTITY=sha256(JSON.stringify(["build/tools/lib/generic_catalog_emission.mjs","build/config/licence_grants.json"]
@@ -68,6 +69,28 @@ function fileIsBinary(file,bytes){
   const ext=path.extname(file).toLowerCase();
   if([".png",".jpg",".jpeg",".webp",".gif",".mp4",".mov",".webm",".mp3",".wav",".ogg",".m4a",".aac",".flac",".woff",".woff2",".ttf",".otf",".glb",".gltf",".pdf",".zip"].includes(ext))return true;
   return bytes.includes(0);
+}
+
+const PREVIEW_POSTER_EXTENSIONS=new Map([["image/png",".png"],["image/jpeg",".jpg"],["image/webp",".webp"]]);
+
+export async function fetchRegistryPreviewPoster({registryItem,fetchImpl=globalThis.fetch,maxFileBytes=5*1024*1024}={}){
+  const declaration=registryItem?.preview?.poster;
+  const url=typeof declaration==="string"?declaration:declaration&&typeof declaration==="object"?(declaration.url||declaration.src||declaration.href):null;
+  if(typeof url!=="string"||!/^https?:\/\//i.test(url))return{status:"unavailable",reason:"preview-poster-url-missing",bytes:null,path:null,sha256:null,posterGround:null};
+  try{
+    const response=await fetchImpl(url,{signal:AbortSignal.timeout(15000),redirect:"follow"});
+    if(!response?.ok)return{status:"unavailable",reason:"preview-poster-fetch-failed",bytes:null,path:null,sha256:null,posterGround:null};
+    const contentType=String(response.headers?.get?.("content-type")||"").split(";")[0].trim().toLowerCase();
+    const extension=PREVIEW_POSTER_EXTENSIONS.get(contentType);
+    if(!extension)return{status:"unavailable",reason:"preview-poster-format-unsupported",bytes:null,path:null,sha256:null,posterGround:null};
+    const bytes=Buffer.from(await response.arrayBuffer());
+    if(!bytes.length||bytes.length>maxFileBytes)return{status:"unavailable",reason:"preview-poster-size-out-of-policy",bytes:null,path:null,sha256:null,posterGround:null};
+    const ground=await dominantEdgeColor(bytes);
+    if(!ground)return{status:"unavailable",reason:"preview-poster-image-unreadable",bytes:null,path:null,sha256:null,posterGround:null};
+    return{status:"cached",reason:null,bytes,path:`preview/poster${extension}`,sha256:sha256(bytes),posterGround:ground};
+  }catch{
+    return{status:"unavailable",reason:"preview-poster-fetch-failed",bytes:null,path:null,sha256:null,posterGround:null};
+  }
 }
 
 function sharedFontAssetPath(cacheRoot,relativePath,bytes){
@@ -216,7 +239,7 @@ function pruneStaleCatalogCaches(root,cacheRoot){
     let manifest;try{manifest=readJson(manifestFile);}catch{throw new Error(`catalog-index: stale cache manifest is missing or malformed for ${entry.name}`);}
     if(manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY)continue;
     const split=entry.name.lastIndexOf("@"),name=entry.name.slice(0,split),itemHash=entry.name.slice(split+1);
-    if(manifest.schemaVersion!==1||![1,2,3,4].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
+    if(manifest.schemaVersion!==1||![1,2,3,4,5].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
     for(const row of manifest.files){
       const file=path.resolve(root,row.cachePath);
       if(!inside(directory,file)||!fs.existsSync(file)||!fs.statSync(file).isFile()||sha256(fs.readFileSync(file))!==row.sha256)throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
@@ -297,6 +320,20 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
   const grantsFile=path.join(root,"build/config/licence_grants.json");
   let localized=await localizeCatalogAssets({files:sourceFiles,registryItem,licenceGrants:fs.existsSync(grantsFile)?readJson(grantsFile).grants||[]:[]});
   let installedFiles=localized.files;
+  const budget=readJson(path.join(root,"build/config/disk_budget.json"))?.smallAssetPersistence;
+  const previewPoster=await fetchRegistryPreviewPoster({registryItem,maxFileBytes:Number(budget?.maxFileBytes)||0});
+  let posterEvidence={status:previewPoster.status,reason:previewPoster.reason,path:null,sha256:null,posterGround:null,bytes:0};
+  if(previewPoster.bytes){
+    const posterFile={path:previewPoster.path,bytes:previewPoster.bytes};
+    try{
+      if(!budget?.allowedClasses?.["small-asset"]?.includes("image"))throw new Error("catalog-cache-asset-class-not-allowed: preview poster image");
+      enforceSmallAssetBudget(root,cacheRoot,[...localized.files,posterFile]);
+      installedFiles=[...localized.files,posterFile];
+      posterEvidence={status:"cached",reason:null,path:previewPoster.path,sha256:previewPoster.sha256,posterGround:previewPoster.posterGround,bytes:previewPoster.bytes.length};
+    }catch(error){
+      posterEvidence={status:"unavailable",reason:/over-file-limit/.test(String(error?.message||error))?"preview-poster-size-out-of-policy":"preview-poster-budget-unavailable",path:null,sha256:null,posterGround:null,bytes:0};
+    }
+  }
   try{enforceSmallAssetBudget(root,cacheRoot,installedFiles);}
   catch(error){
     if(!/catalog-cache-asset-(?:class-not-allowed|over-file-limit|over-total-limit)|catalog-cache-assets-over-total-limit/.test(String(error?.message||error)))throw error;
@@ -323,7 +360,7 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
     fileRows.push({path:file.path,cachePath:path.relative(root,target).replaceAll("\\","/"),sha256:sha256(file.bytes),bytes:file.bytes.length});
   }
   const sourceIdentityHash=cliRowIdentity(row);
-  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
+  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,previewPoster:posterEvidence,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
   atomicJson(path.join(finalDir,"cache-manifest.json"),manifest);
   return{dir:finalDir,manifest,registryItem};
 }
@@ -335,7 +372,9 @@ function enrichBaseItem(root,baseItem,row,cached){
   const derived=deriveCatalogItemFields({row,registryItem,files:files.map(file=>({...file,text:file.bytes.toString("utf8")})),factualSafetyNotes:baseItem.factualSafetyNotes});
   const fileHashes=cached.manifest.files.map(file=>({path:file.path,cachePath:file.cachePath,sha256:file.sha256,bytes:file.bytes}));
   const families=[...new Set(derived.families.map(catalogFamilyId).filter(Boolean))].sort();
-  return{...baseItem,...derived,families,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(root,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),fileHashes,assetLocalization:cached.manifest.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]},tier:baseItem.tier};
+  const poster= cached.manifest.previewPoster || {status:"unavailable",reason:"preview-poster-not-cached",path:null,sha256:null,posterGround:null};
+  const posterFile=cached.manifest.files.find(file=>file.path===poster.path);
+  return{...baseItem,...derived,families,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(root,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),previewPosterStatus:poster.status,previewPosterPath:posterFile?.cachePath||null,previewPosterSha256:poster.sha256||null,posterGround:poster.posterGround||null,fileHashes,assetLocalization:cached.manifest.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]},tier:baseItem.tier};
 }
 
 function buildFromCaches(root,rows,{generatedAt,baseIndex}={}){

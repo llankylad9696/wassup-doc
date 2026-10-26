@@ -10,6 +10,8 @@ import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {hyperframesBrowserLaunchArgs,resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {catalogIsolationCsp} from "./generic_catalog_emission.mjs";
 import {catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
+import {catalogMechanicalCriteria, fixtureContentVariableValues, itemGround, itemShape} from "./catalog_mount_harness.mjs";
+import {reviewCatalogVisual} from "./catalog_visual_review.mjs";
 
 export const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const unique = values => [...new Set(values.filter(Boolean))];
@@ -226,7 +228,8 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     .replace(/<[^>]*\bdata-hf-slot\s*=\s*(["'])data:[A-Za-z0-9_.-]+\1[^>]*\/?>/gi, "")
     .replace(/\{\{\s*data\.[A-Za-z0-9_.-]+\s*\}\}/gi, "");
   const slots = {text:{},image:{},video:{},data:{},timing:{startSec:0,durationSec:Math.max(1,Number(item.durationSec)||Number(item.duration)||5)}};
-  const details = Array.isArray(item.slots) ? item.slots.filter(row => !(decorativeOnly && row.type === "data")) : [];
+  const details = Array.isArray(item.slots) ? item.slots.filter(row => row.source!=="visible-dom-text"&&row.source!=="declared-variable"&&!(decorativeOnly && row.type === "data")) : [];
+  const shippedText=readVisibleTextLiterals(sourceHtml).rows.map(row=>row.value.trim()).filter(Boolean);
   let textCount=0, imageCount=0, videoCount=0;
   const idFor = (type,index) => `${type}-${String(index).padStart(3,"0")}`;
   const genericRefs=[...sourceHtml.matchAll(/data-hf-slot\s*=\s*(["'])(text|image|video|data|timing):([A-Za-z0-9_.-]+)\1|\{\{\s*(text|image|video|data|timing)\.([A-Za-z0-9_.-]+)\s*\}\}/gi)].map(match=>({type:(match[2]||match[4]).toLowerCase(),key:match[3]||match[5]})).filter(row=>!(decorativeOnly&&row.type==="data"));
@@ -236,6 +239,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     else if(type==="video")slots.video[key]=syntheticAssets.video;
     else if(type==="data")slots.data[key]=key==="rows"?[{label:"FIXTURE-data-row",value:1}]:"FIXTURE-data";
   }
+  textCount=genericRefs.filter(row=>row.type==="text").length;
   const sourceDataDetails=details.filter(row=>row.type==="data");
   if(sourceDataDetails.length||genericRefs.some(row=>row.type==="data")){
     slots.data.sourceId="FIXTURE-SOURCE";
@@ -270,10 +274,8 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
       continue;
     }
     if(token==="<"||ignoreDepth>0||!token.trim()){htmlOut+=token;continue;}
-    if(decorativeOnly){decorativeConstants.push(token.trim());htmlOut+=token;continue;}
-    const key=idFor("text",++textCount); slots.text[key]=`FIXTURE-${key}`;
-    const element=svgDepth>0?"tspan":"span";
-    htmlOut+=`<${element} data-hf-slot="text:${key}">${token}</${element}>`;
+    if(decorativeOnly)decorativeConstants.push(token.trim());
+    htmlOut+=token;
   }
   sourceHtml=htmlOut;
   const dataBinding=decorativeOnly?{html:sourceHtml,valuesReplaced:0,failures:[]}:replaceInlineDataValues(sourceHtml,{sourcePath:html.catalogSourcePath||html.sourcePath,dataDetails:sourceDataDetails,fixtureData:slots.data});
@@ -282,39 +284,13 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     sourceHtml=sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}<script type="application/json" data-hf-slot="data:rows">{}</script>`);
   }
   const variableValues = Array.isArray(registryItem?.variables) ? registryItem.variables : [];
+  const fixtureVariableValues=fixtureContentVariableValues(variableValues);
   for(const variable of variableValues){
-    if(variable.type==="image") slots.image[`variable-${variable.id}`]=syntheticAssets.image;
-    // Only content variables carry text (and get a slot placeholder below); style/timing variables keep their declared defaults.
-    else if((variable.type==="number"||variable.type==="string"||variable.type==="enum")&&variable.role==="content") slots.text[`variable-${variable.id}`]=`FIXTURE-variable-${variable.id}`;
+    if(variable.type==="image"&&variable.role==="content")fixtureVariableValues[variable.id]=syntheticAssets.image;
   }
   if(Object.keys(slots.image).length)slots.image.file=syntheticAssets.image;
   if(Object.keys(slots.video).length)slots.video.file=syntheticAssets.video;
-  const variablePlaceholders=variableValues.map(variable=>{
-    if(variable.type==="image")return `<img hidden data-hf-slot="image:variable-${htmlEscape(variable.id)}">`;
-    if(["number","string","enum"].includes(variable.type)&&variable.role==="content")return `<span hidden data-hf-slot="text:variable-${htmlEscape(variable.id)}"></span>`;
-    return "";
-  }).join("");
-  // Placeholders go last in <body>: HyperFrames lints the first body element as the root composition.
-  if(variablePlaceholders)sourceHtml=/<\/body\s*>/i.test(sourceHtml)?sourceHtml.replace(/<\/body\s*>/i,match=>`${variablePlaceholders}${match}`):`${sourceHtml}${variablePlaceholders}`;
-  const variablesMatch=/data-composition-variables\s*=\s*(["'])([\s\S]*?)\1/i.exec(sourceHtml);
-  if(variablesMatch){
-    try{
-      const vars=JSON.parse(variablesMatch[2].replaceAll("&quot;",'"').replaceAll("&#39;","'").replaceAll("&amp;","&"));
-      for(const variable of vars){
-        if(variable.role==="content"&&["string","enum","number"].includes(variable.type)) variable.default=`FIXTURE-variable-${variable.id}`;
-        if(variable.type==="image") variable.default=syntheticAssets.image;
-      }
-      const encoded=JSON.stringify(vars).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-      sourceHtml=sourceHtml.replace(variablesMatch[0],`data-composition-variables='${encoded}'`);
-    }catch{}
-  }
   const strictFixtureCsp=catalogIsolationCsp();
-  if (item.flags?.usesRandomUnseeded || item.flags?.usesDateNow) {
-    const seed = Number.parseInt(String(item.itemHash || "0").slice(0, 8), 16) >>> 0;
-    // HyperFrames deterministic rendering hooks: plan/orders/W759/docs/hyperframes/concepts-determinism.md
-    const prelude = `<script data-catalog-determinism>(function(){const seed=${seed};let state=seed,frameTime=0;const NativeDate=Date;function random(){state=(state+0x6D2B79F5)|0;let value=state;value=Math.imul(value^value>>>15,value|1);value^=value+Math.imul(value^value>>>7,value|61);return((value^value>>>14)>>>0)/4294967296}Math.random=random;class HyperFramesDeterministicDate extends NativeDate{constructor(...args){super(...(args.length?args:[frameTime]))}static now(){return frameTime}}window.Date=HyperFramesDeterministicDate;try{Object.defineProperty(performance,'now',{configurable:true,value:()=>frameTime})}catch{}window.addEventListener('hf-seek',event=>{const time=Number(event.detail&&event.detail.time);frameTime=Number.isFinite(time)?time*1000:0;state=seed});window.__hfCatalogDeterminism={seed,timeSource:'hf-seek',randomSource:'seeded-prng'};})();</script>`;
-    sourceHtml = /<head\b[^>]*>/i.test(sourceHtml) ? sourceHtml.replace(/<head\b[^>]*>/i, match => `${match}${prelude}`) : sourceHtml.replace(/<body\b[^>]*>/i, match => `${match}${prelude}`);
-  }
   const localAssetShim=localCatalogAssetFetchShim(root,copied,html.path);
   if(localAssetShim)sourceHtml=/<head\b[^>]*>/i.test(sourceHtml)?sourceHtml.replace(/<head\b[^>]*>/i,match=>`${match}${localAssetShim}`):sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}${localAssetShim}`);
   sourceHtml=replaceCssCsp(sourceHtml,strictFixtureCsp);
@@ -325,7 +301,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
   if(videoCount&&!slotNeeds.some(row=>row.type==="video"))slotNeeds.push({type:"video",required:true,source:"media-src"});
   if(sourceDataDetails.length&&!slotNeeds.some(row=>row.type==="data"))slotNeeds.push({type:"data",required:true,source:"inline-data"});
   for(const type of ["text","image","video","data"])if(!Object.keys(slots[type]).length||decorativeOnly&&type==="data")delete slots[type];
-  return {sourceDirectory,htmlFile,installedFiles:[...copied,{path:syntheticAssets.image,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.image)).replaceAll("\\","/")},{path:syntheticAssets.video,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.video)).replaceAll("\\","/")}],slots,item:{...item,decorativeOnly,slots:slotNeeds},counts:{text:textCount,image:imageCount,video:videoCount,data:decorativeOnly?0:sourceDataDetails.length},dataBinding,decorativeConstants};
+  return {sourceDirectory,htmlFile,installedFiles:[...copied,{path:syntheticAssets.image,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.image)).replaceAll("\\","/")},{path:syntheticAssets.video,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.video)).replaceAll("\\","/")}],slots,item:{...item,decorativeOnly,slots:slotNeeds},fixtureVariableValues,shippedText,counts:{text:textCount,image:imageCount,video:videoCount,data:decorativeOnly?0:sourceDataDetails.length},dataBinding,decorativeConstants};
 }
 
 export function buildFixtureEvidence({root,slots,assetPath}) {
@@ -470,6 +446,16 @@ async function writeContactSheet(root,frames,destination){
   return{path:path.relative(root,destination).replaceAll("\\","/"),bytes:buffer.length,sha256:sha256(buffer)};
 }
 
+async function psnrBetweenFrames(first,second){
+  const sharp=(await import("sharp")).default;
+  const a=await sharp(first).resize(320,180,{fit:"fill"}).removeAlpha().raw().toBuffer();
+  const b=await sharp(second).resize(320,180,{fit:"fill"}).removeAlpha().raw().toBuffer();
+  if(a.length!==b.length||!a.length)return null;
+  let mse=0;for(let index=0;index<a.length;index++){const difference=a[index]-b[index];mse+=difference*difference;}
+  mse/=a.length;
+  return mse===0?99.99:Number((10*Math.log10((255*255)/mse)).toFixed(3));
+}
+
 function createPlaceholderMedia(root,sourceDirectory,files){
   const imagePath=path.join(sourceDirectory,"fixture-assets/placeholder.svg");
   const videoPath=path.join(sourceDirectory,"fixture-assets/placeholder.mp4");
@@ -573,6 +559,31 @@ function lintFixture(root,projectDir){
   return{pass:result.status===0&&errors===0,reason:result.status!==0&&errors===0?"lint-process-failed":errors===0?null:"lint-findings",errors,warnings:Number(payload?.summary?.warnings??payload?.warnings??0),detail:result.status!==0?String(result.stdout||result.stderr||"").slice(0,1600):undefined,stderrTail:String(result.stderr||"").slice(-4000)};
 }
 
+function collectConsoleErrors(value,out=[]){
+  if(!value||typeof value!=="object")return out;
+  if(Array.isArray(value)){for(const row of value)collectConsoleErrors(row,out);return out;}
+  const marker=`${value.source||""} ${value.section||""} ${value.code||""} ${value.type||""}`.toLowerCase();
+  if(/console|pageerror|javascript exception/.test(marker)&&String(value.severity||value.level||"error").toLowerCase()==="error")out.push(value);
+  for(const [key,row] of Object.entries(value)){
+    if(/consoleErrors|console_errors/.test(key)&&Array.isArray(row))out.push(...row);
+    else if(row&&typeof row==="object")collectConsoleErrors(row,out);
+  }
+  return out;
+}
+
+function checkFixture(root,projectDir){
+  const installed=JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8"));
+  const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
+  const result=spawnSync(process.execPath,[cli,"check",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:180000,maxBuffer:12*1024*1024,shell:false,windowsHide:true,env:{...process.env,HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+  if(result.error)return{pass:false,reason:"hyperframes-check-process-failed",exitCode:null,consoleErrors:[],layoutFindings:[],detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
+  let payload=null;try{payload=JSON.parse(String(result.stdout||"").trim().split(/\r?\n/).filter(Boolean).at(-1));}catch{}
+  if(!payload)return{pass:false,reason:"hyperframes-check-output-invalid",exitCode:result.status,consoleErrors:[],layoutFindings:[],detail:String(result.stdout||result.stderr||"").slice(0,1600),stderrTail:String(result.stderr||"").slice(-4000)};
+  const consoleErrors=collectConsoleErrors(payload);
+  const issues=Array.isArray(payload.findings)?payload.findings:Array.isArray(payload.issues)?payload.issues:[];
+  const layoutFindings=issues.filter(row=>/layout|contrast|overflow|overlap|occlu|clipp/i.test(`${row.section||""} ${row.code||""} ${row.message||""}`));
+  return{pass:consoleErrors.length===0,reason:consoleErrors.length?"hyperframes-check-console-errors":null,exitCode:result.status,ok:payload.ok??null,consoleErrors,layoutFindings,detail:undefined,stderrTail:String(result.stderr||"").slice(-4000)};
+}
+
 function copyFixtureTree(source,target){
   const visit=directory=>{for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isSymbolicLink())throw new Error(`catalog-render-project-link-forbidden: ${file}`);if(entry.isDirectory())visit(file);}};
   visit(source);fs.mkdirSync(path.dirname(target),{recursive:true});fs.cpSync(source,target,{recursive:true,dereference:false,force:true});
@@ -583,10 +594,15 @@ function renderCatalogFixtureGpu(options){
   const config=JSON.parse(fs.readFileSync(path.join(options.projectDir,"hyperframes.json"),"utf8"));
   config.width=640;config.height=360;config.fps=10;
   fs.writeFileSync(path.join(options.projectDir,"hyperframes.json"),JSON.stringify(config,null,2));
-  const rootAttributes=`data-composition-id="catalog-fixture-entry"${options.requiresWebGpu?" data-requires-webgpu":""} data-start="0" data-duration="${Math.max(1,Number(config.duration)||8)}" data-width="640" data-height="360" data-no-timeline`;
   let html=fs.readFileSync(index,"utf8");
   if(!/<main\b/i.test(html))throw new Error("catalog-fixture-entry-root-missing");
-  html=html.replace(/<main\b([^>]*)>/i,(_match,attributes)=>`<main${attributes} ${rootAttributes}>`).replace(/\.brand-fixture\s*\{/i,match=>`${match}transform:scale(.333333);transform-origin:top left;`);
+  html=html.replace(/<main\b([^>]*)>/i,(_match,attributes)=>{
+    let updated=attributes;
+    const set=(name,value)=>{const pattern=new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`,"i");updated=pattern.test(updated)?updated.replace(pattern,`${name}="${value}"`):`${updated} ${name}="${value}"`;};
+    set("data-width","640");set("data-height","360");set("data-duration",String(Math.max(1,Number(config.duration)||8)));
+    if(options.requiresWebGpu)set("data-requires-webgpu","true");
+    return `<main${updated}>`;
+  }).replace(/\.brand-fixture\s*\{/i,match=>`${match}transform:scale(.333333);transform-origin:top left;`);
   fs.writeFileSync(index,html);
   const mainRoot=path.resolve(options.root),renderBase=path.join(mainRoot,"build/runtime/catalog-fixtures/render-roots"),renderRoot=path.join(renderBase,path.basename(options.projectDir)),workerProject=path.join(renderRoot,"project"),link=path.join(renderRoot,"node_modules","hyperframes");
   if(!path.resolve(options.projectDir).startsWith(`${path.resolve(mainRoot,"build/runtime/catalog-fixtures/projects")}${path.sep}`))throw new Error("catalog-render-project-outside-fixture-root");
@@ -646,7 +662,7 @@ function makeFailure(failureClass,reason,stderrTail="",origin="item"){
   return{class:failureClass,reason:String(reason||failureClass),stderrTail:String(stderrTail||"").slice(-4000),origin};
 }
 
-export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,makeSheet=writeContactSheet}={}){
+export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,check=checkFixture,makeSheet=writeContactSheet,visualReview=reviewCatalogVisual}={}){
   const failures=[];const checks={};let fixture=null,firstFrames=[],contactSheet=null,renderedAt=new Date().toISOString(),projectToRemove=null;
   try{
     if(!item||!item.id||!item.itemHash||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-item-input-invalid");
@@ -660,6 +676,12 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     const sourceDirectory=path.join(root,"build/runtime/catalog-fixtures/sources",`${sha256(item.id).slice(0,16)}-${crypto.randomUUID().slice(0,8)}`);
     const syntheticAssets={image:"fixture-assets/placeholder.svg",video:"fixture-assets/placeholder.mp4"};
     fixture=prepareCatalogFixtureSources({root,item,registryItem,installedFiles,sourceDirectory,syntheticAssets});
+    const sourceRow=installedFiles.find(row=>/\.html?$/i.test(String(row.path||row)));
+    const originalHtml=fs.readFileSync(path.resolve(root,String(sourceRow.path||sourceRow)),"utf8");
+    const shape=itemShape(originalHtml),ground=itemGround(item,originalHtml,item.posterGround,registryItem);
+    const mechanical=catalogMechanicalCriteria({item,html:originalHtml,registryItem});
+    checks.shape=shape;checks.ground=ground;checks.variables={bound:fixture.fixtureVariableValues,styleAndTimingDefaultsKept:(registryItem.variables||[]).filter(row=>row?.role!=="content").map(row=>({id:row.id,default:row.default}))};
+    checks.criteria={...mechanical.criteria};
     const assetPaths=createPlaceholderMedia(root,sourceDirectory,fixture.installedFiles);
     fixture.slots.image&&(fixture.slots.image.file=assetPaths.image);
     fixture.slots.video&&(fixture.slots.video.file=assetPaths.video);
@@ -667,28 +689,29 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     fixture.installedFiles.push({path:syntheticAssets.image,sourcePath:assetPaths.image},{path:syntheticAssets.video,sourcePath:assetPaths.video});
     for(const key of Object.keys(fixture.slots.image||{}))if(key!=="file")fixture.slots.image[key]=assetPaths.image;
     for(const key of Object.keys(fixture.slots.video||{}))if(key!=="file")fixture.slots.video[key]=assetPaths.video;
-    fixture.slots.timing.durationSec=Math.max(1,Number(item.durationSec)||Number(registryItem.duration)||5);
+    fixture.slots.timing.durationSec=Number(registryItem.duration??item.durationSec??item.duration)||5;
     const slotCheck=validateSyntheticSlots(root,fixture);
     const dataBindingFailures=fixture.dataBinding?.failures||[];
     checks.inlineData={pass:dataBindingFailures.length===0,valuesReplaced:fixture.dataBinding?.valuesReplaced||0,failures:dataBindingFailures};
     checks.slots={pass:slotCheck.pass&&dataBindingFailures.length===0,slotCount:fixture.item.slots.length,counts:fixture.counts,failures:[...slotCheck.failures,...dataBindingFailures.map(row=>row.reason)],syntheticMarker:"FIXTURE-<slot>",role:fixture.item.decorativeOnly?"decoration":"content"};
     if(!slotCheck.pass)for(const reason of slotCheck.failures)failures.push(makeFailure(classifyCatalogFailure(reason),reason));
     if(dataBindingFailures.length)for(const row of dataBindingFailures)failures.push(makeFailure("slot-contract-failed",row.reason||"inline data fixture binding failed"));
-    const brandTokens={...NEUTRAL_BRAND};
-    const fixtureItem={...fixture.item,id:item.id,type:item.type,itemHash:item.itemHash,version:item.version||item.itemHash,dimensions:item.dimensions,durationSec:item.durationSec,flags:item.flags||{},factualSafetyNotes:item.factualSafetyNotes||[],category:item.category||[],tags:item.tags||[]};
+    const brandTokens={background:ground.color,foreground:ground.inkColor||"#18181b"};
+    const fixtureItem={...fixture.item,fixtureVariableValues:fixture.fixtureVariableValues,posterGround:item.posterGround||null,id:item.id,type:item.type,itemHash:item.itemHash,version:item.version||item.itemHash,dimensions:registryItem.dimensions||item.dimensions,durationSec:fixture.slots.timing.durationSec,flags:item.flags||{},factualSafetyNotes:item.factualSafetyNotes||[],category:item.category||[],tags:item.tags||[],title:item.title,description:item.description};
     const fixtureRoot="build/runtime/catalog-fixtures/projects";
     const fixtureKey=genericFixtureCacheKey(fixtureItem,brandTokens,fixture.slots);
     projectToRemove=path.resolve(root,fixtureRoot,`${sha256(item.id).slice(0,16)}-${fixtureKey.slice(0,16)}`);
     const rendered=await verifyFixture({root,item:fixtureItem,slots:fixture.slots,brandTokens,installed:{files:fixture.installedFiles},fixtureCacheKey:item.itemHash,renderWrapper,fixtureRoot});
     const projectDir=path.resolve(root,rendered.fixtureProject);
-    const boundTextValues=[...Object.values(fixture.slots.text||{}),...stringValues(fixture.slots.data||{}),...numberValues(fixture.slots.data||{})];
+    const boundTextValues=[...Object.values(fixture.slots.text||{}),...stringValues(fixture.slots.data||{}),...numberValues(fixture.slots.data||{}),...Object.values(fixture.fixtureVariableValues).map(String),...fixture.shippedText];
     const isTransparentOverlay=fixture.item.decorativeOnly&&/overlay/.test(`${item.id} ${(item.tags||[]).join(" ")} ${(item.category||[]).join(" ")}`.toLowerCase());
     const network=await auditPage({root,projectDir,boundTextValues,decorativeConstants:fixture.decorativeConstants||[],transparentOverlay:isTransparentOverlay,webgpu:item.flags?.webgpu===true});
     checks.isolation={pass:network.attemptedNetworkRequests.length===0&&network.blockedRequests.length===0&&network.cspViolations.length===0,attemptedNetworkRequests:network.attemptedNetworkRequests,blockedRequests:network.blockedRequests,cspViolations:network.cspViolations,fonts:network.fonts};
-    checks.domText={pass:network.leftovers.length===0,visibleNodes:network.visibleTextCount,boundSlotNodes:network.boundFixtureTextCount,leftovers:network.leftovers,decorativeConstants:network.decorativeConstants||[]};
+    checks.domText={pass:network.leftovers.length===0,visibleNodes:network.visibleTextCount,boundSlotNodes:network.boundFixtureTextCount,leftovers:network.leftovers,shippedText:fixture.shippedText,decorativeConstants:network.decorativeConstants||[]};
     if(!checks.isolation.pass)failures.push(makeFailure("network-isolation-failed","fixture attempted or violated network access"));
     if(item.flags?.externalFonts)failures.push(makeFailure("external-font-license-unverified","external font references remain in the cached source"));
     if(!checks.domText.pass)failures.push(makeFailure("residual-placeholder-text",network.leftovers.join(" | ")));
+    for(const id of ["X1","X6","X7","X8"])if(checks.criteria[id]?.pass===false){const failure=makeFailure(id==="X7"?"non-deterministic-frames":"catalog-qualification-failed",`${id}: ${checks.criteria[id].reason||"mechanical criterion failed"}`);failure.criterion=id;failures.push(failure);}
     if(item.flags?.webgpu){
       let probe;
       try{probe=await probeCatalogWebGpu({root});}
@@ -697,36 +720,53 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
       if(!checks.webgpu.pass)failures.push(makeFailure("webgpu-unavailable",checks.webgpu.probe.reason||"no usable hardware WebGPU adapter was reported",checks.webgpu.probe.stderrTail||"","environment"));
     }else checks.webgpu={pass:true,skipped:true};
     const firstPath=path.resolve(root,rendered.renderPath);
-    const duration=Math.max(1,Number(item.durationSec)||fixture.slots.timing.durationSec);
-    const fractions=[0.1,0.5,0.9],timestamps=fractions.map(value=>Number((duration*value).toFixed(3)));
+    const duration=fixture.slots.timing.durationSec;
+    const fractions=[0.05,0.33,0.66,0.9],timestamps=fractions.map(value=>Number((duration*value).toFixed(6)));
+    if(new Set(timestamps.map(value=>value.toFixed(3))).size<4)throw new Error("frame-sampling-failed: the item's duration is too short for four distinct timestamp samples");
     renderedAt=new Date().toISOString();
     const {ffmpegPath}=resolveHyperframesBinaries();
-    const firstHashes=[];let allNonBlank=true;
+    const firstHashes=[],frameMeasurements=[];
     for(const timestamp of timestamps){
-      const frame=runFfmpegFrame(ffmpegPath,firstPath,timestamp);firstFrames.push(frame);const measured=await frameStats(frame);firstHashes.push({timestampSec:timestamp,sha256:sha256(frame),...measured});if(!measured.nonBlank)allNonBlank=false;
+      const frame=runFfmpegFrame(ffmpegPath,firstPath,timestamp);firstFrames.push(frame);const measured=await frameStats(frame);frameMeasurements.push(measured);firstHashes.push({timestampSec:timestamp,sha256:sha256(frame),...measured});
     }
+    const psnr=firstFrames.length>1?await psnrBetweenFrames(firstFrames[0],firstFrames.at(-1)):null;
+    const itemText=`${item.id} ${item.title||""} ${item.description||""} ${(item.tags||[]).join(" ")} ${(item.category||[]).join(" ")}`.toLowerCase();
+    const environmentSet=/\b(?:background|backdrop|environment|wallpaper|set|scene)\b/.test(itemText);
+    const n3=mechanical.deliberateStatic===true,n4=environmentSet&&psnr!==null&&psnr>=45,n5=Boolean(mechanical.recipe)&&!frameMeasurements[0].nonBlank&&frameMeasurements.slice(1).some(row=>row.nonBlank),n6=mechanical.attachment&&mechanical.markupCount===0;
+    const visuallyBlank=frameMeasurements.every(row=>!row.nonBlank);
     const alphaPass=isTransparentOverlay&&network.alphaAudit?.nonBlank===true;
-    const renderPass=rendered.status==="passed"&&rendered.gpu===true&&rendered.browserGpu===true&&(isTransparentOverlay?alphaPass:allNonBlank);
-    checks.render={pass:renderPass,gpu:rendered.gpu===true,browserGpu:rendered.browserGpu===true,renderBytes:rendered.renderBytes,transparentOverlay:isTransparentOverlay,blankJudge:isTransparentOverlay?"alpha":"luma",alphaAudit:network.alphaAudit||null,samples:firstHashes};
+    const blankExemption=n3||n4||n5||n6;
+    const renderPass=rendered.status==="passed"&&rendered.gpu===true&&rendered.browserGpu===true&&(isTransparentOverlay?alphaPass:!visuallyBlank||blankExemption);
+    checks.criteria.N3={pass:true,applies:n3,reason:n3?"description identifies a deliberate static item":null};
+    checks.criteria.N4={pass:true,applies:n4,psnrBetweenFrames:psnr,thresholdDb:45,reason:n4?"environment set has calm-set PSNR at or above threshold":null};
+    checks.criteria.N5={pass:true,applies:n5,reason:n5?"first rendered sample is the recipe's rest state":null};
+    checks.criteria.N6={pass:true,applies:n6,reason:n6?"attachment snippet is exempt from F3 for stillness":null};
+    checks.render={pass:renderPass,gpu:rendered.gpu===true,browserGpu:rendered.browserGpu===true,renderBytes:rendered.renderBytes,frameCount:firstHashes.length,transparentOverlay:isTransparentOverlay,blankJudge:isTransparentOverlay?"alpha":"luma",alphaAudit:network.alphaAudit||null,samples:firstHashes,psnrBetweenFirstAndLastFrames:psnr,calmEnvironmentSet:environmentSet,blankExemption:n3?"N3":n4?"N4":n5?"N5":n6?"N6":null};
     if(!checks.render.pass){
       const failureClass=isTransparentOverlay?"render-blank-by-design":"render-blank";
-      failures.push(makeFailure(failureClass,isTransparentOverlay?"transparent overlay has no visible alpha pixels":"rendered sample frames are blank"));
+      const failure=makeFailure(failureClass,isTransparentOverlay?"transparent overlay has no visible alpha pixels":"rendered sample frames are blank");failure.criterion="F3";failures.push(failure);
     }
     const secondPath=path.join(projectDir,"fixture-repeat.mp4");
     renderGenericCatalogFixture({root,projectDir,outputFile:secondPath,renderWrapper,requiresWebGpu:item.flags?.webgpu===true});
     const secondHashes=[];
     for(const timestamp of timestamps)secondHashes.push({timestampSec:timestamp,sha256:sha256(runFfmpegFrame(ffmpegPath,secondPath,timestamp))});
     const diffs=firstHashes.filter((row,index)=>row.sha256!==secondHashes[index]?.sha256).map((row,index)=>({timestampSec:row.timestampSec,first:row.sha256,second:secondHashes[index]?.sha256||null}));
-    const deterministicHooks={applied:Boolean(item.flags?.usesRandomUnseeded||item.flags?.usesDateNow),seed:item.flags?.usesRandomUnseeded||item.flags?.usesDateNow?Number.parseInt(String(item.itemHash).slice(0,8),16)>>>0:null,random:item.flags?.usesRandomUnseeded?"seeded-prng":"not-needed",time:item.flags?.usesDateNow?"hf-seek":"not-needed"};
-    checks.determinismHooks={pass:true,...deterministicHooks};
-    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,hooks:deterministicHooks};
-    if(!checks.determinism.pass)failures.push(makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ after deterministic hooks`));
+    checks.criteria.F5={pass:diffs.length===0,criterion:"F5",reason:diffs.length?"same timestamp produced different frame hashes across independent GPU renders":null,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs};
+    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,criterion:"F5"};
+    if(!checks.determinism.pass){const failure=makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ between independent renders`);failure.criterion="F5";failures.push(failure);}
     checks.lint=lint(root,projectDir);
     if(!checks.lint.pass)failures.push(makeFailure(checks.lint.reason==="lint-process-failed"?"lint-process-failed":"hyperframes-lint-findings",checks.lint.detail||checks.lint.reason||"HyperFrames lint failed",checks.lint.stderrTail||""));
+    checks.hyperframesCheck=check(root,projectDir);
+    if(!checks.hyperframesCheck.pass)failures.push(makeFailure(checks.hyperframesCheck.reason||"render-script-error","hyperframes check reported console errors or could not produce an audit report",checks.hyperframesCheck.stderrTail||""));
     const sheetPath=path.join(root,"build/qualification/catalog_items/contact_sheets",`${item.id}.jpg`);
     try{contactSheet=await makeSheet(root,firstFrames,sheetPath);}catch(error){failures.push(makeFailure("contact-sheet-generation-failed",error.message,error.stderrTail||"","environment"));}
+    const posterRow=fixture.installedFiles.find(row=>/preview\/poster\.(?:png|jpe?g|webp)$/i.test(row.path));
+    const visual=await visualReview({root,item:fixtureItem,contactSheet:contactSheet?.path||null,contactSheetSha256:contactSheet?.sha256||null,frames:firstFrames.map((bytes,index)=>({bytes,timeSec:timestamps[index]})),posterPath:posterRow?.sourcePath||null,ground,criteria:checks.criteria,temporaryDirectory:fixture.sourceDirectory});
+    checks.visualReview=visual;
+    if(visual.status==="FAIL"){const failure=makeFailure("catalog-qualification-failed",visual.reason||"visual review failed F1/F3/F4");failure.criterion=(visual.checks||["F1","F3","F4"]).join("/");failures.push(failure);}
     const reasons=[...new Set(failures.map(row=>row.reason))];
-    return{status:failures.length?"FAIL":"PASS",checks,failures,reasons,itemHash:item.itemHash,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null,slotCompatibility:slotCheck.pass?"valid":"invalid",fixtureProject:rendered.fixtureProject,fixtureRender:rendered.renderPath};
+    const status=failures.length?"FAIL":visual.status==="UNREVIEWED"?"UNREVIEWED":"PASS";
+    return{status,checks,criteria:checks.criteria,shape,ground,variables:checks.variables,failures,reasons,itemHash:item.itemHash,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null,slotCompatibility:slotCheck.pass?"valid":"invalid",fixtureProject:rendered.fixtureProject,fixtureRender:rendered.renderPath};
   }catch(error){
     const message=String(error?.message||error),stderr=String(error?.stderrTail||"");
     const failureClass=classifyCatalogFailure(`${message}\n${stderr}`);

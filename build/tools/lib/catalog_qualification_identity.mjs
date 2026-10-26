@@ -11,6 +11,8 @@ export const CATALOG_QUALIFIER_IMPLEMENTATION_FILES = Object.freeze([
   "build/tools/build_catalog_index.mjs",
   "build/tools/qualify_catalog_items.mjs",
   "build/tools/lib/catalog_item_qualification.mjs",
+  "build/tools/lib/catalog_mount_harness.mjs",
+  "build/tools/lib/catalog_visual_review.mjs",
   "build/tools/lib/hyperframes_catalog.mjs",
   "build/tools/lib/generic_catalog_emission.mjs",
   "build/tools/lib/hyperframes_render_wrapper.mjs",

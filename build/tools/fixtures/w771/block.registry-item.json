@@ -1,0 +1,11 @@
+{
+  "name": "w771-block",
+  "type": "hyperframes:block",
+  "duration": 4,
+  "dimensions": {"width": 1920, "height": 1080},
+  "variables": [
+    {"id": "title", "type": "string", "label": "Title", "default": "VALUE", "maxLength": 5, "role": "content"},
+    {"id": "ink", "type": "color", "label": "Ink", "default": "#f4f4f1", "role": "style"}
+  ],
+  "files": [{"target": "compositions/w771-block.html"}]
+}
