@@ -1,0 +1,5 @@
+Implemented W770’s ranked shot options, per-option sourcing and coverage, treatment intent scoring, constrained mix repair, independent editorial review, and stronger-option defect support. The treatment map covers 62 engine, 406 catalog-item, and 623 family entries. The W751d catalog files and shared governance files remain untouched.
+
+The acceptance test and focused P07, W763, W766b, and P08 tests passed. The affected suite finished **360 passed, 6 failed of 366**. Its visible failures included `test_w358_p00_p03_real.mjs` (capability unavailable), `test_w593_lineage_incremental.mjs` (timeout), and `test_w698b_benchmark_binding.mjs` (no qualified catalog treatment); the tool truncated the other three failure names. Three pool-only failures passed isolated reruns. The full result and shared-file follow-up rows are in the [W770 report](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W770/plan/orders/W770/report.md>).
+
+No commit was made.
