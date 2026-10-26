@@ -284,7 +284,8 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
   const variableValues = Array.isArray(registryItem?.variables) ? registryItem.variables : [];
   for(const variable of variableValues){
     if(variable.type==="image") slots.image[`variable-${variable.id}`]=syntheticAssets.image;
-    else if(variable.type==="number"||variable.type==="string"||variable.type==="enum") slots.text[`variable-${variable.id}`]=`FIXTURE-variable-${variable.id}`;
+    // Only content variables carry text (and get a slot placeholder below); style/timing variables keep their declared defaults.
+    else if((variable.type==="number"||variable.type==="string"||variable.type==="enum")&&variable.role==="content") slots.text[`variable-${variable.id}`]=`FIXTURE-variable-${variable.id}`;
   }
   if(Object.keys(slots.image).length)slots.image.file=syntheticAssets.image;
   if(Object.keys(slots.video).length)slots.video.file=syntheticAssets.video;
@@ -293,7 +294,8 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     if(["number","string","enum"].includes(variable.type)&&variable.role==="content")return `<span hidden data-hf-slot="text:variable-${htmlEscape(variable.id)}"></span>`;
     return "";
   }).join("");
-  if(variablePlaceholders)sourceHtml=sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}${variablePlaceholders}`);
+  // Placeholders go last in <body>: HyperFrames lints the first body element as the root composition.
+  if(variablePlaceholders)sourceHtml=/<\/body\s*>/i.test(sourceHtml)?sourceHtml.replace(/<\/body\s*>/i,match=>`${variablePlaceholders}${match}`):`${sourceHtml}${variablePlaceholders}`;
   const variablesMatch=/data-composition-variables\s*=\s*(["'])([\s\S]*?)\1/i.exec(sourceHtml);
   if(variablesMatch){
     try{

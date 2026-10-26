@@ -339,7 +339,8 @@ export function applyGenericCatalogBindings(html,{slots,brandTokens}={}) {
   if(unresolved.length)throw new Error(`catalog-slot-contract-failed: unresolved template slots ${unique(unresolved).join(", ")}`);
   for(const need of Object.keys(slots)){
     if(need==="timing")continue; // timing is bound by the HyperFrames host window.
-    if(!bound.has(need)&&slots[need]!==undefined)throw new Error(`catalog-slot-contract-failed: ${need} input was supplied but the registry markup exposes no generic slot for it`);
+    const group=slots[need],empty=group&&typeof group==="object"&&Object.keys(group).length===0; // an empty group supplies nothing (decorative items)
+    if(!bound.has(need)&&group!==undefined&&!empty)throw new Error(`catalog-slot-contract-failed: ${need} input was supplied but the registry markup exposes no generic slot for it`);
   }
   for(const row of declared)if(slotValue(row.type,row.key)===undefined)throw new Error(`catalog-slot-contract-failed: registry ${row.type} slot ${row.key} has no bound value`);
   return{html:output,boundSlots:[...bound].sort()};
