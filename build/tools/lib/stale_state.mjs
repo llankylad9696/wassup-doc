@@ -664,11 +664,12 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     appendJournal(base, event);
     actions.push(event);
   }
-  // Storage HARD RULE: superseded-run media of a live episode is released as soon as the current run's P05 proves it dead.
+  // Storage HARD RULE: only the current pointer and complete record-reference scan determine whether a superseded run file is live;
+  // P05 is not a prerequisite because P04-only runs can already supersede older run directories.
   try {
-    for (const purge of purgeSupersededRunMedia({root: base})) {
+    for (const purge of purgeSupersededRunMedia({root: base, allowPreP05: true})) {
       if (!purge.supersededRuns.length) continue;
-      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}/superseded-runs`, ruleId: "superseded-run-media", stale: true, reason: `runs superseded by ${purge.currentRunId}; ${purge.filesRemoved} files (${purge.bytesFreed} bytes) removed, ${purge.kept} retained for live P05 cache entries`, action: purge.status === "PURGED" ? "removed" : "retained-error"};
+      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}/superseded-runs`, ruleId: "superseded-run-media", stale: true, reason: `runs superseded by ${purge.currentRunId}; ${purge.filesRemoved} files (${purge.bytesFreed} bytes) removed, ${purge.kept} retained for live episode records`, action: purge.status === "PURGED" ? "removed" : "retained-error"};
       appendJournal(base, event);
       actions.push(event);
     }

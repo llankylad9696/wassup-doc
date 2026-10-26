@@ -34,15 +34,76 @@ function writeOnce(file,bytes){
   fs.writeFileSync(temp,bytes,{flag:"wx"});
   try{fs.renameSync(temp,file);}catch(error){try{fs.rmSync(temp,{force:true});}catch{}if(!fs.existsSync(file))throw error;}
 }
+function findContentObject({root,episode,sha256}){
+  const dir=storeDir(root,episode);
+  for(const name of fs.readdirSync(dir).filter(name=>name.startsWith(`${sha256}.`)).sort()){
+    const file=path.join(dir,name),stat=fs.lstatSync(file);
+    if(!stat.isFile()||stat.isSymbolicLink())continue;
+    if(verifiedRead(file,sha256))return file;
+  }
+  return null;
+}
 export function episodeMediaObjectPath({root,episode,sha256,extension}){
   if(!HEX.test(String(sha256||"")))throw new TypeError("episode media object needs a sha256");
   return path.join(storeDir(root,episode),`${sha256}${safeExt(extension)}`);
 }
-export function getEpisodeMedia({root,episode,sha256,extension}){return verifiedRead(episodeMediaObjectPath({root,episode,sha256,extension}),sha256);}
+export function getEpisodeMedia({root,episode,sha256,extension}){
+  const expected=episodeMediaObjectPath({root,episode,sha256,extension});
+  const bytes=verifiedRead(expected,sha256);
+  if(bytes)return bytes;
+  const existing=findContentObject({root,episode,sha256});
+  return existing?verifiedRead(existing,sha256):null;
+}
 export function putEpisodeMedia({root,episode,bytes,extension}){
-  const digest=sha(bytes),file=episodeMediaObjectPath({root,episode,sha256:digest,extension});
+  const digest=sha(bytes),existing=findContentObject({root,episode,sha256:digest});
+  if(existing)return {sha256:digest,path:existing};
+  const file=episodeMediaObjectPath({root,episode,sha256:digest,extension});
   writeOnce(file,bytes);
+  if(!verifiedRead(file,digest))throw Object.assign(new Error("episode CAS object failed content verification after write"),{code:"TECHNICAL_REJECT"});
   return {sha256:digest,path:file};
+}
+/** Store one verified object in the episode CAS and make the run copy a hard link where supported. */
+export function linkEpisodeMediaIntoRun({root,episode,runId,bytes,extension,destination,object:providedObject=null,link=fs.linkSync}){
+  if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Buffer.isBuffer(bytes))throw new TypeError("episode run media link needs a run identity and verified bytes");
+  const base=path.resolve(root),workspace=path.resolve(base,"videos",episode,"_work",runId),target=path.resolve(destination);
+  const targetRelative=path.relative(workspace,target);
+  if(!targetRelative||targetRelative===".."||targetRelative.startsWith(`..${path.sep}`)||path.isAbsolute(targetRelative))throw Object.assign(new Error("episode run media destination is outside the current _work run"),{code:"TECHNICAL_REJECT"});
+  const realBase=fs.realpathSync(base),realWorkspace=fs.realpathSync(workspace);
+  if(realWorkspace!==workspace||!realWorkspace.startsWith(`${realBase}${path.sep}`))throw Object.assign(new Error("episode run media workspace contains a reparse point or escapes the project"),{code:"TECHNICAL_REJECT"});
+  let cursor=workspace;
+  for(const part of path.relative(workspace,path.dirname(target)).split(path.sep).filter(Boolean)){
+    cursor=path.join(cursor,part);
+    const stat=fs.lstatSync(cursor);
+    if(!stat.isDirectory()||stat.isSymbolicLink())throw Object.assign(new Error("episode run media destination contains a reparse point"),{code:"TECHNICAL_REJECT"});
+  }
+  const digest=sha(bytes),object=providedObject||putEpisodeMedia({root,episode,bytes,extension});
+  if(object.sha256!==digest)throw Object.assign(new Error("episode CAS object identity differs from verified run bytes"),{code:"STALE_CHECKPOINT"});
+  const casRoot=storeDir(root,episode),realObject=fs.realpathSync(object.path);
+  if(realObject!==object.path||!realObject.startsWith(`${casRoot}${path.sep}`))throw Object.assign(new Error("episode CAS object contains a reparse point or escapes the episode store"),{code:"TECHNICAL_REJECT"});
+  const objectStat=fs.lstatSync(object.path);
+  if(!objectStat.isFile()||objectStat.isSymbolicLink())throw Object.assign(new Error("episode CAS object is unsafe"),{code:"TECHNICAL_REJECT"});
+  let prior=null;
+  try{
+    const stat=fs.lstatSync(target);
+    if(!stat.isFile()||stat.isSymbolicLink()||sha(fs.readFileSync(target))!==digest)throw Object.assign(new Error("existing episode run media differs from verified bytes"),{code:"STALE_CHECKPOINT"});
+    prior=stat;
+    if(stat.dev===objectStat.dev&&stat.ino===objectStat.ino)return {sha256:digest,path:target,casPath:object.path,mode:"hardlink"};
+  }catch(error){if(error?.code!=="ENOENT")throw error;}
+  const temporary=`${target}.${process.pid}.${crypto.randomUUID()}.link`;
+  let linkError=null;
+  try{
+    link(object.path,temporary);
+    if(prior)fs.unlinkSync(target);
+    fs.renameSync(temporary,target);
+    return {sha256:digest,path:target,casPath:object.path,mode:"hardlink"};
+  }catch(error){
+    linkError=error;
+    try{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}catch{}
+  }
+  if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:"wx"});
+  const fallbackStat=fs.lstatSync(target);
+  if(!fallbackStat.isFile()||fallbackStat.isSymbolicLink()||sha(fs.readFileSync(target))!==digest)throw Object.assign(new Error("episode media link failed and verified copy fallback could not be established"),{code:"TECHNICAL_REJECT",cause:linkError});
+  return {sha256:digest,path:target,casPath:object.path,mode:"copy",linkFallback:{code:String(linkError?.code||"LINK_FAILED"),reason:String(linkError?.message||linkError).slice(0,240)}};
 }
 /** Index only a refetch identity and digest. The bytes remain in the transient episode CAS. */
 export function putEpisodeMediaSource({root,episode,providerId,providerItemId,sourceUrl,contractHash,transferHash=null,bytes,extension}){

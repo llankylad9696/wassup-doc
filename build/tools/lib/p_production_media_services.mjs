@@ -14,7 +14,7 @@ import {materializePProviderTransfer} from "./p_provider_transfer.mjs";
 import {loadProviderContract,contractHash} from "./provider_contracts.mjs";
 import {isSupportedLicense,isFallbackRightsBasis,validateFairUseAdmission} from "./rights_licenses.mjs";
 import {loadFairUsePolicy} from "./fair_use_fallback.mjs";
-import {getEpisodeMedia,getEpisodeMediaSource,putEpisodeMedia,putEpisodeMediaSource} from "./episode_media_cas.mjs";
+import {getEpisodeMedia,getEpisodeMediaSource,linkEpisodeMediaIntoRun,putEpisodeMedia,putEpisodeMediaSource} from "./episode_media_cas.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {withWatermarkMustAvoid} from "./p_media_enhance.mjs";
 import {fingerprintVisualBuffer} from "./media_geometry.mjs";
@@ -136,8 +136,8 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   const sourceIdentity=!ownedPath&&mediaKind!=="model3d"&&/^https?:\/\//i.test(recipe.sourceUrl||"")&&/^[a-f0-9]{64}$/.test(String(recipe.contractHash||""))?{root,episode:context.episode,providerId:recipe.providerId,providerItemId:recipe.providerItemId,sourceUrl:recipe.sourceUrl,contractHash:recipe.contractHash,transferHash:sha({transferRecipe:candidate.transferRecipe||null,fairUsePolicyHash:fairPolicy?.sha256||null}),extension}:null;
   let bytes=null;
   if(fs.existsSync(file))bytes=fs.readFileSync(file);
-  else if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||""))&&(bytes=getEpisodeMedia({root,episode:context.episode,sha256:candidate.contentHash,extension})))fs.writeFileSync(file,bytes,{flag:"wx"});
-  else if(sourceIdentity&&(bytes=getEpisodeMediaSource(sourceIdentity)?.bytes)&&(!candidate.contentHash||sha(bytes)===candidate.contentHash))fs.writeFileSync(file,bytes,{flag:"wx"});
+  else if(/^[a-f0-9]{64}$/.test(String(candidate.contentHash||""))&&(bytes=getEpisodeMedia({root,episode:context.episode,sha256:candidate.contentHash,extension}))){}
+  else if(sourceIdentity&&(bytes=getEpisodeMediaSource(sourceIdentity)?.bytes)&&(!candidate.contentHash||sha(bytes)===candidate.contentHash)){}
   else if(typeof context.services?.readOwnedCandidate==="function")bytes=await context.services.readOwnedCandidate({candidate,recipe});
   else if(typeof ownedPath==="string"){
     const rootsDoc=JSON.parse(fs.readFileSync(path.join(root,"build/config/media_library_roots.json"),"utf8"));
@@ -188,15 +188,21 @@ async function materialize({context,candidate,expectedMediaKind,rightsReceipt,ru
   if(!Buffer.isBuffer(bytes))bytes=Buffer.from(bytes);
   const contentSha256=sha(bytes);
   if(!derivative&&candidate.contentHash&&candidate.contentHash!==contentSha256)throw fail("STALE_CHECKPOINT","refetched media does not match the candidate content hash");
-  if(fs.existsSync(file)){if(sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");}
-  else fs.writeFileSync(file,bytes,{flag:"wx"});
-  if(!derivative&&mediaKind!=="model3d")try{if(sourceIdentity)putEpisodeMediaSource({...sourceIdentity,bytes});else putEpisodeMedia({root,episode:context.episode,bytes,extension});}catch{/* the store is an optimisation; the run copy is authoritative */}
+  if(fs.existsSync(file)&&sha(fs.readFileSync(file))!==contentSha256)throw fail("STALE_CHECKPOINT","existing transient candidate bytes conflict with the current refetch");
+  let storage=null;
+  if(!derivative&&mediaKind!=="model3d"){
+    let object;
+    if(sourceIdentity)object=putEpisodeMediaSource({...sourceIdentity,bytes});
+    else object=putEpisodeMedia({root,episode:context.episode,bytes,extension});
+    storage=linkEpisodeMediaIntoRun({root,episode:context.episode,runId,destination:file,bytes,extension,object,link:context.services?.linkEpisodeMedia||fs.linkSync});
+  }else if(!fs.existsSync(file))fs.writeFileSync(file,bytes,{flag:"wx"});
   const relativePath=path.relative(root,file).replaceAll("\\","/");
   // Owned files and generated audio have no search-provider contract; their technical probe uses the engine defaults.
   const generatedAudio=["music","sfx"].includes(candidate.mediaType)&&audioRouteApproval({context,providerId:candidate.providerId,kind:candidate.mediaType}).acquisition==="generated";
   const providerContract=candidate.providerId==="owned-library"||generatedAudio?{}:loadProviderContract(root,candidate.providerId);
   rememberFileHash(file,contentSha256);
   const probe=await probePSourceTechnicalAsync({file,kind:mediaKind,contract:providerContract,sourceRefs:[candidate.rights.evidenceUri]});
+  if(storage)probe.storage=storage.mode==="copy"?{mode:"copy",linkFallback:storage.linkFallback}:{mode:"hardlink"};
   const result={schemaVersion:"PCandidateMaterializationV1",candidateId:candidate.candidateId,contentSha256,relativePath,mediaKind,probe,...(derivative?{derivative}:{}),rightsReceiptHash:rightsReceiptHash({...candidate,contentHash:contentSha256},rightsReceipt),recipeHash:sha(recipe),transient:true};
   const schema=JSON.parse(fs.readFileSync(new URL("../../schemas/PCandidateMaterializationV1.schema.json",import.meta.url),"utf8"));
   const errors=validateSchema(result,schema);if(errors.length)throw fail("SCHEMA_MISMATCH",errors.join("; "));

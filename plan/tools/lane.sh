@@ -104,9 +104,25 @@ if [ ! -d "$wt" ]; then
   # Non-blocking (2026-10-26): the lane reads the last measurement (<= 6 h) and starts one detached refresh when it is older
   # than 30 min; the 60 s cap of 2026-10-21 killed every walk, so the guard had silently never run. Over budget is a warning.
   timeout 20 node "$root/plan/tools/storage_guard.mjs" --lane >> "$root/.tmp/storage_guard.log" 2>&1 || echo "lane warning: storage over budget or storage check failed (see .tmp/storage_guard.log)" >&2
-  added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
+  added=0; git -C "$root" worktree add --no-checkout --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
+  if [ "${LANE_FULL_CHECKOUT:-0}" != "1" ]; then
+    if ! git -C "$wt" sparse-checkout init --no-cone >/dev/null 2>&1 ||
+       ! git -C "$wt" sparse-checkout set --no-cone '/*' '!/build/releases/*.json' >/dev/null 2>&1; then
+      git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+      echo "lane refused: could not configure sparse checkout for $wt" >&2; exit 68
+    fi
+  fi
+  if ! git -C "$wt" checkout --detach HEAD >/dev/null 2>&1; then
+    git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+    echo "lane refused: could not check out $wt" >&2; exit 68
+  fi
+  if [ "${LANE_FULL_CHECKOUT:-0}" != "1" ] &&
+     find "$wt/build/releases" -maxdepth 1 -type f -name '*.json' -print -quit 2>/dev/null | grep -q .; then
+    git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+    echo "lane refused: sparse checkout included build/releases JSON records" >&2; exit 68
+  fi
   # W644: record the shared dependency junction so retirement can unlink only what this dispatcher created.
   if [ -d "$root/node_modules" ] && [ ! -e "$wt/node_modules" ]; then
     # Node creates the junction: cmd mklink fails under Git Bash argument conversion ("Invalid switch", live probe 2026-10-18).

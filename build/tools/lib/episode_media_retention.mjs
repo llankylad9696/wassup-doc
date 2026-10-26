@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {clearAuthorization, requireClearAuthorization} from "./episode_clear_gate.mjs";
 import {readJson as readStreamJson} from "./files.mjs";
 import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, atomicJson, finalWatchthroughSheetPath, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./final_watchthrough.mjs";
@@ -360,23 +361,47 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
 export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = [], pauseAfterDeletes = null, receiptPath:receiptOverride = null, lockRetry = PURGE_LOCK_RETRY} = {}) {
   const ep=assertEpisode(episode);
   if(typeof runId!=="string"||!/^[-a-zA-Z0-9_.]+$/.test(runId)||!Array.isArray(paths)||!paths.length)throw new TypeError("P13 purge requires a runId and explicit non-empty media path list");
-  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,chapterPrefix=`videos/${ep}/chapters/`,runPrefix=`build/runtime/pipeline/${ep}/runs/${runId}/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
-  const receiptFile=safeProjectFile(base,receiptPath,"P13 purge receipt"),prior=fs.existsSync(receiptFile)?JSON.parse(fs.readFileSync(receiptFile,"utf8")):null;
-  const rows=paths.map(value=>{
-    const relative=rel(value);
-    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(chapterPrefix)&&!relative.startsWith(runPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)||relative===`videos/${ep}/${ep}_FINAL.mp4`)
+  const base=path.resolve(root),workPrefix=`videos/${ep}/_work/${runId}/`,casPrefix=`videos/${ep}/_work/cas/`,chapterPrefix=`videos/${ep}/chapters/`,runPrefix=`build/runtime/pipeline/${ep}/runs/${runId}/`,receiptPath=receiptOverride||`build/runtime/pipeline/${ep}/runs/${runId}/finalization/purge.json`;
+  for(const value of paths){
+    const relative=rel(value),isCasMetadata=relative.startsWith(casPrefix)&&/^(?:sources|moments|remote-moments)\//.test(relative.slice(casPrefix.length));
+    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!relative.startsWith(casPrefix)&&!relative.startsWith(chapterPrefix)&&!relative.startsWith(runPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)&&!isCasMetadata||relative===`videos/${ep}/${ep}_FINAL.mp4`)
       throw new Error(`P13 purge path is outside the run-owned media scope: ${relative}`);
+  }
+  const casRoot=path.join(base,"videos",ep,"_work","cas");
+  for(const value of paths){
+    const relative=rel(value),file=safeProjectFile(base,relative,"P13 transient media");
+    assertNoReparsePath(base,file,"P13 transient media");
+  }
+  assertNoReparseTree(base,casRoot,"P13 episode CAS");
+  requireClearAuthorization({root: base, episode: ep});
+  const receiptFile=safeProjectFile(base,receiptPath,"P13 purge receipt"),prior=fs.existsSync(receiptFile)?JSON.parse(fs.readFileSync(receiptFile,"utf8")):null;
+  if(prior&&(!Array.isArray(prior.artifacts)||prior.schemaVersion!==1||prior.episode!==ep||prior.runId!==runId))throw Object.assign(new Error("P13 purge checkpoint identity is stale"),{code:"STALE_CHECKPOINT"});
+  const skipRefs=new Set([normalizePath(receiptPath),normalizePath(`build/runtime/pipeline/${ep}/runs/${runId}/finalization/run_media_purge.json`)]);
+  const casCandidates=casGarbageCandidates(base,ep),casCandidatePaths=new Set(casCandidates.map(row=>normalizePath(row.relative))),referenced=referencedCasPaths(base,ep,casCandidates,skipRefs);
+  const candidatePaths=new Set(paths);
+  for(const row of casCandidates)if(!referenced.has(normalizePath(row.relative)))candidatePaths.add(row.relative);
+  for(const row of prior?.artifacts||[]){
+    if(row.path.startsWith(casPrefix)&&referenced.has(normalizePath(row.path)))throw Object.assign(new Error("P13 CAS references changed after purge intent"),{code:"STALE_CHECKPOINT"});
+    if(row.path.startsWith(casPrefix))candidatePaths.add(row.path);
+  }
+  const scopes=[`videos/${ep}/_work`,`videos/${ep}/chapters`,`build/runtime/pipeline/${ep}/runs/${runId}`],tracked=new Set(scopes.flatMap(scope=>[...trackedFiles(base,scope)]));
+  const rows=[...candidatePaths].map(value=>{
+    const relative=rel(value),isCas=relative.startsWith(casPrefix),isCasMetadata=isCas&&casCandidatePaths.has(normalizePath(relative));
+    if(typeof value!=="string"||(!relative.startsWith(workPrefix)&&!isCas&&!relative.startsWith(chapterPrefix)&&!relative.startsWith(runPrefix))||relative.split("/").some(part=>!part||part==="."||part==="..")||/\.(?:json|md|txt|srt|vtt)$/i.test(relative)&&!isCasMetadata||relative===`videos/${ep}/${ep}_FINAL.mp4`)
+      throw new Error(`P13 purge path is outside the run-owned media scope: ${relative}`);
+    if(isCas&&referenced.has(normalizePath(relative)))return null;
+    if(tracked.has(normalizePath(relative)))throw new Error(`P13 refuses to remove a tracked project file: ${relative}`);
     const file=safeProjectFile(base,relative,"P13 transient media");
     if(!fs.existsSync(file)){
       const saved=prior?.artifacts?.find(row=>row.path===relative);
       if(!saved)throw new Error(`P13 transient media is missing without a resumable purge record: ${relative}`);
       return {path:relative,sha256:saved.sha256,bytes:saved.bytes};
     }
+    assertRealInside(base,file,"P13 transient media");
     if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink())throw new Error(`P13 transient media is unsafe: ${relative}`);
     return {path:relative,sha256:sha256File(file),bytes:fs.statSync(file).size};
-  }).sort((a,b)=>a.path.localeCompare(b.path));
+  }).filter(Boolean).sort((a,b)=>a.path.localeCompare(b.path));
   if(new Set(rows.map(row=>row.path)).size!==rows.length)throw new Error("P13 purge paths contain duplicates");
-  requireClearAuthorization({root: base, episode: ep});
   const same=(a,b)=>JSON.stringify(a.map(row=>[row.path,row.sha256,row.bytes]).sort())===JSON.stringify(b.map(row=>[row.path,row.sha256,row.bytes]).sort());
   let receipt=prior;
   if(receipt){if(receipt.schemaVersion!==1||receipt.episode!==ep||receipt.runId!==runId||!same(receipt.artifacts||[],rows))throw Object.assign(new Error("P13 purge checkpoint is stale for the current run and path set"),{code:"STALE_CHECKPOINT"});}
@@ -385,6 +410,7 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
   for(const row of receipt.artifacts){
     const file=safeProjectFile(base,row.path,"P13 transient media");
     if(fs.existsSync(file)){
+      assertRealInside(base,file,"P13 transient media");
       if(!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink()||sha256File(file)!==row.sha256)throw Object.assign(new Error(`P13 transient media changed after purge intent: ${row.path}`),{code:"STALE_CHECKPOINT"});
       if(!removeLocked(file,lockRetry)){locked.push(row.path);continue;} // W583: siblings still purge; the receipt resumes this one
       if(fs.existsSync(file))throw new Error(`P13 could not purge transient media: ${row.path}`);
@@ -404,16 +430,127 @@ export function purgeP13RunMedia({root = process.cwd(), episode, runId, paths = 
 // Only videos/<EP>/_work/run-v1-<hash> directories other than current.json's run are touched; links are unlinked, never followed.
 const RUN_DIR = /^run-v1-[a-f0-9]{64}$/;
 const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-export function purgeSupersededRunMedia({root = process.cwd(), dryRun = false, lockRetry = PURGE_LOCK_RETRY} = {}) {
+const HASH_FILE = /^[a-f0-9]{64}\.[^.]+$/i;
+const CAS_MEDIA_EXTENSIONS = new Set([...MEDIA_EXTENSIONS, ".geojson", ".pmtiles", ".woff2"]);
+const normalizePath = value => rel(value).replace(/^\.\//, "").toLowerCase();
+function assertRealInside(base, target, label) {
+  const root = path.resolve(base), file = path.resolve(target);
+  if (file === root || !file.startsWith(`${root}${path.sep}`)) throw new Error(`${label} is outside the project`);
+  const rootReal = fs.realpathSync(root), fileReal = fs.realpathSync(file), relative = path.relative(rootReal, fileReal);
+  if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error(`${label} realpath is outside the project`);
+  return fileReal;
+}
+function assertNoReparsePath(base, target, label) {
+  const root=path.resolve(base),file=path.resolve(target);
+  if(file===root||!file.startsWith(`${root}${path.sep}`))throw new Error(`${label} is outside the project`);
+  let cursor=root;
+  for(const part of path.relative(root,file).split(path.sep)){
+    cursor=path.join(cursor,part);
+    if(!fs.existsSync(cursor))break;
+    const stat=fs.lstatSync(cursor);
+    if(stat.isSymbolicLink())throw new Error(`${label} contains a reparse point: ${path.relative(root,cursor)}`);
+    assertRealInside(root,cursor,label);
+    if(cursor!==file&&!stat.isDirectory())throw new Error(`${label} contains a non-directory path component: ${path.relative(root,cursor)}`);
+  }
+}
+function assertNoReparseTree(base, directory, label) {
+  if (!fs.existsSync(directory)) return [];
+  const root = path.resolve(base), target = path.resolve(directory);
+  assertRealInside(root, target, label);
+  const files = [];
+  const visit = current => {
+    const stat = fs.lstatSync(current);
+    if (stat.isSymbolicLink()) throw new Error(`${label} contains a reparse point: ${path.relative(root, current)}`);
+    assertRealInside(root, current, label);
+    if (stat.isDirectory()) for (const name of fs.readdirSync(current)) visit(path.join(current, name));
+    else if (stat.isFile()) files.push(current);
+    else throw new Error(`${label} contains a non-file entry: ${path.relative(root, current)}`);
+  };
+  visit(target);
+  return files;
+}
+function trackedFiles(root, scope) {
+  const base = path.resolve(root);
+  if (!fs.existsSync(path.join(base, ".git"))) return new Set();
+  const result = spawnSync("git", ["-c", `safe.directory=${base}`, "-C", base, "ls-files", "-z", "--", scope], {encoding: "buffer", shell: false, windowsHide: true});
+  if (result.error || result.status !== 0) throw new Error(`cannot establish tracked-file safety for ${scope}`);
+  return new Set(String(result.stdout || "").split("\0").filter(Boolean).map(normalizePath));
+}
+function jsonReferences(root, episode, skipFiles = new Set()) {
+  const base = path.resolve(root), pipeline = path.join(base, "build", "runtime", "pipeline", episode);
+  const delivery = path.join(base, "videos", episode, "delivery"), pathRefs = new Set(), hashRefs = new Set(), keyRefs = new Set(), files = [];
+  for (const directory of [pipeline, delivery]) files.push(...assertNoReparseTree(base, directory, "episode records"));
+  const walk = value => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const child of value) walk(child); return; }
+    for (const [key, child] of Object.entries(value)) {
+      if (typeof child === "string") {
+        const normalized = normalizePath(child);
+        if (normalized.includes(`/videos/${episode.toLowerCase()}/_work/cas/`) || normalized.startsWith(`videos/${episode.toLowerCase()}/_work/cas/`)) pathRefs.add(normalized);
+        if (/hash|sha256/i.test(key) && /^[a-f0-9]{64}$/i.test(child)) hashRefs.add(child.toLowerCase());
+        if (/^(?:source)?(?:recipe)?key$/i.test(key) && /^[a-f0-9]{32,64}$/i.test(child)) keyRefs.add(child.toLowerCase());
+      } else if (child && typeof child === "object") walk(child);
+    }
+  };
+  for (const file of files) {
+    const relative = normalizePath(path.relative(base, file));
+    if (skipFiles.has(relative) || !/\.jsonl?$/.test(file)) continue;
+    const text = fs.readFileSync(file, "utf8");
+    if (file.endsWith(".jsonl")) {
+      for (const line of text.split(/\r?\n/)) if (line.trim()) walk(JSON.parse(line));
+    } else walk(JSON.parse(text));
+  }
+  return {pathRefs, hashRefs, keyRefs};
+}
+function casGarbageCandidates(base, episode) {
+  const casRelative = `videos/${episode}/_work/cas`, casRoot = path.join(base, casRelative), files = assertNoReparseTree(base, casRoot, "episode CAS");
+  const rows = files.map(file => ({file, relative: rel(path.relative(base, file)), tail: rel(path.relative(casRoot, file))}));
+  return rows.filter(row => {
+    const parts = row.tail.split("/");
+    if (parts[0] === "sources") return parts.length === 2 && parts[1].endsWith(".json");
+    if (["moments", "remote-moments"].includes(parts[0])) return true;
+    if (parts[0] === "previews") return parts.length === 2 && CAS_MEDIA_EXTENSIONS.has(path.extname(row.file).toLowerCase());
+    return parts.length === 1 && HASH_FILE.test(parts[0]);
+  });
+}
+function referencedCasPaths(base, episode, candidates, skipFiles = new Set()) {
+  const refs = jsonReferences(base, episode, skipFiles), referenced = new Set(), momentSources = new Map();
+  for (const row of candidates) {
+    const normalized = normalizePath(row.relative);
+    if (refs.pathRefs.has(normalized)) referenced.add(normalized);
+    const parts = row.tail.split("/");
+    if (parts.length === 1 && HASH_FILE.test(parts[0]) && refs.hashRefs.has(parts[0].slice(0, 64).toLowerCase())) referenced.add(normalized);
+    if ((parts[0] === "moments" || parts[0] === "remote-moments") && parts.at(-1) === "index.json") {
+      try { const index = JSON.parse(fs.readFileSync(row.file, "utf8")); const sourceHash = String(index.sourceHash || index.contentSha256 || "").toLowerCase(); if (/^[a-f0-9]{64}$/.test(sourceHash)) momentSources.set(parts.slice(0, -1).join("/"), sourceHash); }
+      catch { throw new Error(`episode CAS index is malformed: ${row.relative}`); }
+    }
+    if (parts[0] === "sources" && parts.length === 2) {
+      try { const source = JSON.parse(fs.readFileSync(row.file, "utf8")); if (refs.hashRefs.has(String(source.sha256 || "").toLowerCase()) || refs.keyRefs.has(String(source.key || "").toLowerCase())) referenced.add(normalized); }
+      catch { throw new Error(`episode CAS source record is malformed: ${row.relative}`); }
+    }
+  }
+  for (const row of candidates) {
+    const parts = row.tail.split("/"), sourceHash = momentSources.get(parts.slice(0, -1).join("/"));
+    if (sourceHash && refs.hashRefs.has(sourceHash)) referenced.add(normalizePath(row.relative));
+  }
+  return referenced;
+}
+export function purgeSupersededRunMedia({root = process.cwd(), dryRun = false, allowPreP05 = false, lockRetry = PURGE_LOCK_RETRY} = {}) {
   const base = path.resolve(root), pipelineRoot = path.join(base, "build", "runtime", "pipeline"), results = [];
   if (!fs.existsSync(pipelineRoot)) return results;
   for (const episode of fs.readdirSync(pipelineRoot).filter(name => /^EP\d{3}$/.test(name)).sort()) {
     const current = readJson(base, `build/runtime/pipeline/${episode}/current.json`)?.runId;
     const p05 = readJson(base, `build/runtime/pipeline/${episode}/receipts/P05.json`);
     const work = path.join(base, "videos", episode, "_work");
-    if (!RUN_DIR.test(current || "") || p05?.runId !== current || !fs.existsSync(work) || fs.lstatSync(work).isSymbolicLink()) continue;
+    if (!RUN_DIR.test(current || "") || (!allowPreP05 && p05?.runId !== current) || !fs.existsSync(work)) continue;
+    const pipelineEpisode = path.join(pipelineRoot, episode);
+    // Scan all affected roots before deciding what can be unlinked. A link could hide a cache reference or redirect deletion.
+    assertNoReparseTree(base, pipelineEpisode, "episode pipeline records");
+    assertNoReparseTree(base, work, "episode work storage");
     const currentDir = path.join(work, current);
     const runs = fs.readdirSync(work, {withFileTypes: true}).filter(entry => entry.isDirectory() && RUN_DIR.test(entry.name) && entry.name !== current).map(entry => entry.name).sort();
+    assertNoReparseTree(base, currentDir, "current episode run");
+    for (const run of runs) assertNoReparseTree(base, path.join(work, run), "superseded episode run");
     // W569: every cache and record of the episode stays usable until the user confirms the episode clear, so a superseded-run file that
     // ANY episode record outside the superseded runs' own artifacts names (P05 cache entries, model calls, receipts, plans, the current
     // run) is kept unless the current run holds identical bytes; only unreferenced files and exact duplicates are released.
@@ -421,37 +558,34 @@ export function purgeSupersededRunMedia({root = process.cwd(), dryRun = false, l
     const scan = dir => {
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         const full = path.join(dir, entry.name);
-        if (entry.isSymbolicLink()) continue;
+        if (entry.isSymbolicLink()) throw new Error(`episode record path contains a reparse point: ${path.relative(base, full)}`);
         if (entry.isDirectory()) { if (!supersededRunDirs.has(full)) scan(full); continue; }
         if (!/\.jsonl?$/.test(entry.name)) continue;
-        for (const match of fs.readFileSync(full, "utf8").matchAll(/_work(?:\\|\/)+(run-v1-[a-f0-9]{64})(?:\\|\/)+([^"\/]+)/g)) referenced.add(`${match[1]}/${match[2]}`);
+        for (const match of fs.readFileSync(full, "utf8").matchAll(/_work(?:\\|\/)+(run-v1-[a-f0-9]{64})(?:\\|\/)+([^"'\s]+)/g)) referenced.add(normalizePath(`${match[1]}/${match[2]}`));
       }
     };
     scan(path.join(pipelineRoot, episode));
+    const tracked = trackedFiles(base, `videos/${episode}/_work`);
     let filesRemoved = 0, bytesFreed = 0, kept = 0;
     const locked = [];
-    const remove = (target, top) => {
+    const remove = (target, run, relative) => {
       const stat = fs.lstatSync(target);
-      if (stat.isSymbolicLink()) { if (!dryRun) fs.unlinkSync(target); return; }
+      if (stat.isSymbolicLink()) throw new Error(`superseded episode run contains a reparse point: ${path.relative(base, target)}`);
+      assertRealInside(base, target, "superseded episode media");
       if (stat.isDirectory()) {
-        for (const name of fs.readdirSync(target)) remove(path.join(target, name), top);
+        for (const name of fs.readdirSync(target)) remove(path.join(target, name), run, `${relative}/${name}`);
         if (!dryRun && !removeLocked(target, {directory: true, ...lockRetry})) locked.push(rel(path.relative(base, target)));
         return;
       }
+      const relativeKey = normalizePath(`${run}/${relative}`), copy = path.join(currentDir, ...relative.split(/[\\/]/));
+      if (tracked.has(normalizePath(path.relative(base, target))) || referenced.has(relativeKey) && !(()=>{try{const other=fs.lstatSync(copy);return other.isFile()&&!other.isSymbolicLink()&&other.size===stat.size&&fileSha(target)===fileSha(copy);}catch{return false;}})()) { kept += 1; return; }
       if (dryRun || removeLocked(target, lockRetry)) { filesRemoved += 1; bytesFreed += stat.size; } else locked.push(rel(path.relative(base, target)));
     };
     for (const run of runs) {
       const dir = path.join(work, run);
-      if (fs.lstatSync(dir).isSymbolicLink()) { if (!dryRun) fs.unlinkSync(dir); continue; }
-      let retained = 0;
-      for (const name of fs.readdirSync(dir)) {
-        const target = path.join(dir, name), copy = path.join(currentDir, name);
-        const servedByCopy = () => { try { const a = fs.lstatSync(target), b = fs.lstatSync(copy); return a.isFile() && b.isFile() && !b.isSymbolicLink() && a.size === b.size && fileSha(target) === fileSha(copy); } catch { return false; } };
-        if (referenced.has(`${run}/${name}`) && !servedByCopy()) { retained += 1; continue; }
-        remove(target, dir);
-      }
-      kept += retained;
-      if (!dryRun && !retained && fs.existsSync(dir) && !fs.readdirSync(dir).length) removeLocked(dir, {directory: true, ...lockRetry});
+      const beforeKept=kept;
+      for (const name of fs.readdirSync(dir)) remove(path.join(dir,name),run,name);
+      if (!dryRun && kept===beforeKept && fs.existsSync(dir) && !fs.readdirSync(dir).length) removeLocked(dir, {directory: true, ...lockRetry});
     }
     const result = {episode, currentRunId: current, supersededRuns: runs, filesRemoved, bytesFreed, kept, dryRun, status: locked.length ? "LOCKED" : "PURGED", lockedPaths: locked};
     if (!dryRun && runs.length) atomicJson(base, `build/runtime/episode-media-retention/${episode}.superseded.json`, {schemaVersion: 1, at: new Date().toISOString(), ...result});
