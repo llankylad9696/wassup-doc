@@ -28,7 +28,7 @@ try {
   order("W7", "implementation", {startFrom: "after W1"});
   order("W8", "implementation", {markers: ["COLLECTED"]});
   const processes = [proc("W1", 30), proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
-    {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base HEAD"}];
+    {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base 1a2b3c4d"}];
   const report = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
   const keys = report.alerts.map(alert => alert.key);
   assert.ok(!keys.some(key => key.endsWith(":W1")), "a healthy lane raises nothing");

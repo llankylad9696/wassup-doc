@@ -34,6 +34,8 @@ export const WORK_PULSE_POLICY = Object.freeze({
   intervalSeconds: 300,
 });
 
+// Long director jobs worth watching (suite runs, catalog intake/qualification, releases).
+const JOB_PATTERN = /affected_tests\.mjs|qualify_catalog_items\.mjs|build_catalog_index\.mjs|engine_release\.mjs|ship_release\.[A-Za-z0-9.]*sh/;
 const minutes = ms => Math.round(ms / 60000);
 const readText = file => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 function tail(file, bytes) {
@@ -50,7 +52,7 @@ export function listLaneProcesses() {
     const out = execFileSync("ps", ["-eo", "pid,args"], {encoding: "utf8"});
     return out.split(/\r?\n/).map(line => line.match(/^\s*(\d+)\s+(.*)$/)).filter(Boolean).map(([, pid, cmd]) => ({pid: Number(pid), cmd}));
   }
-  const script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'lane\\.[A-Za-z0-9]+\\.sh|affected_tests\\.mjs' } | ForEach-Object { \"$($_.ProcessId)`t$($_.CreationDate.ToString('o'))`t$($_.CommandLine)\" }";
+  const script = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'lane\\.[A-Za-z0-9]+\\.sh|${JOB_PATTERN.source}' } | ForEach-Object { "$($_.ProcessId)\`t$($_.CreationDate.ToString('o'))\`t$($_.CommandLine)" }`;
   const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {encoding: "utf8", windowsHide: true});
   return out.split(/\r?\n/).filter(Boolean).map(line => { const [pid, created, ...rest] = line.split("\t"); return {pid: Number(pid), createdAt: Date.parse(created), cmd: rest.join("\t")}; });
 }
@@ -95,7 +97,10 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     if (envHits >= policy.envFailureThreshold) alerts.push({key: `env:${id}`, severity: "high", lane: id, message: `lane ${id} log tail shows ${envHits} environment failure signatures (network/permission): its results may be environmental, not real`});
   }
   // Long director jobs (affected-suite runs outside lanes).
-  const jobs = processes.filter(row => /affected_tests\.mjs/.test(row.cmd) && Number.isFinite(row.createdAt)).map(row => ({pid: row.pid, ageMin: minutes(now - row.createdAt), cmd: row.cmd.slice(0, 160)}));
+  // Director jobs only: the node process itself (not shell wrappers) running in the main checkout (lane suites live in .worktrees).
+  // Lane orders run `test:affected -- --base HEAD` inside their worktree; the process list has no cwd, so that form is the lane's.
+  const jobs = processes.filter(row => JOB_PATTERN.test(row.cmd) && /^(?:"[^"]*node(?:\.exe)?"|node(?:\.exe)?)\s/i.test(row.cmd) && !/\.worktrees/.test(row.cmd)
+    && !/affected_tests\.mjs --base HEAD/.test(row.cmd) && Number.isFinite(row.createdAt)).map(row => ({pid: row.pid, ageMin: minutes(now - row.createdAt), cmd: row.cmd.slice(0, 160)}));
   for (const job of jobs) if (job.ageMin >= policy.longJobMinutes) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min: ${job.cmd}`});
   // Orders written recently that no lane has started and nobody collected.
   const running = new Set(lanes.map(lane => lane.id)), undispatched = [];
