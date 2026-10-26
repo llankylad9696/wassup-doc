@@ -23,13 +23,13 @@ try{
   const derived=deriveCatalogItemFields({row:{name:"fixture-item",type:"block",tags:["chart"],duration:4},registryItem,files:[{path:`${itemRoot}/compositions/fixture-item.html`,text:html,sha256:sha256(html)}]});
   const fixture=prepareCatalogFixtureSources({root:temp,item:{id:"fixture-item",type:"block",durationSec:4,slots:derived.slots,factualSafetyNotes:[]},registryItem,installedFiles:[{path:`${itemRoot}/compositions/fixture-item.html`},{path:`${itemRoot}/registry-item.json`}],sourceDirectory:path.join(temp,"build/runtime/catalog-fixtures/sources/fixture-item")});
   const fixtureHtml=fs.readFileSync(fixture.htmlFile,"utf8");
-  assert(fixtureHtml.includes("data-hf-slot=\"text:text-001\""));
-  assert(fixtureHtml.includes("data-hf-slot=\"text:variable-headline\""),"declared content variables receive generic fixture bindings");
+  assert(!fixtureHtml.includes("data-hf-slot=\"text:text-001\"")&&fixtureHtml.includes("Registry placeholder"),"baked placeholder text renders as shipped, never wrapped or replaced (W771, official registry contract)");
+  assert.equal(typeof fixture.fixtureVariableValues.headline,"string","declared content variables are bound through data-variable-values (W771), not a slot span");
   assert(!fixtureHtml.includes("catalog-fixture-runtime"),"runtime text is never rewritten to hide unbound placeholders");
   assert(fixtureHtml.includes('label:"FIXTURE-data-row",value:1'),"inline script data receives the synthetic fixture values");
   assert.equal(fixture.dataBinding.failures.length,0,"inline script data binding must be verified");
   assert(fixture.dataBinding.valuesReplaced>=2,"inline string and numeric literals are both replaced");
-  assert(fixture.slots.text["text-001"].startsWith("FIXTURE-"));
+  assert(!fixture.slots.text,"no synthetic text slots for baked copy (W771): baked text renders as shipped");
   assert(fixture.slots.image["image-001"]);
   assert(fixture.slots.data.rows.length===1);
   const textAudit=classifyCatalogFixtureText(["FIXTURE-title","FIXTURE-unbound","decorative stamp"],["FIXTURE-title"],["decorative stamp"]);

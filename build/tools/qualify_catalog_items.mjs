@@ -76,7 +76,7 @@ async function qualifyIndexedItem({root,item,implementationHash,now=()=>new Date
     result=await qualifyCatalogItem({root,item,registryItem,installedFiles:cached.files,implementationHash});
   }
   const failures=Array.isArray(result.failures)?result.failures:(result.status==="PASS"?[]:[{class:result.reasons?.[0]||"catalog-qualification-failed",reason:result.reasons?.[0]||"qualification failed",stderrTail:"",origin:"item"}]);
-  return{schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
+  return{schemaVersion:1,name:item.id,type:item.type,status:["PASS","UNREVIEWED"].includes(result.status)?result.status:"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
 }
 
 function runQualificationWorkerPool(root,rows,size,implementationHash,onComplete){
@@ -137,14 +137,14 @@ export async function qualifyCatalogItems({root=ROOT,only=[],max=null,qualify=qu
       if(!cached.valid||!registryItem){const reason=!cached.valid?cached.reason:"catalog-registry-item-missing";result={status:"FAIL",checks:{cache:{pass:false,reason}},reasons:[reason],itemHash:item.itemHash,implementationHash,renderedAt:now().toISOString(),contactSheet:null};}
       else result=await qualify({root,item,registryItem,installedFiles:cached.files,implementationHash});
       const failures=Array.isArray(result.failures)?result.failures:(result.status==="PASS"?[]:[{class:result.reasons?.[0]||"catalog-qualification-failed",reason:result.reasons?.[0]||"qualification failed",stderrTail:"",origin:"item"}]);
-      const record={schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
+      const record={schemaVersion:1,name:item.id,type:item.type,status:["PASS","UNREVIEWED"].includes(result.status)?result.status:"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
       atomicJson(path.join(root,QUALIFICATION_ROOT,`${item.id}.json`),record);return{...record,id:item.id};
     },async result=>onComplete(result));
   const allRecords=[...skipped,...completed];
   updateIntake(root,completed);
-  const pass=completed.filter(row=>row.status==="PASS").length,fail=completed.filter(row=>row.status==="FAIL").length;
-  const summary={pass,fail,skipped:skipped.length,pool:poolSize,total:items.length,implementationHash,records:allRecords};
-  process.stdout.write(`CATALOG_QUALIFY pass=${pass} fail=${fail} skipped=${skipped.length}\n`);
+  const pass=completed.filter(row=>row.status==="PASS").length,fail=completed.filter(row=>row.status==="FAIL").length,unreviewed=completed.filter(row=>row.status==="UNREVIEWED").length;
+  const summary={pass,fail,unreviewed,skipped:skipped.length,pool:poolSize,total:items.length,implementationHash,records:allRecords};
+  process.stdout.write(`CATALOG_QUALIFY pass=${pass} fail=${fail} unreviewed=${unreviewed} skipped=${skipped.length}\n`);
   return summary;
 }
 

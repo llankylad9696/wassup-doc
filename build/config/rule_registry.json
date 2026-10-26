@@ -467,6 +467,25 @@
   ],
   "rules": [
     {
+      "id": "catalog-qualification-official-contract",
+      "statement": "Catalog items are qualified the way the official HyperFrames registry quality bar prescribes: mounted by shape (comment-stripped data-composition-id: sub-composition via data-composition-src, else snippet inlined with the project GSAP, a paused root timeline and its Timeline integration recipe), on the item's own ground, content variables bound through data-variable-values and baked text rendered as shipped, mechanical X1/X6/X7/X8 then visual passes (lint, check, >=4 frames rendered twice for F5, contact sheet reviewed for F1/F3/F4); an unviewed item is UNREVIEWED, never PASS (W771).",
+      "source": "User 2026-10-26: \"Is hyperframes work following what their site said and everything you read? shouldn't we follow that as a top professional\"; DECISIONS 2026-10-26 Catalog qualification follows the official HyperFrames and Remotion contracts; plan/orders/W771/W771.opus.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/catalog_mount_harness.mjs",
+          "symbol": "itemShape"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w771_catalog_harness.mjs",
+          "symbol": "test_w771_catalog_harness: PASS",
+          "assertion": "test_w771_catalog_harness: PASS"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "remotion-sidecar-catalog-source",
       "statement": "Remotion compositions are a catalog source: intake only licence-cleared sources (Remotion Free License grant or verified MIT/MIT-0), render through the bundle-once sidecar with an explicit browser and no network, qualify by two identical renders, and select only a current PASS record; a selected item compiles to a P10 video layer with provenance (W769).",
       "source": "DECISIONS 2026-10-25 full ecosystems, not subsets; plan/orders/W755/W755.opus.md decision 2; plan/orders/W769/W769.md",

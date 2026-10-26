@@ -1570,7 +1570,7 @@
       "path": "build/tools/lib/hyperframes_catalog.mjs",
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs"
-      ]
+      , "build/tools/test_w771_catalog_harness.mjs"]
     },
     {
       "path": "build/tools/lib/generic_catalog_emission.mjs",
@@ -3677,15 +3677,15 @@
     },
     {
       "path": "build/tools/build_catalog_index.mjs",
-      "tests": ["build/tools/test_w751a_catalog_index.mjs"]
+      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w771_catalog_harness.mjs"]
     },
     {
       "path": "build/tools/lib/catalog_item_qualification.mjs",
-      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w751a_catalog_qualification.mjs"]
+      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w751a_catalog_qualification.mjs", "build/tools/test_w771_catalog_harness.mjs"]
     },
     {
       "path": "build/tools/qualify_catalog_items.mjs",
-      "tests": ["build/tools/test_w751a_catalog_qualification.mjs"]
+      "tests": ["build/tools/test_w751a_catalog_qualification.mjs", "build/tools/test_w771_catalog_harness.mjs"]
     },
     {
       "path": "build/config/hyperframes_catalog_index.json",
@@ -3858,6 +3858,18 @@
     {
       "path": "plan/tools/collect_auto_adopt.sh",
       "tests": ["build/tools/test_w761b_release_train_auto_adopt.mjs"]
+    },
+    {
+      "path": "build/tools/lib/catalog_mount_harness.mjs",
+      "tests": ["build/tools/test_w771_catalog_harness.mjs"]
+    },
+    {
+      "path": "build/tools/lib/catalog_visual_review.mjs",
+      "tests": ["build/tools/test_w771_catalog_harness.mjs"]
+    },
+    {
+      "path": "build/tools/test_w771_catalog_harness.mjs",
+      "tests": ["build/tools/test_w771_catalog_harness.mjs"]
     },
     {
       "path": "build/config/edit_rhythm_policy.json",

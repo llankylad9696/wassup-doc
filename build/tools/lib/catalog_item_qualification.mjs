@@ -291,6 +291,14 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
   if(Object.keys(slots.image).length)slots.image.file=syntheticAssets.image;
   if(Object.keys(slots.video).length)slots.video.file=syntheticAssets.video;
   const strictFixtureCsp=catalogIsolationCsp();
+  // X7 repair (official quality bar: "Unseeded randomness ... keep and repair"): seeded random and seek-derived time, per
+  // HyperFrames determinism guidance; F5 is still judged by two independent renders.
+  if (item.flags?.usesRandomUnseeded || item.flags?.usesDateNow) {
+    const seed = Number.parseInt(String(item.itemHash || "0").slice(0, 8), 16) >>> 0;
+    // HyperFrames deterministic rendering hooks: plan/orders/W759/docs/hyperframes/concepts-determinism.md
+    const prelude = `<script data-catalog-determinism>(function(){const seed=${seed};let state=seed,frameTime=0;const NativeDate=Date;function random(){state=(state+0x6D2B79F5)|0;let value=state;value=Math.imul(value^value>>>15,value|1);value^=value+Math.imul(value^value>>>7,value|61);return((value^value>>>14)>>>0)/4294967296}Math.random=random;class HyperFramesDeterministicDate extends NativeDate{constructor(...args){super(...(args.length?args:[frameTime]))}static now(){return frameTime}}window.Date=HyperFramesDeterministicDate;try{Object.defineProperty(performance,'now',{configurable:true,value:()=>frameTime})}catch{}window.addEventListener('hf-seek',event=>{const time=Number(event.detail&&event.detail.time);frameTime=Number.isFinite(time)?time*1000:0;state=seed});window.__hfCatalogDeterminism={seed,timeSource:'hf-seek',randomSource:'seeded-prng'};})();</script>`;
+    sourceHtml = /<head\b[^>]*>/i.test(sourceHtml) ? sourceHtml.replace(/<head\b[^>]*>/i, match => `${match}${prelude}`) : sourceHtml.replace(/<body\b[^>]*>/i, match => `${match}${prelude}`);
+  }
   const localAssetShim=localCatalogAssetFetchShim(root,copied,html.path);
   if(localAssetShim)sourceHtml=/<head\b[^>]*>/i.test(sourceHtml)?sourceHtml.replace(/<head\b[^>]*>/i,match=>`${match}${localAssetShim}`):sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}${localAssetShim}`);
   sourceHtml=replaceCssCsp(sourceHtml,strictFixtureCsp);
@@ -752,7 +760,7 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     for(const timestamp of timestamps)secondHashes.push({timestampSec:timestamp,sha256:sha256(runFfmpegFrame(ffmpegPath,secondPath,timestamp))});
     const diffs=firstHashes.filter((row,index)=>row.sha256!==secondHashes[index]?.sha256).map((row,index)=>({timestampSec:row.timestampSec,first:row.sha256,second:secondHashes[index]?.sha256||null}));
     checks.criteria.F5={pass:diffs.length===0,criterion:"F5",reason:diffs.length?"same timestamp produced different frame hashes across independent GPU renders":null,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs};
-    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,criterion:"F5"};
+    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,criterion:"F5",x7Repair:{applied:Boolean(item.flags?.usesRandomUnseeded||item.flags?.usesDateNow),seed:item.flags?.usesRandomUnseeded||item.flags?.usesDateNow?Number.parseInt(String(item.itemHash).slice(0,8),16)>>>0:null}};
     if(!checks.determinism.pass){const failure=makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ between independent renders`);failure.criterion="F5";failures.push(failure);}
     checks.lint=lint(root,projectDir);
     if(!checks.lint.pass)failures.push(makeFailure(checks.lint.reason==="lint-process-failed"?"lint-process-failed":"hyperframes-lint-findings",checks.lint.detail||checks.lint.reason||"HyperFrames lint failed",checks.lint.stderrTail||""));

@@ -146,12 +146,11 @@ try{
   const fullDocumentProject=createCatalogFixtureProject({root:temp,item:{id:"full-document-component",type:"component",itemHash:decorativeHash,version:"fixture",durationSec:4,flags:{},integratedTreatment:{dimensions:{width:640,height:360}}},slots:{timing:{durationSec:4}},brandTokens:{background:"#111318",foreground:"#f4f4f1"},installedFiles:[{path:"compositions/full-document.html",sourcePath:fullDocumentPath}]});
   const fixtureDocument=fs.readFileSync(path.join(fullDocumentProject,"index.html"),"utf8");
   assert.match(fixtureDocument,/connect-src 'none'/,"the fixture host continues to block all outbound connections");
-  assert.equal((fixtureDocument.match(/<!doctype/gi)||[]).length,1,"full-document components are loaded as a child composition instead of being nested in the host document");
-  assert(fixtureDocument.includes('data-composition-src="compositions/full-document.html"'));
-  assert(!fixtureDocument.includes("class=\"registry-component\""),"component fixtures preserve valid document and CSP placement");
-  const childDocument=fs.readFileSync(path.join(fullDocumentProject,"compositions/full-document.html"),"utf8");
-  assert.match(childDocument,/<head>[\s\S]*<meta http-equiv="Content-Security-Policy"[\s\S]*<\/head>/i);
-  assert.match(childDocument,/<body[^>]*><div data-composition-id="full-document-component" data-width="640" data-height="360">/i,"the source document exposes a bounded HyperFrames sub-composition root");
+  // Official registry shape rule (W771): no data-composition-id after stripping comments means a snippet, pasted inline into
+  // a class="clip" host (component-quality-bar.md "The mount harness"); it is never mounted through data-composition-src.
+  assert.equal((fixtureDocument.match(/<!doctype/gi)||[]).length,1,"an inlined snippet never nests a second document in the host");
+  assert(!fixtureDocument.includes('data-composition-src="compositions/full-document.html"'),"a snippet is not mounted as a sub-composition");
+  assert(fixtureDocument.includes("Full document component")&&/class="clip"/.test(fixtureDocument),"the snippet markup is inlined inside a clip");
   const factRows=[{label:"Verified value",value:1}];
   const carrier=validateCatalogSlots(decorative.item,{...decorative.slots,data:{sourceId:"source-one",claimKey:"claim-one",rows:factRows}},{claims:{"claim-one":{sourceId:"source-one",value:{rows:factRows}}},beatSourceIds:["source-one"],sourceIds:["source-one"],censusAsset:{evidenceSources:["source-one"]}});
   assert.equal(carrier.valid,false,"decorative catalog items are rejected as data carriers");
@@ -231,9 +230,12 @@ try{
     renderWrapper:({outputFile})=>renderBlack(outputFile),
     auditPage:async()=>({attemptedNetworkRequests:[],blockedRequests:[],cspViolations:[],fonts:[],leftovers:[],visibleTextCount:0,boundFixtureTextCount:0,decorativeConstants:[],alphaAudit:{nonBlank:true,alphaNonZeroPixels:12}}),
     lint:()=>({pass:true,reason:null}),
+    // W771: hyperframes check and the visual review are separate gates, covered by test_w771_catalog_harness; stubbed here.
+    check:()=>({pass:true,consoleErrors:[],layoutFindings:[]}),
+    visualReview:async()=>({status:"PASS",checks:["F1","F3","F4"],reason:"fixture review stub"}),
     makeSheet:async()=>null,
   });
-  assert.equal(alphaOverlay.status,"PASS","transparent overlay pass uses alpha even when sampled MP4 frames are black");
+  assert.equal(alphaOverlay.status,"PASS",`transparent overlay pass uses alpha even when sampled MP4 frames are black: ${JSON.stringify(alphaOverlay.failures)}`);
   assert.equal(alphaOverlay.checks.render.blankJudge,"alpha");
 
   console.log("test_w751d_catalog_classes: PASS (decorative roles, licensed local assets, deterministic hooks, typed failures, alpha-aware overlays)");
