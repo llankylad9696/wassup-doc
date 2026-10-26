@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TimelineDensityReportV1.schema.json",
+  "title": "TimelineDensityReportV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "rhythmPlanHash", "status", "sections", "violations", "checkedInvariants"],
+  "properties": {
+    "schemaVersion": {"const": "TimelineDensityReportV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "rhythmPlanHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "status": {"enum": ["PASS", "FAIL"]},
+    "sections": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["sectionId", "durationMs", "graphicCount", "graphicsPerMinute", "heroCount", "textElements"], "properties": {
+      "sectionId": {"type": "string", "minLength": 1}, "durationMs": {"type": "integer", "minimum": 1},
+      "graphicCount": {"type": "integer", "minimum": 0}, "graphicsPerMinute": {"type": "number", "minimum": 0},
+      "heroCount": {"type": "integer", "minimum": 0}, "textElements": {"type": "integer", "minimum": 0}
+    }}},
+    "violations": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "message"], "properties": {
+      "code": {"type": "string", "minLength": 1}, "message": {"type": "string", "minLength": 1}, "beatId": {"type": "string", "minLength": 1}, "sectionId": {"type": "string", "minLength": 1}, "treatmentId": {"type": "string", "minLength": 1}, "atMs": {"type": "integer", "minimum": 0}
+    }}},
+    "checkedInvariants": {"type": "array", "minItems": 8, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+  }
+}

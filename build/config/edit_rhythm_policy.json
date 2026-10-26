@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "readingSpeedWpm": {
+    "slow": 150,
+    "medium": 200,
+    "fast": 250
+  },
+  "graphicsBudget": {
+    "overlayCutShare": 0.2,
+    "maximumOverlaysPerMinute": 12,
+    "signatureTreatmentsPerHeroBeat": 1
+  },
+  "rest": {
+    "minimumWindowSec": 3,
+    "heavyIntensityThreshold": 0.75
+  },
+  "youtube": {
+    "hookPayoffSec": [30, 75],
+    "patternChangeSec": [60, 90]
+  },
+  "treatments": {
+    "graphicCategories": ["maps", "data", "threeDimensional", "designed", "callout", "annotation", "diagram", "overlay", "text"],
+    "heavyCategories": ["maps", "data", "threeDimensional", "designed", "annotation"],
+    "textTreatmentPatterns": ["lower-third", "title", "caption", "callout", "chart", "diagram", "map", "stat", "annotation", "text"],
+    "animatedTreatmentPatterns": ["animated", "motion", "wipe", "draw", "count-up", "number-wheel", "flap", "race", "orbit", "zoom", "parallax", "dolly"]
+  },
+  "geometry": {
+    "normalizedTolerance": 0.000001,
+    "captionSafeArea": {"x": 0.08, "y": 0.76, "width": 0.84, "height": 0.2}
+  }
+}

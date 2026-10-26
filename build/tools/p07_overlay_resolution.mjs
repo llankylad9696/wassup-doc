@@ -47,6 +47,7 @@ export function rebindOverlayResolution(value,{fromAllocation,toAllocation}) {
 import fs from "node:fs";
 import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateOverlayDensityReadability} from "./lib/overlay_policy.mjs";
+import {validateAllocationFitsRhythm} from "./lib/edit_rhythm.mjs";
 import {TRACKING_THRESHOLDS, trackingCacheKey, validateTrackingResult, trackOverlay} from "./tracking_worker.mjs";
 import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {allocationRowForSpan,allocationRowKey} from "./lib/shot_units.mjs";
@@ -260,22 +261,24 @@ function buildOverlay(option, trackingResult, selectedRows) {
 }
 
 /** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
-export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], capabilityFloors = null, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], capabilityFloors = null, rhythmPlan = null, rhythmPolicy = null, rhythmRequirements = [], treatmentCategories = {}, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
   const context = prepareOptionContext({baseAllocation, options, wordAlignment, pendingShots});
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
+  if(!rhythmPlan||rhythmPlan.schemaVersion!=="EditRhythmPlanV1")throw Object.assign(new Error("P07 overlay resolution requires an EditRhythmPlanV1"),{code:"SCHEMA_MISMATCH"});
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
   const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
   const optionSetHash = hashValue(options);
-  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash, ...(pendingShots.length ? {pendingShotsHash: hashValue(pendingShots)} : {})};
+  const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash, rhythmPlanHash: hashValue(rhythmPlan), ...(pendingShots.length ? {pendingShotsHash: hashValue(pendingShots)} : {})};
   const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
   const systemText = [
     "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
+    "Respect the supplied EditRhythmPlanV1: keep section graphics budgets, use heavy/signature treatments only at declared hero beats, and leave every rest window free of graphics and animated overlays.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
     ...(pendingShots.length ? ["pendingShots are shots whose base footage is still being found and will fill the same word span; judge their overlays on the narration and the overlay's own content."] : []),
     ...(capabilityFloors ? ["capabilityFloors are the channel's locked minimum shares of shots per capability across the episode (e.g. annotation over real media); where an option of an under-served capability fits the narration, select it - a tracked annotation option was grounded on its subject by two independent models."] : []),
   ].join("\n");
-  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,...(pendingShots.length?{pendingShots}:{}),...(capabilityFloors?{capabilityFloors}:{})};
+  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,rhythmPlan:{heroBeatIds:rhythmPlan.heroBeatIds,sections:rhythmPlan.sections.map(section=>({sectionId:section.sectionId,startMs:section.startMs,endMs:section.endMs,heroBeatIds:section.heroBeatIds,restWindows:section.restWindows,graphicsBudget:section.graphicsBudget}))},...(pendingShots.length?{pendingShots}:{}),...(capabilityFloors?{capabilityFloors}:{})};
   const decide=async({attempt=0,repair:repairPayload=null}={})=>{
   const userText=JSON.stringify(repairPayload?{...payload,repair:repairPayload}:payload);
   let response;
@@ -309,6 +312,8 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
   };
   const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment, pendingShots});
   if (!checked.valid) throw modelOutputFault(`overlay resolution rejected: ${checked.errors.join("; ")}`,checked.errors);
+  const rhythmErrors=validateAllocationFitsRhythm({allocation:baseAllocation,overlays:value,rhythmPlan,requirements:rhythmRequirements,treatmentCategories,policy:rhythmPolicy});
+  if(rhythmErrors.length)throw modelOutputFault(`Opus overlay selection violates the edit rhythm plan: ${rhythmErrors.join("; ")}`,rhythmErrors);
   return value;
   };
   // W583: one repair re-ask per part in total (validation and the caller's reviewer repair share repairBudget), then QA_BLOCK.

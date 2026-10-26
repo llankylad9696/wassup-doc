@@ -7,6 +7,7 @@ import {beatShortlist,engineFallbackChain,validateTreatmentRanking} from "./lib/
 import {opportunityUnitKey} from "./lib/shot_units.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {stillDerivationReady, groundingReady} from "./lib/p_still_derivations.mjs";
+import {validateAllocationFitsRhythm} from "./lib/edit_rhythm.mjs";
 
 export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[],catalogTreatmentChoices={},catalogTreatmentDrops={},catalogRegistryHash=null}) {
   const ids=new Set(opportunities.map(row=>row.opportunityId));
@@ -474,7 +475,7 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
   return {ops,words,groups:pacedGroups};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={}} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,rhythmPlan=null,rhythmPolicy=null,treatmentCategories={},visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={}} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking, pacing:variety?.pacing||null,catalogTreatmentChoices,catalogTreatmentDrops});
@@ -503,7 +504,9 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
   // availabilityHeroes (user 2026-10-17): named only when this part offers such an asset, so parts without one keep their request identity.
   const heroMediaTypes = [...new Set((visualMixTargets?.availabilityHeroes || []).map(row => row.mediaType).filter(type => compactOptions.some(group => [...(group.options?.values?.() || group.options || [])].some(option => option?.candidateSummary?.mediaType === type))))].sort();
-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})})).slice(0, 24)}`;
+  if(!rhythmPlan||rhythmPlan.schemaVersion!=="EditRhythmPlanV1")throw Object.assign(new Error("P07 base allocation requires an EditRhythmPlanV1"),{code:"SCHEMA_MISMATCH"});
+  const rhythmConstraint={heroBeatIds:rhythmPlan.heroBeatIds,sections:rhythmPlan.sections.map(section=>({sectionId:section.sectionId,startMs:section.startMs,endMs:section.endMs,heroBeatIds:section.heroBeatIds,restWindows:section.restWindows,graphicsBudget:section.graphicsBudget}))};
+  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),rhythmConstraint,...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
@@ -516,12 +519,13 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Cut to a different candidate or treatment for consecutive shots of one beat only when the narration or the shot gives a reason to (see the hold rule)."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
     ...(variety?.holds ? [HOLD_PROMPT_TEXT(variety.holds.policy)] : []),
+    "Edit rhythm constraints: signature and heavy treatments may be used only on supplied heroBeatIds; respect each section's graphicsBudget; use no graphic or animated overlay in a declared restWindow; preserve the hook plan. The engine rejects allocations that exceed these bounds.",
     ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
     ...(platformCompliance ? [`Every third-party run longer than ${platformCompliance.maxThirdPartyRunMs} ms needs an original element (qualified catalog treatment, map, chart/data, 3D, annotation, callout, lower third, or treatment over reviewed media).`] : []),
     ...(heroMediaTypes.length ? [`Every offered option whose mediaType is one of ${heroMediaTypes.join(", ")} is a reviewed real hero asset (e.g. a 3D model of the subject): give each such candidate at least one unit as its base in that asset class treatment (e.g. object-3d with a highlight and annotation) at the moment it is the subject. Never leave one unused.`] : []),
     ...(designedBudget ? ["A unit marked carriesDesignedOverlay will receive an essential map, chart or 3D overlay after this allocation, so it already counts as designed in maximumDesignedShare: give it real footage or a real still with motion as its base. designedBudget.designedShareLeftForOtherUnits is the designed share left for every other unit across the episode; keep designed base treatments within it."] : []),
   ].join("\n");
-  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})};
+  const userPayload = {episodeId:opportunities?.episodeId||inventory.episodeId||wordAlignment.episodeId,inventoryHash:inventory.candidateHash||null,opportunities:payloadOpportunities,alignment:{...wordAlignment,words:wordAlignment.words.filter(word=>unitWordIds.has(word.wordId))},options:compactOptions,rhythmPlan:rhythmConstraint,...(variety?{variety:varietyPromptContext({profile:variety.profile,priorRows:variety.priorRows||[],chapters:variety.chapters||[],options:compactOptions,fairUseCandidateIds:variety.fairUseCandidateIds||[]})}:{}),...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})};
   const decide=async({attempt=0,repair=null}={})=>{
   const budgetReceipt=managedEditorial?{reservationId:null,amountUsd:0}:reservation(opusBudget,estimatedUsd);
   const userText=JSON.stringify(repair?{...userPayload,repair}:userPayload);
@@ -578,6 +582,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(decision))}};
   const checked = validateStoryboardAllocation(allocation, {inventory, opportunities, wordAlignment, capabilitySnapshot: inventory.capabilitySnapshot, treatmentRanking,catalogTreatmentChoices});
   if (!checked.ok) throw modelOutputFault(`Opus allocation rejected: ${checked.errors.join("; ")}`,checked.errors);
+  const rhythmErrors=validateAllocationFitsRhythm({allocation,rhythmPlan,requirements:ops,treatmentCategories,policy:rhythmPolicy});
+  if(rhythmErrors.length)throw modelOutputFault(`Opus allocation violates the edit rhythm plan: ${rhythmErrors.join("; ")}`,rhythmErrors);
   return allocation;
   };
   // W583: one repair re-ask per part in total (validation, variety and the caller's reviewer repair share repairBudget).

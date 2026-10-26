@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "EditRhythmPlanV1.schema.json",
+  "title": "EditRhythmPlanV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "strategyId", "sourceHashes", "derivedBounds", "heroBeatIds", "sections", "hookPlan", "directorReceipt"],
+  "properties": {
+    "schemaVersion": {"const": "EditRhythmPlanV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "strategyId": {"type": "string", "minLength": 1},
+    "sourceHashes": {"type": "object", "minProperties": 4, "additionalProperties": {"$ref": "#/$defs/source"}},
+    "derivedBounds": {"type": "object", "required": ["episodeDurationMs", "heroMomentCount", "heroSpacingMinSec", "readingSpeedWpm", "restWindowMinSec"], "properties": {
+      "episodeDurationMs": {"type": "integer", "minimum": 1},
+      "heroMomentCount": {"$ref": "#/$defs/range"},
+      "heroSpacingMinSec": {"type": "number", "minimum": 0},
+      "readingSpeedWpm": {"type": "number", "exclusiveMinimum": 0},
+      "restWindowMinSec": {"type": "number", "exclusiveMinimum": 0}
+    }, "additionalProperties": false},
+    "heroBeatIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "sections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/section"}},
+    "hookPlan": {"type": "object", "additionalProperties": false, "required": ["openingBeatId", "payoffBeatId", "patternChangeBeatIds"], "properties": {
+      "openingBeatId": {"type": "string", "minLength": 1},
+      "payoffBeatId": {"type": "string", "minLength": 1},
+      "patternChangeBeatIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+    }},
+    "directorReceipt": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "requestId", "decisionHash", "budgetReservationId", "routeEvidence"], "properties": {
+      "provider": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1},
+      "requestId": {"type": "string", "minLength": 1}, "decisionHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "budgetReservationId": {"type": ["string", "null"]}, "routeEvidence": {"type": "object", "minProperties": 1}
+    }}
+  },
+  "$defs": {
+    "source": {"type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+    "range": {"type": "object", "additionalProperties": false, "required": ["min", "max"], "properties": {"min": {"type": "integer", "minimum": 0}, "max": {"type": "integer", "minimum": 0}}},
+    "section": {"type": "object", "additionalProperties": false, "required": ["sectionId", "startMs", "endMs", "heroBeatIds", "intensityCurve", "restWindows", "graphicsBudget", "readingTimeFloorSecPerWord", "sources"], "properties": {
+      "sectionId": {"type": "string", "minLength": 1},
+      "startMs": {"type": "integer", "minimum": 0},
+      "endMs": {"type": "integer", "minimum": 1},
+      "heroBeatIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+      "intensityCurve": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["beatId", "intensity"], "properties": {"beatId": {"type": "string", "minLength": 1}, "intensity": {"type": "number", "minimum": 0, "maximum": 1}}}},
+      "restWindows": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["afterBeatId", "beatId", "startMs", "endMs"], "properties": {"afterBeatId": {"type": "string", "minLength": 1}, "beatId": {"type": "string", "minLength": 1}, "startMs": {"type": "integer", "minimum": 0}, "endMs": {"type": "integer", "minimum": 1}}}},
+      "graphicsBudget": {"type": "object", "additionalProperties": false, "required": ["overlaysPerMinute", "signatureTreatmentsPerSection"], "properties": {"overlaysPerMinute": {"type": "number", "minimum": 0}, "signatureTreatmentsPerSection": {"type": "integer", "minimum": 0}}},
+      "readingTimeFloorSecPerWord": {"type": "number", "exclusiveMinimum": 0},
+      "sources": {"type": "object", "minProperties": 3, "additionalProperties": {"$ref": "#/$defs/source"}}
+    }}
+  }
+}
