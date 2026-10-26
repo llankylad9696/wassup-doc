@@ -101,8 +101,9 @@ if [ ! -d "$wt" ]; then
     bash "$root/plan/tools/lane_close.sh" --sweep >> "$root/.tmp/lane_close_sweep.log" 2>&1 || true
     touch "$stamp"
   fi
-  # Capped (2026-10-21: the walk of a 13 GB .tmp blocked a facts lane for 35 minutes); a timeout is a warning, never a block.
-  timeout 60 node "$root/plan/tools/storage_guard.mjs" --check >> "$root/.tmp/storage_guard.log" 2>&1 || echo "lane warning: storage over budget or storage check timed out after 60 s (see .tmp/storage_guard.log)" >&2
+  # Non-blocking (2026-10-26): the lane reads the last measurement (<= 6 h) and starts one detached refresh when it is older
+  # than 30 min; the 60 s cap of 2026-10-21 killed every walk, so the guard had silently never run. Over budget is a warning.
+  timeout 20 node "$root/plan/tools/storage_guard.mjs" --lane >> "$root/.tmp/storage_guard.log" 2>&1 || echo "lane warning: storage over budget or storage check failed (see .tmp/storage_guard.log)" >&2
   added=0; git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null
   [ "$added" = 1 ] || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }

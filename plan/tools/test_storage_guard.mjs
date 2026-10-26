@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { STORAGE_OVER_BUDGET_EXIT, measureStorage, runStorageGuard } from "./storage_guard.mjs";
+import { LANE_MAX_AGE_MS, STORAGE_OVER_BUDGET_EXIT, laneStorageCheck, measureStorage, releaseRefreshLock, runStorageGuard } from "./storage_guard.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const testRoot = path.join(repoRoot, ".tmp", `w690-storage-guard-${process.pid}-${Date.now()}`);
@@ -88,6 +88,29 @@ try {
   const refreshed = measureStorage({ root: testRoot, budgetPath, cachePath, nowMs: now + 2000 });
   assert.equal(refreshed.areas[0].bytes, 3072, "a changed budget hash must force a fresh measurement");
   assert.notEqual(refreshed.measuredAt, first.report.measuredAt);
+
+  // Lane check never walks the tree: it reads the last measurement and starts at most one background refresh.
+  const lockPath = path.join(testRoot, "storage_guard.refresh.lock");
+  const refreshedAt = Date.parse(refreshed.measuredAt);
+  let refreshes = 0;
+  const startRefresh = () => { refreshes += 1; return 424242; };
+  const young = laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs: refreshedAt + 60 * 1000, startRefresh });
+  assert.equal(young.refreshStarted, false, "a measurement inside the cache window needs no refresh");
+  assert.equal(young.exitCode, STORAGE_OVER_BUDGET_EXIT, "an over-budget cached report keeps the over-budget exit code");
+  const stale = laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs: refreshedAt + 2 * 60 * 60 * 1000, startRefresh, isAlive: () => true });
+  assert.equal(stale.report.measuredAt, refreshed.measuredAt, "a stale but usable measurement is still reported");
+  assert.equal(stale.refreshStarted, true);
+  const again = laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs: refreshedAt + 2 * 60 * 60 * 1000 + 1000, startRefresh, isAlive: () => true });
+  assert.equal(again.refreshStarted, false, "a live refresh owner keeps the single refresh slot");
+  assert.equal(refreshes, 1);
+  const deadOwner = laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs: refreshedAt + 2 * 60 * 60 * 1000 + 2000, startRefresh, isAlive: () => false });
+  assert.equal(deadOwner.refreshStarted, true, "a dead refresh owner's lock is replaced");
+  const expired = laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs: refreshedAt + LANE_MAX_AGE_MS + 1, startRefresh, isAlive: () => false });
+  assert.equal(expired.report, null, "a measurement older than the lane limit is not shown as current");
+  assert.equal(expired.exitCode, 0);
+  releaseRefreshLock(lockPath, 424242);
+  assert.equal(fs.existsSync(lockPath), false, "the refresh owner releases its lock");
+  assert.throws(() => laneStorageCheck({ budgetPath, cachePath, lockPath }), /startRefresh/);
 
   checkBlobGuard();
   process.stdout.write("PASS storage guard symlink, budget exit, cache reuse, and blob guard checks\n");

@@ -198,5 +198,7 @@ test("build flow invokes lane.sh directly, never lane_retry.sh, and contains no 
   assert.match(laneBuild, /node build\/tools\/affected_tests\.mjs --preship --base "\$sha~1" --head "\$sha"/);
   assert.match(laneBuild, /\.tmp\/ship_release\.active/);
   assert.doesNotMatch(laneBuild, /grep -E "\[s\]hip_release/);
-  assert.match(ship, /ship_lock="\$root\/\.tmp\/ship_release\.active"; echo "\$\$" > "\$ship_lock"/);
+  // 2026-10-22 (2e9d985c4): the marker is written after a live other ship is refused (one ship at a time).
+  assert.match(ship, /ship_lock="\$root\/\.tmp\/ship_release\.active"/);
+  assert.match(ship, /kill -0 "\$other_ship"[^\n]*\n\s*echo "\[ship\] another ship is running[^\n]*exit 11\nfi\necho "\$\$" > "\$ship_lock"/);
 }

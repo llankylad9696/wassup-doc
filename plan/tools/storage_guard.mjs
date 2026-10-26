@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const CACHE_WINDOW_MS = 30 * 60 * 1000;
@@ -124,14 +124,14 @@ function measureArea(displayPath, areaPath) {
   return { bytes, topEntries, permissionErrors };
 }
 
-function freshCachedReport(cachePath, budgetHash, nowMs) {
+function freshCachedReport(cachePath, budgetHash, nowMs, maxAgeMs = CACHE_WINDOW_MS) {
   try {
     const stat = fs.lstatSync(cachePath);
     if (!stat.isFile() || stat.isSymbolicLink()) return null;
     const cached = JSON.parse(fs.readFileSync(cachePath, "utf8"));
     const cachedAt = Date.parse(cached.cachedAt);
     if (cached.schemaVersion !== "StorageGuardCacheV1" || cached.budgetSha256 !== budgetHash ||
-        !Number.isFinite(cachedAt) || nowMs - cachedAt < 0 || nowMs - cachedAt > CACHE_WINDOW_MS ||
+        !Number.isFinite(cachedAt) || nowMs - cachedAt < 0 || nowMs - cachedAt > maxAgeMs ||
         !cached.report || !Array.isArray(cached.report.areas)) return null;
     return cached.report;
   } catch {
@@ -159,7 +159,59 @@ function writeCache(cachePath, budgetHash, report, nowMs) {
   fs.renameSync(temporary, cachePath);
 }
 
-export function measureStorage({ root, budgetPath, cachePath, nowMs = Date.now(), reuseCache = true } = {}) {
+// Lane check (2026-10-26): the full walk of the workspace (over a million files) takes longer than any lane may wait, and the
+// 60 s cap added on 2026-10-21 killed it every time, so no cache was ever written and the guard silently never ran. A lane now
+// reads the last measurement up to LANE_MAX_AGE_MS old and, when it is older than CACHE_WINDOW_MS (or missing), starts one
+// detached refresh (single instance via the refresh lock) instead of waiting. A missing report is stated, never shown as PASS.
+export const LANE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+export const REFRESH_LOCK_MAX_MS = 2 * 60 * 60 * 1000;
+
+function processAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+}
+
+/** Claim the single refresh slot; a lock from a dead owner or older than REFRESH_LOCK_MAX_MS is replaced. */
+export function claimRefreshLock(lockPath, { pid = process.pid, nowMs = Date.now(), isAlive = processAlive } = {}) {
+  const body = `${JSON.stringify({ pid, startedAt: new Date(nowMs).toISOString() })}\n`;
+  try {
+    fs.writeFileSync(lockPath, body, { encoding: "utf8", flag: "wx" });
+    return true;
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+  }
+  let held = null;
+  try { held = JSON.parse(fs.readFileSync(lockPath, "utf8")); } catch { held = null; }
+  const startedAt = Date.parse(held?.startedAt);
+  if (held && Number.isFinite(startedAt) && nowMs - startedAt <= REFRESH_LOCK_MAX_MS && isAlive(held.pid)) return false;
+  fs.writeFileSync(lockPath, body, { encoding: "utf8", flag: "w" });
+  return true;
+}
+
+export function releaseRefreshLock(lockPath, pid = process.pid) {
+  try {
+    if (JSON.parse(fs.readFileSync(lockPath, "utf8")).pid === pid) fs.rmSync(lockPath, { force: true });
+  } catch { /* no lock or unreadable: nothing of ours to release */ }
+}
+
+/** Non-blocking lane check: last cached report (if young enough) plus at most one background refresh. */
+export function laneStorageCheck({ budgetPath, cachePath, lockPath, nowMs = Date.now(), startRefresh, isAlive = processAlive } = {}) {
+  if (typeof startRefresh !== "function") throw new TypeError("lane storage check requires startRefresh");
+  const budgetHash = sha256(fs.readFileSync(budgetPath));
+  const report = freshCachedReport(cachePath, budgetHash, nowMs, LANE_MAX_AGE_MS);
+  const measuredAt = Date.parse(report?.measuredAt);
+  let refreshStarted = false;
+  if (!report || !Number.isFinite(measuredAt) || nowMs - measuredAt > CACHE_WINDOW_MS) {
+    if (claimRefreshLock(lockPath, { nowMs, isAlive })) {
+      const childPid = startRefresh();
+      if (Number.isSafeInteger(childPid)) fs.writeFileSync(lockPath, `${JSON.stringify({ pid: childPid, startedAt: new Date(nowMs).toISOString() })}\n`);
+      refreshStarted = true;
+    }
+  }
+  return { report, refreshStarted, ageMs: report ? nowMs - measuredAt : null, exitCode: report?.over ? STORAGE_OVER_BUDGET_EXIT : 0 };
+}
+
+export function measureStorage({ root, budgetPath, cachePath, nowMs = Date.now(), reuseCache = true, force = false } = {}) {
   if (typeof root !== "string" || !root.trim() || typeof budgetPath !== "string" || !budgetPath.trim() ||
       typeof cachePath !== "string" || !cachePath.trim()) throw new TypeError("storage guard requires root, budgetPath, and cachePath");
   const absoluteRoot = path.resolve(root);
@@ -167,7 +219,7 @@ export function measureStorage({ root, budgetPath, cachePath, nowMs = Date.now()
   const budget = JSON.parse(budgetBytes.toString("utf8"));
   validateBudget(budget);
   const budgetHash = sha256(budgetBytes);
-  if (reuseCache) {
+  if (reuseCache && !force) {
     const cached = freshCachedReport(cachePath, budgetHash, nowMs);
     if (cached) return cached;
   }
@@ -215,9 +267,10 @@ export function runStorageGuard({ root, budgetPath, cachePath, check = false, no
 
 function parseArgs(args) {
   const flags = new Set(args);
-  for (const arg of flags) if (arg !== "--check" && arg !== "--json") throw new Error(`unknown argument: ${arg}`);
+  for (const arg of flags) if (!["--check", "--json", "--lane", "--refresh"].includes(arg)) throw new Error(`unknown argument: ${arg}`);
   if (flags.size !== args.length) throw new Error("duplicate storage guard argument");
-  return { check: flags.has("--check"), json: flags.has("--json") };
+  if (flags.has("--lane") && flags.has("--refresh")) throw new Error("--lane and --refresh are exclusive");
+  return { check: flags.has("--check"), json: flags.has("--json"), lane: flags.has("--lane"), refresh: flags.has("--refresh") };
 }
 
 function printReport(report, json, workspaceTotalBudget) {
@@ -237,13 +290,40 @@ function main() {
     const options = parseArgs(process.argv.slice(2));
     const checkoutRoot = checkoutRootFromScript();
     const budgetPath = path.join(checkoutRoot, "build", "config", "storage_budget.json");
+    const cachePath = path.join(checkoutRoot, ".tmp", "storage_guard.json");
+    const lockPath = path.join(checkoutRoot, ".tmp", "storage_guard.refresh.lock");
+    const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
+    if (options.lane) {
+      const lane = laneStorageCheck({ budgetPath, cachePath, lockPath, startRefresh: () => {
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "--refresh"], { detached: true, stdio: "ignore", windowsHide: true, shell: false });
+        child.unref();
+        return child.pid;
+      } });
+      if (lane.refreshStarted) process.stderr.write("storage guard: background refresh started\n");
+      if (!lane.report) {
+        process.stderr.write(`storage guard: NO MEASUREMENT younger than ${LANE_MAX_AGE_MS / 3600000} h; storage state unknown until the refresh finishes\n`);
+        process.exitCode = 0;
+        return;
+      }
+      process.stderr.write(`storage guard: measurement from ${lane.report.measuredAt} (${Math.round(lane.ageMs / 60000)} min old)\n`);
+      printReport(lane.report, options.json, budget.workspaceTotal);
+      process.exitCode = lane.exitCode;
+      return;
+    }
+    if (options.refresh) {
+      try {
+        measureStorage({ root: workspaceRootFromCheckout(checkoutRoot), budgetPath, cachePath, force: true });
+      } finally {
+        releaseRefreshLock(lockPath);
+      }
+      return;
+    }
     const result = runStorageGuard({
       root: workspaceRootFromCheckout(checkoutRoot),
       budgetPath,
-      cachePath: path.join(checkoutRoot, ".tmp", "storage_guard.json"),
+      cachePath,
       check: options.check
     });
-    const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
     printReport(result.report, options.json, budget.workspaceTotal);
     process.exitCode = result.exitCode;
   } catch (error) {
