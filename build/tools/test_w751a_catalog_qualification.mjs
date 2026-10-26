@@ -77,12 +77,14 @@ try{
   assert(!fixtureHtml.includes("data-hf-slot=\"text:text-001\"")&&fixtureHtml.includes("Registry placeholder"),"baked placeholder text renders as shipped, never wrapped or replaced (W771, official registry contract)");
   assert.equal(typeof fixture.fixtureVariableValues.headline,"string","declared content variables are bound through data-variable-values (W771), not a slot span");
   assert(!fixtureHtml.includes("catalog-fixture-runtime"),"runtime text is never rewritten to hide unbound placeholders");
-  assert(fixtureHtml.includes('label:"FIXTURE-data-row",value:1'),"inline script data receives the synthetic fixture values");
-  assert.equal(fixture.dataBinding.failures.length,0,"inline script data binding must be verified");
-  assert(fixture.dataBinding.valuesReplaced>=2,"inline string and numeric literals are both replaced");
+  // W771b (official registry contract: an item keeps its own data; only declared variables/slots are inputs): shipped inline
+  // script arrays and constants render as shipped, never rewritten into invented data slots.
+  assert(fixtureHtml.includes('const rows = [{label:"Label",value:123}]'),"shipped inline script data renders as shipped (W771b)");
+  assert.equal(fixture.dataBinding.failures.length,0,"no data-binding failures");
+  assert.equal(fixture.dataBinding.valuesReplaced||0,0,"no shipped literal is replaced without a declared data slot");
   assert(!fixture.slots.text,"no synthetic text slots for baked copy (W771): baked text renders as shipped");
   assert(fixture.slots.image["image-001"]);
-  assert(fixture.slots.data.rows.length===1);
+  assert(!fixture.slots.data?.rows,"no invented data slot from a shipped inline array (W771b)");
   const textAudit=classifyCatalogFixtureText(["FIXTURE-title","FIXTURE-unbound","decorative stamp"],["FIXTURE-title"],["decorative stamp"]);
   assert.deepEqual(textAudit.leftovers,["FIXTURE-unbound"],"only exact bound slots and declared decorative constants pass visible-text audit");
 
@@ -120,13 +122,14 @@ try{
   const fullRoot=path.join(projectRoot,"build/qualification/catalog_items");
   const fullItems=fullIndex.items.filter(item=>item.type!=="example-port");
   assert.equal(fullItems.length,448,"the qualification output covers every pinned CLI item");
-  const fullStatuses={PASS:0,FAIL:0},fullStale=[];
+  const fullStatuses={PASS:0,FAIL:0,UNREVIEWED:0},fullStale=[];
   for(const item of fullItems){
     const record=JSON.parse(fs.readFileSync(path.join(fullRoot,`${item.id}.json`),"utf8"));
     assert.equal(record.name,item.id);
     assert.match(record.itemHash,/^[0-9a-f]{64}$/,`${item.id} record must retain the item hash it was qualified against`);
     if(record.itemHash!==item.itemHash||record.implementationHash!==fullImplementationHash)fullStale.push(item.id);
-    assert(["PASS","FAIL"].includes(record.status),`${item.id} must have a terminal qualification status`);
+    // UNREVIEWED is terminal and never selectable (official quality bar: an unviewed item is not a pass).
+    assert(["PASS","FAIL","UNREVIEWED"].includes(record.status),`${item.id} must have a terminal qualification status`);
     if(record.status==="FAIL"&&!fullStale.includes(item.id)){
       assert.equal(typeof record.failureClass,"string",`${item.id} failure must carry a typed class`);
       assert(Array.isArray(record.failures)&&record.failures.length>0,`${item.id} failure must retain its typed failure records`);
@@ -139,7 +142,7 @@ try{
       assert(fs.statSync(sheet).size<=60*1024,`${item.id} contact sheet must remain within the small-asset limit`);
     }
   }
-  assert.equal(fullStatuses.PASS+fullStatuses.FAIL,448,"every CLI item has a recorded qualification verdict");
+  assert.equal(fullStatuses.PASS+fullStatuses.FAIL+fullStatuses.UNREVIEWED,448,"every CLI item has a recorded qualification verdict");
   assert.equal(fullStale.length,fullItems.length,"the new package-lock identity makes existing W760 verdicts pending requalification");
   // A record qualified under an older qualifier implementation is stale: the P07/P08 selector must never offer it (W751a collection).
   const selectable=new Set(catalogTreatmentRows({root:projectRoot}).map(row=>String(row.id||"").replace(/^catalog:/,"")));

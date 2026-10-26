@@ -1,0 +1,4 @@
+lane warning: storage over budget or storage check failed (see .tmp/storage_guard.log)
+lane sandbox: elevated
+/tmp/lane.OMcJtu.sh: line 328: echo: write error: Permission denied
+/tmp/lane.OMcJtu.sh: line 328: echo: write error: Permission denied
