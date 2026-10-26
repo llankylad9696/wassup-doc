@@ -4,8 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { runEngineOnly } from "./lib/director_tooling.mjs";
 import { makeTestTempDir, removeTempDirSafe } from "./lib/test_temp.mjs";
-import { runAutoAdopt, removeCandidate } from "./lib/maintenance_auto_adopt.mjs";
+import { runAutoAdopt, removeCandidate, contactRows } from "./lib/maintenance_auto_adopt.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
 
 const projectRoot = process.cwd();
@@ -167,6 +168,21 @@ try {
       assert.match(treatmentProducer, new RegExp(`\\b${field}\\b`), `treatment fixture summary writes ${field}, which auto-adopt's baseline gate requires`);
     }
     assert.match(catalogProducer, /deterministicGatePassed: semanticRows\.length > 0 && semanticRows\.every\(row => row\.deterministic\?\.passed === true\)/, "determinism is computed from every row's deterministic gate");
+    // Real summary shapes (2026-10-27): treatment = {fixtureRoot, contactSheets: {treatmentId: rel}}; catalog = results[].contactSheet.
+    const treatmentRows = contactRows({fixtureRoot: "../tmp/treatment-fixture", contactSheets: {callout: "contact-sheets/callout.png", chart: "contact-sheets/chart.png"}, results: [{treatmentId: "callout"}]}, "treatment");
+    assert.deepEqual(treatmentRows.map(row => row.id), ["callout", "chart"], "treatment baseline sheets come from the contactSheets map");
+    assert.equal(treatmentRows[0].contactSheet, path.join("../tmp/treatment-fixture", "contact-sheets", "callout.png"), "treatment sheet paths resolve under fixtureRoot");
+    assert.deepEqual(contactRows({results: [{id: "hw-arrow", contactSheet: "x/hw-arrow.jpg"}, {id: "no-sheet"}]}, "catalog"), [{id: "hw-arrow", contactSheet: "x/hw-arrow.jpg"}], "catalog sheets come from result rows");
+    assert.throws(() => contactRows({results: []}, "treatment"), /contact-sheet map or fixtureRoot/, "a treatment summary without its map fails closed");
+    assert.match(treatmentProducer, /contactSheets/, "treatment producer writes contactSheets");
+    assert.match(treatmentProducer, /fixtureRoot/, "treatment producer writes fixtureRoot");
+    // Treatment receipts are refreshed under the new packages BEFORE the affected suite reads them (qualification-identity tests
+    // fail on stale receipts, so the old order could never pass).
+    assert.match(consumer, /\["audit", "fixture-render-regression", "treatment-requalification", "affected-tests"\]/, "requalification runs before affected tests");
+    runEngineOnly(path.resolve(here, "../.."), "auto-adopt candidates are bridge roots", () => {
+      const bridge = fs.readFileSync(path.join(here, "../../plan/tools/claude_bridge.mjs"), "utf8");
+      assert.match(bridge, /auto-adopt-\\d\{8\}/, "the Claude bridge serves auto-adopt candidate worktrees, so requalification tie-breaks are answered");
+    });
   }
   // 2026-10-27: a rejected candidate holding dependency junctions must still be removed with its branch (git worktree remove
   // failed on them, the branch survived, and the next run refused at branch-identity). The junction target must survive.

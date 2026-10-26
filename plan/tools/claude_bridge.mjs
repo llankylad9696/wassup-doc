@@ -21,7 +21,11 @@ function channelRoots() {
   // Scratch rehearsal roots (plan/tools/rehearse_a04.mjs) that registered a bridge also file real requests (2026-10-22).
   const rehearsal = path.join(engineRoot, ".tmp", "rehearsal");
   const scratch = fs.existsSync(rehearsal) ? fs.readdirSync(rehearsal).map(name => path.join(rehearsal, name)).filter(root => fs.existsSync(path.join(root, "build", "runtime", "claude_bridge", "registration.json"))) : [];
-  return [...new Set([engineRoot, ...Object.values(registry.channels || {}).map(row => path.resolve(row.root)), ...scratch])].filter(root => fs.existsSync(root));
+  // Gated auto-adopt candidates (.worktrees/auto-adopt-*) run treatment requalification, whose Haiku tie-breaks file here too
+  // (2026-10-27: without this, every candidate tie-break went unanswered and the requalification gate could never pass).
+  const worktrees = path.join(engineRoot, ".worktrees");
+  const candidates = fs.existsSync(worktrees) ? fs.readdirSync(worktrees).filter(name => /^auto-adopt-\d{8}$/.test(name)).map(name => path.join(worktrees, name)).filter(root => fs.existsSync(path.join(root, "build", "tools"))) : [];
+  return [...new Set([engineRoot, ...Object.values(registry.channels || {}).map(row => path.resolve(row.root)), ...scratch, ...candidates])].filter(root => fs.existsSync(root));
 }
 function writePrompts() {
   const rows = [];

@@ -205,7 +205,7 @@ function expectedBranchResult(root, branch) {
 }
 
 function gatesAreGreen(gates) {
-  const required = ["audit", "fixture-render-regression", "affected-tests", "treatment-requalification"];
+  const required = ["audit", "fixture-render-regression", "treatment-requalification", "affected-tests"];
   return gates && typeof gates === "object" && !Array.isArray(gates)
     && required.every(name => ["passed", "not-required"].includes(gates[name]?.status))
     && Object.values(gates).every(row => row && ["passed", "not-required"].includes(row.status));
@@ -282,8 +282,15 @@ function loadFixtureSummary(relative) {
   return summary;
 }
 
-function contactRows(summary, kind) {
-  const rows = kind === "treatment" ? summary.results : summary.results;
+export function contactRows(summary, kind) {
+  // The treatment fixture keeps one contact sheet per treatment in summary.contactSheets {treatmentId: path relative to
+  // summary.fixtureRoot}, itself relative to the project root (2026-10-27: reading rows found none, so every adopt failed).
+  if (kind === "treatment") {
+    if (!summary.contactSheets || typeof summary.contactSheets !== "object" || typeof summary.fixtureRoot !== "string") throw new Error("treatment fixture omitted its contact-sheet map or fixtureRoot");
+    return Object.entries(summary.contactSheets).filter(([id, file]) => id && typeof file === "string" && file)
+      .map(([id, file]) => ({id, contactSheet: path.join(summary.fixtureRoot, ...file.split("/"))}));
+  }
+  const rows = summary.results;
   if (!Array.isArray(rows)) throw new Error(`${kind} fixture omitted result rows`);
   return rows.map(row => ({
     id: kind === "treatment" ? `${row.treatmentId}:${row.variant || "default"}` : String(row.id),
@@ -312,7 +319,7 @@ async function snapshotBaselineFixtures(root, adapters = {}) {
     for (const row of contactRows(summary, kind)) {
       const source = resolveFixturePath(root, row.contactSheet);
       if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`current-release ${kind} fixture contact sheet is missing: ${row.contactSheet}`);
-      const target = path.join(snapshotRoot, kind, `${crypto.createHash("sha256").update(row.id).digest("hex")}.jpg`);
+      const target = path.join(snapshotRoot, kind, `${crypto.createHash("sha256").update(row.id).digest("hex")}${path.extname(source) || ".jpg"}`);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.copyFileSync(source, target);
       snapshots[kind].set(row.id, target);
@@ -749,7 +756,7 @@ export async function runAutoAdopt({
       remotionIntakeStatus = outcomes.status;
     }
 
-    for (const name of ["audit", "fixture-render-regression", "affected-tests", "treatment-requalification"]) {
+    for (const name of ["audit", "fixture-render-regression", "treatment-requalification", "affected-tests"]) {
       gate = name;
       const outcome = adapters.runGate
         ? await adapters.runGate(name, { root: target, baselineAudit, baselineFixtures, packages, registry, remotion, ...adapterContext })
