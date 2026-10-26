@@ -155,6 +155,27 @@
       "summary": "configured Gemini Live models need a current fixture qualification",
       "status": "waiting",
       "waitingOn": "read build/runtime/maintenance/daily_report.json liveQualifications after the current daily run; qualify live in main if a production lane uses Gemini Live"
+    },
+    {
+      "id": "W779-BUN",
+      "source": "W779 facts.md (remocn)",
+      "summary": "remocn pins bun.lock; Bun runtime absent, so its 11 registerRoot entries cannot install their dependencies",
+      "status": "waiting",
+      "waitingOn": "USER DECISION: install Bun or keep the typed exclusion (same as W769c-REMOCN-DEPS)"
+    },
+    {
+      "id": "W779-BITS",
+      "source": "W779 facts.md (remotion-bits)",
+      "summary": "demo/src/index.tsx imports a file absent at the pinned ref, which is still upstream master",
+      "status": "done",
+      "resolution": "typed upstream exclusion; re-check when upstream moves (Remotion intake discovery reports new refs)"
+    },
+    {
+      "id": "W779-LIC",
+      "source": "W779 facts.md (licences)",
+      "summary": "Remotion packages report SEE LICENSE IN LICENSE.md / Remotion License outside the SPDX allow-list",
+      "status": "done",
+      "resolution": "covered by the existing Remotion Free License handling in the Remotion intake (remotion_library_intake.json licence fields); no new package enters without that check"
     }
   ]
 }
