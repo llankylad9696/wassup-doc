@@ -62,8 +62,9 @@ test("titanic-works profile binds approved policy",()=>{
   const pinned="4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8";
   assert.deepEqual(profile.audioPolicyRef,{path:"build/config/titanic_works_audio_policy.json",sha256:pinned});
   assert.equal(profile.audioPolicyHash,`sha256:${pinned}`);assert.equal(profile.profileHash,profileHash(profile));
-  // Pin of the approved profile (rebound to the 2026-10-11 treatment snapshot by refresh_profile_binding; rules/audio unchanged).
-  assert.equal(profile.profileHash,"2af5ad41833b2a9a52b3643d6027f62373c758d2397d02d65ac8207d744a3adf");
+  // Pin of the approved profile. 2026-10-26: ChannelProfileV3 migration (53ebca348, channel_profile.mjs migrate output) changed the
+  // profile schema and so its hash; audioPolicyRef/audioPolicyHash above are byte-identical to the V2 pin (was 2af5ad41...a3adf).
+  assert.equal(profile.profileHash,"671ff969f8a5a4ac7200bd7ea8d1ad513c68ada2ffa28179181505542900f98c");
   const resolved=resolveApprovedProfile({root:ROOT,profileId:"titanic-works"});
   const routing=JSON.parse(fs.readFileSync(path.join(ROOT,"build/config/llm_routing.json"),"utf8"));
   assert.equal(buildPipelinePolicy({routing,profile:resolved.profile,root:ROOT}).audioPolicyHash,`sha256:${pinned}`);
