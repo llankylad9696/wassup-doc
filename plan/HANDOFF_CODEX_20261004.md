@@ -8265,3 +8265,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Retired worktrees W760, W753a, W744d, W701X-dbg (recovery patches saved). W755a retire pending (recently changed).
 - Storage over budget: worktrees 10.8 GB/8, .tmp 12.9 GB/1, archive 3.9 GB/2; disk free 56 GB. .tmp audit in progress.
 - Next after lanes: one ship (W611 train), then draft P04->P13 with the scorecard.
+
+## UPDATE 631 (2026-10-26 ~04:35 SAST) storage guard was dead since 10-21 (fixed); storage facts lane W768a
+- 8cb68968b: the full workspace walk takes 11.5 min, so lane.sh's 60 s cap killed it every time and the guard never wrote a cache
+  (silent no-op). Lane now runs `storage_guard.mjs --lane` (0.35 s): cached report <=6 h + one detached `--refresh` (lock
+  .tmp/storage_guard.refresh.lock). Fixed stale ship_lock assertion in test_lane_build_one_shot.
+- 8ebcb3c87: adopted-provider fixture sweeps w358-adopted-* containers left by killed runs (>12 h); removed 4.9 GB of them.
+- Measured: workspace 108 GB (budget 40): channel 60 GB (live EP001 run 23 GB = 10,322 candidate originals; cas 7.6 GB),
+  .tmp/rehearsal 19.9 GB (old scratch clones; a04 marked PROTECTED on 10-22 - not deleted), build/releases 1.8 GB tracked
+  (checked out in every lane worktree). Disk free 70 GB.
+- Running: W751d, W761, W763, W766, W768a (facts: candidate originals, purge paths, release-evidence readers). W768b (design +
+  implementation) follows W768a.
