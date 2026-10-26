@@ -72,10 +72,12 @@ function quotaWaitUntil(logTail) {
 /** One pulse over the repo: returns {checkedAt, lanes, jobs, undispatched, alerts}. */
 export function runWorkPulse({root, now = Date.now(), processes = listLaneProcesses(), policy = WORK_PULSE_POLICY, lastCommitAt = null} = {}) {
   const ordersDir = path.join(root, "plan", "orders"), alerts = [], lanes = [];
-  const laneProcs = processes.filter(row => /lane\.[A-Za-z0-9]+\.sh/.test(row.cmd));
-  for (const proc of laneProcs) {
+  const laneProcs = processes.filter(row => /lane\.[A-Za-z0-9]+\.sh/.test(row.cmd)), seenLanes = new Set();
+  // One lane can show several matching processes (wrapper shell and lane script); report each order once, oldest first.
+  for (const proc of [...laneProcs].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))) {
     const match = proc.cmd.match(/plan\/orders\/([A-Za-z0-9]+)\/\1\.md/);
-    if (!match) continue;
+    if (!match || seenLanes.has(match[1])) continue;
+    seenLanes.add(match[1]);
     const id = match[1], dir = path.join(ordersDir, id), log = path.join(dir, "lane.log");
     let stat = null; try { stat = fs.statSync(log); } catch { /* lane has not written its log yet */ }
     const startedAt = Number.isFinite(proc.createdAt) ? proc.createdAt : stat?.birthtimeMs ?? now;

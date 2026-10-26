@@ -28,11 +28,12 @@ try {
   order("W6", "implementation", {log: "[lane] Codex quota exhausted; waiting until 2026-10-26 23:30 to resume on Codex (wait 1)\n", silentMin: 40});
   order("W7", "implementation", {startFrom: "after W1"});
   order("W8", "implementation", {markers: ["COLLECTED"]});
-  const processes = [proc("W1", 30), proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
+  const processes = [proc("W1", 30), {...proc("W1", 29), pid: 999}, proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
     {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base 1a2b3c4d"}];
   const report = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
   const keys = report.alerts.map(alert => alert.key);
   assert.ok(!keys.some(key => key.endsWith(":W1")), "a healthy lane raises nothing");
+  assert.equal(report.lanes.filter(lane => lane.id === "W1").length, 1, "a lane with two matching processes is reported once");
   assert.ok(keys.includes("stall:W2"), "35 silent minutes is a stall");
   assert.ok(!keys.includes("stall:W6"), "a declared Codex quota wait in the future is not a stall");
   assert.ok(keys.includes("overrun:W3"), "a facts lane past its 120 min budget is an overrun");
