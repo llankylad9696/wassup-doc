@@ -8578,3 +8578,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - DECISIONS FOR THE USER (morning): (1) remocn needs the Bun runtime to install its pinned deps (11 Remotion entry points), or keep
   them as a typed exclusion; (2) agent-space plan expired, twelve-labs 403, noaa-photo/usgs bot challenges: keep degraded or renew.
 - Running: daily maintenance re-run (auto/adopt-20261026 worktree building); lane W777.
+
+## UPDATE 658 (2026-10-27 03:40) - auto-adopt third attempt; gate order + bridge roots fixed proactively
+- Second daily run passed determinism and cleanup, failed at baseline: "no comparable fixture contact sheets" (treatment sheets live
+  in summary.contactSheets under fixtureRoot, not on rows). Fixed. Reading ahead instead of another 1.5 h cycle found two more:
+  affected-tests ran BEFORE treatment-requalification (stale receipts fail the suite first) -> reordered; the Claude bridge did not
+  serve .worktrees/auto-adopt-* so candidate tie-breaks could never be answered -> added (7e3fb6f5c).
+- Running: daily maintenance attempt 3 (.tmp/maint/daily_20261027c.*, task bdod42rku); `claude_bridge.mjs watch` (task bc4zcpc96):
+  when it exits with BRIDGE_PENDING, answer via bridge-haiku agents (pending-groups --max-requests 4), submit-answers, restart watch.
+  Lane W777. Usage 5h 58% / weekly 72%.
