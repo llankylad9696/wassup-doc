@@ -127,7 +127,9 @@ export function treatmentFitCatalogFor(context) {
 }
 export function opportunityKindForRule(rule) { return rule.kind || (rule.requiredDataKinds.includes("source-claim") ? "data" : rule.treatmentFamily === "overlay" ? "overlay" : "signature"); }
 export function bannedTreatmentIds({profile, opportunity}) {
-  return new Set((profile?.forbiddenRules || []).filter(row => row.scope === "channel" || row.scope === "episode" || row.trigger?.event === opportunity.trigger?.event).flatMap(row => row.treatmentIds || []));
+  const v3 = profile?.schemaVersion === "ChannelProfileV3";
+  const rows = v3 ? profile.guardrails?.avoids || [] : profile?.forbiddenRules || [];
+  return new Set(rows.filter(row => v3 || row.scope === "channel" || row.scope === "episode" || row.trigger?.event === opportunity.trigger?.event).flatMap(row => row.treatmentIds || []));
 }
 export function fitTreatment({row, opportunity, rule = null, profile, catalog}) {
   const zero = code => ({fits: false, code, dataFit: 0, roleFit: 0, intentFit: 0, fit: 0, preferred: false});
@@ -162,8 +164,15 @@ export function ruleCandidateTreatmentIds({rule, profile, catalog}) { return der
 export function essentialRuleFitErrors({profile, catalog}) {
   const errors = [];
   for (const family of Object.keys(profile?.treatmentStyle?.familyWeights || {})) if (!catalog.policy.familyRoles[family]) errors.push(`treatmentStyle family ${family} is not a capability family`);
-  for (const rule of profile?.essentialRules || []) if (rule.qualificationRequired === true && !ruleCandidateTreatmentIds({rule, profile, catalog}).length) errors.push(`essential rule ${rule.ruleId} has no qualified treatment that fits its data and context`);
+  const essentialRules = profile?.schemaVersion === "ChannelProfileV3" ? [] : profile?.essentialRules || [];
+  for (const rule of essentialRules) if (rule.qualificationRequired === true && !ruleCandidateTreatmentIds({rule, profile, catalog}).length) errors.push(`essential rule ${rule.ruleId} has no qualified treatment that fits its data and context`);
   return errors;
+}
+
+function formatMenuEntryForTreatment(row, profile) {
+  if (profile?.schemaVersion !== "ChannelProfileV3") return null;
+  const entries = profile.formatMenu?.treatmentFamilies || [];
+  return entries.find(entry => entry.id === row.family) || entries.find(entry => entry.treatmentIds?.includes(row.id)) || null;
 }
 
 export function validateTreatmentUsageRecord(value) {
@@ -249,8 +258,8 @@ export function rankEpisodeTreatments({episodeId, runId, opportunities, inventor
     if (!gate.ok) throw fail("FRESHNESS_GATE_FAIL", `P07 channel freshness caps fail: ${gate.violations.map(row => `${row.dimension}.${row.rule}`).join(", ")}`);
   }
   for (const family of Object.keys(weights)) if (!policy.familyRoles[family]) throw fail("SCHEMA_MISMATCH", `treatmentStyle family ${family} is not a capability family`);
-  const ruleById = new Map([...(profile.essentialRules || []), ...(profile.optionalRules || [])].map(rule => [rule.ruleId, rule]));
-  const formatWeights = new Map((profile.formatMenu?.treatmentFamilies || []).map(row => [row.id, Number(row.weight) || 0]));
+  const profileRules = profile.schemaVersion === "ChannelProfileV3" ? [] : [...(profile.essentialRules || []), ...(profile.optionalRules || [])];
+  const ruleById = new Map(profileRules.map(rule => [rule.ruleId, rule]));
   const rowById = new Map(catalog.rows.map(row => [row.id, row]));
   const crossUses = new Map(); let recordedCount = 0;
   for (const record of noveltySnapshot.records || []) if (record.status === "RECORDED") { recordedCount++; for (const usage of record.usage) crossUses.set(usage.treatmentId, (crossUses.get(usage.treatmentId) || 0) + usage.count); }
@@ -262,7 +271,7 @@ export function rankEpisodeTreatments({episodeId, runId, opportunities, inventor
       const row = rowById.get(id); const fit = row && fitTreatment({row, opportunity: op, rule, profile, catalog});
       if (!row || !fit.fits) throw fail("STALE_CHECKPOINT", `P03 candidate ${id} no longer fits opportunity ${op.opportunityId}`);
       const available = inventory.usable.some(u => u.opportunityId === op.opportunityId && (u.treatmentOptions || []).includes(id));
-      const menuWeight = formatWeights.get(row.family);
+      const menuWeight = Number(formatMenuEntryForTreatment(row, profile)?.weight);
       const style = (weights[row.family] ?? policy.scoring.defaultFamilyWeight) + (fit.preferred ? policy.scoring.preferredTreatmentBonus : 0) + (Number.isFinite(menuWeight) ? Math.round(menuWeight / 10) : 0);
       const withinUses = withinT.get(id) || 0, familyUses = withinF.get(row.family) || 0, cross = crossUses.get(id) || 0;
       const channelPenalty = currentFreshnessPolicy ? freshnessPenalty({dimension: "treatmentFamilies", choice: row.family, ledgerRows: currentFreshnessLedger, policy: currentFreshnessPolicy, episodeId}) : 0;

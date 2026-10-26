@@ -7,7 +7,8 @@ import {buildChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
 import {buildCapabilitySnapshot} from "./lib/capability_registry.mjs";
 import {loadTreatmentQualifications, qualificationInputsHash} from "./lib/qualification_identity.mjs";
 import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
-import {approvalContentHash, approveChannelProfile, deriveIdentityAnchors, migrateChannelProfileV2, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, approveChannelProfile, deriveIdentityAnchors, migrateChannelProfileV2, validateChannelProfile, writeApprovedChannelProfile} from "./lib/channel_profile_validator.mjs";
+import {loadFreshnessPolicy} from "./lib/channel_freshness.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const engineRoot = path.resolve(here, "../..");
@@ -174,6 +175,41 @@ export function migrateChannelProfileFile({root = engineRoot, profileFile, ident
   return {output, profile};
 }
 
+/** Preview a selected channel's approved V2 profile, applying it only when --apply is explicit. */
+export function migrateChannelProfileInChannel({root = engineRoot, channel, channelRoot, apply = false} = {}) {
+  if (typeof channel !== "string" || !slugPattern.test(channel)) throw new Error("--channel must be a lowercase channel slug");
+  if (typeof channelRoot !== "string" || !channelRoot.trim()) throw new Error("--channel-root is required for migrate");
+  const engine = path.resolve(root), projectRoot = fs.realpathSync(path.resolve(channelRoot));
+  const projectFile = path.join(projectRoot, "build/channel_project.json");
+  const project = readJson(projectFile);
+  const selectedChannel = project.channelId || project.slug || project.channel_id;
+  if (selectedChannel !== channel) throw new Error("channel project identity does not match --channel");
+  const profileId = project.profileId || project.channelProfileId;
+  if (typeof profileId !== "string" || !profileId.trim()) throw new Error("channel project must explicitly select profileId");
+  const configFile = path.join(projectRoot, "build/config/channel_profiles.json");
+  const config = readJson(configFile);
+  if (config.schemaVersion !== 1 || !config.profiles || typeof config.profiles !== "object" || Array.isArray(config.profiles)) throw new Error("channel_profiles.json is malformed");
+  const source = config.profiles[profileId];
+  if (!source || source.profileId !== profileId || source.channelId !== channel) throw new Error("selected channel profile is missing or has a different identity");
+  if (source.schemaVersion !== "ChannelProfileV2") throw new Error("migrate requires the selected approved ChannelProfileV2");
+  const identityFile = path.join(projectRoot, "build/intelligence/channel_profile.json");
+  const identity = readJson(identityFile);
+  const narrationFile = path.join(projectRoot, "build/config/narration_profile.json");
+  const narration = fs.existsSync(narrationFile) ? readJson(narrationFile) : null;
+  const approval = structuredClone(source.userApproval);
+  const anchors = deriveIdentityAnchors(identity, {narrationProfile: narration, audioPolicyRef: source.audioPolicyRef || null});
+  const profile = migrateChannelProfileV2(source, {identityAnchors: anchors, freshnessPolicy: loadFreshnessPolicy({root: engine}), root: engine});
+  if (JSON.stringify(profile.userApproval) !== JSON.stringify(approval)) throw new Error("migration changed the selected profile's approval binding");
+  const checked = validateChannelProfile(profile, {freshnessPolicy: loadFreshnessPolicy({root: engine})});
+  if (!checked.ok) throw new Error(`migrated profile failed current validation: ${checked.errors.map(row => `${row.path} ${row.code}: ${row.message}`).join("; ")}`);
+  if (apply) {
+    const updated = structuredClone(config);
+    updated.profiles[profileId] = profile;
+    writeJsonAtomic(configFile, updated);
+  }
+  return {output: configFile, profile, applied: apply};
+}
+
 export function proposeChannelProfile({root = engineRoot, channel, channelRoot, now = new Date()} = {}) {
   if (typeof channel !== "string" || !slugPattern.test(channel)) throw new Error("--channel must be a lowercase channel slug");
   if (channel !== "titanic-works") throw new Error("This approved visual signature is defined only for the Titanic Works channel");
@@ -211,6 +247,11 @@ function parseArgs(argv) {
   const values = {};
   for (let index = 0; index < rest.length; index++) {
     const flag = rest[index];
+    if (flag === "--apply") {
+      if (command !== "migrate" || Object.hasOwn(values, flag)) throw new Error(`Unexpected or duplicate channel profile argument: ${flag}`);
+      values[flag] = true;
+      continue;
+    }
     if (!["--channel", "--channel-root", "--proposal", "--statement", "--profile", "--identity", "--narration-profile", "--output"].includes(flag) || !rest[index + 1] || rest[index + 1].startsWith("--")) {
       throw new Error(`Unexpected or incomplete channel profile argument: ${flag}`);
     }
@@ -219,21 +260,25 @@ function parseArgs(argv) {
   }
   if (command === "propose") return {command, ...values};
   if (command === "approve") return {command, ...values};
+  if (command === "migrate") return {command, ...values};
   if (command === "migrate-v2") return {command, ...values};
-  throw new Error("Usage: channel_profile.mjs <propose|approve|migrate-v2> --channel <slug> --channel-root <dir> | --proposal <file> --statement <text> | --profile <V2 JSON> --identity <channel identity JSON> --output <engine-local path>");
+  throw new Error("Usage: channel_profile.mjs <propose --channel <slug> --channel-root <dir> | approve --proposal <file> --statement <text> | migrate --channel <slug> --channel-root <dir> [--apply] | migrate-v2 --profile <V2 JSON> --identity <channel identity JSON> --output <engine-local path>>");
 }
 
 export function runChannelProfileCommand(argv, options = {}) {
   const args = parseArgs(argv);
   if (args.command === "propose") return proposeChannelProfile({...options, channel: args["--channel"], channelRoot: args["--channel-root"]});
+  if (args.command === "migrate") return migrateChannelProfileInChannel({...options, channel: args["--channel"], channelRoot: args["--channel-root"], apply: args["--apply"] === true});
   if (args.command === "migrate-v2") return migrateChannelProfileFile({...options, profileFile: args["--profile"], identityFile: args["--identity"], narrationProfileFile: args["--narration-profile"], outputFile: args["--output"]});
   return approveChannelProfileFile({...options, proposalFile: args["--proposal"], statement: args["--statement"], identityFile: args["--identity"], narrationProfileFile: args["--narration-profile"]});
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    const args = parseArgs(process.argv.slice(2));
     const result = runChannelProfileCommand(process.argv.slice(2));
-    process.stdout.write(`${JSON.stringify({output: result.output, status: result.proposal?.status || result.profile?.status, schemaVersion: result.profile?.schemaVersion})}\n`);
+    if (args.command === "migrate") process.stdout.write(`${JSON.stringify({output: result.output, applied: result.applied, profile: result.profile})}\n`);
+    else process.stdout.write(`${JSON.stringify({output: result.output, status: result.proposal?.status || result.profile?.status, schemaVersion: result.profile?.schemaVersion})}\n`);
   } catch (error) {
     process.stderr.write(`channel_profile: ${error.code || "FAIL"}: ${error.message}\n`);
     process.exitCode = 1;

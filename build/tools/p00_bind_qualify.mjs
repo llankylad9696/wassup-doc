@@ -27,7 +27,7 @@ function bindApprovedAudioPolicy({root,profile,policy}){
 export async function produceP00(context){
   if(!context.capabilitySnapshot)throw new Error("P00 current capability snapshot is missing or stale");
   // W487: a stale profile binding is refused (typed, non-retryable) before any slower check.
-  assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot});
+  assertApprovedTreatmentProjection({profile:context.profile,capabilitySnapshot:context.capabilitySnapshot,root:context.root});
   loadChannelTargetLock({root:context.root,profile:context.profile});
   // W520 authority moment: full (cache-bypass) adopted-release verification once per P00 run. Tests inject services.verifyAdoptedRelease.
   const verifyAdopted=context.services?.verifyAdoptedRelease||(root=>adoptedEngineRelease(root,{cache:"bypass"}));

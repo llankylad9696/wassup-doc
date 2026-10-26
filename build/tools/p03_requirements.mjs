@@ -6,7 +6,7 @@ import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
 import {validateScriptPackage} from "./lib/script_package.mjs";
 import {validateNarrationAlignment} from "./lib/narration_alignment.mjs";
 import {hashTreatmentRegistrySnapshot} from "./lib/channel_profile_builder.mjs";
-import {approvalContentHash, profileHash} from "./lib/channel_profile_validator.mjs";
+import {approvalContentHash, profileHash, validateChannelProfile} from "./lib/channel_profile_validator.mjs";
 import {runPStage,readPArtifact} from "./lib/p_stage_runtime.mjs";
 import {adaptS09RequirementCoverage} from "./lib/p_planning_adapters.mjs";
 import {assertCatalogMatchesSnapshot,deriveCandidateTreatmentIds,fitTreatment,opportunityKindForRule,treatmentFitCatalogFor} from "./lib/treatment_ranking.mjs";
@@ -24,6 +24,7 @@ const SCHEMA_DIR = fileURLToPath(new URL("../schemas/", import.meta.url));
 const SCRIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ScriptPackageV2.schema.json"), "utf8"));
 const ALIGNMENT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "NarrationAlignmentV1.schema.json"), "utf8"));
 const PROFILE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ChannelProfileV2.schema.json"), "utf8"));
+const PROFILE_V3_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "ChannelProfileV3.schema.json"), "utf8"));
 const RECEIPT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "RequirementDerivationReceiptV1.schema.json"), "utf8"));
 const REQUIREMENT_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "VisualRequirementV1.schema.json"), "utf8"));
 const REQUIREMENT_SET_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMA_DIR, "VisualRequirementSetV1.schema.json"), "utf8"));
@@ -119,7 +120,7 @@ function validateCapabilitySnapshotShape(snapshot) {
   }
 }
 
-function requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot) {
+function requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, root = process.cwd()) {
   const scriptValidation = validateScriptPackage(scriptPackage);
   if (!scriptValidation.valid) throw fail("SCHEMA_MISMATCH", "ScriptPackageV2 is invalid", scriptValidation.errors);
   requireSchema(scriptPackage, withoutFormatKeyword(SCRIPT_SCHEMA), "ScriptPackageV2");
@@ -140,9 +141,10 @@ function requireInputShape(scriptPackage, narrationAlignment, channelProfile, ca
 
   validateCapabilitySnapshotShape(capabilitySnapshot);
   if (capabilitySnapshot.profileId !== channelProfile?.profileId) {
-    throw fail("STALE_CHECKPOINT", "Capability snapshot profileId does not match ChannelProfileV2");
+    throw fail("STALE_CHECKPOINT", "Capability snapshot profileId does not match the approved channel profile");
   }
-  requireSchema(channelProfile, PROFILE_SCHEMA, "ChannelProfileV2");
+  const profileSchema = channelProfile?.schemaVersion === "ChannelProfileV3" ? PROFILE_V3_SCHEMA : PROFILE_SCHEMA;
+  requireSchema(channelProfile, profileSchema, channelProfile?.schemaVersion === "ChannelProfileV3" ? "ChannelProfileV3" : "ChannelProfileV2");
   if (channelProfile.status !== "APPROVED") throw fail("CAPABILITY_UNAVAILABLE", "P03 requires an approved channel profile");
   if (channelProfile.registrySnapshotHash !== hashTreatmentRegistrySnapshot(capabilitySnapshot)) {
     throw fail("STALE_CHECKPOINT", "ChannelProfileV2 is bound to a different capability snapshot");
@@ -151,6 +153,12 @@ function requireInputShape(scriptPackage, narrationAlignment, channelProfile, ca
   const approval = channelProfile.userApproval;
   const approvalHash = approvalContentHash(approval.statement, approval.approvedAt);
   if (approvalHash !== approval.contentHash) throw fail("SCHEMA_MISMATCH", "ChannelProfileV2 user approval hash is invalid");
+  if (channelProfile.schemaVersion === "ChannelProfileV3") {
+    const checked = validateChannelProfile(channelProfile, {root, registrySnapshot: capabilitySnapshot});
+    if (!checked.ok) throw fail("SCHEMA_MISMATCH", `ChannelProfileV3 failed current validation: ${checked.errors.map(row => `${row.path} ${row.code}: ${row.message}`).join("; ")}`);
+  } else if (channelProfile.schemaVersion !== "ChannelProfileV2") {
+    throw fail("SCHEMA_MISMATCH", "P03 requires an approved ChannelProfileV2 or ChannelProfileV3");
+  }
 
   const treatmentById = new Map();
   for (const row of capabilitySnapshot.treatments) {
@@ -558,8 +566,8 @@ export function projectCapabilityFloors({requirements, capabilityFloors, treatme
   });
 }
 
-export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, maxShotMs = shotPacing?.__maxShotMs ?? null, capabilityFloors = null, treatmentCategory = null, treatmentCapacityFor = null} = {}) {
-  const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot);
+export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, fitCatalog, shotPacing, root = process.cwd(), maxShotMs = shotPacing?.__maxShotMs ?? null, capabilityFloors = null, treatmentCategory = null, treatmentCapacityFor = null} = {}) {
+  const {treatmentById} = requireInputShape(scriptPackage, narrationAlignment, channelProfile, capabilitySnapshot, root);
   assertCatalogMatchesSnapshot(fitCatalog, capabilitySnapshot);
   if (!isObject(shotPacing)) throw fail("MISSING_FIELD", "P03 requires the P00-frozen measured shot pacing");
   { const pacingCheck = validateShotPacing(shotPacing); if (!pacingCheck.ok) throw fail("SCHEMA_MISMATCH", `ShotPacingV1 is invalid: ${pacingCheck.errors.join("; ")}`); }
@@ -578,8 +586,8 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   const byWordId = wordIndex(narrationAlignment);
   const indices = buildIndices(scriptPackage);
   const rules = [
-    ...(channelProfile.essentialRules || []).map(rule => ({rule, requiredness: "essential"})),
-    ...(channelProfile.optionalRules || []).map(rule => ({rule, requiredness: "optional"})),
+    ...(channelProfile.schemaVersion === "ChannelProfileV3" ? [] : channelProfile.essentialRules || []).map(rule => ({rule, requiredness: "essential"})),
+    ...(channelProfile.schemaVersion === "ChannelProfileV3" ? [] : channelProfile.optionalRules || []).map(rule => ({rule, requiredness: "optional"})),
   ];
   const seenRuleIds = new Set();
   const validatedRules = rules.map(({rule, requiredness}) => {
@@ -679,7 +687,11 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   // 4! = 24 runs of the real scheduler, shot split and fold) and keep the first order whose projection meets every floor, else the
   // order with the smallest total deficit; the earliest category in the order ranks highest. Unfloored rules rank 0.
   // Shots per beat (the same plan splitBaseShots applies) and each rule row's spoken evidence terms for anchoring it on its shot.
-  const maxPerShot = Number.isInteger(channelProfile.globalLimits?.maxSimultaneousTreatments) && channelProfile.globalLimits.maxSimultaneousTreatments > 0 ? channelProfile.globalLimits.maxSimultaneousTreatments : 1;
+  const globalLimits = channelProfile.schemaVersion === "ChannelProfileV3" ? channelProfile.guardrails?.globalLimits : channelProfile.globalLimits;
+  if (channelProfile.schemaVersion === "ChannelProfileV3" && (!isObject(globalLimits) || !Number.isInteger(globalLimits.maxSimultaneousTreatments) || globalLimits.maxSimultaneousTreatments < 1 || !Number.isInteger(globalLimits.maxOverlayCountPerMinute) || globalLimits.maxOverlayCountPerMinute < 1 || !Number.isInteger(globalLimits.defaultMinSpacingMs) || globalLimits.defaultMinSpacingMs < 0)) {
+    throw fail("SCHEMA_MISMATCH", "ChannelProfileV3 guardrails.globalLimits are malformed");
+  }
+  const maxPerShot = Number.isInteger(globalLimits?.maxSimultaneousTreatments) && globalLimits.maxSimultaneousTreatments > 0 ? globalLimits.maxSimultaneousTreatments : 1;
   const baseForShots = requirements.filter(row => row.kind === "base").sort((a, b) => byWordId.get(a.sourceSpan.wordIds[0]) - byWordId.get(b.sourceSpan.wordIds[0]));
   const shotPlans = plannedBeatShots({episodeId: scriptPackage.episodeId, spans: baseForShots.map(row => ({beatId: row.beatId, wordIds: row.sourceSpan.wordIds})), narrationAlignment, byWordId, shotPacing, maxShotMs});
   const shotsPerBeat = new Map(baseForShots.map((row, index) => [row.beatId, shotPlans[index].split ? shotPlans[index].shots.length : 1]));
@@ -689,7 +701,7 @@ export function deriveVisualRequirementSet({scriptPackage, narrationAlignment, c
   let floorByRuleId = new Map();
   // F22: shots in the episode (the same split plan) size each capped treatment's menu capacity.
   const episodeShots = [...shotsPerBeat.values()].reduce((sum, n) => sum + n, 0), treatmentCapacity = typeof treatmentCapacityFor === "function" ? id => treatmentCapacityFor(id, episodeShots) : null;
-  const scheduleAndCap = (rows, priority) => capRulesToTreatmentCapacity(scheduleRuleRequirements(rows, validatedRules, channelProfile.globalLimits, {floorByRuleId: priority, shotsPerBeat}), {treatmentCapacity, priorityOf: id => priority.get(id) || 0});
+  const scheduleAndCap = (rows, priority) => capRulesToTreatmentCapacity(scheduleRuleRequirements(rows, validatedRules, globalLimits, {floorByRuleId: priority, shotsPerBeat}), {treatmentCapacity, priorityOf: id => priority.get(id) || 0});
   // Per floored category and rule: triggered rule rows before scheduling (the block message tells triggers from scheduling limits).
   const triggered = new Map();
   for (const row of requirements) if (row.kind !== "base" && typeof treatmentCategory === "function") for (const category of new Set((row.candidateTreatmentIds || []).map(treatmentCategory))) if (Number(capabilityFloors?.[category]) > 0) { const byRule = triggered.get(category) || new Map(); byRule.set(row.ruleId, (byRule.get(row.ruleId) || 0) + 1); triggered.set(category, byRule); }
@@ -910,7 +922,7 @@ export async function produceP03(context){
   const shotPacing=loadFrozenShotPacing(context),frozenCompliance=context.runConfig?.inputHashes?.["build/config/platform_compliance_policy.json"]
     ? loadPlatformCompliance({root:context.root,profile:context.profile}) : null;
   const maxShotMs=frozenCompliance?.policy?.originality?.maxThirdPartyShotMs ?? shotPacing.__maxShotMs ?? null;
-  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing,maxShotMs,...floors});
+  const set=deriveVisualRequirementSet({scriptPackage,narrationAlignment:alignment,channelProfile:context.profile,capabilitySnapshot:context.capabilitySnapshot,fitCatalog:treatmentFitCatalogFor(context),shotPacing,root:context.root,maxShotMs,...floors});
   // W496: one cached editorial call per beat plans every shot (role, ideal frame, own subject/place/era, exclusions, search set).
   // Production runs carry the route policy; tests inject pRouteClients or skip (never a real model call from a fixture).
   const planClients=context.services?.pRouteClients||(context.policy?.productionLunaTransport?createPRouteClients({context}):null);

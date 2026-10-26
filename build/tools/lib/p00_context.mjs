@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {profileHash as approvedProfileHash, approvalContentHash} from "./channel_profile_validator.mjs";
+import {profileHash as approvedProfileHash, approvalContentHash, validateChannelProfile} from "./channel_profile_validator.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {loadDeliveryProfile} from "./delivery_profiles.mjs";
 import {canonicalizeForHash} from "./stage_input_fingerprint.mjs";
@@ -70,10 +70,16 @@ export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
   const config = readJson(configFile, "channel_profiles.json");
   const profile = config?.profiles?.[profileId];
   if (!isObject(profile)) fail("MISSING_FIELD", `approved profile ${profileId} is missing`);
-  const schemaFile = path.join(root, "build", "schemas", "ChannelProfileV2.schema.json");
-  const errors = validateJsonSchema(profile, readJson(schemaFile, "ChannelProfileV2 schema"));
-  if (errors.length) fail("SCHEMA_MISMATCH", `approved profile is malformed: ${errors.join("; ")}`);
-  if (profile.schemaVersion !== "ChannelProfileV2" || profile.status !== "APPROVED" || profile.profileId !== profileId) fail("SCHEMA_MISMATCH", "selected profile is not the matching approved ChannelProfileV2");
+  if (profile.schemaVersion === "ChannelProfileV3") {
+    const checked = validateChannelProfile(profile, {root});
+    if (!checked.ok) fail("SCHEMA_MISMATCH", `approved ChannelProfileV3 is invalid under the current freshness policy: ${checked.errors.map(row => `${row.path} ${row.code}: ${row.message}`).join("; ")}`);
+  } else {
+    const schemaFile = path.join(root, "build", "schemas", "ChannelProfileV2.schema.json");
+    const errors = validateJsonSchema(profile, readJson(schemaFile, "ChannelProfileV2 schema"));
+    if (errors.length) fail("SCHEMA_MISMATCH", `approved profile is malformed: ${errors.join("; ")}`);
+    if (profile.schemaVersion !== "ChannelProfileV2") fail("SCHEMA_MISMATCH", "selected profile must be an approved ChannelProfileV2 or ChannelProfileV3");
+  }
+  if (profile.status !== "APPROVED" || profile.profileId !== profileId) fail("SCHEMA_MISMATCH", "selected profile is not the matching approved channel profile");
   if (profile.profileHash !== approvedProfileHash(profile)) fail("STALE_CHECKPOINT", "selected profile profileHash is stale");
   const approval = profile.userApproval;
   if (!isObject(approval) || typeof approval.statement !== "string" || typeof approval.approvedAt !== "string" ||
@@ -83,10 +89,14 @@ export function resolveApprovedProfile({root = process.cwd(), profileId} = {}) {
 }
 
 /** Keep the producer and the resume resolver on the same approved treatment binding. */
-export function assertApprovedTreatmentProjection({profile, capabilitySnapshot} = {}) {
+export function assertApprovedTreatmentProjection({profile, capabilitySnapshot, root = process.cwd()} = {}) {
   if (profile?.registrySnapshotHash !== hashTreatmentRegistrySnapshot(capabilitySnapshot))
     throw Object.assign(new Error("P00 approved profile registrySnapshotHash is stale against the capability snapshot; run plan/tools/refresh_profile_binding.mjs to refresh the profile snapshot binding"),
       {code:"STALE_CHECKPOINT", action:"PAUSE_CHECKPOINT", retryable:false});
+  if (profile?.schemaVersion === "ChannelProfileV3") {
+    const checked = validateChannelProfile(profile, {root, registrySnapshot: capabilitySnapshot});
+    if (!checked.ok) throw Object.assign(new Error(`P00 approved ChannelProfileV3 is invalid: ${checked.errors.map(row => `${row.path} ${row.code}: ${row.message}`).join("; ")}`), {code:"SCHEMA_MISMATCH"});
+  }
 }
 
 /** Load and revalidate the complete provider-free P00 binding for any later stage. */
@@ -165,7 +175,7 @@ export function loadBoundP00Context({root = process.cwd(), episode, runId} = {})
   if(policy.audioPolicyRef){const ref=policy.audioPolicyRef;if(selected.profile.audioPolicyRef?.path!==ref.path||selected.profile.audioPolicyRef?.sha256!==ref.sha256||selected.profile.audioPolicyHash!==policy.audioPolicyHash||inputHashes[ref.path]!==`sha256:${ref.sha256}`)fail("STALE_CHECKPOINT","P00 audio policy reference differs from approved profile or frozen input hash");}
   if (runConfig.deliveryProfileHash !== `sha256:${deliveryProfile.sha256}`) fail("STALE_CHECKPOINT", "P00 delivery profile hash is stale");
   if (capabilitySnapshot.engineCommit !== runConfig.engineCommit || capabilitySnapshot.profileId !== selected.profile.profileId) fail("STALE_CHECKPOINT", "P00 capability snapshot identity is stale");
-  assertApprovedTreatmentProjection({profile:selected.profile,capabilitySnapshot});
+  assertApprovedTreatmentProjection({profile:selected.profile,capabilitySnapshot,root});
   if (inputSet.episodeId !== episode || inputSet.profileId !== selected.profile.profileId || inputSet.jobId !== retainedBoundary.sourceJobId) fail("STALE_CHECKPOINT", "P00 input set identity is stale");
   let adoptedTreeHash;const adoptionFile=path.join(root,"build/runtime/engine_release_adoption.json");
   if(fs.existsSync(adoptionFile)){const adoption=readJson(adoptionFile,"engine release adoption");adoptedTreeHash=adoption.engineTreeHash;}
