@@ -132,8 +132,11 @@ export function readRemotionCatalogInputs(root = process.cwd(), {implementationH
   const indexBytes = fs.readFileSync(indexPath), index = JSON.parse(indexBytes.toString("utf8"));
   if (!object(index) || index.kind !== "remotion-catalog-index" || !Array.isArray(index.items)) throw new Error("remotion_catalog: index must contain an items array and the remotion-catalog-index kind");
   const dir = path.join(root, ...REMOTION_QUALIFICATION_DIR_REL.split("/"));
-  const currentImplementation = implementationHash || remotionQualifierImplementationHash(root);
-  const currentLock = packageLockHash || remotionPackageLockHash(root);
+  // Identity is computed only when a record exists to compare (2026-10-27: projects that carry the config index but no Remotion
+  // qualification records, such as P11/P00 fixture projects, crashed reading qualifier sources they never use). With records
+  // present, a missing qualifier source still throws (fail closed).
+  let identity = null;
+  const currentIdentity = () => identity || (identity = {implementation: implementationHash || remotionQualifierImplementationHash(root), lock: packageLockHash || remotionPackageLockHash(root)});
   const records = new Map(), passRecords = [];
   if (fs.existsSync(dir)) {
     for (const name of fs.readdirSync(dir).filter(value => value.endsWith(".json")).sort()) {
@@ -152,7 +155,9 @@ export function readRemotionCatalogInputs(root = process.cwd(), {implementationH
     seen.add(normalize(id));
     if (item.kind !== "remotion-sidecar") throw new Error(`remotion_catalog: ${id} is not a remotion-sidecar item`);
     const record = records.get(`${id}.json`);
-    if (!remotionQualificationIsCurrent(record, item, currentImplementation, currentLock)) continue;
+    if (!record) continue;
+    const {implementation, lock} = currentIdentity();
+    if (!remotionQualificationIsCurrent(record, item, implementation, lock)) continue;
     if (item.licenseVerified !== true || !text(item.licenseEvidencePath)) continue;
     rows.push(remotionCatalogRow(item));
   }

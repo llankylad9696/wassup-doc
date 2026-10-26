@@ -9,6 +9,8 @@ import {execFileSync} from "node:child_process";
 import {runAuthoring} from "./lib/author_episode.mjs";
 import {buildP00FreezeIdentity, channelBenchmarkPath} from "./lib/p_stage_runtime.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {REMOTION_QUALIFIER_FILES} from "./lib/remotion_catalog.mjs";
+import {CATALOG_QUALIFIER_IMPLEMENTATION_FILES} from "./lib/catalog_qualification_identity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const episode = "EP900";
@@ -42,6 +44,9 @@ const benchmark = () => ({
 function setupP00Root() {
   const root = makeTestTempDir("w698b-p00-project-");
   for (const relative of ["build/config", "build/schemas", "build/qualification", "build/treatments", "build/tools/lib/p_stage_gates"]) copy(root, relative);
+  // A real project carries the qualifier sources and lock its copied qualification records are bound to (2026-10-27: Remotion records
+  // were copied without remotion_library_intake.mjs and the identity read crashed with ENOENT).
+  for (const relative of [...REMOTION_QUALIFIER_FILES, ...CATALOG_QUALIFIER_IMPLEMENTATION_FILES, "package-lock.json"]) if (fs.existsSync(path.join(ROOT, relative))) copy(root, relative);
   for (const relative of [
     "build/tools/render_treatment_fixture.mjs", "build/tools/render_catalog_adopted_fixture.mjs",
     "build/tools/lib/treatment_qa_review.mjs", "build/tools/lib/treatment_registry.mjs",
