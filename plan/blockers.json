@@ -35,7 +35,7 @@
       "source": "W772 facts.md#Q1",
       "summary": "Seven essential treatment rules lack qualified fits; profile V2 in the channel",
       "status": "waiting",
-      "waitingOn": "full catalog requalification after W771b + W774 + the gated hyperframes 0.8.206 adopt; V3 profile arrives with release #1"
+      "waitingOn": "gated auto-adopt branch auto/adopt-20261026 (hyperframes 0.8.206) collected, then the one full catalog requalification on the W771b+W774 qualifier"
     },
     {
       "id": "W772-E1",
@@ -125,8 +125,8 @@
       "id": "W769c-REMOCN-DEPS",
       "source": "W769c report.md (offline intake counts)",
       "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
-      "status": "waiting",
-      "waitingOn": "live Remotion intake in main after release-train collection: decide per official Remotion bundling docs whether intake installs each pinned source lockfile (licence-checked) or records the typed exclusion; remotion-bits stays a typed upstream exclusion"
+      "status": "ordered",
+      "order": "W779"
     },
     {
       "id": "W769c-REQUAL",
