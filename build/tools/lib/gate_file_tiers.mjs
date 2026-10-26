@@ -277,6 +277,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/platform_compliance_locks.json",
   // W766: compliance content-class table (static policy) and the YouTube policy watcher + its test.
   "build/config/compliance_content_classes.json",
+  // W766b: compliance integration test (binding provenance, advertiser-friendly opening review, policy watch step).
+  "build/tools/test_w766b_compliance_integration.mjs",
   // W768b: content-verified episode media dedupe (deletes duplicates behind hard links) and its storage test.
   "build/tools/dedupe_episode_media.mjs",
   "build/tools/test_w768b_storage.mjs",

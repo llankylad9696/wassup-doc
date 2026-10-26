@@ -3858,6 +3858,18 @@
     {
       "path": "build/tools/test_w768b_storage.mjs",
       "tests": ["build/tools/test_w768b_storage.mjs"]
+    },
+    {
+      "path": "build/tools/test_w766b_compliance_integration.mjs",
+      "tests": ["build/tools/test_w766b_compliance_integration.mjs"]
+    },
+    {
+      "path": "build/tools/lib/final_watchthrough.mjs",
+      "tests": ["build/tools/test_w766b_compliance_integration.mjs", "build/tools/test_w525_watchthrough_split.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p_actual_media_review.mjs",
+      "tests": ["build/tools/test_w766b_compliance_integration.mjs", "build/tools/test_w525_watchthrough_split.mjs"]
     }
   ],
   "excludedTests": []
