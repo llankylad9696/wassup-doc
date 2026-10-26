@@ -8547,3 +8547,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   Lanes: W771b, W777.
 - Next: read the daily result; collect the auto-adopt branch via plan/tools/collect_auto_adopt.sh when its gates are green; then
   collect W771b and run the one full catalog requalification.
+
+## UPDATE 655 (2026-10-27 01:30) - W771b collected by director takeover; auto-adopt branch building; W779 dispatched
+- Pulse raised overrun:W771b (301/300 min). Implementation was complete; the lane was iterating on sample runs over a stale copied
+  cache. Director stopped it (dispatcher tree + an orphaned Codex process matched by worktree), reviewed the diff against the
+  official HyperFrames contract and collected it (89c285c5b, c4e3b30a8). test_w751a now follows the same contract (shipped inline
+  data never rewritten; UNREVIEWED is terminal, never selectable).
+- Daily maintenance (bt4cr18iu) is running: worktree .worktrees/auto-adopt-20261026 on branch auto/adopt-20261026 (base b8dd427c4)
+  for hyperframes 0.8.206 + remotion 4.0.539 gates. Collect with plan/tools/collect_auto_adopt.sh when green.
+- W779 (facts, 59e96ba16) dispatched: what installing each pinned Remotion source's deps takes. Lanes: W777, W779.
+- Next: daily result -> collect auto-adopt -> skills refresh confirmed -> ONE full catalog requalification in main -> ship #1.
