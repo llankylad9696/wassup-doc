@@ -796,3 +796,18 @@ vendors GSAP for every designed chapter; its Standard "no charge" licence (Webfl
 only use inside no-code visual animation builders competing with Webflow, which rendering our own videos is not. Grant row
 gsap-standard-no-charge, re-checked if the engine is offered to others as an animation tool or the licence text changes.
 Google Fonts families are requested in display casing. Qualification reuses only a current PASS; every FAIL is re-qualified.
+
+## 2026-10-26 Catalog qualification follows the official HyperFrames and Remotion contracts, not a home-made harness (user)
+
+User 2026-10-26 (verbatim): "Is hyperframes work following what their site said and everything you read? shouldn't we follow
+that as a top professional" and "the same goes for remotion".
+Decision: the qualifier mounts each registry item the way the official registry quality bar prescribes (shape by the
+comment-stripped data-composition-id rule: blocks via data-composition-src, components inline with the project GSAP, a paused
+root timeline and the item's own "Timeline integration:" recipe), on the item's own ground (declared canvas token, else the
+official poster's ground, else the registry's shipped grounds), binds content through declared variables
+(data-variable-values) and renders baked placeholder text as shipped, and gives a verdict only from the official two passes
+(mechanical, then visual: lint, check, >=4 frames twice, contact sheet reviewed against the description and poster; "an
+unviewed item is not a pass"). Remotion compositions follow Remotion's official render contract (bundle, selectComposition,
+renderMedia with inputProps, calculateMetadata, zod props, deterministic frame-driven animation, delayRender, explicit
+browser). Trigger: after licence fixes 362/448 items localized but ~5/52 sampled qualified, every failure traced to the
+harness departing from the official contract. Order W771 (design W771.opus.md); W769 reviewed against Remotion docs.
