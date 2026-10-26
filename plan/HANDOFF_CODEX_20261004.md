@@ -8488,3 +8488,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   scratchpad). S1 = P04 764 s vs 600 s: three redundant post-loop page walks -> W773 order (1007db531), dispatched.
 - Running lanes: W771b (catalog checks), W769c (Remotion extraction), W773 (P04 single walk). Collect each on completion.
 - Next: collect W771b -> full catalog requalification -> collect W769c, W773 -> ship #1 -> channel sync/adopt -> draft P04->P13.
+
+## UPDATE 650 (2026-10-26 22:45) - HyperFrames app learnings; 6 lanes; pulse blocker ledger
+- User asked to learn from C:\Users\munya\AppData\Local\Programs\HyperFrames (verbatim in W774.md). Findings and actions:
+  plan/HYPERFRAMES_APP_LEARNINGS_20261026.md. Key: upstream hyperframes is at 0.8.206 (we pin 0.8.200) with fixes for our exact
+  defect classes; our gated auto-adopt never ran (clean-base refusal); catalog verdict identity ignored the HyperFrames version.
+- Orders dispatched: W774 (auto-adopt base from the commit; auto-adopt findings class 2; catalog identity binds executed package
+  lock entries), W775 (lib/process_tree.mjs: Windows tree kill, shim-free exec, shell:true removed, raw-kill ratchet), W776 (facts:
+  per-frame motion-quality gate gap map). Running: W771b, W769c, W773, W774, W775, W776 (6/6).
+- Work pulse (f11dd61ff): plan/blockers.json ledger (rule build-blockers-owned): every blocker a collected facts report names has an
+  owner; collected facts without rows alert; any long director job is watched (autopilot supervisor is a daemon). W772 rows
+  transcribed; E4 qualified live in main (luna_image_watchthrough, 22 s); E1-E3 verify after release #1 adopt.
+- Sequence: collect W771b -> collect W774 -> gated auto-adopt to hyperframes 0.8.206 (+ remotion 4.0.539) -> skills refresh ->
+  ONE full catalog requalification -> collect W769c/W773/W775 -> ship #1 -> channel sync/adopt -> verify E1-E3 -> draft P04->P13.
+- Channel superseded-run purge still running in background (scratchpad purge_dry.mjs --apply); receipt in the channel at
+  build/runtime/episode-media-retention/EP001.superseded.json.
