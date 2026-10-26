@@ -1,0 +1,537 @@
+{
+  "schemaVersion": "ValidationScorecardV1",
+  "passId": "W772-draft",
+  "episodeId": "EP001",
+  "generatedAt": "2026-10-26T19:11:30.143Z",
+  "status": "BLOCKED",
+  "stages": [
+    {
+      "id": "A01",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1200000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "A02",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1800000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "A03",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1800000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "A04",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 3600000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "A05",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1200000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "A06",
+      "family": "authoring",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 300000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/AUTHORING_MAP.json",
+        "receipt": "research/EP001/authoring_run.json",
+        "completion": "research/EP001/authoring_run.json",
+        "wallClock": "research/EP001/authoring_run.json",
+        "reuse": "research/EP001/authoring_run.json",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P00",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "over-budget"
+      ],
+      "wallClockMs": 460078,
+      "budgetMs": 300000,
+      "reuse": "fresh",
+      "gateStatus": "PASS",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P00.json",
+        "completion": "build/runtime/pipeline/EP001/runs/run-v1-090ef25f989dbb5dcbe94c8b2386a40a13cacf87b8b879fc30d506db89c2fccd/stages/P00/attempts/e10f707e-6d2c-4e15-8e0b-eb4561d45347/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P00/e10f707e-6d2c-4e15-8e0b-eb4561d45347.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P00/e10f707e-6d2c-4e15-8e0b-eb4561d45347.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P01",
+      "family": "production",
+      "status": "PASS",
+      "reasons": [],
+      "wallClockMs": 14210,
+      "budgetMs": 600000,
+      "reuse": "fresh",
+      "gateStatus": "PASS",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P01.json",
+        "completion": "build/runtime/pipeline/EP001/runs/run-v1-090ef25f989dbb5dcbe94c8b2386a40a13cacf87b8b879fc30d506db89c2fccd/stages/P01/attempts/d7a34b20-8a5a-4504-bc86-fbc346f34902/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P01/d7a34b20-8a5a-4504-bc86-fbc346f34902.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P01/d7a34b20-8a5a-4504-bc86-fbc346f34902.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P02",
+      "family": "production",
+      "status": "PASS",
+      "reasons": [],
+      "wallClockMs": 13300,
+      "budgetMs": 1800000,
+      "reuse": "fresh",
+      "gateStatus": "PASS",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P02.json",
+        "completion": "build/runtime/pipeline/EP001/runs/run-v1-090ef25f989dbb5dcbe94c8b2386a40a13cacf87b8b879fc30d506db89c2fccd/stages/P02/attempts/e033d05d-de0d-47a8-a5e2-a8058e1388e7/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P02/e033d05d-de0d-47a8-a5e2-a8058e1388e7.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P02/e033d05d-de0d-47a8-a5e2-a8058e1388e7.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P03",
+      "family": "production",
+      "status": "PASS",
+      "reasons": [],
+      "wallClockMs": 17764,
+      "budgetMs": 900000,
+      "reuse": "fresh",
+      "gateStatus": "PASS",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P03.json",
+        "completion": "build/runtime/pipeline/EP001/runs/run-v1-090ef25f989dbb5dcbe94c8b2386a40a13cacf87b8b879fc30d506db89c2fccd/stages/P03/attempts/1a3bf12f-4bed-414e-b319-93a1d9841350/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P03/1a3bf12f-4bed-414e-b319-93a1d9841350.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P03/1a3bf12f-4bed-414e-b319-93a1d9841350.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P04",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "over-budget"
+      ],
+      "wallClockMs": 764262,
+      "budgetMs": 600000,
+      "reuse": "fresh",
+      "gateStatus": "PASS",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P04.json",
+        "completion": "build/runtime/pipeline/EP001/runs/run-v1-090ef25f989dbb5dcbe94c8b2386a40a13cacf87b8b879fc30d506db89c2fccd/stages/P04/attempts/30d0bfcc-3820-499c-9fb4-fac56ce5b10d/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P04/30d0bfcc-3820-499c-9fb4-fac56ce5b10d.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P04/30d0bfcc-3820-499c-9fb4-fac56ce5b10d.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P05",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 14400000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P05.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P05/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P05/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P05/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P06",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 900000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P06.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P06/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P06/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P06/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P07",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1800000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P07.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P07/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P07/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P07/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P08",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 2700000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P08.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P08/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P08/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P08/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P09",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 1800000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P09.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P09/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P09/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P09/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P10",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 900000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P10.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P10/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P10/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P10/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P11",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 7200000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P11.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P11/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P11/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P11/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P12",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 3600000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P12.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P12/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P12/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P12/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    },
+    {
+      "id": "P13",
+      "family": "production",
+      "status": "FAIL",
+      "reasons": [
+        "missing-evidence"
+      ],
+      "wallClockMs": null,
+      "budgetMs": 600000,
+      "reuse": "unknown",
+      "gateStatus": "unknown",
+      "defectRowIds": [],
+      "evidence": {
+        "map": "production/EXECUTION_MAP.json",
+        "receipt": "build/runtime/pipeline/EP001/receipts/P13.json",
+        "completion": "build/runtime/pipeline/EP001/runs/<runId>/stages/P13/attempts/<stageRunId>/result.json",
+        "wallClock": "build/runtime/stage_wallclock_reviews/EP001/P13/<stageRunId>.json",
+        "reuse": "build/runtime/stage_wallclock_reviews/EP001/P13/<stageRunId>.json#reuseAudit",
+        "budget": "build/config/duration_budgets.json",
+        "defects": "build/runtime/validation/defects.jsonl"
+      }
+    }
+  ],
+  "blockers": [
+    {
+      "stageId": "A01",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "A02",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "A03",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "A04",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "A05",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "A06",
+      "reason": "missing-evidence",
+      "evidencePath": "research/EP001/authoring_run.json"
+    },
+    {
+      "stageId": "P00",
+      "reason": "over-budget",
+      "evidencePath": "build/config/duration_budgets.json"
+    },
+    {
+      "stageId": "P04",
+      "reason": "over-budget",
+      "evidencePath": "build/config/duration_budgets.json"
+    },
+    {
+      "stageId": "P05",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P05.json"
+    },
+    {
+      "stageId": "P06",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P06.json"
+    },
+    {
+      "stageId": "P07",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P07.json"
+    },
+    {
+      "stageId": "P08",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P08.json"
+    },
+    {
+      "stageId": "P09",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P09.json"
+    },
+    {
+      "stageId": "P10",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P10.json"
+    },
+    {
+      "stageId": "P11",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P11.json"
+    },
+    {
+      "stageId": "P12",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P12.json"
+    },
+    {
+      "stageId": "P13",
+      "reason": "missing-evidence",
+      "evidencePath": "build/runtime/pipeline/EP001/receipts/P13.json"
+    }
+  ],
+  "evidence": {
+    "episodeAuthority": "build/episode_cursor.json; production/jobs/**/job.json; production/reservations/**/reservation.json",
+    "authoringMap": "production/AUTHORING_MAP.json",
+    "executionMap": "production/EXECUTION_MAP.json",
+    "budgetConfig": "build/config/duration_budgets.json",
+    "defectLedger": "build/runtime/validation/defects.jsonl"
+  }
+}

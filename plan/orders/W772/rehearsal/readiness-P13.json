@@ -1,0 +1,889 @@
+{
+  "schemaVersion": 1,
+  "kind": "PPrerequisiteReadinessV1",
+  "root": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W772\\plan\\orders\\W772\\rehearsal\\scratch\\source\\20261026T191103Z-b7443551\\root",
+  "episode": "EP001",
+  "jobId": "authoring-ep001",
+  "observedAt": "2026-10-26T19:12:03.319Z",
+  "identity": {
+    "head": "33a306b45bc9e1880ed7da3b8969c6a6268591fb",
+    "inputHashes": {
+      "production/jobs/authoring-ep001/job.json": "sha256:b78ceacafc8787d78bbae41c17486df5974f13cdbed116a43ded5504c7e13932"
+    },
+    "candidateManifestHash": null
+  },
+  "ready": false,
+  "disposition": "BLOCKED",
+  "rows": [
+    {
+      "id": "disk.reserve:finalization",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "FINALIZATION_SPACE_AVAILABLE",
+      "message": "Filesystem reports nonnegative available space.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "disk.reserve:production",
+      "stages": [
+        "P04",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "eligibility.defer",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NOT_DEFERRED",
+      "message": "Job has no deferred worker.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "eligibility.retry",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NO_RETRY_HOLD",
+      "message": "No retry record exists for current stage inputs.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "frontier.validation",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "FRONTIER_VALID",
+      "message": "Validated frontier begins at P13.",
+      "evidence": [
+        {
+          "path": "production/EXECUTION_MAP.json",
+          "sha256": "sha256:f7adb5e15ee680027d8368b28a4d7c7d090cdcc11fe84e1c61e7ca67913981d0"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.adopted-engine",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "ADOPTED_ENGINE_BYTES_MISMATCH",
+      "message": "Adopted engine tree is absent or differs from executed checkout bytes.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.control-packet",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "PACKET_ABSENT",
+      "message": "No control packet is present in this channel project.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.episode-job",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "JOB_DIRECTORY_VALID",
+      "message": "Episode maps to the selected job directory.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.execution-map",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "EXECUTION_MAP_VALID",
+      "message": "Execution map is valid.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.head",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "HEAD_RESOLVED",
+      "message": "Current checkout identity resolved.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.job",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "JOB_IDENTITY_VALID",
+      "message": "Selected job identity is valid.",
+      "evidence": [
+        {
+          "path": "production/jobs/authoring-ep001/job.json",
+          "sha256": "sha256:b78ceacafc8787d78bbae41c17486df5974f13cdbed116a43ded5504c7e13932"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "ownership.lease",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NO_LEASE",
+      "message": "No lease owner is present.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "policy.persistence",
+      "stages": [
+        "P00"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "profile.approval",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "profile.delivery",
+      "stages": [
+        "P00"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provenance.candidate",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "NO_CANDIDATE_OVERLAY",
+      "message": "No candidate overlay was supplied.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provenance.gate",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "GATE_INTEGRITY_FAILED",
+      "message": "Engine gate integrity or enforce mode validation failed.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider.discovery-set",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "research.packaging:p12",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.binding",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:assets/TH_Converted.mp3",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/config/narration_profile.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/intake/current_input_binding.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/intake/EP001.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:production/reservations/EP001/reservation.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/authoring_manifest.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/beats.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/narration.txt",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/pronunciations.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/script.md",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/sources.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/standards_preflight.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:videos/EP001/build/transcript/audio.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.actual-media:p12-independent-review",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.audio:p09-qualification",
+      "stages": [
+        "P09"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.observation:p05",
+      "stages": [
+        "P05"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:configured",
+      "stages": [
+        "P01",
+        "P05",
+        "P07",
+        "P09"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.watchthrough:p12-independent-review",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.gpu-render",
+      "stages": [
+        "P11"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p-stage-receipts",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p12-observed-bytes",
+      "stages": [
+        "P12"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p13-purge-close",
+      "stages": [
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.production-proof-registry",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.provider-responsiveness",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.dependencies",
+      "stages": [
+        "P02",
+        "P05",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.render-binaries",
+      "stages": [
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:essential",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    }
+  ],
+  "summary": {
+    "pass": 9,
+    "fail": 2,
+    "unknown": 6,
+    "notApplicable": 30,
+    "blockingIds": [
+      "identity.adopted-engine",
+      "provenance.gate"
+    ],
+    "aheadBlockingIds": []
+  },
+  "runtimeProofPending": [
+    "runtime.gpu-render",
+    "runtime.p-stage-receipts",
+    "runtime.p12-observed-bytes",
+    "runtime.p13-purge-close",
+    "runtime.production-proof-registry",
+    "runtime.provider-responsiveness"
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "StageWallclockReviewV1",
+  "episode": "EP001",
+  "stage": "P04",
+  "runId": "30d0bfcc-3820-499c-9fb4-fac56ce5b10d",
+  "status": "completed",
+  "startedAt": "2026-10-25T14:29:10.740Z",
+  "endedAt": "2026-10-25T14:41:55.002Z",
+  "wallMs": 764262,
+  "processCpuMs": 507405.375,
+  "waitMs": 256856.625,
+  "peakRssBytes": 968093696,
+  "phases": [
+    {
+      "phase": "context",
+      "durationMs": 1433
+    },
+    {
+      "phase": "pre-gate",
+      "durationMs": 3
+    },
+    {
+      "phase": "produce-commit",
+      "durationMs": 749889
+    }
+  ],
+  "workUnits": {
+    "fresh": 1,
+    "reused": 853,
+    "failed": 0,
+    "total": 871
+  },
+  "provider": {
+    "calls": 1,
+    "latencyMs": 30021
+  },
+  "modelCalls": null,
+  "profile": {
+    "path": "build/runtime/stage_profiles/EP001/P04/30d0bfcc-3820-499c-9fb4-fac56ce5b10d.cpuprofile",
+    "summary": {
+      "samples": 10630,
+      "topSelf": [
+        {
+          "location": "unknown:0",
+          "samples": 543,
+          "share": 0.051081843838193794
+        },
+        {
+          "location": "unknown:0",
+          "samples": 489,
+          "share": 0.046001881467544685
+        },
+        {
+          "location": "unknown:0",
+          "samples": 459,
+          "share": 0.0431796801505174
+        },
+        {
+          "location": "node:internal/child_process:1128",
+          "samples": 112,
+          "share": 0.010536218250235183
+        },
+        {
+          "location": "unknown:0",
+          "samples": 111,
+          "share": 0.010442144873000941
+        },
+        {
+          "location": "unknown:0",
+          "samples": 101,
+          "share": 0.009501411100658514
+        },
+        {
+          "location": "unknown:0",
+          "samples": 97,
+          "share": 0.009125117591721544
+        },
+        {
+          "location": "unknown:0",
+          "samples": 93,
+          "share": 0.008748824082784571
+        }
+      ],
+      "topInclusive": [
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:1492",
+          "samples": 7201,
+          "share": 0.6774223894637817
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:1435",
+          "samples": 2560,
+          "share": 0.24082784571966134
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:642",
+          "samples": 2508,
+          "share": 0.23593603010348072
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:1455",
+          "samples": 2389,
+          "share": 0.22474129821260583
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:642",
+          "samples": 2351,
+          "share": 0.22116650987770461
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:665",
+          "samples": 2318,
+          "share": 0.2180620884289746
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:665",
+          "samples": 2240,
+          "share": 0.21072436500470368
+        },
+        {
+          "location": "build/tools/lib/provider_frontier.mjs:642",
+          "samples": 2216,
+          "share": 0.20846660395108185
+        }
+      ]
+    },
+    "status": "complete"
+  },
+  "history": {
+    "completedRuns": 45,
+    "medianMs": 758392,
+    "bestMs": 299903
+  },
+  "budgetMs": 600000,
+  "verdict": "SLOWER_FOR_SAME_WORK",
+  "reviewPath": "build/runtime/stage_wallclock_reviews/EP001/P04/30d0bfcc-3820-499c-9fb4-fac56ce5b10d.json",
+  "workItemPath": "plan/orders/auto/stage-wallclock-P04-1a0a5c75530df4b2.json",
+  "rateLimits": {
+    "events": 0,
+    "byKind": {}
+  },
+  "trend": {
+    "baselineRunId": "beebf3e5-2fd1-42d4-9a25-8f6980c67a1c",
+    "baselineMs": 553791,
+    "comparableRuns": 24,
+    "monotonic": false,
+    "slower": true,
+    "hotspots": [
+      {
+        "location": "build/tools/lib/provider_frontier.mjs:1492",
+        "share": 0.6774223894637817,
+        "baselineShare": 0,
+        "shareGrowth": 0.6774223894637817
+      },
+      {
+        "location": "build/tools/lib/provider_frontier.mjs:1435",
+        "share": 0.24082784571966134,
+        "baselineShare": 0,
+        "shareGrowth": 0.24082784571966134
+      },
+      {
+        "location": "build/tools/lib/provider_frontier.mjs:642",
+        "share": 0.23593603010348072,
+        "baselineShare": 0,
+        "shareGrowth": 0.23593603010348072
+      },
+      {
+        "location": "build/tools/lib/provider_frontier.mjs:1455",
+        "share": 0.22474129821260583,
+        "baselineShare": 0,
+        "shareGrowth": 0.22474129821260583
+      },
+      {
+        "location": "build/tools/lib/provider_frontier.mjs:665",
+        "share": 0.2180620884289746,
+        "baselineShare": 0,
+        "shareGrowth": 0.2180620884289746
+      }
+    ]
+  },
+  "reuseAudit": [
+    {
+      "classification": "NO_PRIOR_PASS",
+      "component": "receipt-missing",
+      "defect": false
+    },
+    {
+      "classification": "NO_PRIOR_PASS",
+      "component": "receipt-missing",
+      "defect": false
+    }
+  ]
+}

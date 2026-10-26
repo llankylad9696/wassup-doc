@@ -1,0 +1,10 @@
+{
+  "stageId": "P00",
+  "status": "BLOCKED",
+  "wallClockMs": 1068.7364,
+  "receiptPath": null,
+  "error": {
+    "code": "SCHEMA_MISMATCH",
+    "message": "essential rule essential-4648bc29d2df has no qualified treatment that fits its data and context"
+  }
+}

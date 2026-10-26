@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "reason": "gate manifest unreadable: gate delegated approval 0 embeds validationEvidence; migrate it to the content-addressed store",
+  "driftedHardcoded": [],
+  "driftedAuto": []
+}

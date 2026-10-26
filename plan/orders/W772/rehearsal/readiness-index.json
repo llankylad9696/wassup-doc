@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "W772ReadinessIndexV1",
+  "head": "33a306b45bc9e1880ed7da3b8969c6a6268591fb",
+  "snapshot": {
+    "sourceRoot": "C:/Users/munya/Desktop/TQP hyper/channels/titanic-works",
+    "copiedFiles": 610,
+    "skippedFiles": 434,
+    "skippedDirectories": 147,
+    "sourceReceipts": [
+      "P00",
+      "P01",
+      "P02",
+      "P03",
+      "P04"
+    ]
+  },
+  "offline": {
+    "completed": false,
+    "firstFailure": {
+      "stageId": "P00",
+      "status": "BLOCKED",
+      "code": "SCHEMA_MISMATCH",
+      "message": "essential rule essential-4648bc29d2df has no qualified treatment that fits its data and context",
+      "gateErrors": []
+    },
+    "wallClockMs": [
+      {
+        "stageId": "P00",
+        "status": "BLOCKED",
+        "wallClockMs": 1068.7364,
+        "receiptPath": null,
+        "error": {
+          "code": "SCHEMA_MISMATCH",
+          "message": "essential rule essential-4648bc29d2df has no qualified treatment that fits its data and context"
+        }
+      }
+    ]
+  },
+  "readiness": [
+    {
+      "stageId": "P04",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "provider.discovery-set"
+      ]
+    },
+    {
+      "stageId": "P05",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate"
+      ]
+    },
+    {
+      "stageId": "P06",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "provider.discovery-set"
+      ]
+    },
+    {
+      "stageId": "P07",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate"
+      ]
+    },
+    {
+      "stageId": "P08",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "provider.discovery-set"
+      ]
+    },
+    {
+      "stageId": "P09",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "route.audio:p09-qualification"
+      ]
+    },
+    {
+      "stageId": "P10",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "treatment:unfit-rule:essential-09ebdf8ef7ea",
+        "treatment:unfit-rule:essential-3f68ff9054cb",
+        "treatment:unfit-rule:essential-4648bc29d2df",
+        "treatment:unfit-rule:essential-6267d447a378",
+        "treatment:unfit-rule:essential-84eea8201858",
+        "treatment:unfit-rule:essential-c2cbffd534fc",
+        "treatment:unfit-rule:essential-d2df63a884f0"
+      ]
+    },
+    {
+      "stageId": "P11",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "treatment:unfit-rule:essential-09ebdf8ef7ea",
+        "treatment:unfit-rule:essential-3f68ff9054cb",
+        "treatment:unfit-rule:essential-4648bc29d2df",
+        "treatment:unfit-rule:essential-6267d447a378",
+        "treatment:unfit-rule:essential-84eea8201858",
+        "treatment:unfit-rule:essential-c2cbffd534fc",
+        "treatment:unfit-rule:essential-d2df63a884f0"
+      ]
+    },
+    {
+      "stageId": "P12",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate",
+        "route.actual-media:p12-independent-review",
+        "route.watchthrough:p12-independent-review"
+      ]
+    },
+    {
+      "stageId": "P13",
+      "disposition": "BLOCKED",
+      "ready": false,
+      "blockingIds": [
+        "identity.adopted-engine",
+        "provenance.gate"
+      ]
+    }
+  ]
+}

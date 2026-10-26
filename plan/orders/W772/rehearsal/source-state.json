@@ -1,0 +1,15 @@
+{
+  "episode": "EP001",
+  "jobId": "authoring-ep001",
+  "jobState": "repair-required",
+  "jobFailure": {
+    "stage": "P05",
+    "classification": "nonretryable",
+    "code": "SCHEMA_MISMATCH",
+    "message": "artifact luna-call-receipts failed PJudgeReceiptSetV1 validation: /calls/11/envelope/provider: \"codex-subscription\" is not one of [\"claude-desktop\",\"gemini\"]; /calls/11/envelope/selectedModel: \"gpt-6-luna\" is not one of [\"claude-haiku-5-5\",\"gemini-3.5-flash-lite\"]; /calls/16/envelope/provider: \"codex-subscription\" is not one of [\"claude-desktop\",\"gemini\"]; /calls/16/envelope/selectedModel: \"gpt-6-luna\" is not one of [\"claude-haiku-5-5\",\"gemini-3.5-flash-lite\"]; /calls/17/envelope/provider: \"code"
+  },
+  "profile": {
+    "profileId": "titanic-works",
+    "schemaVersion": "ChannelProfileV2"
+  }
+}

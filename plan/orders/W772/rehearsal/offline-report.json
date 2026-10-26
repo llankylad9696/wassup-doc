@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "OfflineRehearsalReportV1",
+  "evidenceClass": "synthetic-offline-rehearsal",
+  "synthetic": true,
+  "realMedia": false,
+  "network": "blocked",
+  "gpu": "not-used",
+  "sourceRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W772\\plan\\orders\\W772\\rehearsal\\scratch\\source\\20261026T191103Z-b7443551\\root",
+  "copyRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W772\\plan\\orders\\W772\\rehearsal\\scratch\\offline\\20261026T191115Z-dee8dc9f\\root",
+  "reportPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W772\\plan\\orders\\W772\\rehearsal\\scratch\\offline\\20261026T191115Z-dee8dc9f\\report.json",
+  "episode": "EP001",
+  "jobPath": "production/jobs/authoring-ep001",
+  "startedAt": "2026-10-26T19:11:26.624Z",
+  "completedAt": "2026-10-26T19:11:29.587Z",
+  "copy": {
+    "copiedFiles": 2247,
+    "skippedFiles": 4,
+    "skippedDirectories": 1,
+    "skippedLinks": 0,
+    "codexCli": {
+      "copied": false,
+      "version": null
+    }
+  },
+  "stages": [
+    {
+      "stageId": "P00",
+      "status": "BLOCKED",
+      "receiptPath": null,
+      "error": {
+        "schemaVersion": "CommonErrorV1",
+        "code": "SCHEMA_MISMATCH",
+        "action": "REPAIR_INPUT",
+        "message": "essential rule essential-4648bc29d2df has no qualified treatment that fits its data and context",
+        "retryable": false,
+        "nextEligibleAt": null
+      },
+      "gateErrors": [],
+      "syntheticServed": []
+    }
+  ],
+  "firstFailure": {
+    "stageId": "P00",
+    "status": "BLOCKED",
+    "code": "SCHEMA_MISMATCH",
+    "message": "essential rule essential-4648bc29d2df has no qualified treatment that fits its data and context",
+    "gateErrors": []
+  },
+  "networkAttempts": [],
+  "renderStub": {
+    "real": false,
+    "chapters": []
+  },
+  "completed": false
+}

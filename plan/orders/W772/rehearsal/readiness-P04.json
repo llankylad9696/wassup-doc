@@ -1,0 +1,2788 @@
+{
+  "schemaVersion": 1,
+  "kind": "PPrerequisiteReadinessV1",
+  "root": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W772\\plan\\orders\\W772\\rehearsal\\scratch\\source\\20261026T191103Z-b7443551\\root",
+  "episode": "EP001",
+  "jobId": "authoring-ep001",
+  "observedAt": "2026-10-26T19:11:30.374Z",
+  "identity": {
+    "head": "33a306b45bc9e1880ed7da3b8969c6a6268591fb",
+    "inputHashes": {
+      "production/jobs/authoring-ep001/job.json": "sha256:b78ceacafc8787d78bbae41c17486df5974f13cdbed116a43ded5504c7e13932"
+    },
+    "candidateManifestHash": null
+  },
+  "ready": false,
+  "disposition": "BLOCKED",
+  "rows": [
+    {
+      "id": "disk.reserve:finalization",
+      "stages": [
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "FINALIZATION_SPACE_AVAILABLE",
+      "message": "Filesystem reports nonnegative available space.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "disk.reserve:production",
+      "stages": [
+        "P04",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "DISK_RESERVE_AVAILABLE",
+      "message": "Current disk space meets the configured production projection.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "eligibility.defer",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NOT_DEFERRED",
+      "message": "Job has no deferred worker.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "eligibility.retry",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NO_RETRY_HOLD",
+      "message": "No retry record exists for current stage inputs.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "frontier.validation",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "FRONTIER_VALID",
+      "message": "Validated frontier begins at P04.",
+      "evidence": [
+        {
+          "path": "production/EXECUTION_MAP.json",
+          "sha256": "sha256:f7adb5e15ee680027d8368b28a4d7c7d090cdcc11fe84e1c61e7ca67913981d0"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.adopted-engine",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "ADOPTED_ENGINE_BYTES_MISMATCH",
+      "message": "Adopted engine tree is absent or differs from executed checkout bytes.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.control-packet",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "PACKET_ABSENT",
+      "message": "No control packet is present in this channel project.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.episode-job",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "JOB_DIRECTORY_VALID",
+      "message": "Episode maps to the selected job directory.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.execution-map",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "EXECUTION_MAP_VALID",
+      "message": "Execution map is valid.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.head",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "HEAD_RESOLVED",
+      "message": "Current checkout identity resolved.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "identity.job",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "JOB_IDENTITY_VALID",
+      "message": "Selected job identity is valid.",
+      "evidence": [
+        {
+          "path": "production/jobs/authoring-ep001/job.json",
+          "sha256": "sha256:b78ceacafc8787d78bbae41c17486df5974f13cdbed116a43ded5504c7e13932"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "ownership.lease",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "NO_LEASE",
+      "message": "No lease owner is present.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "policy.persistence",
+      "stages": [
+        "P00"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "profile.approval",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "profile.delivery",
+      "stages": [
+        "P00"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provenance.candidate",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "NO_CANDIDATE_OVERLAY",
+      "message": "No candidate overlay was supplied.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provenance.gate",
+      "stages": [
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "GATE_INTEGRITY_FAILED",
+      "message": "Engine gate integrity or enforce mode validation failed.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:brandfetch",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:commons-agency",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:dpla",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:dvids",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:europeana",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:freesound",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:internet-archive",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:klipy",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:loc",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:logo-dev",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:nara",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:nasa",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:nasa-3d",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:nasa-svs",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:noaa-photo",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:openverse",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:pexels",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:pixabay",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:polyhaven",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:sketchfab",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:smithsonian",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:unsplash",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:usgs",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:usgs-3dep",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:web-discovery",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:wikimedia",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider:youtube",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "PROVIDER_NOT_QUALIFIED",
+      "message": "Optional provider route is not qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "provider.discovery-set",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "NO_QUALIFIED_SOURCE_PROVIDER",
+      "message": "No qualified eligible source provider is available.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "research.packaging:p12",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "PACKAGING_SOURCES_CURRENT",
+      "message": "Measured packaging patterns and source bytes validate.",
+      "evidence": [
+        {
+          "path": "research/channels/engineering-megaprojects/packaging_patterns.json",
+          "sha256": "sha256:093a2013ee0f8d651445eec62ea4bd070f79396cc2139cb257232d9e28565f6c"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/competitors.md",
+          "sha256": "sha256:719c15fbcf0e3eba61923aca8695db2aa831fed9af6f19c6c4975d79cf285bd1"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/packaging.md",
+          "sha256": "sha256:5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/visual_measurements.json",
+          "sha256": "sha256:747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e"
+        },
+        {
+          "path": "research/channels/engineering-megaprojects/keywords.md",
+          "sha256": "sha256:2817d2e50a2b05e575d19e243853276853ceb76270f4c6141f87f6819fcefebd"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.binding",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:assets/TH_Converted.mp3",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/config/narration_profile.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/intake/current_input_binding.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:build/intake/EP001.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:production/reservations/EP001/reservation.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/authoring_manifest.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/beats.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/narration.txt",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/pronunciations.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/script.md",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/sources.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:scripts/EP001/standards_preflight.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "retained.file:videos/EP001/build/transcript/audio.json",
+      "stages": [
+        "P00",
+        "P01",
+        "P02"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.actual-media:p12-independent-review",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "QUALIFICATION_REQUIRED",
+      "message": "Required independent P12 media review capability is unavailable.",
+      "evidence": [
+        {
+          "path": "build/config/llm_routing.json",
+          "sha256": "sha256:ffa3d73b8004dc08f4b34857665f12d8ae1c30a2acfc28d97f4653068ce420bf"
+        },
+        {
+          "symbol": "gemini-generate-content-image-audio-v1"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.audio:p09-qualification",
+      "stages": [
+        "P09"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "undetermined",
+      "status": "UNKNOWN",
+      "code": "AUDIO_APPLICABILITY_UNDETERMINED",
+      "message": "If audible candidates are sourced, P09 requires genuine audio qualification: no current live P09 audio qualification",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.observation:p05",
+      "stages": [
+        "P05"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "OBSERVATION_NOT_REQUIRED",
+      "message": "Approved profile does not require observation.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:editorial-options",
+      "stages": [
+        "P07",
+        "P08",
+        "P09"
+      ],
+      "category": "optional-route",
+      "required": false,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "EDITORIAL_OPTIONS_VALID",
+      "message": "Configured editorial options pass their owning validator.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p01-context-extract",
+      "stages": [
+        "P01"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "not-applicable",
+      "status": "NOT_APPLICABLE",
+      "code": "CONSUMER_ALREADY_VALID",
+      "message": "Consumer stage is already validated by the current frontier.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p05-relevance",
+      "stages": [
+        "P05"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "TEXT_ROUTE_POLICY_VALID",
+      "message": "Configured bounded text route passes local policy.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p06-relevance",
+      "stages": [
+        "P06"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "TEXT_ROUTE_POLICY_VALID",
+      "message": "Configured bounded text route passes local policy.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p07-independent-review",
+      "stages": [
+        "P07"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "TEXT_ROUTE_POLICY_VALID",
+      "message": "Configured bounded text route passes local policy.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p08-independent-review",
+      "stages": [
+        "P08"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "TEXT_ROUTE_POLICY_VALID",
+      "message": "Configured bounded text route passes local policy.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.text:p09-independent-review",
+      "stages": [
+        "P09"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "TEXT_ROUTE_POLICY_VALID",
+      "message": "Configured bounded text route passes local policy.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "route.watchthrough:p12-independent-review",
+      "stages": [
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "WATCHTHROUGH_MODALITY_UNQUALIFIED",
+      "message": "image/jpeg: QUALIFICATION_REQUIRED; audio/wav: QUALIFICATION_REQUIRED",
+      "evidence": [
+        {
+          "path": "build/config/llm_routing.json",
+          "sha256": "sha256:ffa3d73b8004dc08f4b34857665f12d8ae1c30a2acfc28d97f4653068ce420bf"
+        },
+        {
+          "symbol": "p12-final-watchthrough-split-observer"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.gpu-render",
+      "stages": [
+        "P11"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p-stage-receipts",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p12-observed-bytes",
+      "stages": [
+        "P12"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.p13-purge-close",
+      "stages": [
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.production-proof-registry",
+      "stages": [
+        "P00",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "runtime.provider-responsiveness",
+      "stages": [
+        "P04",
+        "P06",
+        "P08"
+      ],
+      "category": "runtime-proof",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "RUNTIME_PROOF_PENDING",
+      "message": "Runtime evidence is established only by the authorized production stage.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.dependencies:ffmpeg-static",
+      "stages": [
+        "P02",
+        "P05",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "PACKAGE_PRESENT",
+      "message": "Selected project has a valid installed package manifest.",
+      "evidence": [
+        {
+          "path": "node_modules/ffmpeg-static/package.json",
+          "sha256": "sha256:646ba194bac40bdb76856effc9629463477c0e1e7ccded3888971328ff7761c5"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.dependencies:ffprobe-static",
+      "stages": [
+        "P02",
+        "P05",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "PACKAGE_PRESENT",
+      "message": "Selected project has a valid installed package manifest.",
+      "evidence": [
+        {
+          "path": "node_modules/ffprobe-static/package.json",
+          "sha256": "sha256:e4e79c7f355490b3c027cd78eee957779599ebfab80772f2b0874cf64fb68011"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.dependencies:hyperframes",
+      "stages": [
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "PACKAGE_PRESENT",
+      "message": "Selected project has a valid installed package manifest.",
+      "evidence": [
+        {
+          "path": "node_modules/hyperframes/package.json",
+          "sha256": "sha256:25eea01bea1ef5596052ac5d77a9a9a92d62cd0d7ee921869beacac17fdeec02"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.dependencies:sharp",
+      "stages": [
+        "P05",
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "PACKAGE_PRESENT",
+      "message": "Selected project has a valid installed package manifest.",
+      "evidence": [
+        {
+          "path": "node_modules/sharp/package.json",
+          "sha256": "sha256:27b5a6c6e1e1f27c527b09a963c932979403837d0f5f013ab5bdfb4a0ef2269a"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "tools.render-binaries",
+      "stages": [
+        "P11",
+        "P12"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "PASS",
+      "code": "RENDER_BINARIES_PRESENT",
+      "message": "Configured FFmpeg, FFprobe and browser files are present.",
+      "evidence": [
+        {
+          "path": "../../../../../../../../../../node_modules/ffmpeg-static/ffmpeg.exe",
+          "sha256": "sha256:04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00"
+        },
+        {
+          "path": "../../../../../../../../../../node_modules/ffprobe-static/bin/win32/x64/ffprobe.exe",
+          "sha256": "sha256:4303ec85855340689b1f8aa5d9c1dc06ef3e3090682de3034edc3fca2b0798d5"
+        },
+        {
+          "path": "../../../../../../../../../../../../../.cache/hyperframes/chrome/chrome-headless-shell/win64-152.0.7977.30/chrome-headless-shell-win64/chrome-headless-shell.exe",
+          "sha256": "sha256:909fa4a0d2866f5b5b6cabd0a3b3545edeaf84db361148dbc8e992e25e61e7e6"
+        }
+      ],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:animated-bar-chart",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:atmosphere",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:bar-chart-race",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:before-after-wipe",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:callout",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:camera-dolly-zoom",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:camera-rig-depth-stack",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:chart",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:comparison",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:comparison-split",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:count-up",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:cut-the-curve",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:decline-chart",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:designed-scene",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:diagram",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:directional-wipe",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:evidence-card",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:fade-through",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:freeze-frame-dressing",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:globe-corridor",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:grade-split-reveal",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:grain-overlay",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:hw-arrow",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:hw-box-label",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:hw-callout-circle",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:hw-path-text",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:light-sweep-pass",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:lt-accent-underline",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:lt-side-rule",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:map-choropleth",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:map-locator",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:map-route",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:marker-highlight",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:match-cut",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:mk-line-graph",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:number-wheel",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:nyt-graph",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:object-3d",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:outline-draw",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:pan-stations",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:parallax-unzoom",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:parallax-zoom",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:pull-back-reveal",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:push-in",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:rack-focus",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:scroll-camera-story",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:split-flap-board",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:stat-callout",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:still-motion",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:strikethrough-replace",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:swiss-grid",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:text-match-cut",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:titlecard-calm",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:tracked-annotation",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-09ebdf8ef7ea",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-3f68ff9054cb",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-4648bc29d2df",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-6267d447a378",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-84eea8201858",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-c2cbffd534fc",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:unfit-rule:essential-d2df63a884f0",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": true,
+      "applicability": "applicable",
+      "status": "FAIL",
+      "code": "TREATMENT_UNQUALIFIED",
+      "message": "Essential treatment lacks a current qualification.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:us-map",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:us-map-flow",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:video",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:vignelli",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:vignette",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:vox-annotate",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:warm-grain",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    },
+    {
+      "id": "treatment:yt-circle-pointer",
+      "stages": [
+        "P03",
+        "P10",
+        "P11"
+      ],
+      "category": "local-prerequisite",
+      "required": false,
+      "applicability": "applicable",
+      "status": "UNKNOWN",
+      "code": "OPTIONAL_TREATMENT_UNQUALIFIED",
+      "message": "Optional treatment is not currently qualified.",
+      "evidence": [],
+      "dependsOn": [],
+      "nextEligibleAt": null
+    }
+  ],
+  "summary": {
+    "pass": 22,
+    "fail": 12,
+    "unknown": 96,
+    "notApplicable": 21,
+    "blockingIds": [
+      "identity.adopted-engine",
+      "provenance.gate",
+      "provider.discovery-set"
+    ],
+    "aheadBlockingIds": [
+      "route.actual-media:p12-independent-review",
+      "route.audio:p09-qualification",
+      "route.watchthrough:p12-independent-review",
+      "treatment:unfit-rule:essential-09ebdf8ef7ea",
+      "treatment:unfit-rule:essential-3f68ff9054cb",
+      "treatment:unfit-rule:essential-4648bc29d2df",
+      "treatment:unfit-rule:essential-6267d447a378",
+      "treatment:unfit-rule:essential-84eea8201858",
+      "treatment:unfit-rule:essential-c2cbffd534fc",
+      "treatment:unfit-rule:essential-d2df63a884f0"
+    ]
+  },
+  "runtimeProofPending": [
+    "runtime.gpu-render",
+    "runtime.p-stage-receipts",
+    "runtime.p12-observed-bytes",
+    "runtime.p13-purge-close",
+    "runtime.production-proof-registry",
+    "runtime.provider-responsiveness"
+  ]
+}
