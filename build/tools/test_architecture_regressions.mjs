@@ -171,18 +171,8 @@ const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|val
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
 for(const relative of ["build/tools/slice_episode.mjs","build/tools/render_chapter.mjs","build/tools/prepare_concat.mjs","build/tools/verify_final_media.mjs"])assert(/requireHandoffOrDeclare/.test(read(relative)),`${relative} lost user-orchestrator handoff guard`);
 
-// SCOPED EXCEPTION (2026-07-20, audited every site before allow-listing -- not a blanket carve-out):
-// spawnSync(exe,args,{shell:false}) throws EINVAL for .cmd/.bat shims on Windows, so npx.cmd
-// invocation genuinely needs shell:true. Each file gates it behind an isNpxShim check, collapses
-// args into a single manually-quoted command-line string (guards the one real risk left --
-// whitespace splitting a path like "TQP hyper" into two shell args), and only ever passes fixed
-// CLI flags plus internally-generated, already-validated episode/chapter paths (EP\d{3}, chN_role)
-// -- never free-text/user-controlled content. Any NEW file added here must meet the same bar:
-// narrow isNpxShim-style guard, manual quoting, no free-text args -- or use shell:false and fix
-// the real caller instead. This allow-list is intentionally three exact filenames (audit_all.mjs,
-// render_chapter.mjs, snapshot_regression.mjs -- each individually audited to the bar above), not
-// a pattern, so a new unaudited shell:true anywhere else in build/tools/ still fails this test.
-const SHELL_TRUE_AUDITED = new Set(["build\\tools\\audit_all.mjs","build/tools/audit_all.mjs","build\\tools\\render_chapter.mjs","build/tools/render_chapter.mjs","build\\tools\\snapshot_regression.mjs","build/tools/snapshot_regression.mjs"]);
+// No shell:true launch exceptions remain.
+const SHELL_TRUE_AUDITED = new Set();
 const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
 // Strip only "//" that is preceded by start-of-line or whitespace, so a real code line
 // (e.g. a "https://" or "file://" literal earlier on the same line) can't hide a genuine
@@ -192,7 +182,8 @@ const toolsRoot=path.join(ROOT,"build","tools"),dangerous=[];
 // substring scan also matched shell:true inside prose -- e.g. run_episode.mjs's own error string
 // "cannot run npm without shell:true" -- which failed this test for quoting the rule it obeys.
 // Anything that genuinely sets the option still matches; `//`-stripping above is unchanged.
-const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/(^|\s)\/\/[^\n]*/gm,"$1");if(/[{,]\s*shell\s*:\s*(?:true|process\.platform)/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);
+const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&entry.name.endsWith(".mjs")){const source=fs.readFileSync(file,"utf8").replace(/(^|\s)\/\/[^\n]*/gm,"$1");if(/[{,]\s*shell\s*:\s*(?:true|process\.platform)/.test(source)){const rel=path.relative(ROOT,file);if(!SHELL_TRUE_AUDITED.has(rel))dangerous.push(rel);}}}};walk(toolsRoot);runEngineOnly(ROOT,"shell-free director tools",()=>walk(path.join(ROOT,"plan","tools")));
+assert.equal(SHELL_TRUE_AUDITED.size,0,"shell:true allow-list must remain empty");
 assert.deepEqual(dangerous,[],`shell-based process launch reappeared: ${dangerous.join(", ")}`);
 
 const retired=spawnSync("python",[path.join(ROOT,"build","tools","transcribe_fast.py")],{cwd:ROOT,encoding:"utf8",windowsHide:true,shell:false});

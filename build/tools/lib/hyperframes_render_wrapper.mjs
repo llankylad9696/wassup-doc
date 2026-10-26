@@ -3,10 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { spawn } from "node:child_process";
 import net from "node:net";
 import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
+import { killTree, spawnTree } from "./process_tree.mjs";
 
 function isWithin(parent, child) {
   const relative = path.relative(parent, child);
@@ -170,6 +170,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     cwd: root,
     shell: false,
     windowsHide: true,
+    detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
     env: withProjectRuntimeHome(root, {
       ...process.env,
@@ -189,8 +190,8 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
     }),
   });
-  const child = spawn(process.execPath, [serverEntry.replaceAll("\\", "/")], serverOptions);
-  process.once("exit", () => { if (child.exitCode === null) child.kill(); });
+  const child = spawnTree(process.execPath, [serverEntry.replaceAll("\\", "/")], serverOptions);
+  process.once("exit", () => { if (child.exitCode === null) void killTree(child); });
   let output = "";
   child.stdout.setEncoding("utf8").on("data", chunk => { output = `${output}${chunk}`.slice(-16_000); });
   child.stderr.setEncoding("utf8").on("data", chunk => { output = `${output}${chunk}`.slice(-16_000); });
@@ -206,7 +207,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     }
     if (Date.now() >= deadline) throw new Error(`HyperFrames producer startup timed out: ${output.trim() || "no diagnostic"}`);
   } catch (error) {
-    child.kill();
+    await killTree(child);
     throw error;
   }
   const startupSeconds = (performance.now() - started) / 1000;
@@ -244,10 +245,10 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     async close() {
       if (closed) return;
       closed = true;
-      child.kill("SIGTERM");
+      await killTree(child, "SIGTERM");
       await Promise.race([
         new Promise(resolve => child.once("exit", resolve)),
-        new Promise(resolve => setTimeout(() => { child.kill("SIGKILL"); resolve(); }, 2_000)),
+        new Promise(resolve => setTimeout(() => { void killTree(child, "SIGKILL"); resolve(); }, 2_000)),
       ]);
     },
   };

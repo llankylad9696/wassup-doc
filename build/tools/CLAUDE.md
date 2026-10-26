@@ -69,11 +69,12 @@ the wrapper was bypassed. Adding a tool means adding its npm script too; every p
 ## Non-negotiable
 
 - Run `node --check <file>` after every edit. No exceptions.
-- **No `shell: true`.** `test_architecture_regressions.mjs` walks this whole tree and fails on it. The
-  allow-list is three exact filenames, each of which manually quotes its command string for the Windows
-  `.cmd` shim. Use `shell: false`, or fix the caller.
-- Prefer `spawnSync(exe, args, {shell:false})`. If you truly need the npx shim, copy the audited helper in
-  `render_chapter.mjs`, and add the file to the allow-list in the same commit.
+- **No `shell: true`, anywhere.** `test_architecture_regressions.mjs` walks this whole tree (and `plan/tools`) and
+  fails on it; the allow-list is empty (W775). Use `shell: false`.
+- Spawn and kill through `lib/process_tree.mjs`: `spawnTree` (hidden window, no shell), `killTree` (Windows
+  `taskkill /T /F`, POSIX process group), `directCommand` (an npm `.cmd` shim run as `node.exe <script>`) and
+  `localBinCommand(root, ["hyperframes", ...])` for what used to be `npx hyperframes ...` (the pinned local bin;
+  never a global npx). New raw `.kill(` sites fail the ratchet in `test_process_tree.mjs`.
 - **Fail closed.** A check that cannot evaluate its input must FAIL, never silently `continue` or report
   PASS. Five gates in this repo were dead for weeks because missing config made them skip every item.
 - **Authority quotes.** Any delegated authority record must carry the exact user statement and its

@@ -10,7 +10,7 @@
 //   which is exactly how Ep007 shipped without inspect ever having run. Mandatory gates must be
 //   unconditional in code, not flag-gated. See LESSONS.md / SUITE_LESSONS.md.)
 // Exit non-zero if ANY gate fails.
-import { spawnSync, spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { nearDuplicateThumbPairs } from "./lib/near_duplicate_audit.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,6 +23,7 @@ import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from ".
 import { validate } from "./lib/schema_check.mjs";
 import { readJson, renameWithRetry } from "./lib/files.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
+import { directCommand, localBinCommand, spawnTree } from "./lib/process_tree.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -66,24 +67,12 @@ const run = (label, cmd, cmdArgs, opts = {}) => {
   const t0 = Date.now();
   // capture (not inherit) so validate's contrast lines can be scanned; still printed below so
   // the live terminal view is unchanged for the user watching this run locally.
-  const isNpxShim = cmd === "npx" && process.platform === "win32";
-  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
-  // BUG FIX (2026-07-20): spawnSync(executable, args, {shell:false}) throws EINVAL for .cmd/.bat
-  // shims on Windows -- Node cannot exec a batch file directly without going through a shell --
-  // and this function never inspected `r.error`, only `r.status`. Every `hyperframes check
-  // <chapter>` gate call (the only caller using cmd==="npx") was spawn-failing instantly (0.0s,
-  // zero stdout/stderr) and counting as a bare FAIL with nothing printed to explain why; the
-  // gate has effectively never actually run since this wrapper was written. shell:true is
-  // required for the .cmd shim, but shell:true with an args array is itself unsafe/unquoted
-  // (Node's own DEP0190 warning: "arguments are not escaped, only concatenated") -- the original
-  // comment here rejected shell:true for exactly that reason (an unquoted path containing a
-  // space, e.g. "TQP hyper", would parse as two shell arguments). Build a single, manually-quoted
-  // command-line string instead so shell:true is safe for the .cmd case, and leave every other
-  // (node.exe) caller on the original shell:false path, unchanged.
-  const quote = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
-  const r = isNpxShim
-    ? spawnSync([executable, ...cmdArgs].map(quote).join(" "), { encoding: "utf8", shell: true, ...opts })
-    : spawnSync(executable, cmdArgs, { encoding: "utf8", shell: false, ...opts });
+  // `npx <bin>` runs the project's pinned local bin directly (no npx, no cmd.exe, no shell).
+  const resolved = cmd === "npx" ? localBinCommand(ROOT, cmdArgs, process.env)
+    : (() => { const direct = directCommand(cmd === "node" ? process.execPath : cmd, process.env); return direct && {file: direct.file, args: [...direct.args, ...cmdArgs]}; })();
+  const r = resolved
+    ? spawnSync(resolved.file, resolved.args, {encoding: "utf8", ...opts, shell: false, windowsHide: true})
+    : {status: null, error: new Error(`could not resolve command without a shell: ${cmd} ${cmdArgs[0] || ""}`), stdout: "", stderr: ""};
   if (r.error) console.error(`✘ SPAWN FAIL [${label}]: ${r.error.message}`);
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
@@ -757,13 +746,9 @@ ok = run("RENDER SIGNATURE", "node", [path.join(here, "audit_render_signature.mj
     return new Promise((resolve) => {
       console.log(`\n━━━ ${label} ━━━`);
       const t0 = Date.now();
-      const isWin32Npx = process.platform === "win32";
-      // Same shell:true-with-a-single-manually-quoted-string approach as the file's own run()
-      // helper above, for the identical reason (Windows .cmd shims cannot exec via shell:false,
-      // and shell:true with an args array is unsafe/unquoted per Node's own DEP0190 warning).
-      const child = isWin32Npx
-        ? spawn(["npx.cmd", "hyperframes", "check", dir].map(quote).join(" "), { shell: true, windowsHide: true })
-        : spawn("npx", ["hyperframes", "check", dir], { shell: false });
+      const hf = localBinCommand(ROOT, ["hyperframes", "check", dir], process.env);
+      if (!hf) throw new Error("local hyperframes bin is missing or cannot be resolved without a shell");
+      const child = spawnTree(hf.file, hf.args, {cwd: ROOT});
       let stdout = "", stderr = "";
       child.stdout?.on("data", (d) => { stdout += d; });
       child.stderr?.on("data", (d) => { stderr += d; });

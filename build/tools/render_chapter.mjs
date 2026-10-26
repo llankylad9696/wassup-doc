@@ -21,6 +21,7 @@ import {createNetworkIsolatedHyperFramesCli, runHyperFramesCheck, startHyperFram
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
+import {directCommand, localBinCommand} from "./lib/process_tree.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -85,31 +86,12 @@ if (all && !fs.existsSync(target)) { console.error(`usage error: ${target} not f
   }
 }
 
-// BUG FIX (2026-07-20, same root cause and fix as audit_all.mjs's run()): spawnSync(executable,
-// args, {shell:false}) throws EINVAL for .cmd/.bat shims on Windows -- Node cannot exec a batch
-// file directly without a shell. Every `hyperframes check <chapter>` call here (cmd==="npx", the
-// only caller) was spawn-failing instantly with r.status===null and zero stdout, which this
-// function's caller then reported as a bare unexplained "HARD STOP: hyperframes check FAILED"
-// with no diagnostic output -- confirmed via EP001's RUN_LOG (0.8s, no check output at all,
-// despite the SAME chapters passing this exact check cleanly seconds earlier inside AUDIT).
-// shell:true is required for the .cmd shim, but shell:true with an args array is itself unsafe/
-// unquoted (Node's own DEP0190 warning) -- build a single, manually-quoted command-line string
-// instead so a path containing a space (e.g. "TQP hyper") still parses as one argument.
-// Quote EVERY argument, not only the ones containing whitespace: cmd.exe also acts on & | ^ ( ) ; ,
-// so an unquoted chapter path holding one of those would be parsed as a command separator rather
-// than as part of the path. A literal double quote cannot be neutralised inside a cmd string at
-// all, so refuse instead of shipping a half-escaped command line.
-const quoteShellArg = (s) => {
-  const value = String(s);
-  if (value.includes('"')) throw new Error(`refusing to shell-quote an argument containing a double quote: ${value}`);
-  return `"${value}"`;
-};
+// `npx <bin>` runs the project's pinned local bin directly (no npx, no cmd.exe, no shell quoting).
 const sh = (cmd, cmdArgs, opts = {}) => {
-  const isNpxShim = cmd === "npx" && process.platform === "win32";
-  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
-  return isNpxShim
-    ? spawnSync([executable, ...cmdArgs].map(quoteShellArg).join(" "), { shell: true, encoding: "utf8", ...opts })
-    : spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
+  const resolved = cmd === "npx" ? localBinCommand(ROOT, cmdArgs, process.env)
+    : (() => { const direct = directCommand(cmd === "node" ? process.execPath : cmd, process.env); return direct && {file: direct.file, args: [...direct.args, ...cmdArgs]}; })();
+  if (!resolved) return {status: null, error: new Error(`could not resolve command without a shell: ${cmd} ${cmdArgs[0] || ""}`), stdout: "", stderr: ""};
+  return spawnSync(resolved.file, resolved.args, {encoding: "utf8", ...opts, shell: false, windowsHide: true});
 };
 const state = (kind, subject, status, note = "") =>
   sh("node", [path.join(here, "state.mjs"), kind, subject, "--status", status,

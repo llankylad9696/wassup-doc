@@ -15,6 +15,7 @@ import {spawnSync} from "node:child_process";
 import sharp from "sharp";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {localBinCommand} from "./lib/process_tree.mjs";
 verifyGateIntegrity("snapshot_regression.mjs");
 
 const ROOT = process.cwd();
@@ -32,17 +33,11 @@ const CHAPTERS_DIR = path.join(ROOT, "videos", EPISODE, "chapters");
 const BASELINE_DIR = path.join(ROOT, "build", "analytics", "snapshot_baseline", EPISODE);
 const MAD_THRESHOLD = 6; // matches audit_all.mjs's NEAR-DUPE threshold: below this, visually the same frame
 
-// Same audited fix as render_chapter.mjs's sh(): spawnSync(exe,args,{shell:false}) throws EINVAL
-// for the npx.cmd shim on Windows, so shell:true is genuinely required here -- but shell:true with
-// an args array is itself unsafe/unquoted, so build one manually-quoted command-line string
-// instead (guards a space in "TQP hyper" from splitting into two shell args). Fixed CLI flags only.
-const quoteShellArg = (s) => (/\s/.test(String(s)) ? `"${s}"` : String(s));
+// `npx hyperframes ...` runs the project's pinned local bin directly (no npx, no cmd.exe, no shell).
 const npxSnapshot = (cmdArgs, opts = {}) => {
-  const isNpxShim = process.platform === "win32";
-  const executable = isNpxShim ? "npx.cmd" : "npx";
-  return isNpxShim
-    ? spawnSync([executable, ...cmdArgs].map(quoteShellArg).join(" "), { shell: true, encoding: "utf8", ...opts })
-    : spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
+  const resolved = localBinCommand(ROOT, cmdArgs, process.env);
+  if (!resolved) return {status: null, error: new Error(`could not resolve local bin without a shell: ${cmdArgs[0] || ""}`), stdout: "", stderr: ""};
+  return spawnSync(resolved.file, resolved.args, {encoding: "utf8", ...opts, shell: false, windowsHide: true});
 };
 
 // Small, stable sample -- a drift trip-wire, not exhaustive coverage. Derived from whatever body
