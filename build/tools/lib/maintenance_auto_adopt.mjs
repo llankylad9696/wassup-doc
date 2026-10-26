@@ -5,11 +5,15 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { redactSecretText } from "./secret_redaction.mjs";
+import { remotionQualificationIsCurrent, remotionQualifierImplementationHash } from "./remotion_catalog.mjs";
+import { uncollectedAutoAdopt } from "./release_train.mjs";
 
 const REMOTION_CLOUD_PACKAGES = new Set(["@remotion/lambda", "@remotion/cloudrun", "@remotion/vercel"]);
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const DAY = value => value.toISOString().slice(0, 10).replaceAll("-", "");
 const normalize = value => String(value || "").replaceAll("\\", "/");
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const AUTO_ADOPT_PENDING_MIRROR = "build/runtime/auto_adopt/pending_release_head.json";
 
 function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
@@ -137,23 +141,45 @@ function registryChanges(registry) {
   return { changes: registry.changes, removed: registry.removedItems, deferred: null };
 }
 
-function discoverRemotion({ root, auto, spawn }) {
+function discoverRemotion({ root, auto, spawn, discover }) {
   const policy = auto.catalogs.remotionLibrary;
   const sourceConfig = path.join(root, policy.sourceConfig);
   const entrypoint = path.join(root, policy.entrypoint);
   if (!fs.existsSync(sourceConfig) || !fs.existsSync(entrypoint)) {
     return { status: "intake-not-built", sourceConfig: policy.sourceConfig, entrypoint: policy.entrypoint, changes: [], excluded: [] };
   }
-  const result = invoke(process.execPath, [entrypoint, "--discover", "--json"], { cwd: root, timeout: 10 * 60 * 1000, spawn });
-  if (result.status !== 0) throw new Error(`Remotion library discovery failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
-  const discovered = parseJsonOutput(result.stdout, "Remotion library discovery");
+  let discovered;
+  if (discover) discovered = discover({root, policy, entrypoint});
+  else {
+    const result = invoke(process.execPath, [entrypoint, "--discover", "--json"], { cwd: root, timeout: 10 * 60 * 1000, spawn });
+    if (result.status !== 0) throw new Error(`Remotion library discovery failed: ${result.stderr || result.stdout || `exit ${result.status}`}`);
+    discovered = parseJsonOutput(result.stdout, "Remotion library discovery");
+  }
   const changes = discovered.changes;
   if (!Array.isArray(changes)) throw new Error("Remotion library discovery must return a changes array");
   const allow = new Set(policy.licenseAllowlist);
+  const known = new Map();
+  const indexFile = path.join(root, "build/config/remotion_catalog_index.json");
+  const index = fs.existsSync(indexFile) ? readJson(indexFile) : null;
+  if (fs.existsSync(indexFile) && (!index || index.kind !== "remotion-catalog-index" || !Array.isArray(index.items) || !Array.isArray(index.excluded))) {
+    throw new Error("Remotion catalog index is malformed");
+  }
+  const configHash = sha256(fs.readFileSync(sourceConfig));
+  const configChanged = index?.sourceConfigSha256 !== configHash;
+  for (const row of [...(index?.items || []), ...(index?.excluded || [])]) {
+    const sourceId = String(row?.sourceId || "");
+    if (!sourceId) continue;
+    const refs = known.get(sourceId) || new Set();
+    if (row.pinnedRef) refs.add(String(row.pinnedRef));
+    known.set(sourceId, refs);
+  }
   const accepted = [], excluded = [];
   for (const row of changes) {
     if (!row?.id || !row?.license) throw new Error("Remotion library discovery returned an item without an id or license");
-    (allow.has(String(row.license).toUpperCase()) ? accepted : excluded).push(row);
+    if (!allow.has(String(row.license).toUpperCase())) { excluded.push(row); continue; }
+    const ref = String(row.ref || row.pinnedRef || "");
+    const refs = known.get(String(row.id));
+    if (configChanged || !refs?.has(ref)) accepted.push({...row, ref: ref || null});
   }
   return { status: "current", sourceConfig: policy.sourceConfig, entrypoint: policy.entrypoint, changes: accepted, excluded };
 }
@@ -162,6 +188,27 @@ function expectedBranchResult(root, branch) {
   const result = spawnSync("git", ["show", `${branch}:build/runtime/auto_adopt/pending_release.json`], { cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 1024 * 1024 });
   if (result.status !== 0) return null;
   try { return JSON.parse(result.stdout); } catch { return null; }
+}
+
+function gatesAreGreen(gates) {
+  const required = ["audit", "fixture-render-regression", "affected-tests", "treatment-requalification"];
+  return gates && typeof gates === "object" && !Array.isArray(gates)
+    && required.every(name => ["passed", "not-required"].includes(gates[name]?.status))
+    && Object.values(gates).every(row => row && ["passed", "not-required"].includes(row.status));
+}
+
+function branchReportGates(root, pending, spawn = spawnSync) {
+  const file = String(pending?.reportPath || "");
+  if (!file || path.isAbsolute(file) || path.win32.isAbsolute(file)
+    || file.replaceAll("\\", "/").split("/").some(part => !part || part === "." || part === "..")) return null;
+  const result = spawn("git", ["show", `${pending.branch}:${file}`], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 1024 * 1024});
+  if (result.status !== 0) return null;
+  const gates = {};
+  for (const line of String(result.stdout || "").split(/\r?\n/)) {
+    const match = line.match(/^\s*-\s*([a-z][a-z0-9-]*):\s*(passed|not-required)(?:\s|$)/i);
+    if (match) gates[match[1]] = {status: match[2]};
+  }
+  return gates;
 }
 
 function currentTrackedChanges(root) {
@@ -344,13 +391,90 @@ function catalogQualify(root, itemNames, spawn = spawnSync) {
   return runNode(root, "build/tools/qualify_catalog_items.mjs", ["--only", names.join(",")], { spawn, timeout: 90 * 60 * 1000 });
 }
 
-function remotionIntake(root, auto, itemIds, spawn = spawnSync) {
-  if (!itemIds.length) return { status: "not-required", count: 0 };
+async function remotionIntake(root, auto, {sourceIds = [], forceAll = false, adapters = {}, spawn = spawnSync, previousLockHash = null} = {}) {
+  if (!sourceIds.length && !forceAll) return { status: "not-required", items: [] };
   const policy = auto.catalogs.remotionLibrary;
   if (!fs.existsSync(path.join(root, policy.sourceConfig)) || !fs.existsSync(path.join(root, policy.entrypoint))) {
     throw new Error("Remotion items changed but the W755 intake config/runner is not built");
   }
-  return runNode(root, policy.entrypoint, ["--intake", "--kind", "remotion-sidecar", "--json", "--items", itemIds.join(",")], { spawn, timeout: 90 * 60 * 1000 });
+  const indexFile = path.join(root, "build/config/remotion_catalog_index.json");
+  const previousIndex = fs.existsSync(indexFile) ? readJson(indexFile) : null;
+  if (fs.existsSync(indexFile) && (!previousIndex || previousIndex.kind !== "remotion-catalog-index" || !Array.isArray(previousIndex.items) || !Array.isArray(previousIndex.excluded))) {
+    throw new Error("current Remotion catalog index is malformed");
+  }
+  let intake;
+  try {
+    if (adapters.intakeRemotion) intake = await adapters.intakeRemotion({root, sourceIds, forceAll, previousIndex});
+    else {
+      const result = runNode(root, policy.entrypoint, ["--intake", "--kind", "remotion-sidecar", "--json"], {spawn, timeout: 90 * 60 * 1000});
+      intake = parseJsonOutput(result.stdout, "Remotion library intake");
+    }
+  } catch (error) {
+    error.remotionIntake = {status: "failed", sourceIds, items: [], error: safeDiagnostic(error?.message || error, root)};
+    throw error;
+  }
+  if (!intake || !["built", "passed", "completed"].includes(intake.status)) {
+    const error = new Error(`Remotion intake returned an invalid status: ${intake?.status || "missing"}`);
+    error.remotionIntake = {status: "failed", sourceIds, items: [], error: error.message};
+    throw error;
+  }
+  const nextIndex = readJson(indexFile);
+  if (!nextIndex?.kind || !Array.isArray(nextIndex.items)) throw new Error("Remotion intake did not publish a complete catalog index");
+  const oldItems = new Map((previousIndex?.items || []).map(item => [String(item.id), item]));
+  const lockChanged = previousLockHash !== null && previousLockHash !== sha256(fs.readFileSync(path.join(root, "package-lock.json")));
+  let implementationHash = null;
+  try { implementationHash = remotionQualifierImplementationHash(root); } catch { /* isolated adapter fixtures may omit W769 implementation files */ }
+  const currentLockHash = sha256(fs.readFileSync(path.join(root, "package-lock.json")));
+  const changed = nextIndex.items.filter(item => {
+    if (lockChanged || oldItems.get(String(item.id))?.itemHash !== item.itemHash) return true;
+    const record = readJson(path.join(root, "build/qualification/remotion_items", `${item.id}.json`));
+    return !record || !remotionQualificationIsCurrent(record, item, implementationHash || record.implementationHash, currentLockHash);
+  });
+  const unchanged = nextIndex.items.filter(item => !changed.some(row => row.id === item.id));
+  const changedIds = changed.map(item => String(item.id));
+  let qualification = {status: "not-required", outcomes: []};
+  if (changedIds.length) {
+    try {
+      if (adapters.qualifyRemotion) qualification = await adapters.qualifyRemotion({root, itemIds: changedIds, items: changed});
+      else {
+        runNode(root, "build/tools/qualify_remotion_items.mjs", ["--only", changedIds.join(",")], {spawn, timeout: 90 * 60 * 1000});
+        qualification = {status: "completed", outcomes: changed.map(item => {
+          const record = readJson(path.join(root, "build/qualification/remotion_items", `${item.id}.json`));
+          return {id: item.id, status: record?.status === "PASS" ? "qualified" : "failed", failureClass: record?.failureClass || null, failures: record?.failures || []};
+        })};
+      }
+    } catch (error) {
+      const outcomes = changed.map(item => {
+        const record = readJson(path.join(root, "build/qualification/remotion_items", `${item.id}.json`));
+        return {id: item.id, status: record?.status === "PASS" ? "qualified" : record?.status === "FAIL" ? "failed" : "qualification-failed",
+          failureClass: record?.failureClass || null, failures: record?.failures || []};
+      });
+      error.remotionIntake = {status: "qualification-failed", sourceIds, items: [...outcomes, ...unchanged.map(item => ({id: item.id, status: "unchanged", itemHash: item.itemHash}))], excluded: nextIndex.excluded || []};
+      throw error;
+    }
+  }
+  const qualificationRows = new Map((qualification.outcomes || []).map(row => [String(row.id), row]));
+  const items = [
+    ...nextIndex.items.map(item => {
+      const result = qualificationRows.get(String(item.id));
+      const record = result || readJson(path.join(root, "build/qualification/remotion_items", `${item.id}.json`));
+      const isChanged = changedIds.includes(String(item.id));
+      const pass = record?.status === "PASS" || record?.status === "qualified";
+      const fail = record?.status === "FAIL" || record?.status === "failed";
+      return {id: item.id, itemHash: item.itemHash, status: isChanged ? pass ? "qualified" : fail ? "failed" : "qualification-failed" : "unchanged",
+        ...(record?.failureClass ? {failureClass: record.failureClass} : {}), ...(record?.failures?.length ? {failures: record.failures} : {})};
+    }),
+    ...(nextIndex.excluded || []).map(item => ({id: item.id, sourceId: item.sourceId, status: "excluded", reason: item.reason})),
+    ...(previousIndex?.items || []).filter(item => !nextIndex.items.some(row => row.id === item.id)).map(item => ({id: item.id, status: "removed"})),
+  ];
+  const failed = items.filter(row => row.status === "failed" || row.status === "qualification-failed");
+  if (failed.length) {
+    const error = new Error(`Remotion qualification failed for ${failed.map(row => row.id).join(", ")}`);
+    error.remotionIntake = {status: "qualification-failed", sourceIds, items, excluded: nextIndex.excluded || []};
+    throw error;
+  }
+  return {status: "completed", sourceIds, intakeStatus: intake?.status || "built", items,
+    changed: changedIds, qualified: changedIds.length, excluded: nextIndex.excluded || []};
 }
 
 function allowedCandidatePath(value) {
@@ -360,7 +484,7 @@ function allowedCandidatePath(value) {
     || file === "build/config/treatment_registry.json"
     || /^build\/config\/remotion_[A-Za-z0-9._/-]+\.json$/.test(file)
     || /^build\/qualification\/catalog_items\/[A-Za-z0-9._/-]+$/.test(file)
-    || /^build\/qualification\/remotion\/[A-Za-z0-9._/-]+$/.test(file)
+    || /^build\/qualification\/remotion(?:_items)?\/[A-Za-z0-9._/-]+$/.test(file)
     || /^build\/qualification\/treatments\/[A-Za-z0-9._/-]+$/.test(file);
 }
 
@@ -386,6 +510,8 @@ function writeAdoptReport(root, report) {
     ...(report.registryItems.length ? report.registryItems.map(row => `- ${row.changeKind}: ${row.type}/${row.name}`) : ["- none"]),
     "", "## Remotion items", "",
     ...(report.remotionItems.length ? report.remotionItems.map(row => `- ${row.id}: ${row.license}`) : ["- none"]),
+    "", "## Remotion intake outcomes", "",
+    ...(report.remotionIntake.items?.length ? report.remotionIntake.items.map(row => `- ${row.id}: ${row.status}${row.reason ? ` (${row.reason})` : ""}`) : ["- no item-level intake outcome recorded"]),
     "", "## Gates", "",
     ...Object.entries(report.gates).map(([name, result]) => `- ${name}: ${result.status || "passed"}${result.detail ? ` — ${result.detail}` : ""}`), "",
   ];
@@ -410,7 +536,7 @@ function stageAndCommit(root, branch, pending, reportPath, spawn = spawnSync) {
   return head;
 }
 
-function writeFailureOrder(root, { date, baseHead, updates, registry, remotion, gate, diagnostic }) {
+function writeFailureOrder(root, { date, baseHead, updates, registry, remotion, remotionIntake = null, gate, diagnostic }) {
   const directory = path.join(root, "plan/orders/auto");
   fs.mkdirSync(directory, { recursive: true });
   let file = path.join(directory, `auto-adopt-${date}.md`), suffix = 1;
@@ -421,6 +547,7 @@ function writeFailureOrder(root, { date, baseHead, updates, registry, remotion, 
     "", "## Catalog differences", "", ...(registry.changes.length ? registry.changes.map(row => `- ${row.changeKind}: ${row.type}/${row.name}`) : ["- none"]),
     "", "## Remotion intake", "", `- Status: ${remotion.status}`,
     ...(remotion.changes.length ? remotion.changes.map(row => `- ${row.id}: ${row.license}`) : ["- no eligible item changes reported"]),
+    ...(remotionIntake?.items?.length ? ["", "## Remotion item outcomes", "", ...remotionIntake.items.map(row => `- ${row.id}: ${row.status}${row.reason ? ` (${row.reason})` : ""}`)] : []),
     "", "## Failing output", "", "```text", safeDiagnostic(diagnostic, root), "```", "",
     "The prior engine release remains active. No auto-adopt branch was retained.", "",
   ];
@@ -451,7 +578,7 @@ export async function runAutoAdopt({
     validated = validateAutoAdoptPolicy(root, policy);
     packages = resolveAutoAdoptPackageUpdates({ root, policy, dependencies });
     registry = registryChanges(hyperframesRegistry);
-    remotion = discoverRemotion({ root, auto: validated.auto, spawn: adapters.spawn || spawnSync });
+    remotion = discoverRemotion({ root, auto: validated.auto, spawn: adapters.spawn || spawnSync, discover: adapters.discoverRemotion });
   } catch (error) {
     const diagnostic = safeDiagnostic(error?.stack || error?.message || error, root);
     const fallbackUpdates = (dependencies?.upgradeProposals || []).filter(row => row?.name && row?.current && row?.latest).map(row => ({
@@ -467,7 +594,7 @@ export async function runAutoAdopt({
   const common = {
     schemaVersion: 1, checkedAt: now.toISOString(), date, status: "current", dryRun,
     packages, registryItems: [...registry.changes, ...registry.removed], remotionItems: remotion.changes,
-    remotionIntake: { status: remotion.status, sourceConfig: remotion.sourceConfig, entrypoint: remotion.entrypoint, excluded: remotion.excluded },
+    remotionIntake: { status: remotion.status, sourceConfig: remotion.sourceConfig, entrypoint: remotion.entrypoint, excluded: remotion.excluded, items: [] },
     majorVersionUpdates: majorUpdates.map(({ name, current, latest }) => ({ name, current, latest })),
     wouldAdopt: candidates,
   };
@@ -490,11 +617,24 @@ export async function runAutoAdopt({
   const hasBranch = spawnSync("git", ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: root, shell: false }).status === 0;
   if (hasBranch) {
     const pending = expectedBranchResult(root, branch);
-    if (pending?.branch === branch) return { ...common, status: "pending", branch, pendingRelease: pending, existing: true };
+    const gates = pending?.gates || branchReportGates(root, pending, adapters.spawn || spawnSync);
+    if (pending?.branch === branch && gatesAreGreen(gates)) {
+      const head = git(root, ["rev-parse", branch], {spawn: adapters.spawn || spawnSync});
+      if (git(root, ["rev-parse", "HEAD"], {spawn: adapters.spawn || spawnSync}) !== pending.baseHead) {
+        return failBeforeWorktree("branch-identity", `branch ${branch} no longer has its recorded base as the current engine HEAD`);
+      }
+      const rootPending = {...pending, gates, head};
+      writeJson(path.join(root, AUTO_ADOPT_PENDING_MIRROR), rootPending);
+      return { ...common, status: "pending", branch, adoptedHead: head, pendingRelease: rootPending, existing: true };
+    }
     return failBeforeWorktree("branch-identity", `branch ${branch} already exists without a valid pending_release.json`);
   }
+  const priorPending = uncollectedAutoAdopt(root);
+  if (priorPending.length) return {...common, status: "deferred", pendingReleaseBlockers: priorPending,
+    reason: `collect prior auto-adopt work first: ${priorPending.map(row => `${row.lane} (${row.reason})`).join("; ")}`};
   if (currentTrackedChanges(root).length) return failBeforeWorktree("clean-base", "source checkout has tracked changes; refusing to build auto-adopt branch from an ambiguous base");
   const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
+  const baseLockHash = sha256(fs.readFileSync(path.join(root, "package-lock.json")));
   let created = false, gate = "worktree-create", diagnostic = "", remotionIntakeStatus = remotion.status;
   const gates = {};
   const adapterContext = { adapters, spawn: adapters.spawn || spawnSync };
@@ -536,11 +676,15 @@ export async function runAutoAdopt({
       else catalogQualify(target, names, adapterContext.spawn);
     }
 
-    if (remotion.changes.length) {
+    const remotionPackageChanged = packages.some(row => row.name === "remotion" || row.name.startsWith("@remotion/"));
+    if (remotion.changes.length || remotionPackageChanged) {
       gate = "remotion-library-intake";
-      if (adapters.intakeRemotion) await adapters.intakeRemotion({ root: target, itemIds: remotion.changes.map(row => row.id) });
-      else remotionIntake(target, validated.auto, remotion.changes.map(row => row.id), adapterContext.spawn);
-      remotionIntakeStatus = "completed";
+      const outcomes = await remotionIntake(target, validated.auto, {
+        sourceIds: remotion.changes.map(row => row.id), forceAll: remotionPackageChanged,
+        adapters, spawn: adapterContext.spawn, previousLockHash: baseLockHash,
+      });
+      common.remotionIntake = {...common.remotionIntake, ...outcomes};
+      remotionIntakeStatus = outcomes.status;
     }
 
     for (const name of ["audit", "fixture-render-regression", "affected-tests", "treatment-requalification"]) {
@@ -561,7 +705,7 @@ export async function runAutoAdopt({
       schemaVersion: 1, status: "pending-release", branch, date, baseHead,
       packages, registryItems: common.registryItems.map(row => ({ id: row.name, type: row.type, changeKind: row.changeKind })),
       remotionItems: remotion.changes.map(row => ({ id: row.id, license: row.license, kind: "remotion-sidecar" })),
-      majorVersionUpdates: common.majorVersionUpdates, reportPath, createdAt: now.toISOString(),
+      majorVersionUpdates: common.majorVersionUpdates, gates, remotionIntake: common.remotionIntake, reportPath, createdAt: now.toISOString(),
     };
     writeJson(path.join(target, "build/runtime/auto_adopt/pending_release.json"), pending);
     const commit = adapters.commit
@@ -571,12 +715,19 @@ export async function runAutoAdopt({
     const adoptedHead = adapters.commit ? String(commit?.head || git(target, ["rev-parse", "HEAD"], { spawn: adapterContext.spawn })) : commit;
     const rootHeadAfter = git(root, ["rev-parse", "HEAD"], { spawn: adapterContext.spawn });
     if (rootHeadAfter !== baseHead) throw new Error("source checkout HEAD changed while auto-adopt was running");
+    const rootPending = {...pending, head: adoptedHead};
+    writeJson(path.join(root, AUTO_ADOPT_PENDING_MIRROR), rootPending);
     return {
-      ...report, status: "pending", adoptedHead, pendingRelease: pending,
-      autoAppliedPackages: packages.map(row => row.name), pendingReleaseFile: "build/runtime/auto_adopt/pending_release.json",
+      ...report, status: "pending", adoptedHead, pendingRelease: rootPending,
+      autoAppliedPackages: packages.map(row => row.name), pendingReleaseFile: AUTO_ADOPT_PENDING_MIRROR,
     };
   } catch (error) {
     diagnostic = safeDiagnostic(error?.stack || error?.message || error, root);
+    if (error?.remotionIntake) common.remotionIntake = {...common.remotionIntake, ...error.remotionIntake};
+    if (gate === "remotion-library-intake" && !error?.remotionIntake) {
+      common.remotionIntake = {...common.remotionIntake, status: "failed", items: [], error: diagnostic};
+    }
+    if (gate === "remotion-library-intake") remotionIntakeStatus = common.remotionIntake.status || "failed";
     if (created) {
       try { removeCandidate(root, branch, target, adapterContext.spawn); }
       catch (cleanupError) { diagnostic = `${diagnostic}\nAuto-adopt cleanup failed: ${safeDiagnostic(cleanupError.message, root)}`; }
@@ -584,7 +735,7 @@ export async function runAutoAdopt({
     let orderPath = null;
     const failureRegistry = registry || {changes: [], removed: []};
     const failureRemotion = remotion || {status: "unknown", changes: [], excluded: []};
-    try { orderPath = writeFailureOrder(root, { date, baseHead, updates: packages, registry: failureRegistry, remotion: { ...failureRemotion, status: remotionIntakeStatus }, gate, diagnostic }); }
+    try { orderPath = writeFailureOrder(root, { date, baseHead, updates: packages, registry: failureRegistry, remotion: { ...failureRemotion, status: remotionIntakeStatus }, remotionIntake: common.remotionIntake, gate, diagnostic }); }
     catch (orderError) { diagnostic = `${diagnostic}\nCould not write auto order: ${safeDiagnostic(orderError.message, root)}`; }
     return { ...common, status: "failed", failedGate: gate, error: diagnostic, orderPath, gates };
   }
