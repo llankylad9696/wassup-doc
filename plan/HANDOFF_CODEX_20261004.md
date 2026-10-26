@@ -8568,3 +8568,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - youtube-policy-change was a watcher false positive (per-request numeric token line; locale flip): fixed a3acab2fb; digest classes
   4 (policy) and 5 (generic). npm audit 16 high ledgered (MAINT-AUDIT-HIGH, after auto-adopt).
 - Running: daily maintenance re-run (.tmp/maint/daily_20261027b.json, task bmuebu8qj); lanes W777, W779.
+
+## UPDATE 657 (2026-10-27 02:45) - W779 collected; requalification plan; user decisions pending
+- W779 collected (355dea276): remocn pins a Bun lockfile (Bun not installed) -> USER DECISION; remotion-bits is an upstream defect at
+  its latest ref (typed exclusion); RenderComp indexes 50/50 with no installs.
+- Requalification plan (after the gated adopt lands): `node build/tools/qualify_catalog_items.mjs` in main (pool 4 of 12 cores, GPU
+  renders, 448 items, all stale by design). Run `node plan/tools/claude_bridge.mjs watch` alongside; each time it exits, answer the
+  pending haiku tie-breaks with bridge-haiku agents (plan/tools/claude_bridge.mjs pending-groups) so items are not left UNREVIEWED.
+- DECISIONS FOR THE USER (morning): (1) remocn needs the Bun runtime to install its pinned deps (11 Remotion entry points), or keep
+  them as a typed exclusion; (2) agent-space plan expired, twelve-labs 403, noaa-photo/usgs bot challenges: keep degraded or renew.
+- Running: daily maintenance re-run (auto/adopt-20261026 worktree building); lane W777.
