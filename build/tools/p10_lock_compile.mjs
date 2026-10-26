@@ -34,6 +34,26 @@ export function compileP10CatalogGenericTreatment(input = {}) {
   if (verification.status !== "verified" || verification.verified !== 1) throw new Error(`P10 catalog-generic chapter verification did not cover beat ${beatId}`);
   return {...emission, chapterHtml, verification, p10Compile: {status: "compiled", itemId: emission.itemId, type: emission.type || "legacy", beatId}};
 }
+
+/** Lock a current qualified Remotion catalog choice as a deterministic MP4 video layer. */
+export function compileP10RemotionSidecarLayer({item, parameters = {}, width, height, fps, durationInFrames} = {}) {
+  if (!item || item.kind !== "remotion-sidecar" || item.licenseVerified !== true || !/^[a-f0-9]{64}$/i.test(String(item.itemHash || ""))) throw Object.assign(new Error("P10 requires a current, licence-verified Remotion catalog item"), {code: "POLICY_RIGHTS_BLOCK"});
+  const schema = item.propsSchema, properties = schema?.properties;
+  if (!isObject(schema) || !isObject(properties) || !isObject(parameters)) throw new TypeError("P10 Remotion props schema and selected parameters are malformed");
+  const props = {...structuredClone(item.defaultProps || {})};
+  for (const [key, value] of Object.entries(parameters)) if (Object.hasOwn(properties, key)) props[key] = structuredClone(value);
+  for (const key of schema.required || []) if (!Object.hasOwn(props, key)) throw Object.assign(new Error(`P10 Remotion layer is missing bound prop ${key}`), {code: "COVERAGE_BLOCK"});
+  for (const [key, value] of Object.entries(props)) {
+    const rule = properties[key]; if (!rule) throw new TypeError(`P10 Remotion layer prop ${key} is not declared`);
+    const type = Array.isArray(rule.type) ? rule.type.find(value => value !== "null") : rule.type;
+    const valid = type === "string" ? typeof value === "string" : type === "number" ? Number.isFinite(value) : type === "integer" ? Number.isInteger(value) : type === "boolean" ? typeof value === "boolean" : type === "array" ? Array.isArray(value) : type === "object" ? isObject(value) : false;
+    if (!valid) throw Object.assign(new Error(`P10 Remotion prop ${key} does not match its schema`), {code: "COVERAGE_BLOCK"});
+  }
+  if (![width, height, fps, durationInFrames].every(Number.isFinite) || width < 1 || height < 1 || fps <= 0 || durationInFrames < 1) throw new TypeError("P10 Remotion video-layer dimensions are invalid");
+  const propsHash = renderGraphHash(props);
+  const provenance = {sourceRepo: item.repoUrl, ref: item.pinnedRef, licence: item.license, propsHash, itemHash: item.itemHash, licenseEvidencePath: item.licenseEvidencePath};
+  return {kind: "video", renderer: "remotion-sidecar", item: structuredClone(item), props, width, height, fps, durationInFrames: Math.round(durationInFrames), propsHash, provenance};
+}
 const narrationWordCount=value=>(String(value||"").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length;
 function quotedWordShareFromNarration({scriptPackage,alignment}={}){
   const texts=[(scriptPackage?.beats||[]).map(row=>row?.narration).filter(value=>typeof value==="string").join(" "),(alignment?.words||[]).map(row=>row?.text).filter(value=>typeof value==="string").join(" ")].filter(Boolean);
@@ -227,7 +247,8 @@ export async function produceP10(context,{generation=null}={}){
   const p03Opportunities=readPArtifact({context,stageId:"P03",role:"opportunities",schema:"PipelineArtifactSetV1"}).items;let p04DataValues=null;const dataValuesFor=()=>p04DataValues??=readPArtifact({context,stageId:"P04",role:"data-values",schema:"DataValueSetV1"});
   const inventory=readPArtifact({context,stageId:"P06",role:"inventory-summary",schema:"InventorySummaryV1"});
   const p06Candidates=readPArtifact({context,stageId:"P06",role:"candidates",schema:"PipelineArtifactSetV1"}).items;
-  const {treatmentFallbacks,designedAssets,derivationByCandidate,targetByCandidate}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:loadTreatmentRegistry(context.root),dataValuesFor,assets:assets.assets,candidates:p06Candidates});
+  const selectionRegistry=loadTreatmentRegistry(context.root);
+  const {treatmentFallbacks,designedAssets,derivationByCandidate,targetByCandidate}=await bindAndMaterializeAllocation({context,allocation,opportunities:p03Opportunities,inventory,registry:selectionRegistry,dataValuesFor,assets:assets.assets,candidates:p06Candidates});
   const boundAllocation=treatmentFallbacks.allocation;
   // Data values and treatment fallbacks change the allocation identity; the overlays move with it (same rows, same spans).
   const overlays=rebindOverlayResolution(p08Overlays,{fromAllocation:allocation,toAllocation:boundAllocation});
@@ -235,6 +256,19 @@ export async function produceP10(context,{generation=null}={}){
   const combinedAssets={schemaVersion:"AssetMaterializationManifestV1",episodeId:context.episode,runId:context.runId,assets:[...assetById.values()]};
   const audio={music,sfx,p08ReviewHash:crypto.createHash("sha256").update(JSON.stringify(p08Review)).digest("hex"),p08ClosureHash:crypto.createHash("sha256").update(JSON.stringify(p08Closure)).digest("hex"),audioCueIds:[...music.cues,...sfx.cues].map(row=>row.cueId).sort()};const renderCensus=adaptS22RenderGraphInputs({context,allocation:boundAllocation,overlays,audio,assets:combinedAssets,census,capabilitySnapshot:context.capabilitySnapshot});
   const compiled=lockAndCompileStoryboard({allocation:boundAllocation,overlays,audio,census:renderCensus,capabilitySnapshot:context.capabilitySnapshot,assetManifest:combinedAssets,root:context.root});
+  let remotionLayers=0;
+  for(const node of compiled.renderGraph.nodes||[]){
+    const treatment=selectionRegistry.treatments.find(row=>row.id===node.treatmentId);
+    if(node.kind!=="visual"||treatment?.catalogKind!=="remotion-sidecar")continue;
+    const asset=combinedAssets.assets.find(row=>row.assetId===node.assetId),assetKind=asset?.assetKind||asset?.kind;
+    if(assetKind!=="designed")throw Object.assign(new Error(`Remotion sidecar ${treatment.catalogItemId} requires a source-free designed visual slot`),{code:"COVERAGE_BLOCK"});
+    const video=context.deliveryProfile?.profile?.video||{},width=Number(video.width),height=Number(video.height),fps=Number(video.fps||video.frameRate);
+    const durationInFrames=Math.max(1,Math.round((node.wordEndMs-node.wordStartMs)*fps/1000));
+    const layer=compileP10RemotionSidecarLayer({item:treatment.remotionItem,parameters:node.treatmentParameters||{},width,height,fps,durationInFrames});
+    node.treatmentParameters={...(node.treatmentParameters||{}),remotionSidecarLayer:layer};
+    node.treatmentParametersHash=renderGraphHash(node.treatmentParameters);remotionLayers++;
+  }
+  if(remotionLayers){delete compiled.renderGraph.graphHash;compiled.renderGraph.graphHash=renderGraphHash(compiled.renderGraph);compiled.assetClosure=buildAssetClosure(compiled.renderGraph);}
   const candidates=p06Candidates;
   const checks=readPArtifact({context,stageId:"P06",role:"checks",schema:"PipelineArtifactSetV1"}).items;
   const fingerprints=await fingerprintSelectedAssets({root:context.root,assetManifest:combinedAssets});
@@ -249,7 +283,7 @@ export async function produceP10(context,{generation=null}={}){
   const platformPolicyPath="build/config/platform_compliance_policy.json";
   if(!Object.hasOwn(context.runConfig?.inputHashes||{},platformPolicyPath))throw Object.assign(new Error("P10 requires the P00-frozen platform compliance policy"),{code:"PLATFORM_COMPLIANCE_MISSING"});
   const platformCompliance=loadPlatformCompliance({root:context.root,profile:context.profile}),scriptPackage=readPArtifact({context,stageId:"P01",role:"script-package",schema:"ScriptPackageV2"}),quoteShare=quotedWordShareFromNarration({scriptPackage,alignment});
-  const registry=loadTreatmentRegistry(context.root);
+  const registry=selectionRegistry;
   assertP10Originality({renderGraph:compiled.renderGraph,assetManifest:combinedAssets,alignment,registry,policy:platformCompliance.policy,quotedWordShare:quoteShare.value,runtimeMs:fairUseLedger.runtimeMs});
   // Quote spans are not a required P01/P02 field; the absence is retained in stage output for receipt diagnostics.
   if(!quoteShare.available)console.info("P10 platform compliance: quotedWordShare unavailable (assessed as zero)");

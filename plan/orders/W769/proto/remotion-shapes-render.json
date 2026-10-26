@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "remotion-sidecar-real-render",
+  "itemId": "remotion-shapes-circle",
+  "package": "@remotion/shapes",
+  "version": "4.0.538",
+  "compositionId": "remotion-shapes-circle",
+  "output": "plan/orders/W769/proto/remotion-shapes-circle.mp4",
+  "sha256": "6d67d35015fd79ef145333d28dea7a344b731035af740f2f562e682f10aafd8a",
+  "bytes": 104158,
+  "width": 1280,
+  "height": 720,
+  "frameCount": 48,
+  "decodedFrameFingerprint": "d85ff7216da3f7b2617ba16a369eb2d31db506e649f4e801a83d47491bad0d65",
+  "frameSheet": "plan/orders/W769/proto/remotion-shapes-frame-sheet.jpg",
+  "frameSheetSha256": "203bee61dbb28f5e430eacaf463e9ab9c03ca180e23367376ae44d4f281fd5c3",
+  "nonBlank": true,
+  "networkIsolationArgs": [
+    "--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1,EXCLUDE ::1",
+    "--proxy-server=http://127.0.0.1:9",
+    "--proxy-bypass-list=localhost;127.0.0.1;[::1]",
+    "--disable-background-networking",
+    "--disable-webrtc"
+  ],
+  "browserGpuArgs": [
+    "--enable-webgl",
+    "--ignore-gpu-blocklist",
+    "--use-gl=angle",
+    "--use-angle=d3d11",
+    "--enable-gpu-rasterization"
+  ],
+  "hardwareEncodeProbe": {
+    "available": false,
+    "encoder": null
+  },
+  "hardwareAcceleration": "disable",
+  "browserExecutableExplicit": "C:\\Users\\munya\\.cache\\hyperframes\\chrome\\chrome-headless-shell\\win64-152.0.7977.30\\chrome-headless-shell-win64\\chrome-headless-shell.exe"
+}

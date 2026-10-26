@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "kind": "remotion-library-intake-config",
+  "output": "build/config/remotion_catalog_index.json",
+  "cacheRoot": "build/cache/remotion_library",
+  "qualificationRoot": "build/qualification/remotion_items",
+  "sources": [
+    {
+      "id": "remotion-official-shapes",
+      "kind": "official-package",
+      "packageName": "@remotion/shapes",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositions": [
+        {
+          "id": "remotion-shapes-circle",
+          "title": "Circle reveal",
+          "description": "A clean animated circle built from the official Remotion Shapes component.",
+          "componentPackage": "@remotion/shapes",
+          "componentExport": "Circle",
+          "role": "decorative",
+          "families": ["shape", "motion", "decorative"],
+          "propsSchema": {
+            "type": "object",
+            "required": ["fill", "radius"],
+            "additionalProperties": false,
+            "properties": {
+              "fill": {"type": "string", "title": "Fill color", "default": "#e8b04b", "x-role": "decorative"},
+              "radius": {"type": "number", "minimum": 20, "maximum": 480, "title": "Radius", "default": 240, "x-role": "decorative"}
+            }
+          },
+          "defaultProps": {"fill": "#e8b04b", "radius": 240},
+          "durationInFrames": 48,
+          "fps": 24
+        }
+      ],
+      "compositionAdapterNote": "Official visual package inventory is broader than this safe first adapter; unsupported exports remain excluded until their props can be bound and qualified."
+    },
+    {
+      "id": "remotion-official-light-leaks",
+      "kind": "official-package",
+      "packageName": "@remotion/light-leaks",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["LightLeak"]
+    },
+    {
+      "id": "remotion-official-rough-notation",
+      "kind": "official-package",
+      "packageName": "@remotion/rough-notation",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["Circle", "Highlight", "StrikeThrough", "Underline"]
+    },
+    {
+      "id": "remotion-official-paths",
+      "kind": "official-package",
+      "packageName": "@remotion/paths",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": []
+    },
+    {
+      "id": "remotion-official-noise",
+      "kind": "official-package",
+      "packageName": "@remotion/noise",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": []
+    },
+    {
+      "id": "remotion-official-motion-blur",
+      "kind": "official-package",
+      "packageName": "@remotion/motion-blur",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["Trail"]
+    },
+    {
+      "id": "remotion-official-transitions",
+      "kind": "official-package",
+      "packageName": "@remotion/transitions",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["TransitionSeries"]
+    },
+    {
+      "id": "remotion-official-three",
+      "kind": "official-package",
+      "packageName": "@remotion/three",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["ThreeCanvas"]
+    },
+    {
+      "id": "remotion-official-lottie",
+      "kind": "official-package",
+      "packageName": "@remotion/lottie",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["Lottie"]
+    },
+    {
+      "id": "remotion-official-gif",
+      "kind": "official-package",
+      "packageName": "@remotion/gif",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["Gif"]
+    },
+    {
+      "id": "remotion-official-captions",
+      "kind": "official-package",
+      "packageName": "@remotion/captions",
+      "version": "4.0.538",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "compositionExports": ["Captions"]
+    },
+    {
+      "id": "remotion-third-party-rendercomp",
+      "kind": "git-repository",
+      "repoUrl": "https://github.com/RenderComp/free-remotion-templates",
+      "pinnedRef": "f648980e528defb7594e24c6447055f0540f340b",
+      "declaredLicense": "MIT",
+      "licenseEvidenceUrl": "https://raw.githubusercontent.com/RenderComp/free-remotion-templates/f648980e528defb7594e24c6447055f0540f340b/LICENSE",
+      "licenseEvidencePath": "plan/orders/W757b/report.md",
+      "compositionRootCandidates": ["src/Root.tsx", "src/Root.jsx", "src/Root.ts", "src/Root.js", "src/index.tsx", "src/index.jsx"]
+    },
+    {
+      "id": "remotion-third-party-remotion-bits",
+      "kind": "git-repository",
+      "repoUrl": "https://github.com/av/remotion-bits",
+      "pinnedRef": "de35fda84b7b6acbe549a0b302a82ef211e8ef1e",
+      "declaredLicense": "MIT",
+      "licenseEvidenceUrl": "https://raw.githubusercontent.com/av/remotion-bits/de35fda84b7b6acbe549a0b302a82ef211e8ef1e/package.json",
+      "licenseEvidencePath": "plan/orders/W757b/report.md",
+      "compositionRootCandidates": ["src/Root.tsx", "src/Root.jsx", "src/Root.ts", "src/Root.js", "src/index.tsx", "src/index.jsx"]
+    },
+    {
+      "id": "remotion-third-party-remocn",
+      "kind": "git-repository",
+      "repoUrl": "https://github.com/kapishdima/remocn",
+      "pinnedRef": "7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af",
+      "declaredLicense": "MIT",
+      "licenseEvidenceUrl": "https://raw.githubusercontent.com/kapishdima/remocn/7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af/LICENSE",
+      "licenseEvidencePath": "plan/orders/W757b/report.md",
+      "compositionRootCandidates": ["src/Root.tsx", "src/Root.jsx", "src/Root.ts", "src/Root.js", "src/index.tsx", "src/index.jsx"]
+    },
+    {
+      "id": "remotion-third-party-cliphouse",
+      "kind": "website-listing",
+      "repoUrl": null,
+      "pinnedRef": null,
+      "declaredLicense": "MIT-0",
+      "licenseEvidenceUrl": "https://cliphou.se/remotion-templates/",
+      "licenseEvidencePath": "build/config/ecosystem_capability_map.json",
+      "excludedReason": "No installable source repository or package reference is present; a listing URL alone is not a pinned source."
+    },
+    {
+      "id": "remotion-official-elements",
+      "kind": "official-resource",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "declaredLicense": "Remotion Free License",
+      "licenseGrantId": "remotion-free-license",
+      "licenseEvidencePath": "plan/orders/W759/docs/remotion/docs-license.md",
+      "resourceUrl": "https://www.remotion.dev/elements"
+    }
+  ]
+}

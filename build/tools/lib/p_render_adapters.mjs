@@ -150,9 +150,18 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
     const start=Math.max(node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;
     const visualFile=node.kind==="visual"?resolvePVisualSource({root,episode:ep,runId:context.runId,asset,node}):file;
-    const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),visualFile).replaceAll("\\","/");let html="";
+    const rel=path.relative(path.join(root,"videos",ep,"chapters",chapterInput.chapterId),visualFile).replaceAll("\\","/");let html="",renderKind=kind,sidecarRender=null;
     if(node.kind==="audio"||node.kind==="music"||node.kind==="sfx")continue;
-    if(kind==="designed"&&asset.recipe?.providerId===DESIGNED_PROVENANCE){
+    const sidecarLayer=node.treatmentParameters?.remotionSidecarLayer;
+    if(sidecarLayer){
+      if(kind!=="designed"||sidecarLayer.kind!=="video"||sidecarLayer.renderer!=="remotion-sidecar")throw Object.assign(new Error("P11 Remotion sidecar must replace a source-free designed visual"),{code:"COVERAGE_BLOCK"});
+      const outputRel=`build/runtime/pipeline/${ep}/runs/${context.runId}/remotion_sidecars/${node.nodeId}.mp4`,chapterDir=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}`);
+      fs.mkdirSync(chapterDir,{recursive:true});
+      const {renderRemotionSidecar}=await import("./remotion_sidecar_render.mjs");
+      sidecarRender=await renderRemotionSidecar({root,item:sidecarLayer.item,props:sidecarLayer.props,width,height,fps:sidecarLayer.fps,durationInFrames:sidecarLayer.durationInFrames,outputPath:outputRel});
+      html=`<video class="p-asset" style="object-fit:cover" src="${escape(outputRel)}" muted playsinline></video>`;
+      supportingAssets.push({path:outputRel,sha256:sidecarRender.sha256,extension:".mp4"});renderKind="video";
+    }else if(kind==="designed"&&asset.recipe?.providerId===DESIGNED_PROVENANCE){
       // W626: a project-designed asset is a bound treatment with no source media; the staged treatment fragment is the whole full-frame layer.
       // Its assets (pmtiles, style, fonts), vendor bundles (maplibre, pmtiles, three) and GSAP timeline are staged into the chapter directory.
       const treatment=resolveTreatment(root,node.treatmentId,{id:node.nodeId,wordStartMs:node.wordStartMs,wordEndMs:node.wordEndMs}),loaded=await loadTreatmentRenderer(root,treatment),chapterDir=projectFile(root,`videos/${ep}/chapters/${chapterInput.chapterId}`);
@@ -184,11 +193,11 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
       if(fragment.css)timeline.push({id:`treatment-${node.nodeId}`,kind:"treatment-css",startMs:start-chapterInput.presentationStartMs,durationMs:end-start,cssHash:crypto.createHash("sha256").update(fragment.css).digest("hex")});
     }else throw new TypeError(`unknown materialized assetKind: ${kind}`);
     const overlayInput=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId);
-    timeline.push({id:node.nodeId,kind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:kind==="video"&&Number.isInteger(overlayInput?.sourceOffsetMs)?overlayInput.sourceOffsetMs+(start-node.wordStartMs):Number(asset.sourceOffsetMs||0)});
+    timeline.push({id:node.nodeId,kind:renderKind,startMs:start-chapterInput.presentationStartMs,durationMs:end-start,sourceOffsetMs:sidecarRender?0:kind==="video"&&Number.isInteger(overlayInput?.sourceOffsetMs)?overlayInput.sourceOffsetMs+(start-node.wordStartMs):Number(asset.sourceOffsetMs||0),...(sidecarRender?{sourceHash:sidecarRender.sha256,provenance:sidecarLayer.provenance,propsHash:sidecarLayer.propsHash}: {})});
     clips.push(`<div class="clip" data-node-id="${escape(node.nodeId)}" data-start="${((start-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-duration="${((end-start)/1000).toFixed(3)}" data-track-index="${timeline.length}">${html}</div>`);
   }
   const dirRel=`videos/${ep}/chapters/${chapterInput.chapterId}`,dir=projectFile(root,dirRel);fs.mkdirSync(dir,{recursive:true});
-  const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const name=`support-${item.sha256}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
+  const support=[],rewrite=[];for(const item of supportingAssets){if(!item||typeof item.path!=="string"||! /^[a-f0-9]{64}$/.test(item.sha256||""))throw new TypeError("support asset must include path and sha256");const source=projectFile(root,item.path);if(hashFile(source)!==item.sha256)throw new TypeError("renderer support asset hash mismatch");const extension=item.extension===".mp4"?".mp4":"",name=`support-${item.sha256}${extension}`;const target=path.join(dir,name);fs.copyFileSync(source,target);const local=path.relative(dir,target).replaceAll("\\","/");rewrite.push([item.path,local]);support.push({path:`${dirRel}/${name}`,sha256:item.sha256});}
   const compositionId=`p11-${ep}-${chapterInput.chapterId}`;
   let html=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${width},height=${height}"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.clip{position:absolute;inset:0}.p-asset{width:100%;height:100%;object-fit:cover}${pTitleSafeZoneCss(width,height)}</style><style>${styles.join("\n")}</style></head><body><main data-composition-id="${escape(compositionId)}" data-no-timeline data-duration="${((chapterInput.presentationEndMs-chapterInput.presentationStartMs)/1000).toFixed(3)}" data-width="${width}" data-height="${height}">${clips.join("\n")}</main></body></html>\n`;
   if(designedTimelines.length){

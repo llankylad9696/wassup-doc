@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {catalogItemPolicyStatus} from "./hyperframes_catalog.mjs";
 import {catalogQualificationIsCurrent, catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
+import {readRemotionCatalogInputs} from "./remotion_catalog.mjs";
 
 export const HYPERFRAMES_CATALOG_INDEX_REL = "build/config/hyperframes_catalog_index.json";
 export const CATALOG_QUALIFICATION_DIR_REL = "build/qualification/catalog_items";
@@ -157,9 +158,10 @@ function treatmentRow(item, pin) {
 /** Read the catalog index and current PASS qualification rows once for registry and P07/P08 consumers. */
 export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = [], qualifierImplementationHash = null} = {}) {
   const indexPath = path.join(root, ...HYPERFRAMES_CATALOG_INDEX_REL.split("/"));
+  const remotion = readRemotionCatalogInputs(root);
   if (!fs.existsSync(indexPath)) {
     console.warn(`catalog_treatments: ${HYPERFRAMES_CATALOG_INDEX_REL} is absent; using engine treatments only`);
-    return {rows: [], index: null, indexBytes: null, passRecords: []};
+    return {rows: remotion.rows, index: null, indexBytes: remotion.indexBytes, passRecords: remotion.passRecords};
   }
   const indexBytes = fs.readFileSync(indexPath), index = JSON.parse(indexBytes.toString("utf8"));
   if (!object(index) || !Array.isArray(index.items)) throw new Error("catalog_treatments: catalog index must contain an items array");
@@ -199,7 +201,12 @@ export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = 
     if (engineIds.has(baseId) || engineIds.has(`catalog:${baseId}`)) continue;
     rows.push(treatmentRow(item, text(index.pinnedHyperFramesVersion || index.hyperframesVersion) || null));
   }
-  return {rows, index, indexBytes, passRecords: passRecords.sort((a, b) => a.name.localeCompare(b.name))};
+  const remotionRows = remotion.rows.filter(row => !engineIds.has(normalize(row.id)) && !engineIds.has(normalize(row.catalogItemId)));
+  const combinedIndexBytes = remotion.indexBytes
+    ? Buffer.from(JSON.stringify({hyperframesIndexSha256: sha256(indexBytes), remotionIndexSha256: sha256(remotion.indexBytes)}))
+    : indexBytes;
+  return {rows: [...rows, ...remotionRows], index, indexBytes: combinedIndexBytes,
+    passRecords: [...passRecords.sort((a, b) => a.name.localeCompare(b.name)), ...remotion.passRecords]};
 }
 
 export function catalogTreatmentRows({root = process.cwd(), existingIds = [], qualifierImplementationHash = null} = {}) {
