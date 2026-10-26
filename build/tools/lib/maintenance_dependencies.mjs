@@ -36,9 +36,19 @@ export function trackedAutoAdoptPackages(root = process.cwd()) {
   return [...packages];
 }
 
+// npm outdated --json gives an ARRAY for a package listed by several dependents (2026-10-27: remotion, @remotion/*, sharp,
+// three). The engine adopts the top-level install, so read the row whose location is <root>/node_modules/<name>; a package
+// with no top-level row is not something auto-adopt changes and is left out.
+function topLevelRow(name, row) {
+  if (!Array.isArray(row)) return row;
+  const suffix = ["node_modules", ...name.split("/")].join("/");
+  // Top level = exactly one node_modules segment; a nested copy (.../x/node_modules/<name>) ends the same way.
+  return row.find(entry => { const location = String(entry?.location || "").replaceAll("\\", "/"); return location.endsWith(`/${suffix}`) && location.split("/node_modules/").length === 2; }) || null;
+}
+
 function packageRows(doc, tracked) {
   if (!doc || typeof doc !== "object") return [];
-  return Object.entries(doc).map(([name, row]) => ({ name, current: row?.current || null, wanted: row?.wanted || null, latest: row?.latest || null, type: row?.type || null, url: `https://www.npmjs.com/package/${encodeURIComponent(name)}`, changelog: CHANGELOGS[name] || `https://www.npmjs.com/package/${encodeURIComponent(name)}?activeTab=versions` })).filter((row) => tracked.includes(row.name));
+  return Object.entries(doc).map(([name, rawRow]) => [name, topLevelRow(name, rawRow)]).filter(([, row]) => row).map(([name, row]) => ({ name, current: row?.current || null, wanted: row?.wanted || null, latest: row?.latest || null, type: row?.type || null, url: `https://www.npmjs.com/package/${encodeURIComponent(name)}`, changelog: CHANGELOGS[name] || `https://www.npmjs.com/package/${encodeURIComponent(name)}?activeTab=versions` })).filter((row) => tracked.includes(row.name));
 }
 
 function npmPayloadError(doc) {
@@ -54,7 +64,8 @@ export function collectDependencies({ root = process.cwd(), spawn = spawnSync, e
   try { packages = trackedAutoAdoptPackages(root); }
   catch (error) { failures.push({ check: "auto-adopt-package-policy", error: safe(error.message, secrets) }); }
   const outdatedRun = packages.length
-    ? command({ ...npmInvocation(["outdated", "--json", ...packages]), cwd: root, env, spawn, secrets, timeoutMs: 90000 })
+    // Machine-readable output is never truncated (the 12 KB default cut 19.5 KB of rows mid-JSON on 2026-10-27).
+    ? command({ ...npmInvocation(["outdated", "--json", ...packages]), cwd: root, env, spawn, secrets, timeoutMs: 90000, outputLimit: 16 * 1024 * 1024 })
     : { status: null, stdout: "", stderr: "", error: "tracked auto-adopt package set is unavailable" };
   let outdated = {};
   try { outdated = outdatedRun.stdout ? JSON.parse(outdatedRun.stdout) : {}; } catch { outdated = { _parseError: true }; }
@@ -66,7 +77,7 @@ export function collectDependencies({ root = process.cwd(), spawn = spawnSync, e
   // npm outdated exits 1 when it emits outdated rows. Empty or structured error JSON is not a current result.
   const outdatedError = npmPayloadError(outdated);
   if (outdatedRun.status === null || ![0, 1].includes(outdatedRun.status) || !outdatedRun.stdout || outdated?._parseError === true || outdatedError || (outdatedRun.status === 1 && !packages.some(name => Object.hasOwn(outdated, name)))) {
-    failures.push({ check: "npm-outdated", error: safe(outdatedError || outdatedRun.error || outdatedRun.stderr || (outdatedRun.status === 1 ? "exit 1 without tracked outdated rows" : `unexpected npm outdated response (exit ${outdatedRun.status})`), secrets) });
+    failures.push({ check: "npm-outdated", error: safe(outdatedError || outdatedRun.error || outdatedRun.stderr || (outdated?._parseError === true ? "npm outdated --json output is not parseable JSON" : outdatedRun.status === 1 ? "exit 1 without tracked outdated rows" : `unexpected npm outdated response (exit ${outdatedRun.status})`), secrets) });
   }
   const auditError = npmPayloadError(audit);
   if (auditRun.status === null || ![0, 1].includes(auditRun.status) || !auditRun.stdout || audit?._parseError === true || auditError) {

@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/lib/maintenance_dependencies.mjs","tests":["build/tools/test_maintenance_dependencies.mjs","build/tools/test_maintenance.mjs","build/tools/test_w761_auto_adopt.mjs"]},
     {"path":"build/tools/lib/process_tree.mjs","tests":["build/tools/test_process_tree.mjs","build/tools/test_architecture_regressions.mjs"]},
     {"path":"build/config/channel_profiles.json","tests":["build/tools/test_audio_source_classes.mjs","build/tools/test_channel_profile_cli.mjs","build/tools/test_channel_profile_validator.mjs","build/tools/test_channel_projects.mjs","build/tools/test_treatment_ranking.mjs","build/tools/test_w358_p00_p03_real.mjs","build/tools/test_w698c_run_preflight.mjs","build/tools/test_w767_channel_freshness.mjs","build/tools/test_w767b_v3_lifecycle.mjs"]},
     {"path":"build/tools/fixtures/w705d/manifest.json","tests":["build/tools/test_w690f_claim_sources.mjs","build/tools/test_w358_p04_p06_real.mjs","build/tools/test_provider_qualification_genesis.mjs","build/tools/test_provider_qualification_release.mjs","build/tools/test_provider_revalidation.mjs","build/tools/test_w593_lineage_incremental.mjs"]},
