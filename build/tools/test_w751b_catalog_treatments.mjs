@@ -38,6 +38,8 @@ try {
   // The fixture root carries its own qualifier implementation files; records bind their shared identity hash (W751a collection).
   for (const file of CATALOG_QUALIFIER_IMPLEMENTATION_FILES) { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), `// fixture ${file}
 `); }
+  // W774: the identity also binds the executed packages' lock entries, so the fixture root carries a minimal lock (fail closed without one).
+  fs.writeFileSync(path.join(root, "package-lock.json"), JSON.stringify({lockfileVersion: 3, packages: {"node_modules/hyperframes": {version: "0.0.0-fixture", integrity: "sha512-fixture"}}}));
   fixtureImplementationHash = catalogQualifierImplementationHash(root);
   const qualified = [
     catalogItem("grain-overlay", {families: ["texture", "overlay"], assetClasses: ["image"]}),
