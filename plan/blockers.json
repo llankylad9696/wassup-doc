@@ -2,14 +2,110 @@
   "schemaVersion": "BuildBlockersV1",
   "note": "Every blocker a collected facts report names has an owner here (work_pulse.mjs enforces it). status: open | ordered (order) | running (job: a substring of the running command) | waiting (waitingOn) | done.",
   "blockers": [
-    {"id": "W772-R1", "source": "W772 facts.md#R1", "summary": "Channel adoption names the released engine tree, not HEAD (ADOPTED_ENGINE_BYTES_MISMATCH)", "status": "waiting", "waitingOn": "release #1 (W611 train) after W771b, W769c, W773, W774, W775 are collected and the catalog is requalified; then channel sync + adopt"},
-    {"id": "W772-G1", "source": "W772 facts.md#G1", "summary": "Engine's own untracked build/gate_manifest.json embedded pre-W221 validationEvidence", "status": "done", "resolution": "2026-10-26 node build/tools/migrate_gate_evidence.mjs --apply (426 approvals); verifyManifestGateEvidence true"},
-    {"id": "W772-S1", "source": "W772 facts.md#S1", "summary": "P04 764 s vs 600 s budget: three redundant post-loop page walks", "status": "ordered", "order": "W773"},
-    {"id": "W772-S2", "source": "W772 facts.md#S2", "summary": "Stale P05 SCHEMA_MISMATCH receipt from the prior engine", "status": "waiting", "waitingOn": "fresh P05 in the draft P04->P13 run after release #1 adopt (stale state regenerates)"},
-    {"id": "W772-Q1", "source": "W772 facts.md#Q1", "summary": "Seven essential treatment rules lack qualified fits; profile V2 in the channel", "status": "waiting", "waitingOn": "full catalog requalification after W771b + W774 + the gated hyperframes 0.8.206 adopt; V3 profile arrives with release #1"},
-    {"id": "W772-E1", "source": "W772 facts.md#E1", "summary": "No qualified source provider for discovery in the channel snapshot", "status": "waiting", "waitingOn": "release #1 adopt; main's provider refresh plans nothing (receipts current). Re-run p_readiness P04 in the channel right after adopt; if it still fails, re-open"},
-    {"id": "W772-E2", "source": "W772 facts.md#E2", "summary": "P09 audio applicability undetermined", "status": "waiting", "waitingOn": "release #1 adopt; gemini_p_audio_v1 is QUALIFIED in main (route requalify before=true). Verify p_readiness P09 after adopt"},
-    {"id": "W772-E3", "source": "W772 facts.md#E3", "summary": "P12 independent image/audio reviewer qualification required", "status": "waiting", "waitingOn": "release #1 adopt; gemini_actual_media_v1 is QUALIFIED in main (before=true). Verify p_readiness P12 after adopt"},
-    {"id": "W772-E4", "source": "W772 facts.md#E4", "summary": "P12 watch-through image modality unqualified", "status": "done", "resolution": "2026-10-26 refresh_route_qualifications ran qualify_luna_image_watchthrough live in main (22 s, before=false after=true); the record ships with release #1. Verify p_readiness P12 after adopt"}
+    {
+      "id": "W772-R1",
+      "source": "W772 facts.md#R1",
+      "summary": "Channel adoption names the released engine tree, not HEAD (ADOPTED_ENGINE_BYTES_MISMATCH)",
+      "status": "waiting",
+      "waitingOn": "release #1 (W611 train) after W771b, W769c, W773, W774, W775 are collected and the catalog is requalified; then channel sync + adopt"
+    },
+    {
+      "id": "W772-G1",
+      "source": "W772 facts.md#G1",
+      "summary": "Engine's own untracked build/gate_manifest.json embedded pre-W221 validationEvidence",
+      "status": "done",
+      "resolution": "2026-10-26 node build/tools/migrate_gate_evidence.mjs --apply (426 approvals); verifyManifestGateEvidence true"
+    },
+    {
+      "id": "W772-S1",
+      "source": "W772 facts.md#S1",
+      "summary": "P04 764 s vs 600 s budget: three redundant post-loop page walks",
+      "status": "ordered",
+      "order": "W773"
+    },
+    {
+      "id": "W772-S2",
+      "source": "W772 facts.md#S2",
+      "summary": "Stale P05 SCHEMA_MISMATCH receipt from the prior engine",
+      "status": "waiting",
+      "waitingOn": "fresh P05 in the draft P04->P13 run after release #1 adopt (stale state regenerates)"
+    },
+    {
+      "id": "W772-Q1",
+      "source": "W772 facts.md#Q1",
+      "summary": "Seven essential treatment rules lack qualified fits; profile V2 in the channel",
+      "status": "waiting",
+      "waitingOn": "full catalog requalification after W771b + W774 + the gated hyperframes 0.8.206 adopt; V3 profile arrives with release #1"
+    },
+    {
+      "id": "W772-E1",
+      "source": "W772 facts.md#E1",
+      "summary": "No qualified source provider for discovery in the channel snapshot",
+      "status": "waiting",
+      "waitingOn": "release #1 adopt; main's provider refresh plans nothing (receipts current). Re-run p_readiness P04 in the channel right after adopt; if it still fails, re-open"
+    },
+    {
+      "id": "W772-E2",
+      "source": "W772 facts.md#E2",
+      "summary": "P09 audio applicability undetermined",
+      "status": "waiting",
+      "waitingOn": "release #1 adopt; gemini_p_audio_v1 is QUALIFIED in main (route requalify before=true). Verify p_readiness P09 after adopt"
+    },
+    {
+      "id": "W772-E3",
+      "source": "W772 facts.md#E3",
+      "summary": "P12 independent image/audio reviewer qualification required",
+      "status": "waiting",
+      "waitingOn": "release #1 adopt; gemini_actual_media_v1 is QUALIFIED in main (before=true). Verify p_readiness P12 after adopt"
+    },
+    {
+      "id": "W772-E4",
+      "source": "W772 facts.md#E4",
+      "summary": "P12 watch-through image modality unqualified",
+      "status": "done",
+      "resolution": "2026-10-26 refresh_route_qualifications ran qualify_luna_image_watchthrough live in main (22 s, before=false after=true); the record ships with release #1. Verify p_readiness P12 after adopt"
+    },
+    {
+      "id": "W776-R4",
+      "source": "W776 facts.md#4",
+      "summary": "No activity-cadence check on assembled chapters",
+      "status": "ordered",
+      "order": "W777"
+    },
+    {
+      "id": "W776-R7",
+      "source": "W776 facts.md#7",
+      "summary": "No proof each overlay/credit line is visible and in frame",
+      "status": "ordered",
+      "order": "W777"
+    },
+    {
+      "id": "W776-R10",
+      "source": "W776 facts.md#10",
+      "summary": "Seams not sampled at tween boundaries",
+      "status": "ordered",
+      "order": "W777"
+    },
+    {
+      "id": "W776-R5R6",
+      "source": "W776 facts.md#5-6",
+      "summary": "No jitter/creep check (no official HyperFrames check exists)",
+      "status": "waiting",
+      "waitingOn": "design with our own sourced thresholds after release #1; scoped to engine-authored treatment motion, never source footage"
+    },
+    {
+      "id": "W776-R2R8R9",
+      "source": "W776 facts.md#2,8,9",
+      "summary": "Empty-frame content, cross-scene text, brand mark",
+      "status": "done",
+      "resolution": "director review: rows 2 and 8 stay with P12 independent review; row 9 is a channel-profile choice, not a universal gate"
+    },
+    {
+      "id": "W776-R3",
+      "source": "W776 facts.md#3",
+      "summary": "Lane claimed P12 lacks static-hold exemption",
+      "status": "done",
+      "resolution": "director verified: exemptions consistent at P11, P12 and final acceptance (facts.md director review)"
+    }
   ]
 }
