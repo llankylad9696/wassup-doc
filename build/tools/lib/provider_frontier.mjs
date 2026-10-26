@@ -639,7 +639,7 @@ function refusedPage(frontier, query, cursor, adapter, error) {
   return {...identity, checkpoint: frontier.checkpointStore.writeCheckpoint(identity.workUnitId, checkpoint)};
 }
 
-function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(query.providerId, frontier.providers)) {
+export function getPageCheckpoint(frontier, query, cursor, adapter = providerAdapter(query.providerId, frontier.providers)) {
   // Admission is decided on a query's first page; later pages exist only after it was admitted. Skipping the refusal
   // lookup there keeps P04 at one checkpoint read per page (W529 scale budget).
   if (cursor !== (query.cursor ?? null) && !query.admissionError) return getPageCheckpointCore(frontier, query, cursor, adapter);
@@ -1432,8 +1432,9 @@ function isWorkReady(work) {
   return work && ["pending", "resume-candidates", "eligible-deferred"].includes(work.status);
 }
 
-function pageRows(frontier) {
-  const rows = [];
+/** Read and validate each settled page once, retaining its already-validated response for later evidence assembly. */
+export function collectSettledFrontierPages(frontier) {
+  const queryRows = [], candidateRows = [], candidatePages = [];
   for (const query of frontier.queries) {
     const adapter = providerAdapter(query.providerId, frontier.providers);
     let cursor = query.cursor ?? null;
@@ -1443,34 +1444,15 @@ function pageRows(frontier) {
       if (visited.has(key)) break;
       visited.add(key);
       const page = getPageCheckpoint(frontier, query, cursor, adapter);
-      if (!page.checkpoint?.pageEntry) break;
-      rows.push({...page.checkpoint.pageEntry, query: query.resolvedRequest?.nativeQuery?.query ?? query.query, queryKind: query.queryKind});
-      if (["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break;
-      cursor = page.checkpoint.pageEntry.nextCursor;
+      const checkpoint = page.checkpoint;
+      if (checkpoint?.pageEntry) queryRows.push({...checkpoint.pageEntry, query: query.resolvedRequest?.nativeQuery?.query ?? query.query, queryKind: query.queryKind});
+      for (const row of checkpoint?.candidateRows || []) candidateRows.push(row);
+      if (checkpoint?.pageResponse) candidatePages.push(checkpoint.pageResponse);
+      if (!checkpoint?.pageEntry || ["terminal", "deferred"].includes(checkpoint.status) || checkpoint.pageEntry.nextCursor === null) break;
+      cursor = checkpoint.pageEntry.nextCursor;
     }
   }
-  return rows;
-}
-
-function candidateRows(frontier) {
-  const rows = [];
-  for (const query of frontier.queries) {
-    const adapter = providerAdapter(query.providerId, frontier.providers);
-    let cursor = query.cursor ?? null;
-    const visited = new Set();
-    for (;;) {
-      const key = cursorKey(cursor);
-      if (visited.has(key)) break;
-      visited.add(key);
-      const page = getPageCheckpoint(frontier, query, cursor, adapter);
-      for (const row of page.checkpoint?.candidateRows || []) {
-        rows.push(row);
-      }
-      if (!page.checkpoint?.pageEntry || ["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break;
-      cursor = page.checkpoint.pageEntry.nextCursor;
-    }
-  }
-  return rows;
+  return {queryRows, candidateRows, candidatePages};
 }
 
 function providerConcurrentLimit(root, providerId) {
@@ -1605,7 +1587,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     }
     await (waitUntil ? waitUntil(earliest) : new Promise(resolve => setTimeout(resolve, Math.max(0, earliest - Number(frontier.now())))));
   }
-  const queriesOut = pageRows(frontier).map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
+  const settledPages = collectSettledFrontierPages(frontier);
+  const queriesOut = settledPages.queryRows.map(row => assertRecord(QUERY_SCHEMA, row, "QueryLedgerV2 entry"));
   const refused = queriesOut.filter(row => row.status === "terminal" && row.errors.some(error => error.action === "QUARANTINE_UNIT" && ["CAPABILITY_UNAVAILABLE", "SCHEMA_MISMATCH", "MISSING_FIELD"].includes(error.code)));
   const refusedByRequirement = [...new Set(refused.map(row => row.requirementId))].sort().map(requirementId => {
     const rows = refused.filter(row => row.requirementId === requirementId);
@@ -1619,19 +1602,15 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
     error.admissionRefusals = {planned: frontier.queries.length, count: refused.length, byRequirement: refusedByRequirement, allRefusedRequirementIds};
     throw error;
   }
-  const candidatesOut = candidateRows(frontier).map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
+  const candidatesOut = settledPages.candidateRows.map(row => assertRecord(CANDIDATE_SCHEMA, row, "CandidateLedgerV2 entry"));
   const candidateRecords = [];
   const seenCandidates = new Set();
   // W707: the catalogue date/title of each candidate, read from the page checkpoint raw inputs and bound by raw-record hash.
   const recordEvidence = [];
-  for (const query of frontier.queries) {
-    const adapter = providerAdapter(query.providerId, frontier.providers); let cursor = query.cursor ?? null; const visited = new Set();
-    for (;;) { const key = cursorKey(cursor); if (visited.has(key)) break; visited.add(key); const page = getPageCheckpoint(frontier, query, cursor, adapter);
-      const fresh = [];
-      for (const record of page.checkpoint?.pageResponse?.candidates || []) { const identity = `${record.providerId}\0${record.candidateId}`; if (!seenCandidates.has(identity)) { seenCandidates.add(identity); candidateRecords.push(record); fresh.push(record); } }
-      if (fresh.length) recordEvidence.push(...recordEvidenceRows(fresh, unpackInputs(page.checkpoint?.pageResponse)));
-      if (!page.checkpoint?.pageEntry || ["terminal", "deferred"].includes(page.checkpoint.status) || page.checkpoint.pageEntry.nextCursor === null) break; cursor = page.checkpoint.pageEntry.nextCursor;
-    }
+  for (const pageResponse of settledPages.candidatePages) {
+    const fresh = [];
+    for (const record of pageResponse.candidates || []) { const identity = `${record.providerId}\0${record.candidateId}`; if (!seenCandidates.has(identity)) { seenCandidates.add(identity); candidateRecords.push(record); fresh.push(record); } }
+    if (fresh.length) recordEvidence.push(...recordEvidenceRows(fresh, unpackInputs(pageResponse)));
   }
   return {
     runId: frontier.runId,
