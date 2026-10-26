@@ -22,14 +22,50 @@ export const CATALOG_QUALIFIER_IMPLEMENTATION_FILES = Object.freeze([
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 
+const EXECUTED_PACKAGE_LOCK_KEY_PATTERNS = Object.freeze([
+  /^node_modules\/hyperframes(?:\/node_modules\/.+)?$/,
+  /^node_modules\/@hyperframes\/[^/]+(?:\/node_modules\/.+)?$/,
+  /^node_modules\/gsap(?:\/node_modules\/.+)?$/,
+  /^node_modules\/sharp(?:\/node_modules\/.+)?$/,
+  /^node_modules\/ffmpeg-static(?:\/node_modules\/.+)?$/,
+]);
+
 export function catalogQualifierImplementationFiles(root = process.cwd()) {
   // LF-normalized like the gate hashes, so an engine checkout (LF) and a channel or worktree checkout (CRLF) agree.
   return CATALOG_QUALIFIER_IMPLEMENTATION_FILES.map(relative => ({path: relative,
     sha256: sha256(fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n"))}));
 }
 
+/** Exact installed package identities for the tools that run or validate catalog fixtures. */
+export function catalogQualifierPackageLockEntries(root = process.cwd()) {
+  const file = path.join(root, "package-lock.json");
+  let lock;
+  try { lock = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch { throw new Error("catalog qualification requires a readable package-lock.json"); }
+  if (!lock?.packages || typeof lock.packages !== "object" || Array.isArray(lock.packages)) {
+    throw new Error("catalog qualification requires the package-lock.json packages map");
+  }
+  const entries = Object.keys(lock.packages)
+    .filter(key => EXECUTED_PACKAGE_LOCK_KEY_PATTERNS.some(pattern => pattern.test(key)))
+    .sort()
+    .map(key => {
+      const row = lock.packages[key];
+      const version = typeof row?.version === "string" ? row.version : "";
+      const integrity = typeof row?.integrity === "string" ? row.integrity : "";
+      if (!version || !integrity) throw new Error(`catalog qualification lock entry is incomplete: ${key}`);
+      return {key, version, integrity};
+    });
+  if (!entries.some(row => row.key === "node_modules/hyperframes")) {
+    throw new Error("catalog qualification package-lock.json has no node_modules/hyperframes entry");
+  }
+  return entries;
+}
+
 export function catalogQualifierImplementationHash(root = process.cwd()) {
-  return sha256(JSON.stringify(catalogQualifierImplementationFiles(root)));
+  return sha256(JSON.stringify({
+    files: catalogQualifierImplementationFiles(root),
+    packageLockEntries: catalogQualifierPackageLockEntries(root),
+  }));
 }
 
 /** True only when the record is a current PASS for this indexed item under the given qualifier implementation hash. */

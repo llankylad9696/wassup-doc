@@ -7,6 +7,7 @@ import {catalogImplementationHash,classifyCatalogFixtureText,deriveCatalogItemFi
 import {qualifyCatalogItems,sweepStaleRenderRoots} from "./qualify_catalog_items.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {catalogTreatmentRows} from "./lib/catalog_treatments.mjs";
+import {catalogQualificationIsCurrent, catalogQualifierImplementationFiles, catalogQualifierImplementationHash, catalogQualifierPackageLockEntries} from "./lib/catalog_qualification_identity.mjs";
 
 const projectRoot=process.cwd();
 const tempRootSetting=path.join(projectRoot,"build/runtime/test-temp");
@@ -15,6 +16,56 @@ const temp=makeTestTempDir("w751a-catalog-qual-");
 const write=(file,value)=>{const full=path.join(temp,file);fs.mkdirSync(path.dirname(full),{recursive:true});fs.writeFileSync(full,typeof value==="string"?value:JSON.stringify(value,null,2));return full;};
 
 try{
+  const identityRoot=path.join(temp,"identity-project");
+  for(const relative of [
+    "build/tools/build_catalog_index.mjs","build/tools/qualify_catalog_items.mjs","build/tools/lib/catalog_item_qualification.mjs",
+    "build/tools/lib/catalog_mount_harness.mjs","build/tools/lib/catalog_visual_review.mjs","build/tools/lib/hyperframes_catalog.mjs",
+    "build/tools/lib/generic_catalog_emission.mjs","build/tools/lib/hyperframes_render_wrapper.mjs","build/tools/lib/hyperframes_binaries.mjs",
+    "build/tools/lib/catalog_qualification_identity.mjs",
+  ]){
+    const destination=path.join(identityRoot,relative);
+    fs.mkdirSync(path.dirname(destination),{recursive:true});
+    fs.copyFileSync(path.join(projectRoot,relative),destination);
+  }
+  const identityLock={lockfileVersion:3,packages:{
+    "node_modules/hyperframes":{version:"0.8.200",integrity:"sha512-hyperframes"},
+    "node_modules/hyperframes/node_modules/hf-helper":{version:"1.0.0",integrity:"sha512-hf-helper"},
+    "node_modules/@hyperframes/core":{version:"1.2.0",integrity:"sha512-hf-core"},
+    "node_modules/@hyperframes/core/node_modules/hf-helper":{version:"1.0.1",integrity:"sha512-hf-nested"},
+    "node_modules/gsap":{version:"3.15.0",integrity:"sha512-gsap"},
+    "node_modules/gsap/node_modules/gsap-helper":{version:"1.0.0",integrity:"sha512-gsap-helper"},
+    "node_modules/sharp":{version:"0.35.4",integrity:"sha512-sharp"},
+    "node_modules/ffmpeg-static":{version:"5.3.0",integrity:"sha512-ffmpeg"},
+    "node_modules/unrelated":{version:"1.0.0",integrity:"sha512-unrelated"},
+  }};
+  const identityLockPath=path.join(identityRoot,"package-lock.json");
+  fs.mkdirSync(identityRoot,{recursive:true});
+  fs.writeFileSync(identityLockPath,JSON.stringify(identityLock));
+  const executedEntries=catalogQualifierPackageLockEntries(identityRoot);
+  const executedKeys=executedEntries.map(row=>row.key);
+  assert.deepEqual(executedKeys,[...executedKeys].sort());
+  assert(executedKeys.includes("node_modules/hyperframes/node_modules/hf-helper"));
+  assert(executedKeys.includes("node_modules/@hyperframes/core/node_modules/hf-helper"));
+  assert(executedKeys.includes("node_modules/gsap/node_modules/gsap-helper"));
+  assert(!executedKeys.includes("node_modules/unrelated"));
+  const identityItem={itemHash:"catalog-item-hash"};
+  const identityRecord={status:"PASS",itemHash:identityItem.itemHash,implementationHash:catalogQualifierImplementationHash(identityRoot)};
+  assert(catalogQualificationIsCurrent(identityRecord,identityItem,identityRecord.implementationHash));
+  for(const packageName of ["hyperframes","gsap"]){
+    const changed=JSON.parse(fs.readFileSync(identityLockPath,"utf8"));
+    changed.packages[`node_modules/${packageName}`].version=packageName==="hyperframes"?"0.8.201":"3.15.1";
+    fs.writeFileSync(identityLockPath,JSON.stringify(changed));
+    const changedHash=catalogQualifierImplementationHash(identityRoot);
+    assert.notEqual(changedHash,identityRecord.implementationHash,`${packageName} lock changes qualification identity`);
+    assert(!catalogQualificationIsCurrent(identityRecord,identityItem,changedHash),`a PASS under old ${packageName} must no longer be current`);
+  }
+  fs.rmSync(identityLockPath);
+  assert.throws(()=>catalogQualifierPackageLockEntries(identityRoot),/package-lock\.json/);
+  assert.throws(()=>catalogQualifierImplementationHash(identityRoot),/package-lock\.json/);
+  fs.writeFileSync(identityLockPath,JSON.stringify({lockfileVersion:3,packages:{"node_modules/gsap":identityLock.packages["node_modules/gsap"]}}));
+  assert.throws(()=>catalogQualifierPackageLockEntries(identityRoot),/no node_modules\/hyperframes entry/);
+  assert.equal(catalogQualifierImplementationFiles(identityRoot).length,10);
+
   const itemRoot="source";
   const html='<html><head><title>Fixture</title></head><body><h1>Registry placeholder</h1><p>Count 123</p><img src="https://example.test/a.jpg"><script>const rows = [{label:"Label",value:123}];</script></body></html>';
   const htmlPath=write(`${itemRoot}/compositions/fixture-item.html`,html);
@@ -73,10 +124,10 @@ try{
   for(const item of fullItems){
     const record=JSON.parse(fs.readFileSync(path.join(fullRoot,`${item.id}.json`),"utf8"));
     assert.equal(record.name,item.id);
-    assert.equal(record.itemHash,item.itemHash,`${item.id} record must bind the indexed item hash`);
-    if(record.implementationHash!==fullImplementationHash)fullStale.push(item.id);
+    assert.match(record.itemHash,/^[0-9a-f]{64}$/,`${item.id} record must retain the item hash it was qualified against`);
+    if(record.itemHash!==item.itemHash||record.implementationHash!==fullImplementationHash)fullStale.push(item.id);
     assert(["PASS","FAIL"].includes(record.status),`${item.id} must have a terminal qualification status`);
-    if(record.status==="FAIL"){
+    if(record.status==="FAIL"&&!fullStale.includes(item.id)){
       assert.equal(typeof record.failureClass,"string",`${item.id} failure must carry a typed class`);
       assert(Array.isArray(record.failures)&&record.failures.length>0,`${item.id} failure must retain its typed failure records`);
       assert(record.failures.every(failure=>typeof failure.class==="string"&&typeof failure.stderrTail==="string"),`${item.id} failure records must retain a typed class and exact stderr tail`);
@@ -89,7 +140,7 @@ try{
     }
   }
   assert.equal(fullStatuses.PASS+fullStatuses.FAIL,448,"every CLI item has a recorded qualification verdict");
-  assert.equal(fullStale.length,0,"the full pinned catalog qualification must be current at the W760 pin");
+  assert.equal(fullStale.length,fullItems.length,"the new package-lock identity makes existing W760 verdicts pending requalification");
   // A record qualified under an older qualifier implementation is stale: the P07/P08 selector must never offer it (W751a collection).
   const selectable=new Set(catalogTreatmentRows({root:projectRoot}).map(row=>String(row.id||"").replace(/^catalog:/,"")));
   for(const id of fullStale)assert(!selectable.has(id),`${id} is stale and must not be selectable`);

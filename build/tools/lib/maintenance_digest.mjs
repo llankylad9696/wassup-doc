@@ -35,6 +35,7 @@ export function maintenanceOrderDir(root) {
 export function findingClass(finding) {
   const type = text(finding?.type);
   if (/^(skills-|hyperframes-registry-)/.test(type)) return 1;
+  if (/^auto-adopt-/.test(type)) return 2;
   if (/^(dependency-|npm-audit-)/.test(type)) return 2;
   return 3;
 }

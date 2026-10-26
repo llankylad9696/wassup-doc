@@ -49,6 +49,20 @@ try {
   assert.match(maintenanceAttention(root, {now: Date.parse("2026-10-31T07:00:00Z")})[0], /stale/, "a digest nobody refreshes is itself a finding");
   assert.match(maintenanceAttention(makeTestTempDir("maintenance-digest-empty-"))[0], /no maintenance digest/);
 
+  const autoAdoptRoot = makeTestTempDir("maintenance-auto-adopt-digest-");
+  try {
+    fs.mkdirSync(path.join(autoAdoptRoot, "plan", "tools"), {recursive: true});
+    const failedAdopt = {type: "auto-adopt-failed", severity: "high", package: "hyperframes", message: "auto-adopt failed at clean-base"};
+    const digest = writeMaintenanceDigest({root: autoAdoptRoot, findings: [failedAdopt], now: new Date("2026-10-29T06:00:00Z")});
+    assert.equal(digest.new[0].class, 2);
+    const order = fs.readFileSync(path.join(autoAdoptRoot, digest.new[0].orderPath), "utf8");
+    assert.match(order, /class: 2/);
+    assert.match(order, /fresh worktree/);
+    assert.match(order, /batched release train/);
+  } finally {
+    removeTempDirSafe(autoAdoptRoot);
+  }
+
   // Due by age at any hour (the laptop may be off at any fixed time); offline retries after 15 minutes.
   const due = makeTestTempDir("maintenance-due-");
   const stamp = (name, at) => { const file = path.join(due, "build/runtime/maintenance", name); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify({checkedAt: at})); };

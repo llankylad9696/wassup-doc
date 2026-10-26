@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -94,9 +95,13 @@ try {
 
   const greenRoot = makeRepo("green");
   const greenHead = git(greenRoot, ["rev-parse", "HEAD"]);
+  const greenBaseLock = fs.readFileSync(path.join(greenRoot, "package-lock.json"));
+  fs.writeFileSync(path.join(greenRoot, "README.md"), "unrelated working-copy edit\n");
   const green = await runAutoAdopt({root: greenRoot, policy, dependencies: dependencies(), hyperframesRegistry: registry(), now: at, adapters: adapters()});
   assert.equal(green.status, "pending", "green checks produce a pending release branch");
   assert.equal(green.branch, "auto/adopt-20261026");
+  assert.deepEqual(green.baseDirtyTrackedPaths, {count: 1, paths: ["README.md"]}, "an unrelated tracked edit is reported while the committed dependency base proceeds");
+  assert.equal(green.baseLockHash, crypto.createHash("sha256").update(greenBaseLock).digest("hex"));
   assert.match(green.adoptedHead, /^[0-9a-f]{40}$/);
   assert.equal(git(greenRoot, ["rev-parse", "HEAD"]), greenHead, "the source checkout HEAD remains unchanged");
   assert.equal(JSON.parse(fs.readFileSync(path.join(greenRoot, "package.json"), "utf8")).dependencies.undici, "8.0.0", "the source package manifest remains unchanged");
@@ -128,6 +133,19 @@ try {
   assert.equal(dry.packages[0].latest, "8.1.0");
   assert.equal(git(dryRoot, ["rev-parse", "HEAD"]), dryHead);
   assert.equal(git(dryRoot, ["branch", "--list", "auto/adopt-20261026"]), "", "dry-run creates no branch");
+
+  const dirtyLockRoot = makeRepo("dirty-lock");
+  const committedLockBytes = fs.readFileSync(path.join(dirtyLockRoot, "package-lock.json"));
+  const editedLock = JSON.parse(committedLockBytes.toString("utf8"));
+  editedLock.packages["node_modules/undici"].version = "8.0.9";
+  write(dirtyLockRoot, "package-lock.json", editedLock);
+  const dirtyLock = await runAutoAdopt({root: dirtyLockRoot, policy, dependencies: dependencies(), hyperframesRegistry: registry(), now: at, adapters: adapters()});
+  assert.equal(dirtyLock.status, "failed");
+  assert.equal(dirtyLock.failedGate, "clean-base", "an uncommitted package-lock edit refuses at clean-base");
+  assert.equal(dirtyLock.baseLockHash, crypto.createHash("sha256").update(committedLockBytes).digest("hex"), "the base lock hash comes from the committed blob, not the edited working copy");
+  assert.notEqual(dirtyLock.baseLockHash, crypto.createHash("sha256").update(fs.readFileSync(path.join(dirtyLockRoot, "package-lock.json"))).digest("hex"));
+  assert(dirtyLock.baseDirtyTrackedPaths.paths.includes("package-lock.json"));
+  assert.equal(git(dirtyLockRoot, ["branch", "--list", "auto/adopt-20261026"]), "", "clean-base refusal creates no candidate branch");
 
   const actualPolicy = JSON.parse(fs.readFileSync(path.join(projectRoot, "build/config/maintenance_policy.json"), "utf8"));
   const project = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));

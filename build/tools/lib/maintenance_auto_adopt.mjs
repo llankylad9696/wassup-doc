@@ -56,6 +56,20 @@ function git(root, args, options = {}) {
   return result.stdout.trim();
 }
 
+function committedFile(root, baseHead, relative, spawn = spawnSync) {
+  const result = spawn("git", ["show", `${baseHead}:${relative}`], {
+    cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 48 * 1024 * 1024,
+  });
+  if (result.status !== 0) throw new Error(`git show ${relative} at ${baseHead} failed: ${safeDiagnostic(result.stderr || result.error?.message || `exit ${result.status}`, root)}`);
+  return Buffer.isBuffer(result.stdout) ? result.stdout : Buffer.from(String(result.stdout || ""), "utf8");
+}
+
+function parseCommittedJson(root, baseHead, relative, spawn = spawnSync) {
+  const bytes = committedFile(root, baseHead, relative, spawn);
+  try { return { bytes, value: JSON.parse(bytes.toString("utf8")) }; }
+  catch { throw new Error(`committed ${relative} at ${baseHead} is missing or malformed`); }
+}
+
 function parseJsonOutput(value, label) {
   const text = String(value || "").trim();
   try { return JSON.parse(text); } catch { /* CLI may print progress before its final JSON row. */ }
@@ -71,9 +85,9 @@ function exactMajor(version) {
   return match ? Number(match[1]) : null;
 }
 
-export function validateAutoAdoptPolicy(root = process.cwd(), policy = readJson(path.join(root, "build/config/maintenance_policy.json"))) {
+export function validateAutoAdoptPolicy(root = process.cwd(), policy = readJson(path.join(root, "build/config/maintenance_policy.json")), projectInput = undefined) {
   const auto = policy?.autoAdopt;
-  const project = readJson(path.join(root, "package.json"));
+  const project = projectInput === undefined ? readJson(path.join(root, "package.json")) : projectInput;
   if (!project || auto?.schemaVersion !== 1 || auto.enabled !== true || auto.schedule !== "daily" || auto.majorVersion !== "gated-same") {
     throw new Error("maintenance auto-adopt policy is missing, disabled, or malformed");
   }
@@ -96,14 +110,14 @@ export function validateAutoAdoptPolicy(root = process.cwd(), policy = readJson(
   return { auto, project, tracked: [...auto.packages], remotion: remotion.filter(name => !REMOTION_CLOUD_PACKAGES.has(name)) };
 }
 
-export function resolveAutoAdoptPackageUpdates({ root = process.cwd(), policy, dependencies } = {}) {
-  const validated = validateAutoAdoptPolicy(root, policy);
+export function resolveAutoAdoptPackageUpdates({ root = process.cwd(), policy, dependencies, project: projectInput, lock: lockInput } = {}) {
+  const validated = validateAutoAdoptPolicy(root, policy, projectInput);
   const auto = validated.auto;
   const configured = new Set(validated.tracked);
   const rows = dependencies?.upgradeProposals;
   if (!Array.isArray(rows)) throw new Error("npm outdated result is missing its tracked package rows");
   const byName = new Map(rows.map(row => [String(row.name), row]));
-  const lock = readJson(path.join(root, "package-lock.json"));
+  const lock = lockInput === undefined ? readJson(path.join(root, "package-lock.json")) : lockInput;
   if (!lock?.packages || typeof lock.packages !== "object") throw new Error("package-lock.json is missing the v2/v3 package map needed for exact current versions");
   const remotionRows = rows.filter(row => validated.remotion.includes(row.name) && row.current && row.latest && row.current !== row.latest);
   const remotionTargets = new Set(remotionRows.map(row => String(row.latest)));
@@ -212,7 +226,24 @@ function branchReportGates(root, pending, spawn = spawnSync) {
 }
 
 function currentTrackedChanges(root) {
-  return git(root, ["status", "--porcelain", "--untracked-files=no"]).split(/\r?\n/).filter(Boolean);
+  const result = spawnSync("git", ["status", "--porcelain=v1", "--untracked-files=no", "-z"], {
+    cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 4 * 1024 * 1024,
+  });
+  if (result.status !== 0) throw new Error(`git status failed: ${safeDiagnostic(result.stderr || result.error?.message || `exit ${result.status}`, root)}`);
+  const rows = (Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")).split("\0").filter(Boolean);
+  const paths = [];
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
+    const status = row.slice(0, 2);
+    const relative = row.slice(3).replaceAll("\\", "/");
+    if (relative) paths.push(relative);
+    // Porcelain -z emits the original path as a second NUL-delimited field for rename/copy records.
+    if (status.includes("R") || status.includes("C")) {
+      const original = rows[++index]?.replaceAll("\\", "/");
+      if (original) paths.push(original);
+    }
+  }
+  return [...new Set(paths)].sort();
 }
 
 function assertWorktreeTarget(root, target) {
@@ -574,9 +605,18 @@ export async function runAutoAdopt({
 } = {}) {
   const date = DAY(now);
   let validated, packages, registry, remotion;
+  let baseHead = null, baseLockHash = null, dirtyTrackedPaths = [];
+  let baseDirtyTrackedPaths = { count: 0, paths: [] };
   try {
-    validated = validateAutoAdoptPolicy(root, policy);
-    packages = resolveAutoAdoptPackageUpdates({ root, policy, dependencies });
+    const spawn = adapters.spawn || spawnSync;
+    baseHead = git(root, ["rev-parse", "HEAD"], { spawn });
+    const baseProject = parseCommittedJson(root, baseHead, "package.json", spawn).value;
+    const baseLock = parseCommittedJson(root, baseHead, "package-lock.json", spawn);
+    baseLockHash = sha256(baseLock.bytes);
+    dirtyTrackedPaths = currentTrackedChanges(root);
+    baseDirtyTrackedPaths = { count: dirtyTrackedPaths.length, paths: dirtyTrackedPaths.slice(0, 20) };
+    validated = validateAutoAdoptPolicy(root, policy, baseProject);
+    packages = resolveAutoAdoptPackageUpdates({ root, policy, dependencies, project: baseProject, lock: baseLock.value });
     registry = registryChanges(hyperframesRegistry);
     remotion = discoverRemotion({ root, auto: validated.auto, spawn: adapters.spawn || spawnSync, discover: adapters.discoverRemotion });
   } catch (error) {
@@ -584,15 +624,16 @@ export async function runAutoAdopt({
     const fallbackUpdates = (dependencies?.upgradeProposals || []).filter(row => row?.name && row?.current && row?.latest).map(row => ({
       name: String(row.name), current: String(row.current), latest: String(row.latest), major: exactMajor(row.current) !== exactMajor(row.latest),
     }));
-    if (dryRun) return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", dryRun: true, failedGate: "discovery", error: diagnostic, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"}, wouldAdopt: fallbackUpdates.length };
-    const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
+    if (dryRun) return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", dryRun: true, failedGate: "discovery", error: diagnostic, baseHead, baseLockHash, baseDirtyTrackedPaths, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"}, wouldAdopt: fallbackUpdates.length };
+    baseHead ||= git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
     const orderPath = writeFailureOrder(root, { date, baseHead, updates: fallbackUpdates, registry: {changes: [], removed: []}, remotion: {status: "unknown", changes: [], excluded: []}, gate: "discovery", diagnostic });
-    return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", failedGate: "discovery", error: diagnostic, orderPath, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"} };
+    return { schemaVersion: 1, checkedAt: now.toISOString(), date, status: "failed", failedGate: "discovery", error: diagnostic, orderPath, baseHead, baseLockHash, baseDirtyTrackedPaths, packages: fallbackUpdates, registryItems: [], remotionItems: [], remotionIntake: {status: "unknown"} };
   }
   const candidates = packages.length + registry.changes.length + registry.removed.length + remotion.changes.length;
   const majorUpdates = packages.filter(row => row.major);
   const common = {
     schemaVersion: 1, checkedAt: now.toISOString(), date, status: "current", dryRun,
+    baseHead, baseLockHash, baseDirtyTrackedPaths,
     packages, registryItems: [...registry.changes, ...registry.removed], remotionItems: remotion.changes,
     remotionIntake: { status: remotion.status, sourceConfig: remotion.sourceConfig, entrypoint: remotion.entrypoint, excluded: remotion.excluded, items: [] },
     majorVersionUpdates: majorUpdates.map(({ name, current, latest }) => ({ name, current, latest })),
@@ -601,7 +642,6 @@ export async function runAutoAdopt({
   const failBeforeWorktree = (gate, error) => {
     const diagnostic = safeDiagnostic(error, root);
     if (dryRun) return { ...common, status: "failed", failedGate: gate, error: diagnostic };
-    const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
     const orderPath = writeFailureOrder(root, { date, baseHead, updates: packages, registry, remotion, gate, diagnostic });
     return { ...common, status: "failed", failedGate: gate, error: diagnostic, orderPath };
   };
@@ -632,9 +672,9 @@ export async function runAutoAdopt({
   const priorPending = uncollectedAutoAdopt(root);
   if (priorPending.length) return {...common, status: "deferred", pendingReleaseBlockers: priorPending,
     reason: `collect prior auto-adopt work first: ${priorPending.map(row => `${row.lane} (${row.reason})`).join("; ")}`};
-  if (currentTrackedChanges(root).length) return failBeforeWorktree("clean-base", "source checkout has tracked changes; refusing to build auto-adopt branch from an ambiguous base");
-  const baseHead = git(root, ["rev-parse", "HEAD"], { spawn: adapters.spawn || spawnSync });
-  const baseLockHash = sha256(fs.readFileSync(path.join(root, "package-lock.json")));
+  if (dirtyTrackedPaths.includes("package.json") || dirtyTrackedPaths.includes("package-lock.json")) {
+    return failBeforeWorktree("clean-base", "source checkout has uncommitted tracked changes to package.json or package-lock.json; refusing auto-adopt because the dependency base is ambiguous");
+  }
   let created = false, gate = "worktree-create", diagnostic = "", remotionIntakeStatus = remotion.status;
   const gates = {};
   const adapterContext = { adapters, spawn: adapters.spawn || spawnSync };
