@@ -220,7 +220,9 @@ export async function renderRemotionSidecar({
   if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) throw new TypeError("Remotion episode output canvas is invalid");
   const boundProps = resolveRemotionInputProps(item, props);
   if (collectStrings(boundProps).some(value => placeHolderPattern.test(value))) throw Object.assign(new Error("bound Remotion props contain a residual placeholder"), {code: "REMOTION_PLACEHOLDER_PRESENT"});
-  const executable = browserExecutable || process.env.HYPERFRAMES_BROWSER_PATH || null;
+  // Same pinned, installed browser the HyperFrames renderer resolves; never a Remotion auto-download.
+  let managedBrowser = null; try { managedBrowser = resolveHyperframesBinaries(process.env).browserPath || null; } catch { managedBrowser = null; }
+  const executable = browserExecutable || process.env.HYPERFRAMES_BROWSER_PATH || managedBrowser;
   if (!executable) throw Object.assign(new Error("an explicit installed browserExecutable is required; browser auto-download is disabled"), {code: "REMOTION_BROWSER_UNAVAILABLE"});
   const binaries = resolveHyperframesBinaries(executable ? {...process.env, HYPERFRAMES_BROWSER_PATH: executable} : process.env);
   const args = hyperframesBrowserLaunchArgs();
@@ -338,7 +340,8 @@ export async function analyzeRemotionVideo({root = process.cwd(), file, sampleDi
   }
   await sharp({create: {width: samples.length * 480, height: 270, channels: 3, background: "#101820"}}).composite(tiles).jpeg({quality: 86}).toFile(frameSheetPath);
   return {width: Number(stream.width), height: Number(stream.height), frameCount, frameHashes, fingerprint, samples,
-    nonBlank: samples.every(row => row.nonBlank), frameSheet: path.relative(root, frameSheetPath).replaceAll("\\", "/"), frameSheetSha256: sha256(fs.readFileSync(frameSheetPath))};
+    // Official quality bar F3/N5: the item must render its subject somewhere in its duration (a light leak is empty at its edges).
+    nonBlank: samples.some(row => row.nonBlank), nonBlankSamples: samples.filter(row => row.nonBlank).length, frameSheet: path.relative(root, frameSheetPath).replaceAll("\\", "/"), frameSheetSha256: sha256(fs.readFileSync(frameSheetPath))};
 }
 
 /** Treatment adapter: P10 supplies an already qualified, hash-bound video-layer descriptor. */
