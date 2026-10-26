@@ -131,7 +131,8 @@ async function main(){
   const posterBytes=await posterSharp({create:{width:24,height:24,channels:3,background:"#d4c4a4"}}).png().toBuffer();
   const posterArrayBuffer=posterBytes.buffer.slice(posterBytes.byteOffset,posterBytes.byteOffset+posterBytes.byteLength);
   const fetchedPoster=await fetchRegistryPreviewPoster({registryItem:{preview:{poster:"https://registry.invalid/poster.png"}},maxFileBytes:4096,fetchImpl:async()=>({ok:true,headers:{get:()=>"image/png"},arrayBuffer:async()=>posterArrayBuffer})});
-  assert.equal(fetchedPoster.status,"cached");assert.equal(fetchedPoster.posterGround,"#d4c4a4");assert.equal(fetchedPoster.sha256,hash(posterBytes));
+  assert.equal(fetchedPoster.status,"cached");assert.equal(fetchedPoster.posterGround,"#d4c4a4");assert.equal(fetchedPoster.sourceSha256,hash(posterBytes),"the source poster is bound by hash");
+  assert.equal(fetchedPoster.path,"preview/poster.jpg");assert.equal(fetchedPoster.sha256,hash(fetchedPoster.bytes),"the cached poster is a small JPEG thumbnail bound by its own hash");
   const failedPoster=await fetchRegistryPreviewPoster({registryItem:{preview:{poster:"https://registry.invalid/missing.png"}},fetchImpl:async()=>({ok:false,headers:{get:()=>"image/png"}})});
   assert.equal(failedPoster.status,"unavailable");assert.equal(failedPoster.posterGround,null,"poster intake failure leaves no ground but does not fail qualification");
 

@@ -17,8 +17,10 @@ const CACHE_REL="build/runtime/catalog-cache";
 const ASSET_LOCALIZATION_VERSION=5;
 // A cached localization is valid only for the localizer code and licence grants that produced it (a fix must never be hidden by the cache).
 const TOOL_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
-const LOCALIZER_IDENTITY=sha256(JSON.stringify(["build/tools/lib/generic_catalog_emission.mjs","build/config/licence_grants.json"]
-  .map(relative=>{const file=path.join(TOOL_ROOT,relative);return[relative,fs.existsSync(file)?fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n"):null];})));
+// The poster intake is part of what a cache entry holds, so its source is bound too (hoisted function declaration).
+const LOCALIZER_IDENTITY=sha256(JSON.stringify([...["build/tools/lib/generic_catalog_emission.mjs","build/config/licence_grants.json"]
+  .map(relative=>{const file=path.join(TOOL_ROOT,relative);return[relative,fs.existsSync(file)?fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n"):null];}),
+  ["fetchRegistryPreviewPoster",String(fetchRegistryPreviewPoster).replace(/\r\n/g,"\n")]]));
 const PIN=HYPERFRAMES_VERSION;
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
@@ -87,7 +89,10 @@ export async function fetchRegistryPreviewPoster({registryItem,fetchImpl=globalT
     if(!bytes.length||bytes.length>maxFileBytes)return{status:"unavailable",reason:"preview-poster-size-out-of-policy",bytes:null,path:null,sha256:null,posterGround:null};
     const ground=await dominantEdgeColor(bytes);
     if(!ground)return{status:"unavailable",reason:"preview-poster-image-unreadable",bytes:null,path:null,sha256:null,posterGround:null};
-    return{status:"cached",reason:null,bytes,path:`preview/poster${extension}`,sha256:sha256(bytes),posterGround:ground};
+    // The poster is only a ground source and a review reference: keep a 640 px JPEG (full PNGs overran the 100 MB cache budget).
+    const sharp=(await import("sharp")).default;
+    const thumbnail=await sharp(bytes).resize({width:640,withoutEnlargement:true}).flatten({background:ground}).jpeg({quality:80}).toBuffer();
+    return{status:"cached",reason:null,bytes:thumbnail,path:"preview/poster.jpg",sha256:sha256(thumbnail),sourceSha256:sha256(bytes),posterGround:ground};
   }catch{
     return{status:"unavailable",reason:"preview-poster-fetch-failed",bytes:null,path:null,sha256:null,posterGround:null};
   }
