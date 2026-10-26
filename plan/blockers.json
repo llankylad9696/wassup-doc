@@ -111,8 +111,8 @@
       "id": "MAINT-PCD-7",
       "source": "maintenance 2026-10-26 providerDocsWatch",
       "summary": "7 data providers falsely degraded by placeholder-stripped canaries (eurostat, oecd-sdmx, world-bank-indicators, usgs-water-services, usbr-rise, geonames, nominatim)",
-      "status": "ordered",
-      "order": "W778"
+      "status": "waiting",
+      "waitingOn": "W778 collected; the next maintenance run (in main, with credentials) re-probes and clears the degradations through the watch update path; verify geonames passes with GEONAMES_USERNAME and oecd recovers"
     },
     {
       "id": "MAINT-PCD-5",
