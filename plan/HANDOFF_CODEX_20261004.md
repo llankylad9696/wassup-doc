@@ -8426,3 +8426,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - RUNNING: lanes W771 (catalog harness to the official HyperFrames contract) and W769b (Remotion official render contract).
 - NEXT: collect both (contract reviews) -> live catalog requalify in main -> commit index + records -> ship #1 (one batched train
   carrying W755b..W771) -> channel sync/adopt -> draft P04->P13 with scorecard.
+
+## UPDATE 645 (2026-10-26) - W771 collected (official HyperFrames contract); live catalog run starting
+
+- W771 collected (5d48010f5 code; c06c44bf7 rows, rule catalog-qualification-official-contract, UNREVIEWED status kept by the batch
+  writer, X7 seeded-randomness repair restored because the official bar says "keep and repair" (W771 had dropped it), legacy
+  assertions in test_w751a/test_w751d moved to the official mount/text contract). Lane frame sheets verified by eye (recipe snippet
+  animates; block draws on its own dark ground). Stray lane files (contact_sheets/w771-random.jpg, debug.log) left in the W771
+  worktree only.
+- RUNNING: index rebuild with poster intake (.tmp/reindex4.out); then a 12-item sample requalify, then full 448; lane W769b.
+- NEXT: review sample by criterion -> full requalify -> commit index + records -> collect W769b -> ship #1.
