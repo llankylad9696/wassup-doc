@@ -1,0 +1,5 @@
+Implemented W769c: Remotion intake now reads evaluated registrations, indexes schema-less compositions from `defaultProps`, enumerates each `registerRoot` entry, and classifies helpers and containers as `not-a-composition`. Offline totals: **108 indexed, 27 excluded**. Source counts and reasons are in the [W769c report](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W769c/plan/orders/W769c/report.md>).
+
+The focused W769c and related tests passed. The affected suite finished **272 passed, 9 failed**. Failures include stale qualification or catalog state and pool timeouts; the report names all nine. `test_p_supervisor` passed when rerun alone, and the focused Remotion test passed despite timing out in the pool.
+
+The W771 image was restored. The automatic review blocked removal of the test-created `debug.log`; it and the temporary `build/cache/` copies remain untracked. No commit was made.

@@ -120,6 +120,20 @@
       "summary": "agent-space plan expired; twelve-labs 403; noaa-photo and usgs sciencebase bot challenges; assemblyai spec change without free probe",
       "status": "waiting",
       "waitingOn": "after W778: live re-probe in main with credentials; record provider-blocked in a director order where there is no bypass (rule: fix providers, never remove)"
+    },
+    {
+      "id": "W769c-REMOCN-DEPS",
+      "source": "W769c report.md (offline intake counts)",
+      "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
+      "status": "waiting",
+      "waitingOn": "live Remotion intake in main after release-train collection: decide per official Remotion bundling docs whether intake installs each pinned source lockfile (licence-checked) or records the typed exclusion; remotion-bits stays a typed upstream exclusion"
+    },
+    {
+      "id": "W769c-REQUAL",
+      "source": "W769c report.md (affected suite)",
+      "summary": "qualification-sensitive failures (test_qualification_identity, test_treatment_ranking, test_w358_p00_p03_real, test_w751a) pending catalog requalification",
+      "status": "waiting",
+      "waitingOn": "the one full catalog requalification after the hyperframes 0.8.206 adopt (W772-Q1)"
     }
   ]
 }
