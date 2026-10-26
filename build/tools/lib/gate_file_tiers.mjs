@@ -277,6 +277,11 @@ export const GATE_FILES_HARDCODED = [
   "build/config/platform_compliance_locks.json",
   // W766: compliance content-class table (static policy) and the YouTube policy watcher + its test.
   "build/config/compliance_content_classes.json",
+  // W767: channel freshness policy, ChannelProfileV3 schema, freshness ledger/gate judge and its test.
+  "build/config/channel_freshness_policy.json",
+  "build/schemas/ChannelProfileV3.schema.json",
+  "build/tools/lib/channel_freshness.mjs",
+  "build/tools/test_w767_channel_freshness.mjs",
   // W766b: compliance integration test (binding provenance, advertiser-friendly opening review, policy watch step).
   "build/tools/test_w766b_compliance_integration.mjs",
   // W768b: content-verified episode media dedupe (deletes duplicates behind hard links) and its storage test.

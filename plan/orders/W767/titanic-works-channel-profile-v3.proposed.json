@@ -1,0 +1,512 @@
+{
+  "schemaVersion": "ChannelProfileV3",
+  "profileId": "titanic-works",
+  "version": 3,
+  "status": "APPROVED",
+  "proposalId": "cpp-06878713b28e7837a2e29cd6",
+  "channelId": "titanic-works",
+  "evidencePackageId": "evidence-a1c36cda6baa8d3054693647",
+  "competitorEvidenceRefs": [
+    "obs-before-after-1",
+    "obs-before-after-2",
+    "obs-camera-movement-1",
+    "obs-camera-movement-2",
+    "obs-cutaway-1",
+    "obs-cutaway-2",
+    "obs-diagram-1",
+    "obs-diagram-2",
+    "obs-key-statistic-1",
+    "obs-key-statistic-2",
+    "obs-lower-third-1",
+    "obs-lower-third-2",
+    "obs-maps-location-1",
+    "obs-maps-location-2",
+    "obs-maps-route-claim-1",
+    "obs-maps-route-claim-2",
+    "obs-single-headline-number-1",
+    "obs-single-headline-number-2",
+    "obs-timeline-1",
+    "obs-timeline-2",
+    "obs-title-card-1",
+    "obs-title-card-2",
+    "obs-tracked-tags-1",
+    "obs-tracked-tags-2"
+  ],
+  "userApproval": {
+    "statement": "I authorize Gemini candidate review (S15) and frame review (S27) for all Titanic Works videos and all future videos and projects even from other channels. Everything that needs to be approved for full channels and episodes going forward is appproved",
+    "approvedAt": "2026-10-18",
+    "contentHash": "1cebd1f581c573b4444c0bae819f419bdc5d36c1f6f844e9a4fee8ec13b4132e"
+  },
+  "profileHash": "671ff969f8a5a4ac7200bd7ea8d1ad513c68ada2ffa28179181505542900f98c",
+  "registrySnapshotHash": "3e4e8d5481a189fee0dfc0716c4f04146bd782d6b9ff8f0628ba5c21436ebec6",
+  "qualificationRefs": [
+    "0f32b960ac31c4b416e37c913285fe235cb34646a8cc7dd593f681dd27374243",
+    "1066a3786b20fbee6e8a9e88678cac59a107ced53246b3c50c706e0504f34655",
+    "3432074cb5efa1fc6859acf6a64d15aeed4668c8288db030bd6b5633ff3d838c",
+    "3f57bb14c692ab84d0bbb9debd0ae0af095cc7e79edcfcb7ff9087cda04508f9",
+    "40c335162b55c71b7da4cdea9eb42ca420b2b6b33cfff3bb288a7a7cb0f4303f",
+    "5ac955383f43aac37c93ac8fb651b198d2c64a2453ba5c2646ac61f1be02d538",
+    "69a6fb70f7ccacc7e224fa4799f5ba2181d92a260bc6103b965a258a116f6112",
+    "6e2bc8cf5c98c771286d1db8179ab570d87f0688fd9a7117cc92e364b3d70003",
+    "818602157d73ad702211bfc7532a582b491c8353a9166c33726d0b955640bafb",
+    "841c77ae196b017ab84e64b64c63a3e79fd8ef5ef2731d4d4ec460c582d06f0c",
+    "8b5f2a131a9f312efbf173328f9136dcd8a8e91f72e5399c8941de1c3d273ac2",
+    "96da2337a24838eb01a09c9d6ccafb382f2c7c83f832bef4f6ed40274baece14",
+    "9b3ceeac57203f951c7c18a3cb27dfffdcbbe8211af4ebcb65d6cc8f78bae03a",
+    "a644a14c55976cfa93928e853f948e0bcf2a8adae4fccb794f3768b223698b39",
+    "ba2c5c6bfef007c71558a7368b29dba20cfa99ee03f90a6a3cb50f9304c254a1",
+    "ea85eb655c420839bb457dafd36f02cba287074f78beed7d162bc84d79615d71",
+    "edc79214c7bf312efdf3d6b6d4cbfe66cd169374400712f2bb7d040ee9d8ae87",
+    "ef210cfba9bb9fcc0ad51169a60f831040cbf699180ee432ae2efe74681edc9f",
+    "f2e2ee7895877c7fb6b7237ea25b0b072a5c3d9bff7f3baccfce198cc3bfd605"
+  ],
+  "rightsPolicy": {
+    "default": "commercial-editorial-cleared",
+    "unknownRights": "BLOCK"
+  },
+  "fallbackPolicy": {
+    "maxDepth": 2,
+    "allowCrossFamily": true,
+    "terminalAction": "BLOCKED"
+  },
+  "globalLimits": {
+    "maxSimultaneousTreatments": 1,
+    "maxOverlayCountPerMinute": 12,
+    "defaultMinSpacingMs": 18000
+  },
+  "treatmentStyle": {
+    "familyWeights": {}
+  },
+  "audioPolicyRef": {
+    "path": "build/config/titanic_works_audio_policy.json",
+    "sha256": "4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8"
+  },
+  "audioPolicyHash": "sha256:4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8",
+  "identityAnchors": [
+    {
+      "id": "channel-name",
+      "kind": "channel-name",
+      "value": "Titanic Works",
+      "reason": "The approved channel name remains recognizable across episode formats."
+    },
+    {
+      "id": "brand-palette",
+      "kind": "palette",
+      "value": {
+        "ink": "#071A2B",
+        "paper": "#E7F2F5",
+        "signal": "#F2A900",
+        "muted": "#6B8794",
+        "danger": "#C64B3C",
+        "safe": "#4E9B79"
+      },
+      "reason": "The approved palette carries channel recognition while visual composition can change."
+    },
+    {
+      "id": "brand-typography",
+      "kind": "typography",
+      "value": {
+        "display": "IBM Plex Sans",
+        "body": "Inter",
+        "mono": "IBM Plex Mono",
+        "title": "Barlow Condensed"
+      },
+      "reason": "The approved type system keeps labels and packaging identifiable across varied layouts."
+    },
+    {
+      "id": "sonic-identity",
+      "kind": "sonic-identity",
+      "value": {
+        "audioPolicyRef": {
+          "path": "build/config/titanic_works_audio_policy.json",
+          "sha256": "4790f172a0213be08c80776f400821d9d82eb392e72e5ecbfda472a04e0edbe8"
+        },
+        "musicByMood": true,
+        "fixedMusicBed": false
+      },
+      "reason": "Keep the approved sound mark and mood palette; music beds remain episode-selected."
+    },
+    {
+      "id": "editorial-standard",
+      "kind": "editorial-standard",
+      "value": {
+        "evidenceBurden": "High. Prefer official records, technical reports, public archives and source datasets. Preserve asset-level provenance and rights; use original audio only after source and use terms are checked.",
+        "restraint": "Restrained tension. Use curiosity and consequence without false countdowns, unsupported blame or disaster spectacle.",
+        "noSyntheticDocumentaryEvidence": true
+      },
+      "reason": "Evidence, restraint, and truth standards protect trust without prescribing a repeated visual format."
+    },
+    {
+      "id": "channel-promise",
+      "kind": "channel-promise",
+      "value": "Evidence-led long-form engineering documentary-explainers",
+      "reason": "The promise defines the channel's audience value while each episode supplies a different angle."
+    },
+    {
+      "id": "narrator-voice",
+      "kind": "narrator-voice",
+      "value": {
+        "voiceId": "fishaudio_59b8d12e87724010a34190047391be4f",
+        "selectionSource": "user",
+        "language": "en-GB"
+      },
+      "reason": "Use the explicitly user-selected channel voice as a stable audio identity anchor."
+    }
+  ],
+  "formatMenu": {
+    "structureArchetypes": [
+      {
+        "id": "chronological-build",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "investigation",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "failure-autopsy",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "versus",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "scale-tour",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "single-number-spine",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ],
+    "hookTypes": [
+      {
+        "id": "present-day-stake",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "mystery-question",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "human-story",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "scale-shock",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "reversal",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ],
+    "chapterOpenerFamilies": [
+      {
+        "id": "question",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "artifact-reveal",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "visual-scale",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "contradiction",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "source-context",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "consequence",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ],
+    "treatmentFamilies": [
+      {
+        "id": "3d-cutaway",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-cutaway-1",
+          "obs-cutaway-2"
+        ],
+        "treatmentIds": [
+          "camera-rig-depth-stack",
+          "designed-scene",
+          "diagram",
+          "object-3d"
+        ],
+        "basis": "weighted from 2 competitor evidence reference(s); selectable guidance only"
+      },
+      {
+        "id": "before-after",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-before-after-1",
+          "obs-before-after-2"
+        ],
+        "treatmentIds": [
+          "before-after-wipe",
+          "comparison"
+        ],
+        "basis": "weighted from 2 competitor evidence reference(s); selectable guidance only"
+      },
+      {
+        "id": "camera-movement",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-camera-movement-1",
+          "obs-camera-movement-2"
+        ],
+        "treatmentIds": [
+          "parallax-zoom",
+          "pull-back-reveal",
+          "push-in",
+          "still-motion"
+        ],
+        "basis": "weighted from 2 competitor evidence reference(s); selectable guidance only"
+      },
+      {
+        "id": "data-viz",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-key-statistic-1",
+          "obs-key-statistic-2",
+          "obs-single-headline-number-1",
+          "obs-single-headline-number-2"
+        ],
+        "treatmentIds": [
+          "animated-bar-chart",
+          "chart",
+          "count-up",
+          "stat-callout"
+        ],
+        "basis": "weighted from 4 competitor evidence reference(s); selectable guidance only"
+      },
+      {
+        "id": "map",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-maps-location-1",
+          "obs-maps-location-2",
+          "obs-maps-route-claim-1",
+          "obs-maps-route-claim-2"
+        ],
+        "treatmentIds": [
+          "globe-corridor",
+          "map-locator",
+          "map-route"
+        ],
+        "basis": "weighted from 4 competitor evidence reference(s); selectable guidance only"
+      },
+      {
+        "id": "tracked-annotation",
+        "weight": 60,
+        "evidenceRefs": [
+          "obs-tracked-tags-1",
+          "obs-tracked-tags-2"
+        ],
+        "treatmentIds": [
+          "callout",
+          "tracked-annotation"
+        ],
+        "basis": "weighted from 2 competitor evidence reference(s); selectable guidance only"
+      }
+    ],
+    "musicCueFamilies": [
+      {
+        "id": "restrained-tension",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "discovery",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "scale",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "reflection",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "quiet-evidence",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ],
+    "thumbnailCompositionClasses": [
+      {
+        "id": "object-hero",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "contrast-versus",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "text-led-curiosity",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "scale-in-context",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "map-locator",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "mechanism-cutaway",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "source-document",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "human-scale",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "before-after",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "single-stat",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "route-perspective",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "structural-silhouette",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ],
+    "titleFormulas": [
+      {
+        "id": "consequence-question",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "scale-contrast",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "hidden-system",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "failure-mechanism",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "single-number",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      },
+      {
+        "id": "how-it-works",
+        "weight": 50,
+        "evidenceRefs": [],
+        "basis": "engine format option; available for editorial selection, not a usage mandate"
+      }
+    ]
+  },
+  "guardrails": {
+    "globalLimits": {
+      "maxSimultaneousTreatments": 1,
+      "maxOverlayCountPerMinute": 12,
+      "defaultMinSpacingMs": 18000
+    },
+    "avoids": [],
+    "editorialStandards": [
+      "Evidence, restraint, and truth standards protect trust without prescribing a repeated visual format."
+    ]
+  }
+}

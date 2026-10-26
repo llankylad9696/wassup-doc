@@ -3870,6 +3870,38 @@
     {
       "path": "build/tools/lib/p_actual_media_review.mjs",
       "tests": ["build/tools/test_w766b_compliance_integration.mjs", "build/tools/test_w525_watchthrough_split.mjs"]
+    },
+    {
+      "path": "build/config/channel_freshness_policy.json",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/schemas/ChannelProfileV3.schema.json",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/lib/channel_freshness.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/test_w767_channel_freshness.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/lib/channel_profile_builder.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/lib/channel_profile_validator.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/lib/treatment_ranking.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
+    },
+    {
+      "path": "build/tools/author_script.mjs",
+      "tests": ["build/tools/test_w767_channel_freshness.mjs"]
     }
   ],
   "excludedTests": []
