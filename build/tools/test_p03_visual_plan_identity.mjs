@@ -16,7 +16,10 @@ try {
   const context = {entities: [{name: "Hoover Dam"}], places: [{label: "Black Canyon"}], eras: [{label: "2026"}], actions: [], claims: []};
   const row = (opportunityId, beatId, from, count) => ({opportunityId, beatId, chapterId: "c1", kind: "base", purpose: `show ${beatId}`, context, sourceSpan: {wordIds: ids(from, count), startMs: from * 100}});
   const requirements = [row("r1", "b1", 1, 3), row("r2", "b1", 4, 3), row("r3", "b2", 7, 5), row("r4", "b3", 12, 4)];
-  const planRow = (shotId, subject) => ({shotId, visualRole: "process", idealShot: `${subject} ${shotId}`, subject, place: "Black Canyon", era: {label: subject, fromYear: 2026, toYear: 2026}, mustShow: [], mustAvoid: [], queries: {literal: `${subject} literal`, location: null, action: null, era: null, generic: "construction"}});
+  const planRow = (shotId, subject) => ({shotId, schemaVersion: "VisualPlanV2", visualRole: "process", idealShot: `${subject} ${shotId}`, subject, place: "Black Canyon", era: {label: subject, fromYear: 2026, toYear: 2026}, mustShow: [], mustAvoid: [], queries: {literal: `${subject} literal`, location: null, action: null, era: null, generic: "construction"}, intent: "process", options: [
+    {rank: 1, sourceNeed: {role: "process", subject, era: null, searchSet: {literal: `${subject} process`, location: null, action: null, era: null, generic: null}}, treatmentIntent: "process-3d", whyBest: "Explains the physical process with a clear spatial sequence."},
+    {rank: 2, sourceNeed: {role: "establishing", subject, era: null, searchSet: {literal: `${subject} construction`, location: null, action: null, era: null, generic: null}}, treatmentIntent: "footage-action", whyBest: "Shows the action in its real setting."},
+  ]});
   const spec = {model: "claude-opus-5-5", provider: "claude-desktop"};
   const makeClient = (wording, {gate = null} = {}) => {
     const calls = [];

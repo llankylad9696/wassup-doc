@@ -8,16 +8,18 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {parsePModelJson} from "./p_model_json.mjs";
-import {loadCoverageFeedback, sourceSpansHash} from "./coverage_feedback.mjs";
+import {loadCoverageFeedback, loadOptionCoverageFeedback, sourceSpansHash} from "./coverage_feedback.mjs";
 
 export const VISUAL_PLAN_TASK = "p03-visual-plan";
 // v2 (W572): the prompt and cache identity carry only deterministic inputs. v1 chained the previous beat's MODEL OUTPUT
 // (previousState), so one re-asked beat changed every later beat's identity in its chapter (EP001 2026-10-14: one
 // "modern day" -> "modern" wording change re-asked the rest of the chain) and forced each chapter to plan sequentially.
-export const VISUAL_PLAN_VERSION = "visual-plan-v2";
-export const VISUAL_REPLAN_VERSION = "visual-replan-v2";
+export const VISUAL_PLAN_VERSION = "visual-plan-v3";
+export const VISUAL_REPLAN_VERSION = "visual-replan-v3";
 const LEGACY_VISUAL_PLAN_VERSION = "visual-plan-v1", LEGACY_VISUAL_REPLAN_VERSION = "visual-replan-v1";
 export const VISUAL_ROLES = Object.freeze(["evidence", "establishing", "location", "process", "person", "object", "archival", "document", "map", "data", "metaphor", "texture"]);
+export const EDITORIAL_INTENTS = Object.freeze(["prove", "quote", "locate", "quantify", "compare", "process", "reveal", "establish", "rest", "transition"]);
+export const TREATMENT_INTENTS = Object.freeze(["document-highlight", "quote-text-match", "quote-card", "map-locate", "chart-quantify", "before-after", "process-3d", "detail-spotlight", "footage-establish", "footage-action", "footage-proof", "document-proof", "person-portrait", "object-detail", "scene-texture", "rest-image", "transition"]);
 // W619 claim levels (user 2026-10-16 archive-first sourcing): what a shot asserts to the viewer, derived from the planner's visual role so
 // cached plans are reused (no re-plan). literal = the viewer is shown THE named place, object, record or moment (no GENERIC stand-in);
 // representative = the beat's subject type in a consistent region and era (GENERIC only through W613 corroboration); abstract = numbers
@@ -37,25 +39,61 @@ function canonical(value) {
 const text = (value, max) => typeof value === "string" && value.trim() ? value.normalize("NFKC").replace(/\s+/gu, " ").trim().slice(0, max) : null;
 const list = (value, max, size) => Array.isArray(value) ? [...new Set(value.map(item => text(item, size)).filter(Boolean))].slice(0, max) : [];
 
-/** Normalize a model row into VisualPlanV1 (bounded strings, known role, integer era years) and bind its hash. */
-export function finalizeVisualPlan(row) {
+const normalizeEra = value => {
+  const from = Number(value?.fromYear), to = Number(value?.toYear ?? value?.fromYear), label = text(value?.label, 40);
+  return label && Number.isInteger(from) && Number.isInteger(to) && from <= to ? {label, fromYear: from, toYear: to} : null;
+};
+const normalizeQueries = value => Object.fromEntries(QUERY_KEYS.map(key => [key, text(value?.[key], 80)]));
+const normalizeSourceNeed = (value, fallback) => {
+  const need = value && typeof value === "object" ? value : {};
+  const searchSet = normalizeQueries(need.searchSet || need.queries || fallback?.queries);
+  if (!Object.values(searchSet).some(Boolean)) return null;
+  const role = VISUAL_ROLES.includes(need.role) ? need.role : fallback?.visualRole;
+  if (!role) return null;
+  return {role, subject: text(need.subject, 80) || fallback?.subject || null, era: normalizeEra(need.era) || fallback?.era || null, searchSet};
+};
+
+/** Normalize a VisualPlanV1 or V2 model/cache row and bind its hash. V1 remains readable for retained evidence. */
+export function finalizeVisualPlan(row, {requireV2 = false} = {}) {
   if (!row || typeof row !== "object") return null;
   const role = VISUAL_ROLES.includes(row.visualRole) ? row.visualRole : null, idealShot = text(row.idealShot, 200);
   if (!role || !idealShot) return null;
-  const from = Number(row.era?.fromYear), to = Number(row.era?.toYear ?? row.era?.fromYear);
-  const era = text(row.era?.label, 40) && Number.isInteger(from) && Number.isInteger(to) && from <= to ? {label: text(row.era.label, 40), fromYear: from, toYear: to} : null;
-  const queries = Object.fromEntries(QUERY_KEYS.map(key => [key, text(row.queries?.[key], 80)]));
+  const era = normalizeEra(row.era), queries = normalizeQueries(row.queries);
   if (!Object.values(queries).some(Boolean)) return null;
-  const plan = {schemaVersion: "VisualPlanV1", visualRole: role, idealShot, subject: text(row.subject, 80), place: text(row.place, 80), era, mustShow: list(row.mustShow, 5, 80), mustAvoid: list(row.mustAvoid, 5, 80), queries};
+  const base = {visualRole: role, idealShot, subject: text(row.subject, 80), place: text(row.place, 80), era, mustShow: list(row.mustShow, 5, 80), mustAvoid: list(row.mustAvoid, 5, 80), queries};
+  const validOptions = Array.isArray(row.options) && row.options.length >= 2 && row.options.length <= 3 && EDITORIAL_INTENTS.includes(row.intent);
+  if (!validOptions) {
+    if (requireV2) return null;
+    const plan = {schemaVersion: "VisualPlanV1", ...base};
+    return {...plan, planHash: `sha256:${sha(plan)}`};
+  }
+  const options = row.options.map((option, index) => {
+    const rank = Number(option?.rank);
+    const sourceNeed = normalizeSourceNeed(option?.sourceNeed, {...base, visualRole: role});
+    const treatmentIntent = TREATMENT_INTENTS.includes(option?.treatmentIntent) ? option.treatmentIntent : null;
+    const whyBest = text(option?.whyBest, 240);
+    if (rank !== index + 1 || !sourceNeed || !treatmentIntent || !whyBest) return null;
+    return {rank, sourceNeed, treatmentIntent, whyBest};
+  });
+  if (options.some(option => !option)) return null;
+  const plan = {schemaVersion: "VisualPlanV2", ...base, intent: row.intent, options};
   return {...plan, planHash: `sha256:${sha(plan)}`};
 }
 
 export function validateVisualPlan(plan) {
   const errors = [];
-  if (!plan || plan.schemaVersion !== "VisualPlanV1") errors.push("schemaVersion must be VisualPlanV1");
+  if (!plan || !["VisualPlanV1", "VisualPlanV2"].includes(plan.schemaVersion)) errors.push("schemaVersion must be VisualPlanV1 or VisualPlanV2");
   else {
     if (!VISUAL_ROLES.includes(plan.visualRole)) errors.push("visualRole is not a known role");
     if (!text(plan.idealShot, 200)) errors.push("idealShot is required");
+    if (plan.schemaVersion === "VisualPlanV2") {
+      if (!EDITORIAL_INTENTS.includes(plan.intent)) errors.push("intent is not a known editorial intent");
+      if (!Array.isArray(plan.options) || plan.options.length < 2 || plan.options.length > 3) errors.push("V2 requires two or three ranked options");
+      else for (const [index, option] of plan.options.entries()) {
+        if (option?.rank !== index + 1 || !TREATMENT_INTENTS.includes(option?.treatmentIntent) || !text(option?.whyBest, 240)) errors.push(`options[${index}] is malformed`);
+        if (!option?.sourceNeed || !VISUAL_ROLES.includes(option.sourceNeed.role) || !Object.values(normalizeQueries(option.sourceNeed.searchSet)).some(Boolean)) errors.push(`options[${index}].sourceNeed is malformed`);
+      }
+    }
     const {planHash, ...body} = plan;
     if (planHash !== `sha256:${sha(body)}`) errors.push("planHash does not bind the plan");
   }
@@ -64,7 +102,10 @@ export function validateVisualPlan(plan) {
 
 const systemText = carry => [
   "You are the visual planner for a documentary. For each narrated shot, decide what the viewer should SEE, using the shot's own words, its neighbours and the beat's sourced claims.",
-  "Return strict JSON {\"shots\":[{\"shotId\",\"visualRole\",\"idealShot\",\"subject\",\"place\",\"era\":{\"label\",\"fromYear\",\"toYear\"}|null,\"mustShow\":[],\"mustAvoid\":[],\"queries\":{\"literal\",\"location\",\"action\",\"era\",\"generic\"}}]} with exactly one row per supplied shotId.",
+  "Return strict JSON {\"shots\":[{\"shotId\",\"visualRole\",\"idealShot\",\"subject\",\"place\",\"era\":{\"label\",\"fromYear\",\"toYear\"}|null,\"mustShow\":[],\"mustAvoid\":[],\"queries\":{\"literal\",\"location\",\"action\",\"era\",\"generic\"},\"intent\",\"options\":[{\"rank\":1,\"sourceNeed\":{\"role\",\"subject\",\"era\",\"searchSet\":{\"literal\",\"location\",\"action\",\"era\",\"generic\"}},\"treatmentIntent\",\"whyBest\"}]}]} with exactly one row per supplied shotId and two or three options in rank order.",
+  `intent is one of: ${EDITORIAL_INTENTS.join(", ")}. treatmentIntent is one of: ${TREATMENT_INTENTS.join(", ")}.`,
+  "Rank by the strongest way to serve the narration's editorial intent. A quote or claim whose words come from a sourced document must rank a document-highlight or quote-text-match option first; give that option document as its sourceNeed.role and use exact quoted words as search phrases only when present in supplied claims.",
+  "Search every ranked option. sourceNeed.searchSet uses short provider query phrases; do not put a treatment name in a source query. Keep distinct source needs when footage, documents, maps or data answer the line differently.",
   `visualRole is one of: ${VISUAL_ROLES.join(", ")}. Use establishing/location when the narration names a place the viewer should see (a region, city, river, landscape) even if it is not the main subject.`,
   `era is the period the shot SHOWS: a shot about a modern drought is modern even if the beat also mentions 1932. ${carry}`,
   "mustAvoid lists concrete visual traps that would mislead the viewer for this shot (e.g. 'office workers' when the narration means dam construction crews; 'modern machinery' for a 1930s scene; 'a different dam').",
@@ -72,19 +113,36 @@ const systemText = carry => [
   "Never invent facts beyond the narration and claims. Numbers in narration are written as words.",
 ].join("\n");
 const SYSTEM_TEXT = systemText("Carry subject, place and era forward from previousBeat (the narration and sourced context just before this beat) and earlier shots unless the narration changes them.");
-// v1 text, kept byte-for-byte so the one-time legacy adoption below can recompute v1 cache identities.
-const LEGACY_SYSTEM_TEXT = systemText("Carry subject, place and era forward from previousState and earlier shots unless the narration changes them.");
+// The actual VisualPlanV1 prompt and payload shape stay fixed for cache identity migration.
+const legacySystemText = carry => [
+  "You are the visual planner for a documentary. For each narrated shot, decide what the viewer should SEE, using the shot's own words, its neighbours and the beat's sourced claims.",
+  "Return strict JSON {\"shots\":[{\"shotId\",\"visualRole\",\"idealShot\",\"subject\",\"place\",\"era\":{\"label\",\"fromYear\",\"toYear\"}|null,\"mustShow\":[],\"mustAvoid\":[],\"queries\":{\"literal\",\"location\",\"action\",\"era\",\"generic\"}}]} with exactly one row per supplied shotId.",
+  `visualRole is one of: ${VISUAL_ROLES.join(", ")}. Use establishing/location when the narration names a place the viewer should see (a region, city, river, landscape) even if it is not the main subject.`,
+  `era is the period the shot SHOWS: a shot about a modern drought is modern even if the beat also mentions 1932. ${carry}`,
+  "mustAvoid lists concrete visual traps that would mislead the viewer for this shot (e.g. 'office workers' when the narration means dam construction crews; 'modern machinery' for a 1930s scene; 'a different dam').",
+  "queries are short search phrases (2-6 words, no years in literal/location/action/generic; put the period only in era): literal = the specific subject; location = an establishing view of the place (e.g. 'Black Canyon aerial'); action = the activity shown; era = archival phrasing for the period (e.g. 'Hoover Dam construction 1933'); generic = a stock-footage phrase that would still fit if nothing specific exists (e.g. 'concrete pouring construction'). Use null when a kind does not apply.",
+  "Never invent facts beyond the narration and claims. Numbers in narration are written as words.",
+].join("\n");
+const LEGACY_SYSTEM_TEXT = legacySystemText("Carry subject, place and era forward from previousState and earlier shots unless the narration changes them.");
 
 // W512: used only for shots whose chapter fell below the coverage threshold (CoverageFeedbackV1). Beats without weak shots keep
 // the base prompt byte-for-byte, so their cached plans stay valid.
 const replanSystemText = base => [
   base,
   "RE-PLAN MODE. Searches for some shots found no usable footage. The payload lists them under replan: each has the plan that failed (tried) and the material that WAS found for neighbouring shots (availableMaterial, with the treatments it supports).",
+  "When sourceCoverage is supplied, it reports whether each ranked source option was found, searched empty, deferred, or not routed. Keep the original factual intent, but rank an option with genuinely found reviewed-source potential ahead of one that the search proved empty.",
   "Return strict JSON {\"shots\":[...]} with exactly one row per replan shotId and NO other rows. The narration, subject and every fact stay exactly as they are; change only what the viewer sees.",
   "Broaden the visual storytelling, not the facts: prefer a related visual that available material can support (an establishing view of the place, the era's archival texture, the setting or process in general stock terms, a map or data treatment) and write queries that differ from the failed ones. Never imply anything the narration does not say.",
 ].join("\n");
-const REPLAN_SYSTEM_TEXT = replanSystemText(SYSTEM_TEXT), LEGACY_REPLAN_SYSTEM_TEXT = replanSystemText(LEGACY_SYSTEM_TEXT);
-const briefPlan = plan => plan ? {visualRole: plan.visualRole, idealShot: plan.idealShot, subject: plan.subject, place: plan.place, era: plan.era?.label || null, queries: plan.queries} : null;
+const legacyReplanSystemText = base => [
+  base,
+  "RE-PLAN MODE. Searches for some shots found no usable footage. The payload lists them under replan: each has the plan that failed (tried) and the material that WAS found for neighbouring shots (availableMaterial, with the treatments it supports).",
+  "Return strict JSON {\"shots\":[...]} with exactly one row per replan shotId and NO other rows. The narration, subject and every fact stay exactly as they are; change only what the viewer sees.",
+  "Broaden the visual storytelling, not the facts: prefer a related visual that available material can support (an establishing view of the place, the era's archival texture, the setting or process in general stock terms, a map or data treatment) and write queries that differ from the failed ones. Never imply anything the narration does not say.",
+].join("\n");
+const REPLAN_SYSTEM_TEXT = replanSystemText(SYSTEM_TEXT), LEGACY_REPLAN_SYSTEM_TEXT = legacyReplanSystemText(LEGACY_SYSTEM_TEXT);
+const briefPlan = plan => plan ? {schemaVersion: plan.schemaVersion, visualRole: plan.visualRole, idealShot: plan.idealShot, subject: plan.subject, place: plan.place, era: plan.era?.label || null, queries: plan.queries, ...(plan.intent ? {intent: plan.intent, options: plan.options} : {})} : null;
+const legacyBriefPlan = plan => plan ? {visualRole: plan.visualRole, idealShot: plan.idealShot, subject: plan.subject, place: plan.place, era: plan.era?.label || null, queries: plan.queries} : null;
 const availableMaterial = request => {
   const seen = new Set();
   return (request.foundInstead || []).flatMap(row => {
@@ -95,10 +153,39 @@ const availableMaterial = request => {
 };
 
 const shotWords = (requirement, words) => (requirement.sourceSpan?.wordIds || []).map(id => words.get(id)?.text ?? words.get(id)?.word ?? "").join(" ").replace(/\s+/g, " ").trim();
+const sourceRows = context => [...(context?.sourceRefs || []), ...(context?.sources || [])];
+const claimRows = context => (context?.claims || []).filter(row => row && typeof row === "object");
+export function hasSourcedDocumentEvidence(requirement) {
+  const context = requirement?.context || {}, sources = sourceRows(context), claims = claimRows(context);
+  const documentSources = sources.filter(source => /document|newspaper|article|letter|report|record|archive|book|paper/i.test([source.type, source.kind, source.medium, source.title, source.label, source.sourceType].filter(Boolean).join(" ")));
+  if (!documentSources.length) return false;
+  const documentIds = new Set(documentSources.map(source => source.sourceRefId || source.sourceId || source.id).filter(Boolean));
+  return claims.some(claim => (claim.sourceRefIds || claim.sourceIds || []).some(id => documentIds.has(id)));
+}
+const quotedClaimText = requirement => {
+  const claims = claimRows(requirement?.context).map(row => String(row.text || ""));
+  const quoted = claims.map(value => value.match(/[“"]([^”"]{3,120})[”"]/u)?.[1]).find(Boolean);
+  return quoted || null;
+};
+export function enforceSourcedQuoteOption(plan, requirement) {
+  if (plan?.schemaVersion !== "VisualPlanV2" || !hasSourcedDocumentEvidence(requirement) || plan.intent !== "quote") return plan;
+  const existing = plan.options.find(option => ["document-highlight", "quote-text-match"].includes(option.treatmentIntent) && option.sourceNeed.role === "document");
+  if (existing?.rank === 1) return plan;
+  const sourceNeed = {role: "document", subject: plan.subject || requirement.context?.entities?.[0]?.name || "sourced document", era: plan.era, searchSet: {
+    literal: quotedClaimText(requirement) || plan.queries.literal || plan.queries.generic,
+    location: plan.queries.location, action: null, era: plan.queries.era, generic: null,
+  }};
+  const best = existing ? {...existing, rank: 1} : {rank: 1, sourceNeed, treatmentIntent: "document-highlight", whyBest: "Shows the exact sourced words as evidence while the narration quotes them."};
+  const options = [best, ...plan.options.filter(option => option !== existing).map((option, index) => ({...option, rank: index + 2}))].slice(0, 3);
+  const {planHash: _planHash, ...body} = plan;
+  const next = {...body, options};
+  return {...next, planHash: `sha256:${sha(next)}`};
+}
 const contextSummary = context => ({
   entities: (context?.entities || []).map(row => row.name), places: (context?.places || []).map(row => row.label),
   eras: (context?.eras || []).map(row => row.label), actions: (context?.actions || []).map(row => row.label),
-  claims: (context?.claims || []).map(row => String(row.text || "").slice(0, 300)),
+  claims: (context?.claims || []).map(row => typeof row === "string" ? row.slice(0, 300) : ({text: String(row?.text || "").slice(0, 300), sourceRefIds: [...(row?.sourceRefIds || row?.sourceIds || [])]})),
+  sourceRefs: sourceRows(context).map(row => ({sourceRefId: row.sourceRefId || row.sourceId || row.id || null, type: row.type || row.kind || row.sourceType || null, title: String(row.title || row.label || "").slice(0, 160)})),
 });
 
 /** v1 cache identity of a base plan (payload {purpose, beatContext, previousState, shots}); used only for the one-time v1 adoption. */
@@ -136,7 +223,10 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   const plans = new Map(), failedBeats = [];
   // W512: re-plan only the shots a prior run reported as weak (same narration identity), toward available material.
   const feedback = loadCoverageFeedback({root: context.root, episodeId: context.episode, sourceSpansHash: sourceSpansHash(requirements)});
+  const optionFeedback = loadOptionCoverageFeedback({root: context.root, episodeId: context.episode, sourceSpansHash: sourceSpansHash(requirements)});
   const requests = new Map((feedback?.replanRequests || []).map(row => [row.opportunityId, row]));
+  const optionCoverageByOpportunity = new Map();
+  for (const row of optionFeedback?.rows || []) { if (!optionCoverageByOpportunity.has(row.requirementId)) optionCoverageByOpportunity.set(row.requirementId, []); optionCoverageByOpportunity.get(row.requirementId).push(row); }
   const requestBySpan = new Map();
   if (requests.size) for (const row of requirements) {
     const request = requests.get(row.opportunityId);
@@ -149,12 +239,18 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   const rowsOf = result => { const parsed = parsePModelJson(result, {root: context.root, taskName: VISUAL_PLAN_TASK}); return Array.isArray(parsed?.value?.shots) ? parsed.value.shots : Array.isArray(parsed?.shots) ? parsed.shots : null; };
   const baseShots = beat => beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration}));
   const beatFrame = beat => ({purpose: beat.spans[0].first.purpose, beatContext: contextSummary(beat.spans[0].first.context)});
+  const legacyContextSummary = context => ({entities:(context?.entities||[]).map(row=>row.name),places:(context?.places||[]).map(row=>row.label),eras:(context?.eras||[]).map(row=>row.label),actions:(context?.actions||[]).map(row=>row.label),claims:(context?.claims||[]).map(row=>String(row?.text||"").slice(0,300))});
+  const legacyBeatFrame = beat => ({purpose:beat.spans[0].first.purpose,beatContext:legacyContextSummary(beat.spans[0].first.context)});
   const replanBody = (beat, finalPlans, weak) => ({
     shots: beat.spans.map((span, index) => ({shotId: `s${index + 1}`, narration: span.narration, currentPlan: briefPlan(finalPlans[index])})),
-    replan: weak.map(({index, request}) => ({shotId: `s${index + 1}`, tried: briefPlan(finalPlans[index]), availableMaterial: availableMaterial(request)})),
+    replan: weak.map(({index, request}) => ({shotId: `s${index + 1}`, tried: briefPlan(finalPlans[index]), availableMaterial: availableMaterial(request), sourceCoverage: beat.spans[index].first.opportunityId ? optionCoverageByOpportunity.get(beat.spans[index].first.opportunityId) || [] : []})),
   });
+  const legacyReplanBody = (beat, finalPlans, weak) => ({shots:beat.spans.map((span,index)=>({shotId:`s${index+1}`,narration:span.narration,currentPlan:legacyBriefPlan(finalPlans[index])})),replan:weak.map(({index,request})=>({shotId:`s${index+1}`,tried:legacyBriefPlan(finalPlans[index]),availableMaterial:availableMaterial(request)}))});
   const weakOf = beat => beat.spans.map((span, index) => ({index, request: requestBySpan.get(span.spanKey)})).filter(item => item.request);
-  const finalize = (beat, rows) => beat.spans.map((span, index) => finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`)));
+  const finalize = (beat, rows) => beat.spans.map((span, index) => {
+    const plan = finalizeVisualPlan((rows || []).find(row => row?.shotId === `s${index + 1}`));
+    return enforceSourcedQuoteOption(plan, span.first);
+  });
   const applyReplan = (beat, finalPlans, weak, replanRows, record) => {
     for (const {index} of weak) {
       const plan = finalizeVisualPlan((replanRows || []).find(row => row?.shotId === `s${index + 1}`));
@@ -178,13 +274,13 @@ export async function attachVisualPlans({context, requirements, alignment, clien
   for (const chapter of chapters.values()) {
     let state = null;
     for (const beat of chapter) {
-      const payload = {...beatFrame(beat), previousState: state, shots: baseShots(beat)};
+      const payload = {...legacyBeatFrame(beat), previousState: state, shots: baseShots(beat)};
       const base = readRows(path.join(dir, `${legacyVisualPlanIdentity(payload, route)}.json`));
       if (!base) break;
       const finalPlans = finalize(beat, base), weak = weakOf(beat);
       let replan = null;
       if (weak.length) {
-        const replanPayload = {...beatFrame(beat), previousState: state, ...replanBody(beat, finalPlans, weak)};
+        const replanPayload = {...legacyBeatFrame(beat), previousState: state, ...legacyReplanBody(beat, finalPlans, weak)};
         replan = readRows(path.join(dir, `replan-${sha({version: LEGACY_VISUAL_REPLAN_VERSION, system: LEGACY_REPLAN_SYSTEM_TEXT, payload: replanPayload, ...route})}.json`));
         legacy.set(beat.beatId, {base, replan});
         if (!replan) break;
@@ -211,7 +307,7 @@ export async function attachVisualPlans({context, requirements, alignment, clien
     const file = path.join(dir, name);
     let rows = readRows(file), adopted = false;
     if (rows) cached++;
-    else if (legacy.get(beat.beatId)?.base) {
+    else if (legacy.get(beat.beatId)?.base?.every(row => row?.schemaVersion === "VisualPlanV2" && row.intent && Array.isArray(row.options))) {
       rows = legacy.get(beat.beatId).base; adopted = true; adoptedLegacy++;
       writeRows(file, {schemaVersion: "VisualPlanBeatCacheV1", identity, shots: rows, adoptedFrom: LEGACY_VISUAL_PLAN_VERSION});
     } else {

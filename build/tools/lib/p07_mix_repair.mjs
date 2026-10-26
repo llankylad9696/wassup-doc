@@ -23,7 +23,7 @@ export function mixViolationScore(violations = []) {
  * overlays, candidates, registry, targets, categories: exactly the gate's inputs; varietyViolations(beats) -> count (the storyboard
  * variety evaluation; a swap may never raise it). Returns {ok, swaps:[{unitKey, from, to}], before, after}.
  */
-export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, rhythmViolations = () => 0, originalityViolations = null, originalityViolationKeys = null, maxSwaps = 80, varietyChecks = 600, root, pendingShotCount = 0} = {}) {
+export function planVisualMixRepair({allocation, unitOptions, overlays = [], candidates = [], registry, targets, categories = null, varietyViolations = () => 0, rhythmViolations = () => 0, originalityViolations = null, originalityViolationKeys = null, maxSwaps = 80, varietyChecks = 600, root, pendingShotCount = 0, comparableFitBand = null} = {}) {
   if (!Array.isArray(allocation?.beats) || !(unitOptions instanceof Map) || (!targets && typeof originalityViolations !== "function")) throw new TypeError("mix repair needs the allocation, offered options and locked mix or originality targets");
   const assess = beats => targets ? assessAllocationVisualMix({allocation: {...allocation, beats}, candidates, overlays, registry, targets, categories, root, pendingShotCount}) : {violations: [], rows: []};
   const originalityCount = beats => {
@@ -39,7 +39,7 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
   const combined = (assessment, beats) => [...assessment.violations, ...originalityKeys(beats)];
   // Sorted exactly as the gate sorts, so assessment.rows[i] describes beats[i].
   let beats = allocation.beats.map(row => ({...row})).sort((a, b) => a.wordStartMs - b.wordStartMs || String(a.beatId).localeCompare(String(b.beatId)));
-  const before = assess(beats), swaps = [], touched = new Set();
+  const before = assess(beats), swaps = [], misses = [], touched = new Set(), recordedMisses = new Set();
   let current = before, currentOriginality = originalityCount(beats), score = mixViolationScore(current.violations), variety = varietyViolations(beats), currentRhythm = rhythmViolations(beats);
   if (!Number.isSafeInteger(currentRhythm) || currentRhythm < 0) throw new TypeError("rhythmViolations must return a non-negative integer");
   // still-motion is one treatment with several camera moves (the variety rules count moves): each move is its own option.
@@ -64,7 +64,19 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
         const trialOriginality = originalityCount(trial);
         const trialRhythm = rhythmViolations(trial);
         if (!Number.isSafeInteger(trialRhythm) || trialRhythm < 0) throw new TypeError("rhythmViolations must return a non-negative integer");
-        if (trialRhythm <= currentRhythm && trialScore <= score && trialOriginality <= currentOriginality && (trialScore < score || trialOriginality < currentOriginality || trialRhythm < currentRhythm)) trials.push({index, key, option, trial, assessment, score: trialScore, originality: trialOriginality, rhythm: trialRhythm});
+        if (trialRhythm <= currentRhythm && trialScore <= score && trialOriginality <= currentOriginality && (trialScore < score || trialOriginality < currentOriginality || trialRhythm < currentRhythm)) {
+          const selected = (unitOptions.get(key) || []).find(item => item.candidateId === row.candidateId && item.treatmentId === row.treatmentId && JSON.stringify(item.parameterOptions || []) === JSON.stringify(row.parameterOptions || []));
+          const fromFit = Number(selected?.intentFit?.score), toFit = Number(option.intentFit?.score);
+          if (Number.isFinite(comparableFitBand) && comparableFitBand >= 0 && Number.isFinite(fromFit) && Number.isFinite(toFit) && Math.abs(fromFit - toFit) > comparableFitBand) {
+            const missKey = `${key}\0${option.candidateId}\0${option.treatmentId}\0${JSON.stringify(option.parameterOptions || [])}`;
+            if (!recordedMisses.has(missKey)) {
+              recordedMisses.add(missKey);
+              misses.push({unitKey:key,beatId:row.beatId,code:"OUTSIDE_COMPARABLE_INTENT_BAND",fromScore:fromFit,toScore:toFit,band:comparableFitBand,reason:"Mix repair would change this shot to an editorially incomparable candidate+treatment pair; the editor must keep the story choice."});
+            }
+            continue;
+          }
+          trials.push({index, key, option, trial, assessment, score: trialScore, originality: trialOriginality, rhythm: trialRhythm});
+        }
       }
     });
     // Originality reductions rank first; a candidate may otherwise improve either constraint, but may worsen neither.
@@ -77,5 +89,5 @@ export function planVisualMixRepair({allocation, unitOptions, overlays = [], can
     touched.add(best.key);
     beats = best.trial; current = best.assessment; currentOriginality = best.originality; score = best.score; variety = best.variety; currentRhythm = best.rhythm;
   }
-  return {ok: current.violations.length === 0 && currentOriginality === 0 && currentRhythm === 0, swaps, before: combined(before, allocation.beats), after: combined(current, beats), beats};
+  return {ok: current.violations.length === 0 && currentOriginality === 0 && currentRhythm === 0, swaps, misses, before: combined(before, allocation.beats), after: combined(current, beats), beats};
 }

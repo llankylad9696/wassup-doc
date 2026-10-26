@@ -135,7 +135,16 @@ export function buildFamilyVariants({requirement, providerId, contract, protecte
 // for process shots) - the "Texas flyover" behaviour. A query that names requirement anchors carries exactly those anchors
 // (admission proves they reach the wire); a planner phrase with none is sent as that exact query, and P05's visual judge
 // checks every result against the plan's mustAvoid/era/place.
-export const planQueryValues = requirement => Object.values(requirement?.visualPlan?.queries || {}).filter(value => typeof value === "string" && value.trim());
+const planOf = requirement => requirement?.visualPlan;
+const optionPlans = requirement => {
+  const plan = planOf(requirement);
+  if (plan?.schemaVersion !== "VisualPlanV2" || !Array.isArray(plan.options)) return [{visualPlan: plan, rank: null}];
+  return plan.options.map(option => ({rank: option.rank, visualPlan: {
+    ...plan, visualRole: option.sourceNeed.role, subject: option.sourceNeed.subject || plan.subject,
+    era: option.sourceNeed.era || plan.era, queries: option.sourceNeed.searchSet,
+  }}));
+};
+export const planQueryValues = requirement => [...new Set(optionPlans(requirement).flatMap(row => Object.values(row.visualPlan?.queries || {})).filter(value => typeof value === "string" && value.trim()))];
 export function planShortShapeSources(requirement, queryKind = "archival") {
   const protectedContext = requirement?.inventoryQuery?.protectedContext || requirement?.protectedContext;
   const entities = Array.isArray(protectedContext?.entities) ? protectedContext.entities : (requirement?.context?.entities || []).map(row => row?.name);
@@ -145,28 +154,32 @@ export function planShortShapeSources(requirement, queryKind = "archival") {
 // W681: archives (which AND every term) take short shapes only from a named entity/place; stock libraries keep the W496
 // generic B-roll behaviour, whose short shapes come from the plan's literal/location phrase.
 function stockShortShapeSources(requirement) {
-  if (requirement?.visualPlan?.schemaVersion !== "VisualPlanV1") return [];
+  if (!["VisualPlanV1", "VisualPlanV2"].includes(requirement?.visualPlan?.schemaVersion)) return [];
   const plan = requirement.visualPlan.queries || {};
-  return [plan.literal || plan.location].filter(value => typeof value === "string" && value.trim());
+  const options = requirement.visualPlan.schemaVersion === "VisualPlanV2" ? requirement.visualPlan.options.flatMap(option => Object.values(option.sourceNeed?.searchSet || {})) : [];
+  return [...new Set([[plan.literal || plan.location], options].flat().filter(value => typeof value === "string" && value.trim()))];
 }
 function planVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family}) {
   const plan = requirement.visualPlan;
-  if (!plan?.queries || plan.schemaVersion !== "VisualPlanV1") return null;
-  const historical = Number.isInteger(plan.era?.toYear) && plan.era.toYear < 2000;
-  const kinds = family === "archival" ? ["literal", "location", ...(historical ? ["era"] : [])] : ["generic", "location", ...(plan.visualRole === "process" ? ["action"] : [])];
+  if (!plan?.queries || !["VisualPlanV1", "VisualPlanV2"].includes(plan.schemaVersion)) return null;
   const seen = new Set(), max = contract.effectiveMaxQueryChars, variants = [];
-  for (const key of kinds) {
-    const planned = typeof plan.queries[key] === "string" ? plan.queries[key].normalize("NFKC").replace(/\s+/gu, " ").trim() : "";
-    if (!planned) continue;
-    const plannedAnchor = family === "archival" ? anchorPlanQuery(planned, requirement, fullContext, contract) : {query: planned, context: fullContext};
-    if (!plannedAnchor) continue;
-    const {query, context: anchorContext} = plannedAnchor;
-    if (seen.has(query.toLocaleLowerCase()) || (max !== null && query.length > max)) continue;
-    seen.add(query.toLocaleLowerCase());
-    const carried = {...anchorContext, entities: anchorContext.entities.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase())), places: anchorContext.places.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase())), eras: anchorContext.eras.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase()))};
-    const anchored = carried.entities.length + carried.places.length + carried.eras.length > 0;
-    const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
-    variants.push(makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor}));
+  for (const {visualPlan: optionPlan} of optionPlans(requirement)) {
+    const historical = Number.isInteger(optionPlan.era?.toYear) && optionPlan.era.toYear < 2000;
+    const kinds = family === "archival" ? ["literal", "location", ...(historical ? ["era"] : [])] : ["generic", "location", ...(optionPlan.visualRole === "process" ? ["action"] : [])];
+    const optionRequirement = {...requirement, visualPlan: optionPlan};
+    for (const key of kinds) {
+      const planned = typeof optionPlan.queries[key] === "string" ? optionPlan.queries[key].normalize("NFKC").replace(/\s+/gu, " ").trim() : "";
+      if (!planned) continue;
+      const plannedAnchor = family === "archival" ? anchorPlanQuery(planned, optionRequirement, fullContext, contract) : {query: planned, context: fullContext};
+      if (!plannedAnchor) continue;
+      const {query, context: anchorContext} = plannedAnchor, identity = query.toLocaleLowerCase();
+      if (seen.has(identity) || (max !== null && query.length > max)) continue;
+      seen.add(identity);
+      const carried = {...anchorContext, entities: anchorContext.entities.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase())), places: anchorContext.places.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase())), eras: anchorContext.eras.filter(term => query.toLocaleLowerCase().includes(term.toLocaleLowerCase()))};
+      const anchored = carried.entities.length + carried.places.length + carried.eras.length > 0;
+      const context = anchored ? carried : {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []};
+      variants.push(makeVariant({requirementId, providerId, contract, queryKind: family, query, filters, context, negativeContext: context.exclusions, cursor}));
+    }
   }
   return variants.length ? variants : null;
 }
@@ -177,7 +190,19 @@ function planVariants({requirement, requirementId, providerId, contract, fullCon
 function profileVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family, profile}) {
   const text = beatText(requirement), max = contract.effectiveMaxQueryChars;
   const entity = rankAnchors(fullContext.entities, text)[0] || "", place = rankAnchors(fullContext.places, text)[0] || "";
-  const plan = requirement.visualPlan?.schemaVersion === "VisualPlanV1" ? requirement.visualPlan.queries || {} : {};
+  const plans = optionPlans(requirement), variants = [];
+  for (const {visualPlan} of plans) {
+    const part = profileVariantsForPlan({requirement: {...requirement, visualPlan}, requirementId, providerId, contract, fullContext, filters, cursor, family, profile});
+    if (part) variants.push(...part);
+  }
+  const seen = new Set();
+  return variants.filter(variant => {const key = `${variant.queryKind}\0${variant.query.toLocaleLowerCase()}`; if(seen.has(key)) return false; seen.add(key); return true;});
+}
+
+function profileVariantsForPlan({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family, profile}) {
+  const text = beatText(requirement), max = contract.effectiveMaxQueryChars;
+  const entity = rankAnchors(fullContext.entities, text)[0] || "", place = rankAnchors(fullContext.places, text)[0] || "";
+  const plan = requirement.visualPlan?.queries || {};
   if (family !== "archival") return stockProfileVariants({requirement, requirementId, providerId, contract, fullContext, filters, cursor, family, profile, entity, place, plan});
   const variants = profileQueries(profile, {plan, entity, place, era: fullContext.eras[0] || ""}).flatMap(({shape, query}) => {
     const shortShape = /\.(?:1word|2words)$/.test(shape);

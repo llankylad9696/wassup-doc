@@ -8,6 +8,7 @@ import {opportunityUnitKey} from "./lib/shot_units.mjs";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {stillDerivationReady, groundingReady} from "./lib/p_still_derivations.mjs";
 import {validateAllocationFitsRhythm} from "./lib/edit_rhythm.mjs";
+import {scoreTreatmentIntentFit,validateIntentSelection} from "./lib/treatment_editorial_intents.mjs";
 
 export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[],catalogTreatmentChoices={},catalogTreatmentDrops={},catalogRegistryHash=null}) {
   const ids=new Set(opportunities.map(row=>row.opportunityId));
@@ -389,7 +390,7 @@ function reservation(budget, estimatedUsd) {
 }
 
 /** The allocation units one base-allocation call offers (shared by the editor request and the P07 mix-repair planner). */
-export function baseAllocationUnits({inventory, opportunities, wordAlignment, candidates = [], checks = [], treatmentRanking = null, pacing = null, catalogTreatmentChoices = {}, catalogTreatmentDrops = {}} = {}) {
+export function baseAllocationUnits({inventory, opportunities, wordAlignment, candidates = [], checks = [], treatmentRanking = null, pacing = null, catalogTreatmentChoices = {}, catalogTreatmentDrops = {}, treatmentEditorialIntents = null} = {}) {
   const ops = opportunityRows(opportunities);
   if (ops.some(op => !isObject(op) || !text(op.opportunityId) || !text(op.beatId))) throw new TypeError("opportunities contain missing or malformed IDs");
   const candidatesById = new Map(candidates.map(row => [row.candidateId, row]));
@@ -444,6 +445,11 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
     group.options = [...group.options.values()].filter(option => group.opportunityIds.every(id => inventory.usable.some(row => row.opportunityId === id && row.candidateId === option.candidateId && (option.catalogItemId
       ? catalogChoiceRows(catalogTreatmentChoices, id).some(choice => choice.treatmentId === option.treatmentId && choice.catalogItemId === option.catalogItemId)
       : row.treatmentOptions?.includes(option.treatmentId)))));
+    if (treatmentEditorialIntents) group.options = group.options.map(option => {
+      const opportunity = ops.find(row => group.opportunityIds.includes(row.opportunityId));
+      const treatment = inventory.capabilitySnapshot?.treatments?.find(row => row.id === option.treatmentId) || option.catalogTreatment || {id: option.treatmentId};
+      return {...option, intentFit: scoreTreatmentIntentFit({shotPlan: opportunity?.visualPlan, candidate: option.candidateSummary, treatment, map: treatmentEditorialIntents})};
+    });
     if (!group.options.length) throw Object.assign(new Error(`beat ${group.beatId} has no common qualified candidate/treatment option for opportunities ${group.opportunityIds.join(", ")}`),{code:"COVERAGE_BLOCK",opportunityIds:group.opportunityIds});
     group.allOptions = group.options;
     if (treatmentRanking) {
@@ -488,10 +494,10 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
   return {ops,words,groups:pacedGroups};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,rhythmPlan=null,rhythmPolicy=null,treatmentCategories={},visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={}} = {}) {
+export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,rhythmPlan=null,rhythmPolicy=null,treatmentCategories={},visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={},treatmentEditorialIntents=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
-  const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking, pacing:variety?.pacing||null,catalogTreatmentChoices,catalogTreatmentDrops});
+  const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking, pacing:variety?.pacing||null,catalogTreatmentChoices,catalogTreatmentDrops,treatmentEditorialIntents});
   if (!groups.size) throw new TypeError("no beat opportunities to allocate");
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   const estimatedUsd = Number(opusBudget?.estimatedUsd ?? 0.25);
@@ -514,7 +520,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       ...(group.unitKey?{unitKey:group.unitKey}:{}), ...(carries(group) ? {carriesDesignedOverlay: true} : {}), ...(variety?.holds ? {sectionId: holdSectionOf(group)} : {})};
   });
   const designedBudget = designedOverlay && visualMixTargets ? (() => { const units = Number.isInteger(designedOverlay.carryingUnits) ? designedOverlay.carryingUnits : 0, share = Math.min(1, units / Math.max(1, designedOverlay.episodeUnits)); return {episodeUnits: designedOverlay.episodeUnits, unitsCarryingDesignedOverlay: units, designedOverlayShare: Number(share.toFixed(4)), designedShareLeftForOtherUnits: Number(Math.max(0, visualMixTargets.maximumDesignedShare - share).toFixed(4))}; })() : null;
-  const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null}));
+  const payloadOpportunities = ops.map(({visualPlan,...op}) => ({...op, visualRole: visualPlan?.visualRole ?? null, idealShot: visualPlan?.idealShot ?? null,
+    ...(visualPlan ? {visualPlan: {schemaVersion: visualPlan.schemaVersion, visualRole: visualPlan.visualRole, idealShot: visualPlan.idealShot, intent: visualPlan.intent || null, options: visualPlan.options || []}} : {})}));
   // availabilityHeroes (user 2026-10-17): named only when this part offers such an asset, so parts without one keep their request identity.
   const heroMediaTypes = [...new Set((visualMixTargets?.availabilityHeroes || []).map(row => row.mediaType).filter(type => compactOptions.some(group => [...(group.options?.values?.() || group.options || [])].some(option => option?.candidateSummary?.mediaType === type))))].sort();
   if(!rhythmPlan||rhythmPlan.schemaVersion!=="EditRhythmPlanV1")throw Object.assign(new Error("P07 base allocation requires an EditRhythmPlanV1"),{code:"SCHEMA_MISMATCH"});
@@ -524,10 +531,12 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
     "A designed candidate is a data-driven graphic with no source media. Its map, chart, or stat-callout parameters must come from bound evidence; never invent facts or a source image.",
-    "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
+    "Return strict JSON only: {\"beats\":[{\"beatId\":\"...\",\"candidateId\":\"...\",\"treatmentId\":\"...\",\"opportunityIds\":[\"...\"],\"rationale\":\"...\",\"intentServed\":1,\"whyNotOthers\":[{\"rank\":1,\"reason\":\"...\"}],\"fallbackChain\":[],\"parameterOptions\":[]}]}.",
+    "For a VisualPlanV2 beat, intentServed is the rank of the source option this candidate+treatment serves. whyNotOthers must address every higher-ranked option that has a reviewed candidate+treatment pair; a pass-over reason must cite a concrete source limitation (such as illegibility, wrong provenance, or failure to support the quoted words), not a generic style preference. If this base alone does not serve the strongest option but a checked overlay can complete it, set pairedWithOverlay=true and pairedTreatmentIntent to that option's treatmentIntent; P07 validates the pair after overlay selection.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
     "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; when candidateSummary.priorUse is present the channel already used that media in an earlier episode, so choose a fresh comparable candidate unless it is clearly the better shot; never choose a candidate whose caption contradicts the narration.",
-    ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Choose treatmentRank 1 unless the narration or media clearly fits another listed option better, and say why in rationale. Return fallbackChain as []; the engine computes it from the ranking."] : []),
+    ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Use treatmentRank only to break a tie between options inside the supplied comparable-fit band; it cannot override a stronger editorial intent fit. Return fallbackChain as []; the engine computes it from the ranking."] : []),
+    ...(treatmentEditorialIntents ? ["Each candidate+treatment option includes intentFit: a mapped editorial score against the ranked shot options. Choose the strongest available intent fit first. The fill ladder and treatmentRank may only break a tie within the supplied comparable-fit band."] : []),
     ...(compactOptions.some(group => group.treatments.catalog.length) ? ["Catalog options are ranked per beat by channel catalog policy, beat intent and history caps. Each is already verified against required source-bound visible slots; compare its whenToUse and slots with the narration and current shot, and choose a catalog treatment when it is the stronger fit. Catalog options carry catalogRank (1 is the best eligible catalog fit). Never invent text for a slot or choose an item listed in catalogTreatmentDrops."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Cut to a different candidate or treatment for consecutive shots of one beat only when the narration or the shot gives a reason to (see the hold rule)."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
@@ -567,6 +576,11 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     if (!group) throw modelOutputFault(`Opus returned unknown beat ID ${row?.beatId}`);
     if(group.unitKey)usedPacedUnits.add(group.unitKey);
     const selectedOption = group.options.find(option => option.candidateId === row.candidateId && option.treatmentId === row.treatmentId);
+    const groupOpportunity = ops.find(opportunity => group.opportunityIds.includes(opportunity.opportunityId));
+    if (groupOpportunity?.visualPlan?.schemaVersion === "VisualPlanV2") {
+      const intentCheck = validateIntentSelection({decision: row, shotPlan: groupOpportunity.visualPlan, offeredOptions: group.options, map: treatmentEditorialIntents});
+      if (!intentCheck.ok) throw modelOutputFault(`Opus intent selection rejected for beat ${row.beatId}: ${intentCheck.errors.join("; ")}`, intentCheck.errors);
+    }
     const parameterOptions = Array.isArray(row.parameterOptions) ? [...row.parameterOptions] : [];
     if (isCatalogTreatmentId(row.treatmentId)) {
       if (!selectedOption?.catalogItemId) throw modelOutputFault(`Opus selected a catalog treatment outside this beat's qualified, slot-bound options: ${row.treatmentId}`);
@@ -584,7 +598,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     }
     const filledParams = fillRequiredEnumParameters(row.treatmentId, parameterOptions);
     parameterOptions.splice(0, parameterOptions.length, ...filledParams.parameterOptions);
-    const rationale = filledParams.filled.length ? `${row.rationale} [engine default: ${filledParams.filled.map(item => `${item.name}=${item.value}`).join(", ")}]` : row.rationale;
+    const intentNote = Number.isInteger(row.intentServed) ? ` [editorial intent option ${row.intentServed}; passed options: ${(row.whyNotOthers || []).map(item => `${item.rank}=${String(item.reason || "").slice(0, 160)}`).join(" | ") || "none"}${row.pairedWithOverlay===true?`; paired overlay intent ${String(row.pairedTreatmentIntent||"").slice(0,80)}`:""}]` : "";
+    const rationale = `${row.rationale}${intentNote}${filledParams.filled.length ? ` [engine default: ${filledParams.filled.map(item => `${item.name}=${item.value}`).join(", ")}]` : ""}`;
     const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,

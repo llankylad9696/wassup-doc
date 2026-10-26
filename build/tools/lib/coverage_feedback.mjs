@@ -31,6 +31,28 @@ export function loadCoverageFeedbackPolicy(root) {
 
 export const coverageFeedbackPath = (root, episodeId, spansHash) =>
   path.join(root, "build/runtime/pipeline", episodeId, "coverage_feedback", `${String(spansHash).replace(/^sha256:/, "").slice(0, 24)}.json`);
+export const optionCoveragePath = (root, episodeId, spansHash) =>
+  path.join(root, "build/runtime/pipeline", episodeId, "coverage_feedback", `${String(spansHash).replace(/^sha256:/, "").slice(0, 24)}.options.json`);
+
+export function loadOptionCoverageFeedback({root, episodeId, sourceSpansHash: spans}) {
+  const file = optionCoveragePath(root, episodeId, spans);
+  let value;
+  try { value = JSON.parse(fs.readFileSync(file, "utf8")); } catch (error) { if (error?.code === "ENOENT") return null; throw fail("SCHEMA_MISMATCH", `option coverage ${file} is unreadable: ${error.message}`); }
+  if (value?.schemaVersion !== "P04OptionCoverageV1" || value.episodeId !== episodeId || value.sourceSpansHash !== spans || !Array.isArray(value.rows)) throw fail("SCHEMA_MISMATCH", `option coverage ${file} is invalid`);
+  for (const row of value.rows) if (!row?.requirementId || !Number.isInteger(row.optionRank) || row.optionRank < 1 || !["sourced", "searched-empty", "deferred", "not-searched", "not-routed"].includes(row.status) || !Number.isSafeInteger(row.candidateCount) || row.candidateCount < 0) throw fail("SCHEMA_MISMATCH", `option coverage ${file} has a malformed row`);
+  return value;
+}
+
+export function emitOptionCoverageFeedback({context, opportunities, rows, planHash = null}) {
+  if (!context?.root || !context?.episode || !Array.isArray(opportunities) || !Array.isArray(rows)) throw new TypeError("option coverage feedback inputs are invalid");
+  const spans = sourceSpansHash(opportunities), value = {schemaVersion: "P04OptionCoverageV1", episodeId: context.episode, runId: context.runId, sourceSpansHash: spans, planHash, rows};
+  const file = optionCoveragePath(context.root, context.episode, spans);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+  return {value, file};
+}
 
 /** Candidates found for the nearest other shots of the chapter (same beat first); these show what material exists. */
 function foundInsteadFor(index, shots, usable, limit) {

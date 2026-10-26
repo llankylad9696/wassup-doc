@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {reuseValueHash} from "./lib/reuse_identity.mjs";
+import {validateIntentPair} from "./lib/treatment_editorial_intents.mjs";
 
 /** Scope the editorial request; the merged output is rebound and validated globally. */
 export function projectOverlayInputs({baseAllocation,options,wordAlignment,pendingShots=[]}) {
@@ -15,6 +16,24 @@ export function projectOverlayInputs({baseAllocation,options,wordAlignment,pendi
 
 export function bindMergedOverlayInputs(value,{baseAllocation,wordAlignment}) {
   return {...value,baseAllocationHash:hashValue(baseAllocation),wordAlignmentHash:hashValue(wordAlignment)};
+}
+
+export function validateBaseOverlayIntentPairs({baseAllocation,overlays,options=[],requirements=[],map}={}) {
+  const errors=[];
+  if(!Array.isArray(baseAllocation?.beats)||!Array.isArray(overlays?.overlays)||!Array.isArray(options)||!Array.isArray(requirements))return {ok:false,errors:["base+overlay intent pairing inputs are malformed"]};
+  for(const base of baseAllocation.beats){
+    const requirement=requirements.find(row=>row.beatId===base.beatId&&(base.opportunityIds||[]).includes(row.opportunityId)&&row.visualPlan?.schemaVersion==="VisualPlanV2");
+    const plan=requirement?.visualPlan;if(!plan)continue;
+    const served=/editorial intent option (\d+)/i.exec(base.rationale||""),rank=served?Number(served[1]):null;
+    if(!rank){errors.push(`base+overlay editorial pairing lacks an intentServed rank for ${base.beatId}`);continue;}
+    const paired=overlays.overlays.filter(row=>row.beatId===base.beatId&&row.wordStartMs<base.wordEndMs&&base.wordStartMs<row.wordEndMs).map(row=>{
+      const source=options.find(option=>option.optionId===row.optionId);
+      return source?{candidateId:source.selectedCandidateId,candidateSummary:{mediaType:source.mediaType||source.kind,kind:source.kind,caption:source.caption},treatmentId:source.treatmentId,family:source.family,catalogItemId:source.catalogItemId}:null;
+    }).filter(Boolean);
+    const result=validateIntentPair({shotPlan:plan,intentServed:rank,base:{candidateId:base.candidateId,treatmentId:base.treatmentId},overlay:paired[0]||null,map});
+    if(!result.ok)errors.push(...result.errors.map(error=>`${base.beatId}: ${error}`));
+  }
+  return {ok:errors.length===0,errors};
 }
 
 /**
@@ -268,24 +287,31 @@ function buildOverlay(option, trackingResult, selectedRows) {
 }
 
 /** Resolve only enumerated overlay options against a fixed base allocation and current word timing. */
-export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], capabilityFloors = null, rhythmPlan = null, rhythmPolicy = null, rhythmRequirements = [], treatmentCategories = {}, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
+export async function resolveOverlays({baseAllocation, options, wordAlignment, opusClient, pendingShots = [], capabilityFloors = null, rhythmPlan = null, rhythmPolicy = null, rhythmRequirements = [], treatmentCategories = {}, treatmentEditorialIntents = null, partId = null, repair: initialRepair = null, repairBudget = null} = {}) {
   const context = prepareOptionContext({baseAllocation, options, wordAlignment, pendingShots});
   if (typeof opusClient !== "function" && typeof opusClient?.complete !== "function") throw new TypeError("opusClient must be callable or provide complete(request)");
   if(!rhythmPlan||rhythmPlan.schemaVersion!=="EditRhythmPlanV1")throw Object.assign(new Error("P07 overlay resolution requires an EditRhythmPlanV1"),{code:"SCHEMA_MISMATCH"});
   const prepared = context.rows.map(option => ({option, trackingResult: option.requiresTracking ? prepareTracking(option) : null}));
   const compactOptions = prepared.map(({option, trackingResult}) => compactOption(option, trackingResult));
+  const basePairings = baseAllocation.beats.map(base => {
+    const requirement = rhythmRequirements.find(row => row.beatId === base.beatId && (base.opportunityIds || []).includes(row.opportunityId)), plan = requirement?.visualPlan;
+    const served = /editorial intent option (\d+)/i.exec(base.rationale || "");
+    return {beatId: base.beatId, base: {candidateId: base.candidateId, treatmentId: base.treatmentId, rationale: base.rationale},
+      ...(served ? {intentServed: Number(served[1])} : {}), ...(plan?.schemaVersion === "VisualPlanV2" ? {visualPlan: {intent: plan.intent, options: plan.options}} : {})};
+  });
   const optionSetHash = hashValue(options);
   const inputIdentity = {baseAllocationHash: hashValue(baseAllocation), wordAlignmentHash: hashValue(wordAlignment), optionSetHash, rhythmPlanHash: hashValue(rhythmPlan), ...(pendingShots.length ? {pendingShotsHash: hashValue(pendingShots)} : {})};
   const requestId = `p07b-${hashValue(inputIdentity).slice(0, 24)}`;
   const systemText = [
     "Choose only useful overlay option IDs from the supplied list. The base media is fixed and must not be changed.",
+    "Choose overlays together with the supplied basePairings: judge the combined base+overlay as one editorial choice against the beat's ranked VisualPlanV2 options. An inset document can make footage-plus-document one strong paired option; do not judge the base in isolation or add an overlay that does not improve the declared intent.",
     "Never invent IDs, content, timing, tracking, or data. Prefer fewer overlays when choices are unclear.",
     "Respect the supplied EditRhythmPlanV1: keep section graphics budgets, use heavy/signature treatments only at declared hero beats, and leave every rest window free of graphics and animated overlays.",
     "Return strict JSON only in this exact shape: {\"selectedOptionIds\":[\"option-id\"]}.",
     ...(pendingShots.length ? ["pendingShots are shots whose base footage is still being found and will fill the same word span; judge their overlays on the narration and the overlay's own content."] : []),
     ...(capabilityFloors ? ["capabilityFloors are the channel's locked minimum shares of shots per capability across the episode (e.g. annotation over real media); where an option of an under-served capability fits the narration, select it - a tracked annotation option was grounded on its subject by two independent models."] : []),
   ].join("\n");
-  const payload={episodeId:baseAllocation.episodeId,baseAllocation,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,rhythmPlan:{heroBeatIds:rhythmPlan.heroBeatIds,sections:rhythmPlan.sections.map(section=>({sectionId:section.sectionId,startMs:section.startMs,endMs:section.endMs,heroBeatIds:section.heroBeatIds,restWindows:section.restWindows,graphicsBudget:section.graphicsBudget}))},...(pendingShots.length?{pendingShots}:{}),...(capabilityFloors?{capabilityFloors}:{})};
+  const payload={episodeId:baseAllocation.episodeId,baseAllocation,basePairings,wordAlignmentHash:inputIdentity.wordAlignmentHash,optionSetHash,options:compactOptions,rhythmPlan:{heroBeatIds:rhythmPlan.heroBeatIds,sections:rhythmPlan.sections.map(section=>({sectionId:section.sectionId,startMs:section.startMs,endMs:section.endMs,heroBeatIds:section.heroBeatIds,restWindows:section.restWindows,graphicsBudget:section.graphicsBudget}))},...(pendingShots.length?{pendingShots}:{}),...(capabilityFloors?{capabilityFloors}:{})};
   const decide=async({attempt=0,repair:repairPayload=null}={})=>{
   const userText=JSON.stringify(repairPayload?{...payload,repair:repairPayload}:payload);
   let response;
@@ -319,6 +345,7 @@ export async function resolveOverlays({baseAllocation, options, wordAlignment, o
   };
   const checked = validateOverlayResolution(value, {baseAllocation, options, wordAlignment, pendingShots});
   if (!checked.valid) throw modelOutputFault(`overlay resolution rejected: ${checked.errors.join("; ")}`,checked.errors);
+  if(treatmentEditorialIntents){const pairing=validateBaseOverlayIntentPairs({baseAllocation,overlays:value,options,requirements:rhythmRequirements,map:treatmentEditorialIntents});if(!pairing.ok)throw modelOutputFault(`base+overlay editorial pairing rejected: ${pairing.errors.join("; ")}`,pairing.errors);}
   const rhythmErrors=validateAllocationFitsRhythm({allocation:baseAllocation,overlays:value,rhythmPlan,requirements:rhythmRequirements,treatmentCategories,policy:rhythmPolicy});
   if(rhythmErrors.length)throw modelOutputFault(`Opus overlay selection violates the edit rhythm plan: ${rhythmErrors.join("; ")}`,rhythmErrors);
   return value;

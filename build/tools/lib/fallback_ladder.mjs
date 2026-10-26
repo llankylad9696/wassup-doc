@@ -79,7 +79,7 @@ export function ladderRungsFor(requirement, policy) {
 /** Ordered non-generated rungs for a requirement, each with its (family, key, query) steps; empty when it has no plan. */
 export function planLadder(requirement, policy) {
   const plan = requirement?.visualPlan;
-  if (plan?.schemaVersion !== "VisualPlanV1" || !plan.queries || typeof plan.queries !== "object") return [];
+  if (!["VisualPlanV1", "VisualPlanV2"].includes(plan?.schemaVersion) || !plan.queries || typeof plan.queries !== "object") return [];
   const seen = new Set(), rungs = [];
   for (const rung of ladderRungsFor(requirement, policy)) {
     if (rung.generated) continue;

@@ -17,7 +17,8 @@ import {assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {readChannelMediaMemory,priorMediaUse,sourceTrust} from "./lib/channel_media_memory.mjs";
 import {addSpatialCatalogCandidates} from "./lib/p_spatial_routing.mjs";
 import {loadChannelTargetLock} from "./lib/p00_context.mjs";
-import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages} from "./lib/p04_demand.mjs";
+import {loadP04DemandConfig,readP04DemandMemory,demandSnapshot,assertDemandHandoffEdges,orderDemandQueries,demandHandoff,p04DemandArtifact,projectP04VisualMix,mixPriority,orderMixDrivenStages,optionCoverageReport} from "./lib/p04_demand.mjs";
+import {emitOptionCoverageFeedback} from "./lib/coverage_feedback.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
 import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
 import {stagePauseError} from "./lib/autopilot_drain.mjs";
@@ -134,8 +135,10 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   saveBudget();
   if(stagePauseError(root))throw stagePauseError(root);
   const reason=budgetSpentMs>=wall?"wall-budget": "search-frontier-exhausted";
-  const handoff=demandHandoff({requirements,snapshot,frontier:current(),queries,reason,mix});
-  const ledger=current();
+  const currentFrontier=current();
+  const optionCoverage=optionCoverageReport(requirements,queries,currentFrontier);
+  const handoff=demandHandoff({requirements,snapshot,frontier:currentFrontier,queries,reason,mix});
+  const ledger=currentFrontier;
   // Deferred and running evidence is retained in the demand handoff; P04's source ledger contains
   // only pages with a final search result, so P05 can consume the bounded handoff immediately.
   ledger.queryLedger=ledger.queryLedger.filter(row=>!["deferred","running"].includes(row.status));
@@ -149,7 +152,8 @@ export async function runDiscoveryFrontier({requirements, queries, providers, ch
   const elapsedMs=elapsed(),budgetRemainingMs=Math.max(0,wall-budgetSpentMs);
   console.log(`P04_DEMAND met=${handoff.met} unmet=${handoff.unmet} notNeeded=${handoff.notNeeded.length} requests=${requests} budgetSpentMs=${budgetSpentMs} budgetRemainingMs=${budgetRemainingMs}`);
   completed=true;
-  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs,budgetSpentMs,priorSpentMs,budgetRemainingMs,budgetIdentity},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs}};
+  console.error(`P04_OPTION_COVERAGE options=${optionCoverage.length} sourced=${optionCoverage.filter(row=>row.status==="sourced").length} searchedEmpty=${optionCoverage.filter(row=>row.status==="searched-empty").length} unsearched=${optionCoverage.filter(row=>["deferred","not-searched","not-routed"].includes(row.status)).length}`);
+  return {...ledger,status:"completed",demand:{...handoff,snapshot,requests,elapsedMs,budgetSpentMs,priorSpentMs,budgetRemainingMs,budgetIdentity,optionCoverage},counts:{planned:queries.length,dispatched:requests,completed:ledger.queryLedger.filter(row=>row.status==="completed").length,deferred:handoff.deferred.length,terminal:ledger.queryLedger.filter(row=>row.status==="terminal").length,notNeeded:handoff.notNeeded.length,elapsedMs}};
   } finally { clearInterval(heartbeat); if(!completed)saveBudget(); }
 }
 
@@ -473,6 +477,11 @@ export async function produceP04(context){
   frontier=await addSpatialCatalogCandidates({context,requirements:opportunities.items,frontier});
   // Checkpointed pages hold normalized candidates: re-derive their rights with the current licence list before any output.
   frontier.candidateRecords=frontier.candidateRecords.map(reprojectCandidateRights);
+  if(frontier.demand?.optionCoverage)emitOptionCoverageFeedback({context,opportunities:opportunities.items,rows:frontier.demand.optionCoverage,planHash:digest(requirements)});
+  else if(opportunities.items.some(row=>row.visualPlan?.schemaVersion==="VisualPlanV2")){
+    const optionCoverage=optionCoverageReport(opportunities.items,[],frontier);
+    emitOptionCoverageFeedback({context,opportunities:opportunities.items,rows:optionCoverage,planHash:digest(requirements)});
+  }
   if(frontier.demand)assertDemandHandoffEdges({requirements:opportunities.items,snapshot:frontier.demand.snapshot,frontier,memory:readP04DemandMemory(context.root),config:loadP04DemandConfig(context.root)});
   const essential=opportunities.items.filter(row=>row.requiredness==="essential"||row.requiredness==="required");
   const productionFrontier=typeof context.services?.providerFrontier!=="function";

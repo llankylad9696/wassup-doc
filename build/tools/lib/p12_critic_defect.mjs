@@ -34,6 +34,7 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
     timestampEnd: {type: "number", minimum: 0},
     beatId: {type: "string", minLength: 1, maxLength: 160},
     chapterId: {type: "string", minLength: 1, maxLength: 160},
+    class: {enum: ["stronger-option-missed"]},
     cause: {enum: [...CRITIC_DEFECT_CAUSES]},
     recommendedAction: {enum: ["re-search", "next-shortlist", "retime", "retime-or-reframe", "human-review"]},
     replacementConstraints: {type: "object", additionalProperties: false, properties: {
@@ -46,8 +47,9 @@ export const CRITIC_DEFECT_SCHEMA = Object.freeze({
 
 /** Text appended to the critic prompt: the defect is optional and only valid on a FAIL verdict. */
 export const CRITIC_DEFECT_PROMPT = `If and only if the verdict is "FAIL", you may add a "defect" object so the failure can be repaired at its own component:
-"defect":{"problem":"<what is wrong, concrete>","modality":"image/jpeg"|"audio/wav","severity":"critical"|"major"|"minor","timestamp":<sample start seconds>,"timestampEnd":<sample end seconds>,"beatId":"<beat id>","chapterId":"<chapter id>","cause":"retrieval"|"continuity"|"pacing"|"text-overflow"|"ambiguous","recommendedAction":"re-search"(retrieval)|"next-shortlist"(continuity)|"retime"(pacing)|"retime-or-reframe"(text-overflow)|"human-review"(ambiguous),"replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
+"defect":{"problem":"<what is wrong, concrete>","modality":"image/jpeg"|"audio/wav","severity":"critical"|"major"|"minor","timestamp":<sample start seconds>,"timestampEnd":<sample end seconds>,"beatId":"<beat id>","chapterId":"<chapter id>","class":"stronger-option-missed","cause":"continuity","recommendedAction":"next-shortlist","replacementConstraints":{"excludeCandidateIds":[...],"mustShow":[...],"mustAvoid":[...],"note":"..."}}
 Use cause "retrieval" when the footage itself is wrong for the sentence, "continuity" when it is acceptable alone but breaks the sequence, "pacing" for a timing mismatch or a failed pacingRubric, "text-overflow" for clipped composited text and "ambiguous" when you cannot name one component. Omit "defect" on PASS and whenever you are unsure; never invent identifiers.
+Use class "stronger-option-missed" when the final cut uses a weaker source or treatment than a stronger currently available, reviewed VisualPlanV2 option.
 
 ${PACING_RUBRIC_PROMPT}`;
 
@@ -67,6 +69,7 @@ export function validateCriticDefect(defect, {verdict = null, sample = null, bea
   if(defect.pacingRubric){const rubricErrors=validateJsonSchema(defect.pacingRubric,PACING_RUBRIC_SCHEMA);errors.push(...rubricErrors.map(message=>`final watch-through pacing rubric${at}: ${message}`));}
   if(defect.cause==="pacing"&&!defect.pacingRubric)errors.push(`final watch-through pacing defect${at} requires its section pacingRubric`);
   if (!CRITIC_DEFECT_ACTIONS[defect.cause].includes(defect.recommendedAction)) errors.push(`final watch-through defect${at}: action ${defect.recommendedAction} does not fit cause ${defect.cause}`);
+  if (defect.class === "stronger-option-missed" && (defect.cause !== "continuity" || defect.recommendedAction !== "next-shortlist")) errors.push(`final watch-through stronger-option-missed defect${at} must use continuity/next-shortlist repair routing`);
   if (defect.beatId !== undefined && beat && defect.beatId !== beat) errors.push(`final watch-through defect${at} names a different beat (${defect.beatId})`);
   if (defect.chapterId !== undefined && sample?.chapterId && defect.chapterId !== sample.chapterId) errors.push(`final watch-through defect${at} names a different chapter (${defect.chapterId})`);
   if (defect.cause === "pacing") {

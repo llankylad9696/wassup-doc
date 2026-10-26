@@ -120,6 +120,52 @@ export function demandSnapshot(requirements, frontier, memory, config) {
   });
 }
 
+const normalizeSearchText = value => String(value || "").normalize("NFKC").replace(/\s+/gu, " ").trim().toLocaleLowerCase();
+const variantOf = value => value?.queryVariant || value;
+/** Per-option source coverage, derived from the same query/page ledger and candidate edges used by the P04 gate. */
+export function optionCoverageReport(requirements, queries, frontier) {
+  if (!Array.isArray(requirements) || !Array.isArray(queries) || !Array.isArray(frontier?.queryLedger) || !Array.isArray(frontier?.candidateLedger)) throw new TypeError("option coverage needs requirements, planned queries and the current P04 frontier");
+  const ledgerByVariant = new Map(), candidatesByVariant = new Map();
+  for (const row of frontier.queryLedger) {
+    const key = `${row.requirementId}\0${row.queryVariantId}`;
+    if (!ledgerByVariant.has(key)) ledgerByVariant.set(key, []);
+    ledgerByVariant.get(key).push(row);
+  }
+  for (const row of frontier.candidateLedger) {
+    const key = `${row.requirementId}\0${row.queryVariantId}`;
+    if (!candidatesByVariant.has(key)) candidatesByVariant.set(key, new Set());
+    for (const id of row.candidateIds || []) candidatesByVariant.get(key).add(id);
+  }
+  const plannedByRequirement = new Map();
+  for (const value of queries) {
+    const variant = variantOf(value);
+    if (!variant?.requirementId || !variant?.variantId) continue;
+    if (!plannedByRequirement.has(variant.requirementId)) plannedByRequirement.set(variant.requirementId, []);
+    plannedByRequirement.get(variant.requirementId).push(variant);
+  }
+  const rows = [];
+  for (const requirement of requirements) {
+    const requirementId = idOf(requirement), plan = requirement?.visualPlan;
+    if (!requirementId || plan?.schemaVersion !== "VisualPlanV2") continue;
+    const variants = plannedByRequirement.get(requirementId) || [];
+    for (const option of plan.options) {
+      const sourceTerms = Object.values(option.sourceNeed?.searchSet || {}).map(normalizeSearchText).filter(Boolean);
+      const matching = variants.filter(variant => {
+        const query = normalizeSearchText(variant.query);
+        return sourceTerms.some(term => query === term || query.includes(term) || term.includes(query));
+      });
+      const states = matching.flatMap(variant => ledgerByVariant.get(`${requirementId}\0${variant.variantId}`) || []);
+      const candidateIds = new Set(matching.flatMap(variant => [...(candidatesByVariant.get(`${requirementId}\0${variant.variantId}`) || [])]));
+      const completed = states.some(row => row.status === "completed");
+      const deferred = states.some(row => row.status === "deferred" || row.status === "running");
+      rows.push({requirementId, optionRank: option.rank, treatmentIntent: option.treatmentIntent, sourceNeed: option.sourceNeed,
+        queryCount: matching.length, completedQueryCount: new Set(states.filter(row => row.status === "completed").map(row => row.queryVariantId)).size,
+        candidateCount: candidateIds.size, status: candidateIds.size ? "sourced" : completed ? "searched-empty" : deferred ? "deferred" : matching.length ? "not-searched" : "not-routed"});
+    }
+  }
+  return rows.sort((a, b) => a.requirementId.localeCompare(b.requirementId) || a.optionRank - b.optionRank);
+}
+
 /** The persisted handoff must contain every distinct reviewable asset counted during search. */
 export function assertDemandHandoffEdges({requirements, snapshot, frontier, memory, config}) {
   if (!Array.isArray(snapshot) || snapshot.length !== requirements.length) {
