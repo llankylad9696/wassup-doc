@@ -9,10 +9,10 @@ import {selectWatchJob,readWatchSnapshot,classifyWatchSnapshot} from "./watch_p_
 import {maintenanceAttention} from "../../build/tools/lib/maintenance_digest.mjs";
 
 const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
-function git(root,args){const r=spawnSync("git",args,{cwd:root,encoding:"buffer",shell:false});if(r.status!==0)throw new Error(`git ${args[0]} failed: ${String(r.stderr).trim()}`);return r.stdout;}
+function git(root,args){const r=spawnSync("git",args,{cwd:root,encoding:"buffer",shell:false,windowsHide:true});if(r.status!==0)throw new Error(`git ${args[0]} failed: ${String(r.stderr).trim()}`);return r.stdout;}
 function files(dir){return fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).filter(x=>x.isFile()).map(x=>path.join(dir,x.name)):[];}
 function fail(lines){return {ok:lines.length===0,lines};}
-export function checkCrlf(root=process.cwd(),{gitRead=git,headRead=(cwd,name)=>spawnSync("git",["show",`HEAD:${name}`],{cwd,encoding:"buffer",shell:false})}={}){
+export function checkCrlf(root=process.cwd(),{gitRead=git,headRead=(cwd,name)=>spawnSync("git",["show",`HEAD:${name}`],{cwd,encoding:"buffer",shell:false,windowsHide:true})}={}){
   const names=gitRead(root,["diff","--cached","--name-only","--diff-filter=ACMR","-z"]).toString("utf8").split("\0").filter(Boolean),bad=[];
   for(const name of names){
     const head=headRead(root,name);

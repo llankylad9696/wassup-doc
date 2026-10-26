@@ -27,7 +27,7 @@ function workspaceRootFromCheckout(checkoutRoot) {
   try {
     const commonDir = execFileSync("git", ["-C", checkoutRoot, "rev-parse", "--git-common-dir"], {
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"]
+      stdio: ["ignore", "pipe", "ignore"], windowsHide: true
     }).trim();
     const resolvedCommonDir = path.resolve(checkoutRoot, commonDir);
     if (path.basename(resolvedCommonDir).toLowerCase() === ".git") return path.dirname(resolvedCommonDir);

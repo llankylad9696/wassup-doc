@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const slug = root.replace(/[:\\/ ]/g, "-");
 const memory = path.join(os.homedir(), ".claude", "projects", slug, "memory");
 const run = args => {
-  const result = spawnSync(process.execPath, [path.join(root, "plan/tools/director_guard.mjs"), ...args], {cwd: root, encoding: "utf8", shell: false, timeout: 20000});
+  const result = spawnSync(process.execPath, [path.join(root, "plan/tools/director_guard.mjs"), ...args], {cwd: root, encoding: "utf8", shell: false, timeout: 20000, windowsHide: true});
   const text = `${result.stdout || ""}${result.stderr || ""}`.trim();
   return {ok: result.status === 0, text: text || (result.error ? String(result.error.message) : "")};
 };

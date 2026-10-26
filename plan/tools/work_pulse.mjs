@@ -49,7 +49,7 @@ function countMatches(text, pattern) { return (text.match(new RegExp(pattern.sou
 /** Running lane dispatchers from the OS process list: bash running a lane.sh snapshot with an order path. */
 export function listLaneProcesses() {
   if (process.platform !== "win32") {
-    const out = execFileSync("ps", ["-eo", "pid,args"], {encoding: "utf8"});
+    const out = execFileSync("ps", ["-eo", "pid,args"], {encoding: "utf8", windowsHide: true});
     return out.split(/\r?\n/).map(line => line.match(/^\s*(\d+)\s+(.*)$/)).filter(Boolean).map(([, pid, cmd]) => ({pid: Number(pid), cmd}));
   }
   const script = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'lane\\.[A-Za-z0-9]+\\.sh|${JOB_PATTERN.source}' } | ForEach-Object { "$($_.ProcessId)\`t$($_.CreationDate.ToString('o'))\`t$($_.CommandLine)" }`;
@@ -135,7 +135,7 @@ export function newAlerts(report, ackFile, {now = Date.now(), policy = WORK_PULS
 }
 
 function lastCommitAt(root) {
-  try { return Number(execFileSync("git", ["-C", root, "log", "-1", "--format=%ct"], {encoding: "utf8"}).trim()) * 1000; } catch { return null; }
+  try { return Number(execFileSync("git", ["-C", root, "log", "-1", "--format=%ct"], {encoding: "utf8", windowsHide: true}).trim()) * 1000; } catch { return null; }
 }
 
 async function main(argv) {
