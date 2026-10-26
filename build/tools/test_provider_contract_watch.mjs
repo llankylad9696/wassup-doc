@@ -226,6 +226,110 @@ fs.writeFileSync(path.join(seamRoot, ".env"), "OMNIROUTE_KEY=fixture\n");
 const seamResult = await discoverOmniRouteModels({root: seamRoot, request: async () => ({data: [{id: "fixture-model"}]})});
 assert.equal(seamResult.ok, true);
 assert.equal(fs.existsSync(path.join(seamRoot, "build/runtime/omniroute_lease.json")), false, "injected request seams bypass lifecycle and lease writes");
+
+const adapterRoot = makeTestTempDir("provider-watch-adapters-");
+const adapterIds = ["eurostat", "oecd-sdmx", "world-bank-indicators", "usgs-water-services", "usbr-rise", "geonames", "nominatim"];
+const adapterContracts = {schemaVersion: 1, providers: {}, geodataProviders: Object.fromEntries(adapterIds.map(id => [id, {
+  endpoint: ({
+    eurostat: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{dataset}",
+    "oecd-sdmx": "https://sdmx.oecd.org/public/rest/data/{agency},{dataflow}/{dimensionKey}",
+    "world-bank-indicators": "https://api.worldbank.org/v2/country/{country}/indicator/{indicator}",
+    "usgs-water-services": "https://waterservices.usgs.gov/nwis/iv/",
+    "usbr-rise": "https://data.usbr.gov/rise/api/result",
+    geonames: "https://secure.geonames.org",
+    nominatim: "https://nominatim.openstreetmap.org/search",
+  })[id],
+  officialDocs: [`https://docs.${id}.test/`],
+  auth: id === "geonames" ? "GEONAMES_USERNAME query parameter" : "none",
+}]))};
+writeAt(adapterRoot, "build/config/llm_routing.json", routePolicy);
+writeAt(adapterRoot, "build/config/provider_contracts.json", adapterContracts);
+writeAt(adapterRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {}});
+const adapterBodies = {
+  eurostat: {class: "dataset", id: ["freq", "unit", "na_item", "geo", "time"], dimension: {time: {category: {index: {"2020": 0, "2021": 1, "2022": 2, "2023": 3, "2024": 4}}}, geo: {category: {index: {DE: 0}}}}, value: {0: 10, 1: 11, 2: 12, 3: 13, 4: 14}},
+  "oecd-sdmx": {data: {dataSets: [{series: {a: {observations: {0: [1], 1: [2]}}}}], structures: [{dimensions: {observation: [{id: "TIME_PERIOD", values: [{id: "2023-02"}, {id: "2023-03"}]}]}}]}},
+  "world-bank-indicators": [{page: 1}, [{countryiso3code: "USA", indicator: {id: "NY.GDP.PCAP.CD"}, date: "2024", value: 100}]],
+  "usgs-water-services": {value: {timeSeries: [{sourceInfo: {siteCode: [{value: "09380000"}]}, variable: {variableCode: [{value: "00060"}], unit: {unitCode: "ft3/s"}}, values: [{value: [{value: "123", dateTime: "2024-01-01T00:00:00Z"}]}]}]}},
+  "usbr-rise": {data: [{attributes: {locationId: 3514, parameterId: 2, resultAttributes: {resultType: "observed"}, result: 100, dateTime: "2024-01-01T00:00:00Z", _id: "fixture-row"}}]},
+  geonames: {geonames: [{geonameId: 1, name: "Hoover Dam", toponymName: "Hoover Dam", lat: "36.016", lng: "-114.737", countryCode: "US", fcl: "S", fcode: "DAM"}]},
+  nominatim: [{name: "Hoover Dam", display_name: "Hoover Dam", lat: "36.016", lon: "-114.737", osm_type: "way", osm_id: 1}],
+};
+const adapterRequestUrls = new Map();
+const adapterCanaryReport = await runProviderContractWatch({
+  root: adapterRoot,
+  providerIds: adapterIds,
+  envOverrides: {GEONAMES_USERNAME: "fixture-geonames-user"},
+  fetchImpl: async url => {
+    const parsed = new URL(url);
+    const id = parsed.hostname === "ec.europa.eu" ? "eurostat"
+      : parsed.hostname === "sdmx.oecd.org" ? "oecd-sdmx"
+        : parsed.hostname === "api.worldbank.org" ? "world-bank-indicators"
+          : parsed.hostname === "waterservices.usgs.gov" ? "usgs-water-services"
+            : parsed.hostname === "data.usbr.gov" ? "usbr-rise"
+              : parsed.hostname === "secure.geonames.org" ? "geonames"
+                : parsed.hostname === "nominatim.openstreetmap.org" ? "nominatim" : null;
+    if (!id) return new Response("{}", {status: 200, headers: {"content-type": "application/json"}});
+    adapterRequestUrls.set(id, url);
+    return new Response(JSON.stringify(adapterBodies[id]), {status: 200, headers: {"content-type": "application/json"}});
+  },
+});
+for (const id of adapterIds) {
+  const row = adapterCanaryReport.providers.find(item => item.provider === id);
+  assert.equal(row?.canary.status, "passed", `${id} watch canary executes its production adapter profile`);
+  assert.equal(row?.canary.httpStatus, 200);
+  assert.ok(adapterRequestUrls.has(id), `${id} adapter injected transport receives its own request URL`);
+  assert.ok(!/[{}]/.test(adapterRequestUrls.get(id)), `${id} adapter URL has no unresolved profile placeholders`);
+}
+assert.match(adapterRequestUrls.get("eurostat"), /nama_10_gdp\?/);
+assert.match(adapterRequestUrls.get("oecd-sdmx"), /public\/rest\/data\/OECD\.SDD\.STES/);
+assert.match(adapterRequestUrls.get("world-bank-indicators"), /country\/USA\/indicator\/NY\.GDP\.PCAP\.CD/);
+assert.match(adapterRequestUrls.get("usgs-water-services"), /sites=09380000/);
+assert.match(adapterRequestUrls.get("usbr-rise"), /locationId=3514/);
+assert.match(adapterRequestUrls.get("geonames"), /searchJSON\?name=Hoover\+Dam/);
+assert.match(adapterRequestUrls.get("nominatim"), /search\?format=jsonv2&q=Hoover%20Dam&limit=1/);
+assert.equal(adapterCanaryReport.providers.find(item => item.provider === "geonames").canary.requestUrl.includes("fixture-geonames-user"), false, "GeoNames username is redacted from watch evidence");
+
+const statusRoot = makeTestTempDir("provider-watch-adapter-status-");
+writeAt(statusRoot, "build/config/llm_routing.json", routePolicy);
+writeAt(statusRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {}, geodataProviders: {eurostat: adapterContracts.geodataProviders.eurostat}});
+writeAt(statusRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {}});
+const statusRun = async status => runProviderContractWatch({root: statusRoot, providerIds: ["eurostat"], fetchImpl: async url => {
+  if (new URL(url).hostname === "ec.europa.eu" && new URL(url).pathname.includes("/statistics/1.0/data/")) return new Response("provider error", {status});
+  return new Response("{}", {status: 200});
+}});
+const missingCredentialKey = process.env.GEONAMES_USERNAME;
+delete process.env.GEONAMES_USERNAME;
+let missingGeoNames;
+try {
+  missingGeoNames = await runProviderContractWatch({root: adapterRoot, providerIds: ["geonames"], fetchImpl: async url => {
+    assert.notEqual(new URL(url).hostname, "secure.geonames.org", "missing username prevents the provider request");
+    return new Response("{}", {status: 200});
+  }});
+} finally {
+  if (missingCredentialKey === undefined) delete process.env.GEONAMES_USERNAME; else process.env.GEONAMES_USERNAME = missingCredentialKey;
+}
+const missingGeoNamesRow = missingGeoNames.providers.find(item => item.provider === "geonames");
+assert.equal(missingGeoNamesRow.canary.status, "credential-missing");
+assert.equal(missingGeoNamesRow.canary.credentialKeyName, "GEONAMES_USERNAME");
+assert.equal(missingGeoNamesRow.degraded, false);
+const notFoundRow = (await statusRun(404)).providers.find(item => item.provider === "eurostat");
+assert.equal(notFoundRow.canary.status, "failed");
+assert.equal(notFoundRow.canary.httpStatus, 404);
+assert.equal(notFoundRow.degraded, true, "a profile endpoint 404 is a provider shape failure");
+const transientRow = (await statusRun(503)).providers.find(item => item.provider === "eurostat");
+assert.equal(transientRow.canary.status, "transient");
+assert.equal(transientRow.canary.httpStatus, 503);
+assert.equal(transientRow.degraded, false, "a profile endpoint 503 is transient, not provider degradation");
+
+const incompleteRoot = makeTestTempDir("provider-watch-incomplete-");
+writeAt(incompleteRoot, "build/config/llm_routing.json", routePolicy);
+writeAt(incompleteRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {fixture: {endpoint: "https://fixture.test/v2/country/{country}/indicator/{indicator}", auth: "none"}}});
+writeAt(incompleteRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {}});
+const incompleteRow = (await runProviderContractWatch({root: incompleteRoot, providerIds: ["fixture"], fetchImpl: async () => { throw new Error("incomplete canary must not send a request"); }})).providers.find(item => item.provider === "fixture");
+assert.equal(incompleteRow.canary.status, "canary-request-incomplete");
+assert.equal(incompleteRow.type, "canary-request-incomplete");
+assert.equal(incompleteRow.degraded, false, "unresolved placeholders diagnose the watch, not the provider");
+
 removeTempDirSafe(root);
-for (const caseRoot of [applyRoot, revertRoot, breakingRoot, blockedRoot, seamRoot]) fs.rmSync(caseRoot, {recursive: true, force: true});
-console.log("test_provider_contract_watch: PASS (diff classes, config-fix/revert guard, rights protection, blocked detection, canary shape, snapshots, lifecycle start/no-op, atomic lease)");
+for (const caseRoot of [applyRoot, revertRoot, breakingRoot, blockedRoot, seamRoot, adapterRoot, statusRoot, incompleteRoot]) fs.rmSync(caseRoot, {recursive: true, force: true});
+console.log("test_provider_contract_watch: PASS (diff classes, config-fix/revert guard, rights protection, blocked detection, adapter-profile canaries, typed transient/credential/watch outcomes, snapshots and lifecycle)");

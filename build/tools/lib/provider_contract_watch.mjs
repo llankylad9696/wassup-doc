@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {loadEnv, credential, resolveEngineRoot} from "./env.mjs";
-import {requestJson as httpRequestJson} from "./http.mjs";
+import {requestJson as httpRequestJson, withRequestPolicy, withFetchLimit} from "./http.mjs";
+import {withProviderDispatch} from "./geodata_adapters.mjs";
+import {DATA_SOURCE_ADAPTERS} from "./data_source_router.mjs";
 import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
 import {writeJson} from "./files.mjs";
 
@@ -10,6 +12,17 @@ const text = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const nowIso = value => new Date(value || Date.now()).toISOString();
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
+
+// These labels are the exact profile labels accepted by the production adapter functions.
+const DATA_ADAPTER_CANARIES = Object.freeze({
+  eurostat: {adapter: "eurostat-v1", label: "Germany real GDP", model: "germany-real-gdp-annual-v1", endpoint: "/api/dissemination/statistics/1.0/data"},
+  "oecd-sdmx": {adapter: "oecd-sdmx-v1", label: "OECD composite leading indicator", model: "composite-leading-indicator-monthly-v1", endpoint: "/public/rest/data"},
+  "world-bank-indicators": {adapter: "world-bank-indicators-v1", label: "USA GDP per capita", model: "us-gdp-per-capita-current-usd-v1", endpoint: "/v2/country/{country}/indicator/{indicator}"},
+  "usgs-water-services": {adapter: "usgs-water-services-v1", label: "Colorado River discharge at Lees Ferry", model: "lees-ferry-discharge-instantaneous-v1", endpoint: "/nwis/iv/"},
+  "usbr-rise": {adapter: "usbr-rise-v1", label: "Lake Mead elevation", model: "lake-mead-elevation-daily-v1", endpoint: "/rise/api/result"},
+  geonames: {adapter: "geonames-search-v1", label: "Hoover Dam", model: "searchJSON+getJSON", endpoint: "/searchJSON", requirement: {countryBias: "US"}, credentialKeyName: "GEONAMES_USERNAME"},
+  nominatim: {adapter: "nominatim-search-v1", label: "Hoover Dam", model: "nominatim-single-place-search-v1", endpoint: "/search"},
+});
 
 export const CONFIG_FIXABLE_PATHS = Object.freeze(new Set([
   "endpoint", "baseUrl", "version", "apiVersion", "auth.header", "authHeader",
@@ -178,10 +191,11 @@ function authHeader(contract, env) {
 }
 
 function defaultCanary(providerId, contract, env) {
-  const endpoint = text(contract?.endpoint).replace(/\{[^}]+\}/g, "");
+  const endpoint = text(contract?.endpoint);
   const auth = authHeader(contract, env);
   const disabled = new Set(["agentrouter", "bluesminds", "orcarouter", "opencode", "natural-earth", "hyperframes-registry", "pollinations"]);
   if (disabled.has(providerId)) return {enabled: false, reason: providerId === "pollinations" ? "disabled-for-images-agent-space-only" : "deprecated-or-local-no-probe", request: null, assertions: []};
+  if (isIncompleteCanaryUrl(endpoint)) return {request: {method: "GET", url: endpoint, headers: auth.headers}, assertions: [], incomplete: true};
   if (providerId === "wikidata") return {request: {method: "GET", url: "https://www.wikidata.org/w/api.php?action=query&format=json&meta=siteinfo"}, assertions: [{path: "query", type: "object"}]};
   if (providerId === "nasa-images") return {request: {method: "GET", url: "https://images-api.nasa.gov/search?q=earth&page_size=1"}, assertions: [{path: "collection.items", type: "array"}]};
   if (providerId === "usgs-fdsn") return {request: {method: "GET", url: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=1"}, assertions: [{path: "features", type: "array"}]};
@@ -191,6 +205,35 @@ function defaultCanary(providerId, contract, env) {
         : providerId === "agent-space" ? [{path: "data", type: "array"}]
           : [{path: "results", type: "array"}];
   return {request: {method: "GET", url: endpoint, headers: auth.headers}, assertions, credentialKeyName: auth.keyName || null};
+}
+
+function isIncompleteCanaryUrl(rawUrl) {
+  const value = text(rawUrl);
+  if (/\{[^}]*\}/.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.pathname.split("/").slice(1, -1).some(segment => segment.length === 0);
+  } catch { return false; }
+}
+
+function safeCanaryUrl(rawUrl, providerId, env) {
+  try {
+    const url = new URL(rawUrl);
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:api[_-]?key|key|token|username|password|secret|credential)$/i.test(key)) url.searchParams.set(key, "[REDACTED]");
+    }
+    if (providerId === "geonames" && credential(env, "GEONAMES_USERNAME")) url.searchParams.set("username", "[REDACTED:GEONAMES_USERNAME]");
+    return url.toString();
+  } catch { return "[invalid request URL]"; }
+}
+
+function safeCanaryError(error, env) {
+  let message = text(error?.message || error);
+  for (const key of ["GEONAMES_USERNAME"]) {
+    const secret = credential(env, key);
+    if (secret) message = message.split(secret).join(`[REDACTED:${key}]`);
+  }
+  return message.slice(0, 500);
 }
 
 function generatedRules(providerId, entry, contract) {
@@ -343,7 +386,95 @@ function combineClassifications(rows) {
   };
 }
 
+function adapterSource(root, providerId, config) {
+  try {
+    const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/data_source_registry.json"), "utf8"));
+    const source = registry.sources?.find(row => row.id === providerId);
+    if (source?.adapter === config.adapter && source.ratePolicy?.providerKey) return source;
+  } catch { /* isolated watch tests may not materialize the production registry */ }
+  return {id: providerId, adapter: config.adapter, ratePolicy: {providerKey: providerId, minIntervalMs: 1000, maxConcurrent: 1}};
+}
+
+const adapterCanaryLastCallAt = new Map();
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function withAdapterCanaryRateLimit(providerId, minIntervalMs, task) {
+  const previous = adapterCanaryLastCallAt.get(providerId) || Promise.resolve();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  adapterCanaryLastCallAt.set(providerId, previous.then(() => gate));
+  await previous;
+  try {
+    const last = Number(adapterCanaryLastCallAt.get(`${providerId}:at`) || 0);
+    const waitMs = Math.max(0, last + Math.max(0, Number(minIntervalMs) || 0) - Date.now());
+    if (waitMs) await pause(waitMs);
+    adapterCanaryLastCallAt.set(`${providerId}:at`, Date.now());
+    return await task();
+  } finally { release(); }
+}
+
+async function runDataAdapterCanary({providerId, root, fetchImpl, requestJson = httpRequestJson, env}) {
+  const config = DATA_ADAPTER_CANARIES[providerId];
+  const source = adapterSource(root, providerId, config);
+  const adapter = DATA_SOURCE_ADAPTERS[source.adapter];
+  if (typeof adapter !== "function") return {status: "failed", ok: false, error: "configured data adapter is unavailable", requestUrl: null, httpStatus: null};
+  if (config.credentialKeyName && !credential(env, config.credentialKeyName)) {
+    return {status: "credential-missing", ok: false, credentialKeyName: config.credentialKeyName, requestUrl: null, httpStatus: null};
+  }
+
+  let requestUrl = null, httpStatus = null;
+  const transport = async (rawUrl, options = {}) => {
+    if (isIncompleteCanaryUrl(rawUrl)) {
+      const error = new Error("adapter emitted a request URL with an unresolved placeholder or empty path segment");
+      error.code = "CANARY_REQUEST_INCOMPLETE";
+      throw error;
+    }
+    requestUrl = safeCanaryUrl(rawUrl, providerId, env);
+    const send = () => withFetchLimit({
+      maxRequests: 1,
+      fetchImpl,
+      onResponse: response => { httpStatus = Number(response?.status) || null; },
+    }, () => requestJson(rawUrl, {method: "GET", headers: options.headers || {}, timeoutMs: 15_000}, 15_000, 0));
+    return withProviderDispatch({
+      root,
+      provider: source.ratePolicy.providerKey,
+      model: config.model,
+      endpoint: config.endpoint,
+      scopeValue: config.label,
+      fetcher: () => withAdapterCanaryRateLimit(providerId, source.ratePolicy.minIntervalMs, send),
+    });
+  };
+
+  try {
+    await withRequestPolicy({totalDeadlineMs: 65_000}, () => adapter({
+      label: config.label,
+      source,
+      root,
+      transport,
+      requirement: config.requirement || {},
+      env,
+    }));
+    return {status: "passed", ok: true, requestUrl, httpStatus};
+  } catch (error) {
+    const code = String(error?.code || "");
+    const statusCode = Number(error?.status || httpStatus || 0);
+    const message = safeCanaryError(error, env);
+    if (code === "CANARY_REQUEST_INCOMPLETE") return {status: "canary-request-incomplete", ok: false, requestUrl, httpStatus, error: message};
+    if (code === "AUTH_UNAVAILABLE" && config.credentialKeyName && !credential(env, config.credentialKeyName)) {
+      return {status: "credential-missing", ok: false, credentialKeyName: config.credentialKeyName, requestUrl, httpStatus, error: message};
+    }
+    if (code === "AUTH_UNAVAILABLE" && config.credentialKeyName) return {status: "credential-rejected", ok: false, credentialKeyName: config.credentialKeyName, requestUrl, httpStatus, error: message};
+    const timeout = ["AbortError", "TimeoutError"].includes(error?.name) || /timeout|timed out/i.test(message);
+    const transientCode = ["COOLDOWN", "RATE_LIMIT", "TRANSPORT_FAILURE"].includes(code);
+    const transientStatus = statusCode === 429 || statusCode >= 500;
+    if (statusCode !== 403 && (transientStatus || timeout || (transientCode && !statusCode))) {
+      return {status: "transient", ok: false, requestUrl, httpStatus: statusCode || null, errorCode: code || null, error: message};
+    }
+    return {status: "failed", ok: false, requestUrl, httpStatus: statusCode || null, errorCode: code || null, error: message};
+  }
+}
+
 async function runCanary({providerId, root = process.cwd(), rateStateDir = path.join(root, "build", "runtime", "loc-cache", "limiter"), now = new Date(), requestJson, canary, env}) {
+  if (canary?.incomplete || isIncompleteCanaryUrl(canary?.request?.url)) return {status: "canary-request-incomplete", ok: false, reason: "unresolved-placeholder-or-empty-path-segment"};
   if (!requestJson || !canary?.request?.url || !/^https?:\/\//i.test(canary.request.url)) return {status: "skipped", ok: false, reason: "no-canary-request"};
   try {
     const key = canary.credentialKeyName ? credential(env, canary.credentialKeyName) : "";
@@ -371,8 +502,8 @@ async function runCanary({providerId, root = process.cwd(), rateStateDir = path.
   }
 }
 
-export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/runtime/provider_specs/snapshots"), baselineSnapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
-  const env = {...loadEnv(root), ...process.env};
+export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/runtime/provider_specs/snapshots"), baselineSnapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null, envOverrides = null} = {}) {
+  const env = {...loadEnv(root), ...process.env, ...(envOverrides || {})};
   const routePolicyFile = path.join(root, "build/config/llm_routing.json");
   if (!fs.existsSync(routePolicyFile)) throw new Error("provider watch requires the current LLM routing deprecation policy");
   const routePolicy = JSON.parse(fs.readFileSync(routePolicyFile, "utf8"));
@@ -441,6 +572,7 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     if (!classifications.length && !blockedSources.length && previousSources(previous).length && !fetchErrors.length) classifications.push({type: "unchanged", changes: []});
     const classification = blockedSources.length ? {type: "blocked", changes: [], reason: blockedSources[0].error} : combineClassifications(classifications);
     let canary;
+    const dataAdapterCanary = DATA_ADAPTER_CANARIES[providerId];
     const canaryDef = entry.canary || defaultCanary(providerId, contract, env);
     const canaryCredentialMissing = canaryDef?.credentialKeyName && !credential(env, canaryDef.credentialKeyName);
     // OmniRoute runs on demand (idle-stop after 30 min), so its canary starts it through the lifecycle
@@ -449,15 +581,32 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     if (providerId === "omniroute" && allowNetwork && typeof prepareOmniRoute === "function" && !canaryCredentialMissing) {
       try { await prepareOmniRoute({root}); } catch (error) { serviceStartError = text(error?.message || error); }
     }
-    canary = serviceStartError ? {status: "failed", ok: false, error: `on-demand start failed: ${serviceStartError}`} : canaryCredentialMissing ? {status: "skipped", ok: false, reason: "missing-credential"} : canaryDef.enabled === false ? {status: "skipped", ok: false, reason: canaryDef.reason || "canary-disabled"} : await runCanary({providerId, root, rateStateDir, now, requestJson, canary: canaryDef, env});
+    canary = serviceStartError
+      ? {status: "failed", ok: false, error: `on-demand start failed: ${serviceStartError}`}
+      : dataAdapterCanary
+      ? await runDataAdapterCanary({providerId, root, fetchImpl, requestJson, env})
+        : canaryCredentialMissing
+          ? {status: "skipped", ok: false, reason: "missing-credential"}
+          : canaryDef.enabled === false
+            ? {status: "skipped", ok: false, reason: canaryDef.reason || "canary-disabled"}
+            : await runCanary({providerId, root, rateStateDir, now, requestJson, canary: canaryDef, env});
     let autoApplied = [];
     let autoApplyReverted = [];
     // Provider contract files are approved gate data. Runtime documentation drift is diagnostic
     // evidence only; changing the route contract requires the ordinary reviewed engine update.
     const transientCooldown = canary.status === "cooldown" && canary.cooldown?.until;
     const rateDeferred = canary.status === "deferred" && canary.nextEligibleAt;
+    const transientCanary = canary.status === "transient";
+    const canaryRequestIncomplete = canary.status === "canary-request-incomplete";
+    const credentialUnavailable = ["credential-missing", "credential-rejected"].includes(canary.status);
     const noAlternativeChallenge = ["usgs", "noaa-photo"].includes(providerId) && (classification.type === "blocked" || canary.status === "blocked");
-    const finalType = transientCooldown
+    const finalType = canaryRequestIncomplete
+      ? "canary-request-incomplete"
+      : credentialUnavailable
+        ? canary.status
+        : transientCanary
+          ? "transient"
+      : transientCooldown
       ? "cooldown"
       : rateDeferred
         ? "rate-deferred"
@@ -471,7 +620,9 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     // passing live canary the provider is healthy and the docs are merely unverifiable today
     // (never bypass the challenge). Without a passing canary a blocked docs page stays degraded.
     const docsBlockedOnly = finalType === "blocked" && canary.status === "passed" && canary.ok === true;
-    const degraded = transientCooldown || rateDeferred ? false : noAlternativeChallenge || ((["breaking", "blocked"].includes(finalType) && !docsBlockedOnly) || canary.status === "blocked");
+    const degraded = canaryRequestIncomplete || credentialUnavailable || transientCanary || transientCooldown || rateDeferred
+      ? false
+      : noAlternativeChallenge || ((["breaking", "blocked"].includes(finalType) && !docsBlockedOnly) || canary.status === "blocked");
     if (fetchedSources.length) {
       fs.mkdirSync(snapshotDir, {recursive: true});
       const currentSources = fetchedSources.length ? fetchedSources : previousSources(previous);
@@ -489,7 +640,7 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
       entry.specSha256 = specSource?.contentHash || entry.specSha256 || previous?.specSha256 || null;
       entry.sourceHashes = currentSources.map(source => ({url: source.url, kind: source.kind, sha256: source.contentHash || null, status: source.status || "fetched"}));
     }
-    const status = transientCooldown ? "cooldown" : rateDeferred ? "deferred" : noAlternativeChallenge ? "challenge-no-documented-alternative" : degraded ? "degraded" : "healthy";
+    const status = canaryRequestIncomplete ? "watch-defect" : credentialUnavailable ? canary.status : transientCanary ? "deferred" : transientCooldown ? "cooldown" : rateDeferred ? "deferred" : noAlternativeChallenge ? "challenge-no-documented-alternative" : degraded ? "degraded" : "healthy";
     results.push({provider: providerId, type: docsBlockedOnly ? "docs-blocked-canary-passed" : finalType, docsChecked: urls, specSha256: entry.specSha256 || null, sourceHashes: entry.sourceHashes || [], canary, cooldown: transientCooldown ? canary.cooldown : null, until: transientCooldown ? canary.cooldown.until : rateDeferred ? canary.nextEligibleAt : null, routeAlternative: noAlternativeChallenge ? "commons-agency" : null, status, degraded, autoApplied, autoApplyReverted, error: fetchErrors.length ? fetchErrors.join("; ") : null, changes: classification.changes || []});
   }
   // Audits, contracts, and saved specs are approved input data. Runtime status, source observations,
@@ -511,8 +662,9 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
   writeJson(path.join(root, "build", "runtime", "maintenance", "provider_repair_orders.json"), {schemaVersion:1,checkedAt:nowIso(now),orders:repairOrders});
   const degraded = results.filter(row => row.degraded).map(row => row.provider);
   const cooldowns = results.filter(row => row.cooldown && typeof row.cooldown === "object").map(row => ({provider: row.provider, ...row.cooldown}));
-  const deferred = results.filter(row => row.type === "rate-deferred").map(row => ({provider: row.provider, nextEligibleAt: row.until}));
-  const report = {schemaVersion: 1, checkedAt: nowIso(now), freshnessMaxAgeSeconds: 86400, providers: results, degraded, cooldowns, deferred, status: degraded.length ? "DEGRADED" : cooldowns.length || deferred.length ? "COOLDOWN" : "PASS"};
+  const deferred = results.filter(row => ["rate-deferred", "transient"].includes(row.type)).map(row => ({provider: row.provider, nextEligibleAt: row.until}));
+  const watchDefects = results.filter(row => row.type === "canary-request-incomplete").map(row => row.provider);
+  const report = {schemaVersion: 1, checkedAt: nowIso(now), freshnessMaxAgeSeconds: 86400, providers: results, degraded, cooldowns, deferred, watchDefects, status: degraded.length ? "DEGRADED" : watchDefects.length ? "WATCH_DEFECT" : cooldowns.length || deferred.length ? "COOLDOWN" : "PASS"};
   fs.mkdirSync(reportDir, {recursive: true});
   writeJson(path.join(reportDir, `${nowIso(now).slice(0, 10)}.json`), report);
   writeJson(path.join(reportDir, "latest.json"), report);
