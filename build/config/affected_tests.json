@@ -3774,6 +3774,26 @@
     {
       "path": "build/config/maintenance_policy.json",
       "tests": ["build/tools/test_w761_auto_adopt.mjs", "build/tools/test_hyperframes_registry_watch.mjs", "build/tools/test_maintenance.mjs"]
+    },
+    {
+      "path": "build/config/compliance_content_classes.json",
+      "tests": ["build/tools/test_w766_compliance_classes.mjs", "build/tools/test_w688a_platform_compliance.mjs", "build/tools/test_w688b_selection_limits.mjs", "build/tools/test_w688c_p10_compliance.mjs", "build/tools/test_w688d_packaging_compliance.mjs"]
+    },
+    {
+      "path": "build/tools/youtube_policy_watch.mjs",
+      "tests": ["build/tools/test_w766_compliance_classes.mjs"]
+    },
+    {
+      "path": "build/config/youtube_policy_snapshots.json",
+      "tests": ["build/tools/test_w766_compliance_classes.mjs"]
+    },
+    {
+      "path": "build/schemas/PlatformComplianceReceiptV1.schema.json",
+      "tests": ["build/tools/test_w766_compliance_classes.mjs", "build/tools/test_w688c_p10_compliance.mjs", "build/tools/test_w688d_packaging_compliance.mjs"]
+    },
+    {
+      "path": "build/tools/test_w766_compliance_classes.mjs",
+      "tests": ["build/tools/test_w766_compliance_classes.mjs"]
     }
   ],
   "excludedTests": []

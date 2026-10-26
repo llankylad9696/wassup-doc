@@ -41,6 +41,14 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/compliance_content_classes.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/youtube_policy_snapshots.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/archive_pull_policy.json",
       "tier": "HARDCODED"
     },
@@ -2724,6 +2732,46 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-compliance-content-classes",
+      "statement": "build/config/compliance_content_classes.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/compliance_content_classes.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-youtube-policy-snapshots",
+      "statement": "build/config/youtube_policy_snapshots.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/youtube_policy_snapshots.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
     },
     {
       "id": "config-governance-licence-grants",
@@ -9073,6 +9121,25 @@
           "file": "build/tools/test_w761_auto_adopt.mjs",
           "symbol": "the source checkout HEAD remains unchanged",
           "assertion": "the source checkout HEAD remains unchanged"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "youtube-monetization-readiness-p12",
+      "statement": "P12 delivers only when all seven monetization readiness sections (reused-content position, inauthentic-template distance, disclosure, advertiser-friendly review, copyright/Content ID risk, credits completeness, policy-source snapshot freshness) PASS with evidence; every timed graph layer is classified through build/config/compliance_content_classes.json and an unknown kind fails closed (W766).",
+      "source": "User 2026-10-26: \"a major priority is YouTube guidelines and policies for monetization these videos are to be monetized so we need to make sure of this throughout the system\"; plan/orders/W766/W766.opus.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/platform_compliance.mjs",
+          "symbol": "resolveContentClass"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w766_compliance_classes.mjs",
+          "symbol": "PLATFORM_COMPLIANCE_CONTENT_KIND_UNKNOWN",
+          "assertion": "PLATFORM_COMPLIANCE_CONTENT_KIND_UNKNOWN"
         }
       ],
       "status": "enforced"

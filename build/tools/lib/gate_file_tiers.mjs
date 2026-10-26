@@ -275,6 +275,10 @@ export const GATE_FILES_HARDCODED = [
   "build/config/channel_target_locks.json",
   "build/config/platform_compliance_policy.json",
   "build/config/platform_compliance_locks.json",
+  // W766: compliance content-class table (static policy) and the YouTube policy watcher + its test.
+  "build/config/compliance_content_classes.json",
+  "build/tools/youtube_policy_watch.mjs",
+  "build/tools/test_w766_compliance_classes.mjs",
   "build/config/archive_pull_policy.json",
   "production/AUTHORING_MAP.json",
   "build/config/script_language_policy.json",
@@ -755,6 +759,8 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // W766: dated/hashed YouTube policy snapshots written by youtube_policy_watch.mjs (data, self-repins).
+  "build/config/youtube_policy_snapshots.json",
   "plan/tools/rehearse_ep001_downstream.mjs",
   "plan/tools/test_rehearse_ep001_downstream.mjs",
   "plan/tools/p03_plan_requests.mjs",
