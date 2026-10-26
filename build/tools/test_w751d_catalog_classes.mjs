@@ -97,6 +97,31 @@ try{
   assert.equal(unlicensed.assetLocalization.failures[0].class,"network-asset-unlicensed");
   assert.equal(unlicensed.files[0].bytes.toString("utf8"),'<img src="https://cdn.example.test/image.png">',"unlicensed assets remain unmodified and fail closed");
 
+  // npm-CDN assets: licence read from the npm registry at the exact served version; unpinned specs resolve first; GSAP only via a grant row.
+  const cdnFetched=[],npmMeta={"three/0.147.0":{name:"three",version:"0.147.0",license:"MIT"},"d3/7.9.0":{name:"d3",version:"7.9.0",license:"ISC"},
+    "gsap/3.14.2":{name:"gsap",version:"3.14.2",license:"Standard 'no charge' license: https://gsap.com/standard-license."},"clipper-lib/6.4.2":{name:"clipper-lib",version:"6.4.2",license:"BSL"}};
+  const cdnFetch=async url=>{
+    url=String(url);cdnFetched.push(url);
+    const json=url.startsWith("https://data.jsdelivr.com/")?{version:"7.9.0"}:url.startsWith("https://registry.npmjs.org/")?npmMeta[url.slice("https://registry.npmjs.org/".length)]:null;
+    const bytes=json?Buffer.from(JSON.stringify(json)):/^https:\/\/cdn\.jsdelivr\.net\/npm\/[^@]+@\d+\.\d+\.\d+\//.test(url)?Buffer.from("window.lib=1;"):null;
+    return bytes?{ok:true,status:200,arrayBuffer:async()=>bytes}:{ok:false,status:404,arrayBuffer:async()=>new ArrayBuffer(0)};
+  };
+  const gsapGrant={id:"gsap-standard-no-charge",npmPackages:["gsap"],licenseId:"LicenseRef-GSAP-Standard-No-Charge",licenseFieldPattern:"^Standard 'no charge' license"};
+  const cdnHtml='<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script><script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>';
+  const cdnResult=await localizeCatalogAssets({files:[{path:"compositions/cdn.html",bytes:Buffer.from(cdnHtml)}],registryItem:{},fetchImpl:cdnFetch,licenceGrants:[gsapGrant]});
+  assert.equal(cdnResult.assetLocalization.status,"localized",JSON.stringify(cdnResult.assetLocalization.failures));
+  assert.deepEqual(cdnResult.assetLocalization.licenses.map(row=>row.license).sort(),["ISC","LicenseRef-GSAP-Standard-No-Charge","MIT"]);
+  assert(cdnResult.assetLocalization.licenses.every(row=>/registry\.npmjs\.org\/.+#license=.+#sha256=[0-9a-f]{64}/.test(row.licenseEvidence)),"evidence binds the registry document by hash");
+  assert(cdnFetched.includes("https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js")&&!cdnFetched.includes("https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"),"an unpinned spec is fetched at its resolved exact version");
+  assert(cdnResult.assetLocalization.licenses.find(row=>row.license==="LicenseRef-GSAP-Standard-No-Charge").licenseEvidence.endsWith("#grant=gsap-standard-no-charge"));
+  const noGrant=await localizeCatalogAssets({files:[{path:"compositions/gsap.html",bytes:Buffer.from('<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>')}],registryItem:{},fetchImpl:cdnFetch});
+  assert.equal(noGrant.assetLocalization.status,"failed","a non-SPDX licence without a grant fails closed");
+  assert.match(noGrant.assetLocalization.failures[0].reason,/no licence grant covers it/);
+  const ambiguous=await localizeCatalogAssets({files:[{path:"compositions/clip.html",bytes:Buffer.from('<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>')}],registryItem:{},fetchImpl:cdnFetch,licenceGrants:[gsapGrant]});
+  assert.equal(ambiguous.assetLocalization.status,"failed","an ambiguous declared licence (BSL) is not guessed");
+  const casing=[];await localizeCatalogAssets({files:[{path:"compositions/case.html",bytes:Buffer.from('<style>.t{font-family:"bebas neue"}</style>')}],registryItem:{},fetchImpl:async url=>{casing.push(String(url));return fakeFetch(url);}});
+  assert(casing.some(url=>url.includes("family=Bebas+Neue:")),"Google Fonts css2 is requested with the family's display casing (lowercase is HTTP 400)");
+
   const decorativeHash=crypto.createHash("sha256").update("decorative-fixture").digest("hex");
   const decorativeCache=`build/runtime/catalog-cache/aurora-drift@${decorativeHash}`;
   write(`${decorativeCache}/compositions/aurora-drift.html`,'<html><head></head><body><div data-hf-slot="data:rows">Unbound data</div><span>Texture label</span><script>fetch(window.__hyperframes.assetUrl("assets/logo.svg"));const points=[{year:2020,value:17}];</script></body></html>');

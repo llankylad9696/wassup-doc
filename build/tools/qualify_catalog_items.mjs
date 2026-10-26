@@ -5,6 +5,7 @@ import path from "node:path";
 import {Worker,isMainThread,parentPort} from "node:worker_threads";
 import {pathToFileURL} from "node:url";
 import {catalogImplementationHash,qualifyCatalogItem,sha256} from "./lib/catalog_item_qualification.mjs";
+import {catalogQualificationIsCurrent} from "./lib/catalog_qualification_identity.mjs";
 
 const ROOT=process.cwd();
 const INDEX="build/config/hyperframes_catalog_index.json";
@@ -26,7 +27,8 @@ function parseArgs(argv){
 
 function currentRecord(root,item,implementationHash){
   const file=path.join(root,QUALIFICATION_ROOT,`${item.id}.json`);
-  try{const record=readJson(file);return record.itemHash===item.itemHash&&record.implementationHash===implementationHash?record:null;}catch{return null;}
+  // Only a current PASS is reused; a FAIL (often environmental, e.g. catalog-cache-file-missing) is always re-qualified.
+  try{const record=readJson(file);return catalogQualificationIsCurrent(record,item,implementationHash)?record:null;}catch{return null;}
 }
 
 function validateCachedItem(root,item){

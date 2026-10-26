@@ -8,6 +8,19 @@
       "evidenceUrl": "https://www.remotion.dev/docs/license",
       "decisionRef": "DECISIONS 2026-10-25 Remotion Free License covers every official Remotion package and skill",
       "recheckWhen": "team grows beyond 3 people"
+    },
+    {
+      "id": "gsap-standard-no-charge",
+      "holder": "individual",
+      "scope": "GSAP (npm gsap, core and all plugins) used inside the engine's own rendered videos; not inside a no-code visual animation builder offered to others",
+      "npmPackages": [
+        "gsap"
+      ],
+      "licenseId": "LicenseRef-GSAP-Standard-No-Charge",
+      "licenseFieldPattern": "^Standard 'no charge' license",
+      "evidenceUrl": "https://gsap.com/standard-license",
+      "decisionRef": "DECISIONS 2026-10-26 GSAP Standard No-Charge licence covers rendering our own videos",
+      "recheckWhen": "the engine or its editor is offered to third parties as a visual animation tool, or the GSAP licence text changes"
     }
   ]
 }

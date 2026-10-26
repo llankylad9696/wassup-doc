@@ -69,6 +69,41 @@ function recordedAssetLicense(registryItem, url) {
     : null;
 }
 
+// npm-CDN assets carry no per-URL licence row; their licence is read from the npm registry at the exact served version.
+const CDN_ALLOWED_LICENSES = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib"]);
+
+function cdnPackageRef(url) {
+  let parsed; try { parsed = new URL(url); } catch { return null; }
+  if (parsed.hostname !== "cdn.jsdelivr.net" || parsed.search) return null;
+  const npm = /^\/npm\/((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*)@([^/]+)(\/.+)$/i.exec(parsed.pathname);
+  if (npm) return {name: npm[1], spec: npm[2], exactUrl: version => `https://cdn.jsdelivr.net/npm/${npm[1]}@${version}${npm[3]}`};
+  const font = /^\/fontsource\/fonts\/([a-z0-9-]+)(:vf)?@([^/]+)(\/.+)$/i.exec(parsed.pathname);
+  if (font) return {name: `@fontsource${font[2] ? "-variable" : ""}/${font[1]}`, spec: font[3], exactUrl: version => `https://cdn.jsdelivr.net/fontsource/fonts/${font[1]}${font[2] || ""}@${version}${font[4]}`};
+  return null;
+}
+
+/** Licence of a jsdelivr npm/fontsource asset at its exact version: an allowed SPDX id, or a licence grant row (build/config/licence_grants.json). */
+export async function cdnPackageLicense(url, {grants = [], fetchJson} = {}) {
+  const ref = cdnPackageRef(url);
+  if (!ref) return {error: "no exact URL-bound licence is recorded and the host is not a version-resolvable npm CDN"};
+  let version = ref.spec;
+  if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(version)) {
+    try { version = (await fetchJson(`https://data.jsdelivr.com/v1/packages/npm/${ref.name}/resolved?specifier=${encodeURIComponent(ref.spec)}`)).json.version; }
+    catch (error) { return {error: `${ref.name}@${ref.spec}: version could not be resolved: ${error.message}`}; }
+    if (!/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(version || ""))) return {error: `${ref.name}@${ref.spec}: version could not be resolved`};
+  }
+  const metaUrl = `https://registry.npmjs.org/${ref.name}/${version}`;
+  let meta;
+  try { meta = await fetchJson(metaUrl); } catch (error) { return {error: `${ref.name}@${version}: npm metadata unavailable: ${error.message}`}; }
+  if (meta.json?.name !== ref.name || meta.json?.version !== version) return {error: `${ref.name}@${version}: npm metadata does not match the asset's package`};
+  const declared = String(typeof meta.json.license === "string" ? meta.json.license : meta.json.license?.type || "").trim();
+  const evidence = `${metaUrl}#license=${encodeURIComponent(declared)}#sha256=${meta.sha256}`;
+  if (CDN_ALLOWED_LICENSES.has(declared)) return {license: declared, licenseEvidence: evidence, fetchUrl: ref.exactUrl(version)};
+  const grant = grants.find(row => Array.isArray(row.npmPackages) && row.npmPackages.includes(ref.name) && row.licenseId && row.licenseFieldPattern && new RegExp(row.licenseFieldPattern).test(declared));
+  if (grant) return {license: grant.licenseId, licenseEvidence: `${evidence}#grant=${grant.id}`, fetchUrl: ref.exactUrl(version)};
+  return {error: `${ref.name}@${version}: declared licence "${declared || "none"}" is not allowed and no licence grant covers it`};
+}
+
 function safeAssetUrl(value) {
   let parsed;
   try { parsed = new URL(String(value).startsWith("//") ? `https:${value}` : value); } catch { return null; }
@@ -136,7 +171,8 @@ function fontFamilyCandidates(text) {
 function googleFontsStylesheetUrl(family) {
   const key=String(family).toLowerCase(),canonical=Object.keys(HYPERFRAMES_GOOGLE_FONT_WEIGHTS).find(name=>name===key);
   if(!canonical)throw new Error(`unsupported HyperFrames Google font family: ${family}`);
-  const encoded=encodeURIComponent(canonical).replaceAll("%20","+");
+  // The css2 API is case-sensitive: "family=inter" is HTTP 400, "family=Inter" is the font.
+  const encoded=encodeURIComponent(canonical.replace(/\b[a-z]/g,char=>char.toUpperCase())).replaceAll("%20","+");
   return `https://fonts.googleapis.com/css2?family=${encoded}:wght@${HYPERFRAMES_GOOGLE_FONT_WEIGHTS[canonical]}&display=swap`;
 }
 
@@ -148,7 +184,7 @@ function addLocalizedFontFaces(text, filePath, css) {
 }
 
 /** Localize only explicitly licensed static assets. Runtime network APIs are left untouched and fail qualification. */
-export async function localizeCatalogAssets({files = [], registryItem = {}, fetchImpl = globalThis.fetch} = {}) {
+export async function localizeCatalogAssets({files = [], registryItem = {}, fetchImpl = globalThis.fetch, licenceGrants = []} = {}) {
   if (typeof fetchImpl !== "function") throw new Error("catalog asset localization requires fetch");
   const original = files.map(file => ({path: normalize(file.path), bytes: Buffer.from(file.bytes)}));
   const output = new Map(original.map(file => [file.path, Buffer.from(file.bytes)]));
@@ -157,6 +193,7 @@ export async function localizeCatalogAssets({files = [], registryItem = {}, fetc
     if (!fetched.has(url)) fetched.set(url, fetchAsset(url, fetchImpl));
     return fetched.get(url);
   };
+  const fetchJson = async url => { const bytes = await fetchOnce(url); return {json: JSON.parse(bytes.toString("utf8")), sha256: sha256(bytes)}; };
   const storeAsset = (sourceUrl, bytes, relativePath, license, evidence) => {
     const hash = sha256(bytes);
     const filePath = relativePath || `assets/${hash}${assetExtension(sourceUrl)}`;
@@ -259,14 +296,18 @@ export async function localizeCatalogAssets({files = [], registryItem = {}, fetc
       const url = safeAssetUrl(originalUrl);
       if (!url) { fail(fontPath(originalUrl) ? "external-font-license-unverified" : "network-asset-unlicensed", originalUrl, "only credential-free HTTPS assets can be localized"); continue; }
       if (url.includes("fonts.googleapis.com")) { fail("external-font-license-unverified", url, "Google Fonts reference could not be localized"); continue; }
-      const recorded = recordedAssetLicense(registryItem, url);
-      if (!recorded) { fail(fontPath(url) ? "external-font-license-unverified" : "network-asset-unlicensed", url, "no exact URL-bound OFL/Apache license and evidence is recorded"); continue; }
+      let recorded = recordedAssetLicense(registryItem, url), fetchUrl = url;
+      if (!recorded) {
+        const cdn = await cdnPackageLicense(url, {grants: licenceGrants, fetchJson});
+        if (cdn.error) { fail(fontPath(url) ? "external-font-license-unverified" : "network-asset-unlicensed", url, cdn.error); continue; }
+        recorded = cdn; fetchUrl = cdn.fetchUrl;
+      }
       let bytes;
-      try { bytes = await fetchOnce(url); }
+      try { bytes = await fetchOnce(fetchUrl); }
       catch (error) { fail(fontPath(url) ? "external-font-license-unverified" : "network-asset-unlicensed", url, error.message); continue; }
       let assetPath = assets.get(`url:${url}`);
       if (!assetPath) {
-        assetPath = storeAsset(url, bytes, null, recorded.license, recorded.licenseEvidence);
+        assetPath = storeAsset(fetchUrl, bytes, null, recorded.license, recorded.licenseEvidence);
         assets.set(`url:${url}`, assetPath);
       }
       replacements.set(originalUrl, relativeAssetUrl(filePath, assetPath));

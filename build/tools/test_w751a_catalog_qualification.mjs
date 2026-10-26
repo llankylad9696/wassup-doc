@@ -35,7 +35,7 @@ try{
   const textAudit=classifyCatalogFixtureText(["FIXTURE-title","FIXTURE-unbound","decorative stamp"],["FIXTURE-title"],["decorative stamp"]);
   assert.deepEqual(textAudit.leftovers,["FIXTURE-unbound"],"only exact bound slots and declared decorative constants pass visible-text audit");
 
-  const impl="implementation-test-hash";
+  const impl=crypto.createHash("sha256").update("implementation-test-hash").digest("hex");
   const entries=[];
   for(const id of ["fixture-one","fixture-two"]){
     const hash=crypto.createHash("sha256").update(id).digest("hex");
@@ -53,6 +53,11 @@ try{
   const second=await qualifyCatalogItems({root:temp,max:2,qualify:fakeQualify,implementationHashOverride:impl});
   assert.equal(second.pass,0);assert.equal(second.fail,0);assert.equal(second.skipped,2,"matching item and implementation hashes are reused");
   assert.equal(second.records.length,2);
+  const failingQualify=async({item,implementationHash})=>({status:"FAIL",checks:{fixture:{pass:false}},reasons:["catalog-cache-file-missing"],itemHash:item.itemHash,implementationHash,renderedAt:"2026-10-25T00:00:00.000Z",contactSheet:null});
+  const failed=await qualifyCatalogItems({root:temp,only:["fixture-one"],qualify:failingQualify,implementationHashOverride:crypto.createHash("sha256").update("other-impl").digest("hex")});
+  assert.equal(failed.fail,1);
+  const retried=await qualifyCatalogItems({root:temp,only:["fixture-one"],qualify:failingQualify,implementationHashOverride:crypto.createHash("sha256").update("other-impl").digest("hex")});
+  assert.equal(retried.skipped,0,"a FAIL record is never reused: failed work is always re-qualified");
   assert(catalogImplementationHash(projectRoot).length===64);
   const fullIndex=JSON.parse(fs.readFileSync(path.join(projectRoot,"build/config/hyperframes_catalog_index.json"),"utf8"));
   const fullImplementationHash=catalogImplementationHash(projectRoot);

@@ -290,7 +290,8 @@ function preinstallRegistryItem(root,sourceRoot,item,cacheHome){
 
 async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,installed,registryItem){
   const sourceFiles=installed.files.map(file=>({path:normalize(file.path),bytes:fs.readFileSync(path.join(stageRoot,file.path))}));
-  let localized=await localizeCatalogAssets({files:sourceFiles,registryItem});
+  const grantsFile=path.join(root,"build/config/licence_grants.json");
+  let localized=await localizeCatalogAssets({files:sourceFiles,registryItem,licenceGrants:fs.existsSync(grantsFile)?readJson(grantsFile).grants||[]:[]});
   let installedFiles=localized.files;
   try{enforceSmallAssetBudget(root,cacheRoot,installedFiles);}
   catch(error){

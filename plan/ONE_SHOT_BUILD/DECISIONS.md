@@ -780,3 +780,19 @@ START FROM text), long director jobs (>90 min) and an idle build (no lane/job, n
 in WORK_PULSE_POLICY. lane.sh refuses a second live lane in one worktree. Trigger incidents: W751d ran ~10 h in a sandbox without
 network and ran the suite 12 times; for ~2 h one lane ran while a disjoint order waited; a continuation lane was started in a
 worktree whose original lane was still alive. Rule director-work-pulse.
+
+## 2026-10-26 Catalog CDN assets are licence-verified from the npm registry at the exact served version; GSAP via an explicit grant (director)
+
+Finding: the networked catalog rebuild still failed 364 of 448 HyperFrames items. This was not network: 324 load
+gsap@3.14.2 from jsDelivr and others load three.js, d3, topojson, lottie-web or Fontsource fonts, but the localizer accepted only
+licences recorded per URL in a registry item (none carry them), and 108 failed because the Google Fonts css2 URL was built
+with lowercase families ("family=inter" is HTTP 400). Separately, qualification reused FAIL records (including
+catalog-cache-file-missing), so a rerun skipped all 448.
+Decision: a jsDelivr npm/Fontsource asset is localized only after its licence is read from registry.npmjs.org at the exact version
+(unpinned specs such as d3@7 or @latest are resolved first and the exact version is fetched); evidence binds the registry
+document by hash. Allowed: MIT, MIT-0, ISC, BSD-2/3-Clause, 0BSD, Apache-2.0, OFL-1.1, BSL-1.0, Zlib. Anything else needs a
+licence_grants.json row; an ambiguous declaration (clipper-lib "BSL") is not guessed and stays refused. GSAP: the engine already
+vendors GSAP for every designed chapter; its Standard "no charge" licence (Webflow, 2025) permits commercial use and prohibits
+only use inside no-code visual animation builders competing with Webflow, which rendering our own videos is not. Grant row
+gsap-standard-no-charge, re-checked if the engine is offered to others as an animation tool or the licence text changes.
+Google Fonts families are requested in display casing. Qualification reuses only a current PASS; every FAIL is re-qualified.
