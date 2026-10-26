@@ -134,6 +134,27 @@
       "summary": "qualification-sensitive failures (test_qualification_identity, test_treatment_ranking, test_w358_p00_p03_real, test_w751a) pending catalog requalification",
       "status": "waiting",
       "waitingOn": "the one full catalog requalification after the hyperframes 0.8.206 adopt (W772-Q1)"
+    },
+    {
+      "id": "MAINT-AUDIT-HIGH",
+      "source": "maintenance 2026-10-27 npm-audit-high (plan/orders/auto/maintenance-npm-audit-high-404c6eee348d.md)",
+      "summary": "16 high: sharp/libvips CVEs (top-level 0.35.4 and nested 0.34.5 under @huggingface/transformers), zod memory exhaustion, adm-zip, source-map-js; npm suggests Remotion DOWNGRADES (4.0.277/4.0.428), which are rejected",
+      "status": "waiting",
+      "waitingOn": "gated auto-adopt (sharp 0.35.5, remotion 4.0.539) collected; then re-audit and resolve the remainder with exact package overrides + affected tests in a director order"
+    },
+    {
+      "id": "MAINT-YT-POLICY",
+      "source": "maintenance 2026-10-27 youtube-policy-change (plan/orders/auto/maintenance-youtube-policy-change-12f49a295ed8.md)",
+      "summary": "16 policy sources reported changed",
+      "status": "done",
+      "resolution": "director review 2026-10-27: 15 help pages differed only by a bare per-request number line; the Data API reference flipped Polish->English (no Accept-Language). No policy text changed. Watcher fixed (a3acab2fb); the next watch run re-baselines"
+    },
+    {
+      "id": "MAINT-GEMINI-LIVE",
+      "source": "maintenance 2026-10-27 gemini-live-qualification",
+      "summary": "configured Gemini Live models need a current fixture qualification",
+      "status": "waiting",
+      "waitingOn": "read build/runtime/maintenance/daily_report.json liveQualifications after the current daily run; qualify live in main if a production lane uses Gemini Live"
     }
   ]
 }
