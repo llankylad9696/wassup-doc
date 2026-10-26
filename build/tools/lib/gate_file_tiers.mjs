@@ -55,6 +55,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/maintenance_auto_adopt.mjs",
   "build/tools/lib/maintenance_dependencies.mjs",
   "build/tools/test_w761_auto_adopt.mjs",
+  "build/tools/test_w761b_release_train_auto_adopt.mjs",
   "package.json",
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.

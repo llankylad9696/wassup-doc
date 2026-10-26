@@ -136,7 +136,7 @@
     },
     {
       "path": "build/tools/lib/release_train.mjs",
-      "tests": ["build/tools/test_release_train.mjs"]
+      "tests": ["build/tools/test_release_train.mjs", "build/tools/test_w761b_release_train_auto_adopt.mjs"]
     },
     {
       "path": "build/tools/test_release_train.mjs",
@@ -3765,7 +3765,7 @@
     },
     {
       "path": "build/tools/lib/maintenance_auto_adopt.mjs",
-      "tests": ["build/tools/test_w761_auto_adopt.mjs"]
+      "tests": ["build/tools/test_w761_auto_adopt.mjs", "build/tools/test_w761b_release_train_auto_adopt.mjs"]
     },
     {
       "path": "build/tools/lib/maintenance_dependencies.mjs",
@@ -3850,6 +3850,14 @@
     {
       "path": "build/tools/lib/catalog_treatments.mjs",
       "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/test_w761b_release_train_auto_adopt.mjs",
+      "tests": ["build/tools/test_w761b_release_train_auto_adopt.mjs"]
+    },
+    {
+      "path": "plan/tools/collect_auto_adopt.sh",
+      "tests": ["build/tools/test_w761b_release_train_auto_adopt.mjs"]
     },
     {
       "path": "build/config/edit_rhythm_policy.json",

@@ -9206,6 +9206,12 @@
       "source": "plan/orders/W761/W761.md; DECISIONS 2026-10-25 Engine dependencies, catalogs, templates and skills update themselves through a gated pipeline",
       "enforcement": [
         {
+          "kind": "test",
+          "file": "build/tools/test_w761b_release_train_auto_adopt.mjs",
+          "symbol": "test_w761b_release_train_auto_adopt",
+          "assertion": "pending branch train block, guarded collection"
+        },
+        {
           "kind": "guard",
           "file": "build/tools/lib/maintenance_auto_adopt.mjs",
           "symbol": "runAutoAdopt"
