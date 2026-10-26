@@ -277,6 +277,9 @@ export const GATE_FILES_HARDCODED = [
   "build/config/platform_compliance_locks.json",
   // W766: compliance content-class table (static policy) and the YouTube policy watcher + its test.
   "build/config/compliance_content_classes.json",
+  // W768b: content-verified episode media dedupe (deletes duplicates behind hard links) and its storage test.
+  "build/tools/dedupe_episode_media.mjs",
+  "build/tools/test_w768b_storage.mjs",
   // W763: edit rhythm policy, plan/density schemas and the P07/P10 rhythm judge.
   "build/config/edit_rhythm_policy.json",
   "build/schemas/EditRhythmPlanV1.schema.json",

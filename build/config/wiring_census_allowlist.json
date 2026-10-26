@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "build/tools/dedupe_episode_media.mjs",
+      "reason": "One-time, content-verified dedupe of an existing episode run directory (W768b); dry run by default, run by the director or engine maintenance, outside P00-P13.",
+      "owner": "W768b"
+    },
+    {
       "path": "build/tools/hyperframes_render_cli.mjs",
       "reason": "Operator CLI over the guarded HyperFrames render wrapper (W760); production renders call the wrapper library directly.",
       "owner": "W760"
