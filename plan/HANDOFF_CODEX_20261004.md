@@ -8315,3 +8315,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   MANDATE forbids director deletes in a channel directory without the user's explicit approval -> asked the user.
 - Known flaky: test_title_safe_containment temp cleanup EPERM (Windows lock) - investigate if it recurs in the ship suite.
 - Running: W751d, W766b. Queue unchanged (W767 after W766b; W769 after W751d; W761b after W769).
+
+## UPDATE 636 (2026-10-26 ~07:35 SAST) W766b collected; W767 running
+- 3c120851b W766b + rows 6133ae84d: P07 carries catalog slot binding sources and overlay claim/text/data refs to compliance
+  and P10 nodes; P12 opening review (1 fps over the first 30 s + audio + whole-video samples) through the existing independent
+  Gemini watch-through reviewer, final-hash bound, any non-none finding = timestamped targeted-repair defect; daily policy watch
+  step + pulse freshness probe; six W763 legacy tests fixed. Director accepted documented supporting edits outside its list.
+  Affected suite in lane: 264 pass, 3 fail = W751d-owned treatment qualification (w358, w698b, qualification_identity).
+- W767 dispatched (codex-c, task bknrm92u6) on the first sparse lane worktree.
+- Pending user answer: apply dedupe_episode_media.mjs --apply on the live EP001 run (23.4 GB) - not done without approval.
+- Running: W751d, W767. Ship #1 after both are collected -> draft P04->P13.
