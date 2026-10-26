@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { makeTestTempDir, removeTempDirSafe } from "./lib/test_temp.mjs";
 import { runAutoAdopt } from "./lib/maintenance_auto_adopt.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
@@ -152,7 +153,22 @@ try {
   const allRemotion = Object.keys({...project.dependencies, ...project.devDependencies}).filter(name => name === "remotion" || name.startsWith("@remotion/"));
   assert(allRemotion.every(name => actualPolicy.autoAdopt.packages.includes(name)), "policy tracks every installed Remotion package");
   assert(!actualPolicy.autoAdopt.packages.some(name => ["@remotion/lambda", "@remotion/cloudrun", "@remotion/vercel"].includes(name)), "cloud deploy packages stay excluded");
-  console.log("test_w761_auto_adopt: PASS (isolated branch and exact lockfile; failure queues an order without a branch; dry-run and channel isolation)");
+  // 2026-10-27: the real baseline gate required catalog.deterministicGatePassed, which the catalog fixture never wrote (the tests
+  // above stub snapshotBaselineFixtures), so every live auto-adopt failed at baseline-fixture-render. Producer/consumer contract:
+  {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const consumer = fs.readFileSync(path.join(here, "lib/maintenance_auto_adopt.mjs"), "utf8");
+    const catalogProducer = fs.readFileSync(path.join(here, "render_catalog_adopted_fixture.mjs"), "utf8");
+    const treatmentProducer = fs.readFileSync(path.join(here, "render_treatment_fixture.mjs"), "utf8");
+    for (const field of [...consumer.matchAll(/catalog\.(\w+)\s*!==\s*true/g)].map(match => match[1])) {
+      assert.match(catalogProducer, new RegExp(`\\b${field}\\b\\s*[:,]`), `catalog fixture summary writes ${field}, which auto-adopt's baseline gate requires`);
+    }
+    for (const field of [...consumer.matchAll(/treatment\.(\w+)\s*!==\s*true/g)].map(match => match[1])) {
+      assert.match(treatmentProducer, new RegExp(`\\b${field}\\b`), `treatment fixture summary writes ${field}, which auto-adopt's baseline gate requires`);
+    }
+    assert.match(catalogProducer, /deterministicGatePassed: semanticRows\.length > 0 && semanticRows\.every\(row => row\.deterministic\?\.passed === true\)/, "determinism is computed from every row's deterministic gate");
+  }
+  console.log("test_w761_auto_adopt: PASS (isolated branch and exact lockfile; failure queues an order without a branch; dry-run and channel isolation; baseline fixture summary contract)");
 } finally {
   removeTempDirSafe(temporary, {allowedRoot: process.env.TQP_TEST_TEMP_ROOT});
 }
