@@ -7,6 +7,7 @@ import {computeRegistryHash} from "./capability_registry.mjs";
 import {treatmentDataSatisfied,candidateDataKinds} from "./treatment_data.mjs";
 import {COORDINATE_TREATMENT_BINDINGS} from "./p_data_values.mjs";
 import {canonicalHash} from "./data_source_router.mjs";
+import {assessFreshnessGate, chooseEpisodeFormat, loadFreshnessPolicy, freshnessPenalty, readFreshnessLedger} from "./channel_freshness.mjs";
 
 export const TREATMENT_FIT_POLICY_FILE = "build/config/treatment_fit_policy.json";
 export const OPPORTUNITY_ROLES = Object.freeze(["base", "signature", "overlay", "data"]);
@@ -232,11 +233,24 @@ export function loadNoveltySnapshot({root, channelId, episodeId, runId, policy} 
   return snapshot;
 }
 
-export function rankEpisodeTreatments({episodeId, runId, opportunities, inventory, profile, catalog, noveltySnapshot} = {}) {
+export function rankChannelFormatMenu({episodeId, profile, ledgerRows = null, policy = null, chapterCount = 3, angleStatement, differentiationNote, root = process.cwd()} = {}) {
+  const activePolicy = policy || loadFreshnessPolicy({root});
+  const history = ledgerRows || readFreshnessLedger({root, channelSlug: profile?.channelId});
+  return chooseEpisodeFormat({episodeId, formatMenu: profile?.formatMenu, ledgerRows: history, policy: activePolicy, chapterCount, angleStatement, differentiationNote});
+}
+
+export function rankEpisodeTreatments({episodeId, runId, opportunities, inventory, profile, catalog, noveltySnapshot, episodeChoices = null, freshnessLedger = null, freshnessPolicy = null, root = process.cwd()} = {}) {
   if (!EPISODE.test(episodeId || "") || !RUN.test(runId || "") || !Array.isArray(opportunities) || !opportunities.length || !Array.isArray(inventory?.usable) || !/^[a-f0-9]{64}$/.test(inventory?.candidateHash || "") || !/^[a-f0-9]{64}$/.test(profile?.profileHash || "") || catalog?.schemaVersion !== "TreatmentFitCatalogV1" || !noveltySnapshot?.snapshotHash) throw fail("MISSING_FIELD", "ranking identity, opportunities, inventory, profile, catalog, and novelty snapshot are required");
   const policy = catalog.policy, weights = profile.treatmentStyle?.familyWeights || {};
+  const currentFreshnessPolicy = profile.schemaVersion === "ChannelProfileV3" ? freshnessPolicy || loadFreshnessPolicy({root}) : null;
+  const currentFreshnessLedger = currentFreshnessPolicy ? freshnessLedger || readFreshnessLedger({root, channelSlug: profile.channelId}) : [];
+  if (episodeChoices && currentFreshnessPolicy) {
+    const gate = assessFreshnessGate({episodeChoices, ledgerRows: currentFreshnessLedger, policy: currentFreshnessPolicy, episodeId});
+    if (!gate.ok) throw fail("FRESHNESS_GATE_FAIL", `P07 channel freshness caps fail: ${gate.violations.map(row => `${row.dimension}.${row.rule}`).join(", ")}`);
+  }
   for (const family of Object.keys(weights)) if (!policy.familyRoles[family]) throw fail("SCHEMA_MISMATCH", `treatmentStyle family ${family} is not a capability family`);
   const ruleById = new Map([...(profile.essentialRules || []), ...(profile.optionalRules || [])].map(rule => [rule.ruleId, rule]));
+  const formatWeights = new Map((profile.formatMenu?.treatmentFamilies || []).map(row => [row.id, Number(row.weight) || 0]));
   const rowById = new Map(catalog.rows.map(row => [row.id, row]));
   const crossUses = new Map(); let recordedCount = 0;
   for (const record of noveltySnapshot.records || []) if (record.status === "RECORDED") { recordedCount++; for (const usage of record.usage) crossUses.set(usage.treatmentId, (crossUses.get(usage.treatmentId) || 0) + usage.count); }
@@ -248,9 +262,11 @@ export function rankEpisodeTreatments({episodeId, runId, opportunities, inventor
       const row = rowById.get(id); const fit = row && fitTreatment({row, opportunity: op, rule, profile, catalog});
       if (!row || !fit.fits) throw fail("STALE_CHECKPOINT", `P03 candidate ${id} no longer fits opportunity ${op.opportunityId}`);
       const available = inventory.usable.some(u => u.opportunityId === op.opportunityId && (u.treatmentOptions || []).includes(id));
-      const style = (weights[row.family] ?? policy.scoring.defaultFamilyWeight) + (fit.preferred ? policy.scoring.preferredTreatmentBonus : 0);
+      const menuWeight = formatWeights.get(row.family);
+      const style = (weights[row.family] ?? policy.scoring.defaultFamilyWeight) + (fit.preferred ? policy.scoring.preferredTreatmentBonus : 0) + (Number.isFinite(menuWeight) ? Math.round(menuWeight / 10) : 0);
       const withinUses = withinT.get(id) || 0, familyUses = withinF.get(row.family) || 0, cross = crossUses.get(id) || 0;
-      const novelty = Math.min(policy.novelty.maxPenalty, withinUses * policy.novelty.withinEpisodeTreatmentPenalty + familyUses * policy.novelty.withinEpisodeFamilyPenalty + (recordedCount ? Math.round(cross * policy.novelty.crossEpisodeTreatmentPenalty / recordedCount) : 0));
+      const channelPenalty = currentFreshnessPolicy ? freshnessPenalty({dimension: "treatmentFamilies", choice: row.family, ledgerRows: currentFreshnessLedger, policy: currentFreshnessPolicy, episodeId}) : 0;
+      const novelty = Math.min(policy.novelty.maxPenalty, withinUses * policy.novelty.withinEpisodeTreatmentPenalty + familyUses * policy.novelty.withinEpisodeFamilyPenalty + (recordedCount ? Math.round(cross * policy.novelty.crossEpisodeTreatmentPenalty / recordedCount) : 0) + channelPenalty);
       return {treatmentId: id, family: row.family, rank: 0, available, fit: fit.fit, dataFit: fit.dataFit, roleFit: fit.roleFit, intentFit: fit.intentFit, style, preferred: fit.preferred, novelty, withinUses, familyUses, crossUses: cross, score: fit.fit + style - novelty};
     }).sort((a, b) => b.score - a.score || b.fit - a.fit || a.treatmentId.localeCompare(b.treatmentId));
     const draw = hashUnit(`${episodeId}\0${op.opportunityId}\0exploration`), available = ranked.filter(entry => entry.available), maxFit = Math.max(-Infinity, ...available.map(entry => entry.fit));

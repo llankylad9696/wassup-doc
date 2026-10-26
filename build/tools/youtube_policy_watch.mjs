@@ -46,6 +46,25 @@ function diffLines(previous, current, limit = 80) {
     truncated: removed.length > limit || added.length > limit};
 }
 
+function affectedPolicyRows(url) {
+  const source = String(url || "").toLowerCase();
+  if (source.includes("1311392")) return [
+    "build/config/platform_compliance_policy.json:templating",
+    "build/config/channel_freshness_policy.json:dimensions",
+    "build/schemas/ChannelProfileV3.schema.json:formatMenu",
+  ];
+  if (source.includes("6162278")) return [
+    "build/config/platform_compliance_policy.json:sensitive",
+    "build/tools/author_script.mjs:sensitive-topic-standards",
+    "P12:advertiser-friendly-readiness",
+  ];
+  if (source.includes("14328491")) return [
+    "build/config/platform_compliance_policy.json:synthetic",
+    "P12:synthetic-disclosure",
+  ];
+  return ["policy-source-set:director-classification-required"];
+}
+
 async function pageFor({url, fetchImpl, fixturePages, timeoutMs}) {
   if (fixturePages) {
     if (!Object.hasOwn(fixturePages, url)) throw Object.assign(new Error(`offline policy fixture has no page for ${url}`), {code: "YOUTUBE_POLICY_FIXTURE_MISSING"});
@@ -92,7 +111,8 @@ export async function runYoutubePolicyWatch({root = process.cwd(), now = new Dat
     const orderHash = sha256(JSON.stringify(changes));
     const orderId = `youtube-policy-change-${snapshotDate}-${orderHash.slice(7, 23)}`;
     if (!orders.orders.some(order => order.orderId === orderId)) orders.orders.push({orderId, type: "youtube-policy-change-review", status: "OPEN", openedAt: checkedAt,
-      sourceCount: changes.length, changes, nextAction: "Director reviews the policy-page diff and decides whether approved compliance rules or checks need an update."});
+      sourceCount: changes.length, changes, affectedPolicyRows: changes.map(change => ({url: change.url, rows: affectedPolicyRows(change.url)})),
+      nextAction: "Director reviews the policy-page diff and named affected rows, then decides whether approved compliance rules or checks need an update."});
   }
   orders.checkedAt = checkedAt;
   writeJsonAtomic(path.join(root, ORDERS), orders);

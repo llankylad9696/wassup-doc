@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "ChannelFreshnessPolicyV1",
+  "validationEpisode": {
+    "status": "provisional",
+    "basis": "Initial thresholds are conservative engineering defaults pending measurement against delivered episodes."
+  },
+  "windowEpisodes": {"value": 4, "basis": "A four-delivery lookback covers recent channel repetition without making old formats unavailable.", "provisional": true},
+  "selectionPenalty": {"value": 25, "basis": "A bounded penalty rotates viable choices while retaining menu evidence weight as the primary preference.", "provisional": true},
+  "dimensions": {
+    "structureArchetype": {"cooldownEpisodes": {"value": 1, "basis": "Avoid the same narrative structure in consecutive delivered episodes while preserving a selectable menu.", "provisional": true}},
+    "hookType": {"cooldownEpisodes": {"value": 2, "basis": "Opening-device repetition is highly visible, so two recent deliveries are a short provisional cooldown.", "provisional": true}},
+    "chapterOpenerFamilies": {
+      "maxShareWithinEpisode": {"value": 0.5, "basis": "No one chapter-opening grammar should dominate a majority of an episode's chapters.", "provisional": true},
+      "maxShareAcrossWindow": {"value": 0.6, "basis": "A family may recur but should not exceed three fifths of recent chapter openings.", "provisional": true},
+      "cooldownPenalty": {"value": 25, "basis": "Recent opener-family use lowers ranking without making a useful family unavailable.", "provisional": true}
+    },
+    "treatmentFamilies": {"cooldownPenalty": {"value": 15, "basis": "Competitor-supported treatments stay available but repeated family use loses ranking weight.", "provisional": true}},
+    "musicCueFamilies": {"cooldownEpisodes": {"value": 1, "basis": "Music mood may recur after a gap; one episode prevents a fixed bed from becoming a template.", "provisional": true}},
+    "thumbnailCompositionClasses": {
+      "windowEpisodes": {"value": 3, "basis": "Three recent deliveries expose repeated thumbnail composition while allowing rotation.", "provisional": true},
+      "maxRepeatsInWindow": {"value": 1, "basis": "A composition class may appear once in the recent window before it is rotated.", "provisional": true}
+    },
+    "titleFormula": {"cooldownEpisodes": {"value": 2, "basis": "Two recent deliveries reduce formula repetition while keeping measured title formulas selectable.", "provisional": true}}
+  }
+}

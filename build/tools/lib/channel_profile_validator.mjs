@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
-import {hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
+import {formatMenuFromProfileSource, formatMenuFromProposal, hashTreatmentRegistrySnapshot} from "./channel_profile_builder.mjs";
+import {loadFreshnessPolicy, validateFreshnessPolicy} from "./channel_freshness.mjs";
 
-const schema = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/ChannelProfileV2.schema.json", import.meta.url)), "utf8"));
+const schemaV2 = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/ChannelProfileV2.schema.json", import.meta.url)), "utf8"));
+const schemaV3 = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/ChannelProfileV3.schema.json", import.meta.url)), "utf8"));
 const lexical = (a, b) => String(a).localeCompare(String(b), "en");
 const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort(lexical).map(key => [key, stable(value[key])])) : value;
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
@@ -123,9 +125,124 @@ function semanticErrors(profile, context) {
   return errors;
 }
 
+const ANCHOR_KINDS = ["channel-name", "palette", "typography", "sonic-identity", "narrator-voice", "editorial-standard", "channel-promise"];
+const menuDimensions = ["structureArchetypes", "hookTypes", "chapterOpenerFamilies", "treatmentFamilies", "musicCueFamilies", "thumbnailCompositionClasses", "titleFormulas"];
+
+/** Derive the stable brand layer from channel-owned identity and explicitly user-selected voice inputs. */
+export function deriveIdentityAnchors(identityProfile = {}, {narrationProfile = null, audioPolicyRef = null} = {}) {
+  const look = identityProfile.look_hints || identityProfile.lookProfile || {};
+  const editorial = identityProfile.editorial || {};
+  const name = String(identityProfile.channel_name || identityProfile.channelName || identityProfile.channel_id || "").trim();
+  const niche = String(identityProfile.primary_niche || identityProfile.niche_id || "").trim();
+  const promise = String(identityProfile.channel_promise || identityProfile.channelPromise || identityProfile.format || niche).trim();
+  const palette = look.palette || identityProfile.palette;
+  const typography = look.typography || identityProfile.typography;
+  if (!name || !palette || !typography || !promise) throw Object.assign(new Error("channel identity must supply name, palette, typography, and a channel promise before V3 migration"), {code: "CHANNEL_IDENTITY_INCOMPLETE"});
+  const anchors = [
+    {id: "channel-name", kind: "channel-name", value: name, reason: "The approved channel name remains recognizable across episode formats."},
+    {id: "brand-palette", kind: "palette", value: structuredClone(palette), reason: "The approved palette carries channel recognition while visual composition can change."},
+    {id: "brand-typography", kind: "typography", value: structuredClone(typography), reason: "The approved type system keeps labels and packaging identifiable across varied layouts."},
+    {id: "sonic-identity", kind: "sonic-identity", value: {audioPolicyRef: audioPolicyRef ? structuredClone(audioPolicyRef) : null, musicByMood: true, fixedMusicBed: false}, reason: "Keep the approved sound mark and mood palette; music beds remain episode-selected."},
+    {id: "editorial-standard", kind: "editorial-standard", value: {evidenceBurden: editorial.evidence_burden || "source-transparent", restraint: editorial.sensationalism || "restrained", noSyntheticDocumentaryEvidence: true}, reason: "Evidence, restraint, and truth standards protect trust without prescribing a repeated visual format."},
+    {id: "channel-promise", kind: "channel-promise", value: promise, reason: "The promise defines the channel's audience value while each episode supplies a different angle."},
+  ];
+  if (narrationProfile?.voiceId && (narrationProfile.selectedBy === "user" || narrationProfile.selectionSource === "user" || narrationProfile.selectionEvidence?.selectedBy === "user")) {
+    anchors.push({id: "narrator-voice", kind: "narrator-voice", value: {voiceId: narrationProfile.voiceId, selectionSource: "user", language: narrationProfile.language || "en-GB"}, reason: "Use the explicitly user-selected channel voice as a stable audio identity anchor."});
+  }
+  return anchors;
+}
+
+/** Refuse an AI persona presented as an expert in a sensitive advice niche at channel intake. */
+export function validateChannelIntake({niche = "", presenter = {}, presentsAsExpert = false} = {}) {
+  const nicheText = String(niche).toLowerCase();
+  const sensitiveNiche = /\b(health|medical|medicine|legal|law|finance|financial|investment|politic|political)\b/u.test(nicheText);
+  const aiPresented = ["ai", "ai-persona", "synthetic-persona", "avatar"].includes(String(presenter.mode || presenter.type || "").toLowerCase()) || presenter.aiPresented === true;
+  const expertClaim = presentsAsExpert === true || presenter.presentsAsExpert === true || presenter.expertClaim === true;
+  if (sensitiveNiche && aiPresented && expertClaim) return {ok: false, code: "SENSITIVE_NICHE_AI_EXPERT_REFUSED", reason: "AI-presented expert personas are not eligible for health, legal, financial, or political advice channels."};
+  return {ok: true, sensitiveNiche, aiPresented, expertClaim};
+}
+
+function freshnessPolicyFor(context = {}) {
+  if (context.freshnessPolicy) return context.freshnessPolicy;
+  const root = context.root || process.cwd();
+  const local = path.join(root, "build", "config", "channel_freshness_policy.json");
+  return loadFreshnessPolicy({root: fs.existsSync(local) ? root : fileURLToPath(new URL("../../..", import.meta.url))});
+}
+
+function v3SemanticErrors(profile, context = {}) {
+  const errors = [], policy = freshnessPolicyFor(context), policyCheck = validateFreshnessPolicy(policy);
+  if (!policyCheck.ok) errors.push(error("/freshnessPolicy", "FRESHNESS_POLICY_INVALID", policyCheck.errors.join("; ")));
+  const approval = profile.userApproval;
+  if (!validApprovalDate(approval?.approvedAt)) errors.push(error("/userApproval/approvedAt", "INVALID_APPROVAL_DATE", "Approval date must be a valid calendar date"));
+  if (approvalContentHash(approval?.statement, approval?.approvedAt) !== approval?.contentHash) errors.push(error("/userApproval/contentHash", "APPROVAL_HASH_MISMATCH", "Approval content hash does not match its verbatim statement and approval date"));
+  if (profile.profileHash !== profileHash(profile)) errors.push(error("/profileHash", "PROFILE_HASH_MISMATCH", "Profile hash does not match its canonical contents"));
+  if (profile.identityAnchors.length > 12 || new Set(profile.identityAnchors.map(row => row.id)).size !== profile.identityAnchors.length || profile.identityAnchors.some(row => !ANCHOR_KINDS.includes(row.kind))) {
+    errors.push(error("/identityAnchors", "INVALID_IDENTITY_ANCHORS", "Identity anchors must be a small set of unique, reasoned channel identity rows"));
+  }
+  const kinds = new Set(profile.identityAnchors.map(row => row.kind));
+  for (const required of ["channel-name", "palette", "typography", "editorial-standard", "channel-promise"]) if (!kinds.has(required)) errors.push(error("/identityAnchors", "MISSING_IDENTITY_ANCHOR", `Required identity anchor ${required} is missing`));
+  const voice = profile.identityAnchors.find(row => row.kind === "narrator-voice");
+  if (voice && (voice.value?.selectionSource !== "user" || !voice.value?.voiceId || voice.value.language !== "en-GB")) errors.push(error("/identityAnchors", "VOICE_SELECTION_INVALID", "Narrator voice anchors must preserve the explicit user choice and en-GB"));
+  for (const dimension of menuDimensions) {
+    const rows = profile.formatMenu?.[dimension] || [], ids = new Set();
+    for (const [index, row] of rows.entries()) {
+      if (ids.has(row.id)) errors.push(error(`/formatMenu/${dimension}/${index}/id`, "DUPLICATE_MENU_ENTRY", `Format menu ${dimension} contains duplicate ${row.id}`));
+      ids.add(row.id);
+      if (Object.hasOwn(row, "minCount") || Object.hasOwn(row, "mustUse") || Object.hasOwn(row, "preferredTreatmentIds")) errors.push(error(`/formatMenu/${dimension}/${index}`, "STATIC_FORMAT_MANDATE", "V3 format menu entries cannot require per-trigger counts or carry static preferred treatment lists"));
+      if (dimension === "treatmentFamilies" && context.registrySnapshot) for (const id of row.treatmentIds || []) if (!registryRows(context.registrySnapshot)?.has(id)) errors.push(error(`/formatMenu/${dimension}/${index}/treatmentIds`, "UNKNOWN_TREATMENT", `Unknown treatment ${id}`));
+    }
+  }
+  const avoids = profile.guardrails.avoids || [];
+  const avoidedTreatments = new Set(avoids.flatMap(row => row.treatmentIds || []));
+  for (const [index, avoid] of avoids.entries()) {
+    if (avoid.evidenceRefs.some(ref => !profile.competitorEvidenceRefs.includes(ref))) errors.push(error(`/guardrails/avoids/${index}/evidenceRefs`, "UNKNOWN_EVIDENCE_REF", "Guardrail evidence reference is not bound by the profile"));
+    for (const [menuIndex, entry] of profile.formatMenu.treatmentFamilies.entries()) if ((entry.treatmentIds || []).some(id => (avoid.treatmentIds || []).includes(id))) errors.push(error(`/formatMenu/treatmentFamilies/${menuIndex}/treatmentIds`, "GUARDRAIL_MENU_OVERLAP", `Treatment family ${entry.id} includes treatment IDs held by a channel guardrail`));
+  }
+  if (context.registrySnapshot && profile.registrySnapshotHash !== hashTreatmentRegistrySnapshot(context.registrySnapshot)) errors.push(error("/registrySnapshotHash", "REGISTRY_SNAPSHOT_MISMATCH", "V3 profile is not bound to the current capability snapshot"));
+  if (context.proposal && (profile.proposalId !== context.proposal.proposalId || profile.channelId !== context.proposal.channelId || profile.evidencePackageId !== context.proposal.evidencePackageId)) errors.push(error("/proposalId", "PROPOSAL_MISMATCH", "V3 profile identity does not match its current proposal"));
+  return errors;
+}
+
+/** Convert the approved V2 rules into optional weighted menu entries and reasoned guardrails. */
+export function migrateChannelProfileV2(profile, {identityAnchors = null, identityProfile = null, narrationProfile = null, freshnessPolicy = null, root = process.cwd()} = {}) {
+  if (profile?.schemaVersion !== "ChannelProfileV2") throw Object.assign(new Error("migration requires an approved ChannelProfileV2"), {code: "PROFILE_MIGRATION_INVALID"});
+  const schemaErrors = validateJsonSchema(profile, schemaV2);
+  if (schemaErrors.length) throw Object.assign(new Error(`ChannelProfileV2 is malformed: ${schemaErrors.join("; ")}`), {code: "PROFILE_MIGRATION_INVALID"});
+  const anchors = identityAnchors || deriveIdentityAnchors(identityProfile || {channel_id: profile.channelId, channel_name: profile.channelId, primary_niche: profile.channelId, format: profile.channelId, look_hints: {palette: {brand: "source-profile"}, typography: {brand: "source-profile"}}}, {narrationProfile, audioPolicyRef: profile.audioPolicyRef || null});
+  const menu = formatMenuFromProfileSource(profile);
+  const forbiddenIds = new Set((profile.forbiddenRules || []).flatMap(row => row.treatmentIds || []));
+  for (const row of menu.treatmentFamilies) row.treatmentIds = (row.treatmentIds || []).filter(id => !forbiddenIds.has(id));
+  const {essentialRules, optionalRules, forbiddenRules, ...rest} = profile;
+  const migrated = {...rest, schemaVersion: "ChannelProfileV3", version: 3, identityAnchors: structuredClone(anchors), formatMenu: menu,
+    guardrails: {globalLimits: structuredClone(profile.globalLimits), avoids: (forbiddenRules || []).map(row => ({id: row.ruleId, reason: row.reason, evidenceRefs: [...row.evidenceRefs], treatmentIds: [...(row.treatmentIds || [])]})),
+      editorialStandards: anchors.filter(row => row.kind === "editorial-standard").map(row => String(row.reason))}};
+  migrated.profileHash = profileHash(migrated);
+  const checked = validateChannelProfile(migrated, {freshnessPolicy: freshnessPolicy || freshnessPolicyFor({root})});
+  if (!checked.ok) throw Object.assign(new Error(checked.errors.map(row => row.message).join("; ")), {code: checked.errors[0]?.code || "PROFILE_MIGRATION_INVALID", details: checked.errors});
+  return migrated;
+}
+
+/** Channel sync calls this over every approved profile using the policy files being synchronized. */
+export function validateChannelProfilesAtSync({root = process.cwd(), freshnessPolicy = null} = {}) {
+  const config = JSON.parse(fs.readFileSync(path.join(root, PROFILE_CONFIG), "utf8"));
+  if (config.schemaVersion !== 1 || !config.profiles || typeof config.profiles !== "object" || Array.isArray(config.profiles)) throw new Error("channel_profiles.json is malformed");
+  const results = Object.entries(config.profiles).map(([profileId, profile]) => {
+    if (profile?.schemaVersion !== "ChannelProfileV3") return {profileId, ok: false, errors: [error("/schemaVersion", "PROFILE_MIGRATION_REQUIRED", "Channel sync requires ChannelProfileV3; migrate this approved profile through the engine tool")]};
+    const result = validateChannelProfile(profile, {root, freshnessPolicy});
+    return {profileId, ...result};
+  });
+  const failures = results.filter(row => !row.ok);
+  return {ok: failures.length === 0, results, errors: failures.flatMap(row => row.errors.map(issue => ({profileId: row.profileId, ...issue})))};
+}
+
 export function validateChannelProfile(profile, context = {}) {
+  const schema = profile?.schemaVersion === "ChannelProfileV3" ? schemaV3 : schemaV2;
   const errors = validateJsonSchema(profile, schema).map(message => error(message.split(":")[0], "INVALID_PROFILE", message));
   if (errors.length) return {ok: false, errors};
+  if (profile.schemaVersion === "ChannelProfileV3") {
+    errors.push(...v3SemanticErrors(profile, context));
+    return {ok: errors.length === 0, errors};
+  }
   if (!context.registrySnapshot || !context.proposal) errors.push(error("/context", "MISSING_FIELD", "Current proposal and registry snapshot are required"));
   else errors.push(...semanticErrors(profile, context));
   return {ok: errors.length === 0, errors};
@@ -140,7 +257,7 @@ function approvalRecord(userApproval) {
   return {statement: userApproval.statement, approvedAt: userApproval.approvedAt, contentHash: observed};
 }
 
-export function approveChannelProfile({proposal, userApproval, registrySnapshot, root = process.cwd()} = {}) {
+export function approveChannelProfile({proposal, userApproval, registrySnapshot, root = process.cwd(), identityAnchors = null, identityProfile = null, narrationProfile = null, freshnessPolicy = null} = {}) {
   const approval = approvalRecord(userApproval);
   if (!approval) throw Object.assign(new Error("A verifiable verbatim user approval statement is required"), {code: "MISSING_OR_INVALID_APPROVAL"});
   if (!proposal || proposal.status !== "PROPOSED" || !proposal.visualSignature || !proposal.fallbackPolicy) throw Object.assign(new Error("A valid proposed channel profile is required"), {code: "INVALID_PROPOSAL"});
@@ -152,13 +269,19 @@ export function approveChannelProfile({proposal, userApproval, registrySnapshot,
   if (!registrySnapshot || proposal.registrySnapshotHash !== hashTreatmentRegistrySnapshot(registrySnapshot)) throw Object.assign(new Error("Proposal registry snapshot is stale"), {code: "REGISTRY_SNAPSHOT_MISMATCH"});
   const rows = registryRows(registrySnapshot);
   if (!rows) throw Object.assign(new Error("Capability snapshot is malformed"), {code: "INVALID_REGISTRY"});
+  const menu = formatMenuFromProposal(proposal);
+  const forbiddenIds = new Set((proposal.visualSignature.forbiddenRules || []).flatMap(row => row.treatmentIds || []));
+  const overlap = menu.treatmentFamilies.flatMap(row => (row.treatmentIds || []).filter(id => forbiddenIds.has(id)));
+  if (overlap.length) throw Object.assign(new Error(`A channel guardrail excludes an observed menu treatment: ${[...new Set(overlap)].join(", ")}`), {code: "FORBIDDEN_OVERLAP"});
+  const anchors = identityAnchors || (identityProfile ? deriveIdentityAnchors(identityProfile, {narrationProfile, audioPolicyRef: proposal.audioPolicyRef || null}) : deriveIdentityAnchors({
+    channel_id: proposal.channelId, channel_name: proposal.channelId, primary_niche: proposal.channelId, format: proposal.channelId,
+    look_hints: {palette: {brand: proposal.channelId}, typography: {brand: proposal.channelId}},
+  }, {audioPolicyRef: proposal.audioPolicyRef || null}));
+  const qualifiedTreatmentIds = new Set(menu.treatmentFamilies.flatMap(row => row.treatmentIds || []).filter(id => rows.get(id)?.status === "qualified"));
+  const qualificationRefs = [...new Set([...qualifiedTreatmentIds].flatMap(id => rows.get(id)?.qualificationRefs || []))].sort(lexical);
   const forbiddenRules = proposal.visualSignature.forbiddenRules || [];
-  const adaptRule = ({candidateTreatmentIds = [], fallbackTreatmentIds = [], ...rule}) => ({...rule, preferredTreatmentIds: [...new Set([...candidateTreatmentIds, ...fallbackTreatmentIds])].sort()});
-  const essentialRules = (proposal.visualSignature.essentialRules || []).map(adaptRule);
-  const optionalRules = (proposal.visualSignature.optionalRules || []).map(adaptRule);
-  const qualificationRefs = [...new Set(allRuleTreatments({essentialRules, optionalRules}).flatMap(({ids}) => ids.flatMap(id => rows.get(id)?.qualificationRefs || [])))].sort(lexical);
   const profile = {
-    schemaVersion: "ChannelProfileV2", profileId: proposal.channelId, version: 2, status: "APPROVED",
+    schemaVersion: "ChannelProfileV3", profileId: proposal.channelId, version: 3, status: "APPROVED",
     proposalId: proposal.proposalId, channelId: proposal.channelId, evidencePackageId: proposal.evidencePackageId,
     competitorEvidenceRefs: [...proposal.evidenceRefs], userApproval: approval, profileHash: "",
     registrySnapshotHash: proposal.registrySnapshotHash, qualificationRefs,
@@ -166,10 +289,15 @@ export function approveChannelProfile({proposal, userApproval, registrySnapshot,
     fallbackPolicy: {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: proposal.fallbackPolicy.terminalAction},
     globalLimits: proposal.visualSignature.globalLimits,
     treatmentStyle: {familyWeights: {}},
-    essentialRules, optionalRules, forbiddenRules,
+    identityAnchors: anchors,
+    formatMenu: menu,
+    guardrails: {globalLimits: structuredClone(proposal.visualSignature.globalLimits),
+      avoids: forbiddenRules.map(row => ({id: row.ruleId, reason: row.reason, evidenceRefs: [...row.evidenceRefs], treatmentIds: [...(row.treatmentIds || [])]})),
+      editorialStandards: anchors.filter(row => row.kind === "editorial-standard").map(row => String(row.reason))},
+    ...(proposal.audioPolicyRef ? {audioPolicyRef: structuredClone(proposal.audioPolicyRef), audioPolicyHash: proposal.audioPolicyHash || `sha256:${proposal.audioPolicyRef.sha256}`} : {}),
   };
   profile.profileHash = profileHash(profile);
-  const result = validateChannelProfile(profile, {proposal, registrySnapshot});
+  const result = validateChannelProfile(profile, {proposal, registrySnapshot, root, freshnessPolicy: freshnessPolicy || freshnessPolicyFor({root})});
   if (!result.ok) {
     const failure = result.errors[0];
     throw Object.assign(new Error(failure.message), {code: failure.code, details: result.errors});
@@ -182,7 +310,7 @@ export function writeApprovedChannelProfile({root = process.cwd(), profile, prop
   const configPath = path.resolve(root, PROFILE_CONFIG);
   const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
   if (config.schemaVersion !== 1 || !config.profiles || typeof config.profiles !== "object" || Array.isArray(config.profiles)) throw new Error("channel_profiles.json is malformed");
-  if (!validateChannelProfile(profile, {proposal, registrySnapshot}).ok) throw new Error("Only a currently validated approved profile may be persisted");
+  if (!validateChannelProfile(profile, {proposal, registrySnapshot, root}).ok) throw new Error("Only a currently validated approved profile may be persisted");
   const next = {...config, profiles: {...config.profiles, [profile.profileId]: profile}};
   const temporary = `${configPath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, {flag: "wx"});

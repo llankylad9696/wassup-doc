@@ -10,6 +10,8 @@ import {readGitObjects} from "./lib/git_batch.mjs";
 import {quiesceRuntimeState, statusEntries, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
 import {validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
+import {loadFreshnessPolicy} from "./lib/channel_freshness.mjs";
+import {validateChannelProfilesAtSync} from "./lib/channel_profile_validator.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
@@ -205,6 +207,8 @@ try {
   const row = channelBySlug(registry, slug);
   const engineBranch = value("--from-branch") || row.engineBranch || registry.engine?.branch || gitBranch(engineRoot);
   const root = path.resolve(row.root);
+  const profileValidation = validateChannelProfilesAtSync({root, freshnessPolicy: loadFreshnessPolicy({root: engineRoot})});
+  if (!profileValidation.ok) throw new Error(`channel profile validation against the current freshness policy failed: ${profileValidation.errors.map(issue => `${issue.profileId}:${issue.code}`).join(", ")}`);
   const report = { schemaVersion: 2, slug: row.slug, root, branch: row.branch, engineBranch, status: "blocked", channelHead: null, engineHead: null, mergeCommit: null, conflicts: [], message: null, release: null, runtimeStateUntracked: 0 };
   const release = resolveReleaseTarget(engineRoot, engineBranch, {release: releaseValue, unreleased: allowUnreleased});
   shipSubstep("resolve-release");

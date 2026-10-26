@@ -10,8 +10,56 @@ import {authorScript, authorScriptInputIdentity, writeP01Package} from "./lib/sc
 import {validatePackagingPatterns} from "./lib/youtube_packaging.mjs";
 import {parseVttWords} from "./lib/transcript_metrics.mjs";
 import {priorEpisodes, readEpisodeMemory} from "./lib/episode_memory.mjs";
+import {assessFreshnessGate, chooseEpisodeFormat, episodeChoicesSignature, loadFreshnessPolicy, readFreshnessLedger} from "./lib/channel_freshness.mjs";
+import {validateChannelProfile} from "./lib/channel_profile_validator.mjs";
 
 export const STRUCTURED_REPLY_ATTEMPTS = 2;
+const ANGLE_STOP_WORDS = new Set("about after against along also among because before being between both could does from have into just more most other over should some than that their there these they this through under until very what when where which while with would your episode channel video explains explain looks looks-at how why the and for but not are was were its use from then than into onto show shows make makes made story story-of".split(" "));
+const angleTokens = value => [...new Set(String(value || "").toLocaleLowerCase("en-GB").match(/[\p{L}\p{N}]+/gu) || [])].filter(word => word.length >= 4 && !ANGLE_STOP_WORDS.has(word));
+
+/** Fail A04 when the supplied angle is only a broad topic label or repeats the loaded comparison set. */
+export function validateOriginalAngle({angle, topicTitle = "", competitors = [], priorEpisodes = []} = {}) {
+  const text = String(angle || "").replace(/\s+/gu, " ").trim();
+  const normalized = text.toLocaleLowerCase("en-GB");
+  if (!text) throw Object.assign(new Error("A04 requires an explicit episode angle statement"), {code: "ORIGINAL_ANGLE_MISSING"});
+  if (text.length < 28 || angleTokens(text).length < 4 || /^(?:an? |the )?(?:history|story|facts|overview) of\b/iu.test(text))
+    throw Object.assign(new Error("A04 angle is too broad to distinguish this episode from the channel topic"), {code: "ORIGINAL_ANGLE_GENERIC"});
+  const title = String(topicTitle || "").replace(/\s+/gu, " ").trim().toLocaleLowerCase("en-GB");
+  if (title && normalized === title) throw Object.assign(new Error("A04 angle must state the episode's distinct claim, not repeat its topic title"), {code: "ORIGINAL_ANGLE_GENERIC"});
+  const comparison = [...competitors.map(row => `${row.title || ""} ${row.transcript || ""} ${row.opening || ""}`), ...priorEpisodes.map(row => `${row.title || ""} ${row.angle || ""}`)].join(" ").toLocaleLowerCase("en-GB");
+  const distinctive = angleTokens(text).filter(word => !comparison.includes(word));
+  if (distinctive.length < 2) throw Object.assign(new Error("A04 angle is generic against the loaded competitor and prior-episode set"), {code: "ORIGINAL_ANGLE_GENERIC"});
+  const competitorIds = competitors.map(row => String(row.id || "unknown competitor"));
+  const note = `This episode centers on ${distinctive.slice(0, 4).join(", ")}; those terms are absent from the measured competitor set (${competitorIds.join(", ")}) and the ${priorEpisodes.length} loaded prior-episode records.`;
+  return {angleStatement: text, differentiationNote: note, distinctiveTerms: distinctive.slice(0, 8)};
+}
+
+function readFreshnessProfile(root, channelId) {
+  const projectFile = path.join(root, "build/channel_project.json");
+  const project = fs.existsSync(projectFile) ? readJsonFile(projectFile, "channel project") : {};
+  const profileId = String(project.profileId || project.channelProfileId || channelId || "");
+  const config = readJsonFile(path.join(root, "build/config/channel_profiles.json"), "approved channel profiles");
+  const profile = config.profiles?.[profileId];
+  if (!profile || profile.schemaVersion !== "ChannelProfileV3") throw Object.assign(new Error(`channel ${channelId} requires an approved ChannelProfileV3 before A04`), {code: "PROFILE_MIGRATION_REQUIRED"});
+  const validation = validateChannelProfile(profile, {root});
+  if (!validation.ok) throw Object.assign(new Error(`channel profile is not current under the freshness policy: ${validation.errors.map(row => row.message).join("; ")}`), {code: "CHANNEL_PROFILE_INVALID"});
+  return profile;
+}
+
+function sensitiveTopicStandards({channel, topic, research}) {
+  const search = `${channel?.niche_id || ""} ${channel?.primary_niche || ""} ${typeof topic === "string" ? topic : JSON.stringify(topic || {})} ${(research?.claims || []).map(row => row.claim || row.text || "").join(" ")}`.toLowerCase();
+  return /\b(health|medical|medicine|legal|law|financial|finance|investment|politic|political|dam failure|dam collapse|disaster|collapse|catastrophe|fatal accident|fatality|fatalities)\b/u.test(search);
+}
+
+export function validateSensitiveTopicDraft({title, narration, topicSensitive = false} = {}) {
+  if (!topicSensitive) return {ok: true, violations: []};
+  const opening = String(narration || "").split(/\s+/u).slice(0, 70).join(" ");
+  const violations = [];
+  if (!/\b(explain|explains|understand|examines|documentary|learn|how|why)\b/iu.test(opening)) violations.push("educational-purpose-not-stated-early");
+  if (/\b(shocking|horrifying|gruesome|you-won't-believe|insane disaster|death spectacle)\b/iu.test(String(title || ""))) violations.push("tragedy-exploitation-title");
+  if (/\b(gore|blood-soaked|mutilat(?:ed|ion)|graphic corpse|body torn apart)\b/iu.test(String(narration || ""))) violations.push("graphic-casualty-depiction");
+  return {ok: violations.length === 0, violations};
+}
 function argument(argv, name, fallback = null) {
   const index = argv.indexOf(name);
   return index < 0 ? fallback : (argv[index + 1] ?? fallback);
@@ -164,10 +212,21 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     ? readEpisodeMemory(root, channel.channel_id)
     : {schemaVersion: "EpisodeMemoryV1", channelSlug: "", episodes: []};
   const memory = {...loadedMemory, episodes: priorEpisodes(loadedMemory, episode)};
+  const angleEvidence = validateOriginalAngle({angle: topic?.angle ?? topic?.winner?.angle ?? "", topicTitle: topic?.title ?? topic?.winner?.title ?? "", competitors, priorEpisodes: memory.episodes});
+  const freshnessProfile = readFreshnessProfile(root, String(profile.channel_id || ""));
+  const freshnessPolicy = loadFreshnessPolicy({root});
+  const freshnessLedger = readFreshnessLedger({root, channelSlug: String(profile.channel_id || "")});
+  const targetChapters = Number(standards?.metrics?.["episode.chapterCount"]?.target?.value || standards?.metrics?.["episode.chapterCount"]?.target || 3);
+  const formatPlan = chooseEpisodeFormat({episodeId: episode, formatMenu: freshnessProfile.formatMenu, ledgerRows: freshnessLedger, policy: freshnessPolicy,
+    chapterCount: Number.isInteger(targetChapters) && targetChapters > 0 ? targetChapters : 3,
+    angleStatement: angleEvidence.angleStatement, differentiationNote: angleEvidence.differentiationNote});
+  const authoredTopic = {...(topic && typeof topic === "object" ? topic : {title: String(topic)}), editorialFormatPlan: formatPlan.episodeChoices};
+  const sensitiveTopic = sensitiveTopicStandards({channel, topic, research});
   const episodeInputs = {
     episode,
     title: String(topic?.title ?? topic?.winner?.title ?? ""),
-    angle: String(topic?.angle ?? topic?.winner?.angle ?? topic?.winner?.title ?? ""),
+    angle: angleEvidence.angleStatement,
+    formatPlan: formatPlan.episodeChoices,
   };
   const routingFile = path.join(root, "build", "config", "llm_routing.json");
   const routing = readJsonFile(routingFile, "LLM route config");
@@ -192,9 +251,12 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
       const used = taskCalls.get(task) || 0;
       if (used >= maxCalls) throw new Error(`${task} exceeded its SUPERVISOR_POLICY call ceiling`);
       taskCalls.set(task, used + 1);
+      const sensitiveRules = sensitiveTopic && ["script-package-brief", "script-hook-variants", "script-outline", "script-draft", "script-revise"].includes(task)
+        ? "\n\nADVERTISER-FRIENDLY SENSITIVE-TOPIC STANDARD: state the educational purpose in the opening; imply casualties instead of depicting them; attribute sensitive details to verified sources; do not exploit tragedy in titles or thumbnail concepts. Keep narration restrained and factual."
+        : "";
       result = await runTask(root, task, {
         systemText: system,
-        userText: user,
+        userText: `${user || ""}${sensitiveRules}`,
         jsonMode: true,
         episode,
         // Output capacity is the provider/model capability (llm_routing providerOutputLimits / geminiModelLimits), never the
@@ -210,7 +272,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     return result.text;
   };
   const inputIdentitySha256 = authorScriptInputIdentity({
-    topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
+    topic: authoredTopic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors,
     languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns,
   });
   const checkpoints = loadDraftCheckpoints(root, episode, inputIdentitySha256);
@@ -223,7 +285,7 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
   }
   const result = await authorScript({
     standards,
-    topic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
+    topic: authoredTopic, research, shotBank, benchmark, policy, channel, competitorTranscripts: competitors, callModel,
     languagePolicy, memory, episodeInputs, audienceInsights, improvementRules, packagingPatterns, root, researchSlug: channelSlug,
     minRevisions, maxRevisions: 6, seed: `${episode}:${topic.id || topic.topicId || topic.title || "topic"}`,
     completedDrafts: checkpoints.completed,
@@ -233,8 +295,18 @@ export async function runAuthorScriptCli(argv = process.argv.slice(2), {root = p
     },
   });
   for (const draft of result.drafts) draft.routes = {...draft.routes, configured: routeEvidence};
-  const final = {...result.final, packageBrief: result.packageBrief, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts};
+  const episodeChoices = {...formatPlan.episodeChoices,
+    hookType: String(result.hookLab?.winner?.device || formatPlan.episodeChoices.hookType)};
+  const freshnessGate = assessFreshnessGate({episodeChoices, ledgerRows: freshnessLedger, policy: freshnessPolicy, episodeId: episode});
+  if (!freshnessGate.ok) throw Object.assign(new Error(`A04 channel freshness gate failed: ${freshnessGate.violations.map(row => `${row.dimension}.${row.rule}`).join(", ")}`), {code: "FRESHNESS_GATE_FAIL"});
+  const safeDraft = validateSensitiveTopicDraft({title: result.final.title, narration: result.final.beats.map(beat => beat.narration).join(" "), topicSensitive: sensitiveTopic});
+  if (!safeDraft.ok) throw Object.assign(new Error(`A04 advertiser-friendly sensitive-topic check failed: ${safeDraft.violations.join(", ")}`), {code: "ADVERTISER_FRIENDLY_SCRIPT_FAIL"});
+  const final = {...result.final, packageBrief: result.packageBrief, routes: routeEvidence, taskCallCounts: Object.fromEntries(taskCalls), authoringDrafts: result.drafts, episodeChoices};
   const packageResult = writeP01Package({root, episode, final, research, channel, episodeInputs: result.episodeInputs, shotBankItems});
+  const choicesFile = path.join(root, "scripts", episode, "episode_choices.json");
+  writeAtomic(choicesFile, `${JSON.stringify({schemaVersion: "A04EpisodeChoicesBindingV1", episodeId: episode, channelId: profile.channel_id, episodeChoices,
+    episodeChoicesSignature: episodeChoicesSignature(episodeChoices), freshnessGate, formatRankings: formatPlan.rankings}, null, 2)}\n`);
+  packageResult.files.push(path.relative(root, choicesFile).replaceAll("\\", "/"));
   return {episode, stopReason: result.stopReason, drafts: result.drafts.length, finalDraftIndex: final.draftIndex, finalScore: final.score.score, packageResult};
 }
 

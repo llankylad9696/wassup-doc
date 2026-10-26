@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {isDesignedCandidateId} from "./designed_candidate.mjs";
+import {assessFreshnessGate} from "./channel_freshness.mjs";
 
 const own = (value, key) => value !== null && typeof value === "object" && Object.hasOwn(value, key);
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -335,7 +336,7 @@ const jaccard = (left, right) => {
 const normalizeThumbnail = value => String(value || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("en-GB");
 
 /** Build the stable cross-episode comparison signature. */
-export function episodeSignature({treatmentSequence = [], title = "", scriptText = "", thumbnailTexts = [], policy = {}} = {}) {
+export function episodeSignature({treatmentSequence = [], title = "", scriptText = "", thumbnailTexts = [], episodeChoices = null, policy = {}} = {}) {
   const rules = policy.templating || policy;
   const policyWords = tokenWords(scriptText);
   const scriptNgramRows = ngrams(policyWords, rules.scriptNgram ?? 8).map(value => sha256(value));
@@ -346,11 +347,12 @@ export function episodeSignature({treatmentSequence = [], title = "", scriptText
     titleTokens: [...new Set(tokenWords(title).filter(word => word.length >= 3))],
     scriptNgrams: scriptNgramRows,
     thumbnailTexts: (Array.isArray(thumbnailTexts) ? thumbnailTexts : [thumbnailTexts]).map(value => String(value ?? "")),
+    ...(episodeChoices ? {episodeChoices: structuredClone(episodeChoices), freshnessDimensions: Object.fromEntries(["structureArchetype", "hookType", "chapterOpenerFamilies", "treatmentFamilies", "musicCueFamilies", "thumbnailCompositionClasses", "titleFormula"].map(key => [key, structuredClone(episodeChoices[key])]))} : {}),
   };
 }
 
 /** Reject repeated treatment/title/script patterns and duplicate thumbnail copy. */
-export function assessTemplating({signature = {}, priorSignatures = [], policy = {}} = {}) {
+export function assessTemplating({signature = {}, priorSignatures = [], policy = {}, freshnessPolicy = null, episodeId = null} = {}) {
   const rules = policy.templating || policy;
   const compareCount = Math.max(0, Number(rules.compareLastEpisodes) || 0);
   const priors = compareCount ? priorSignatures.slice(-compareCount) : [];
@@ -373,9 +375,16 @@ export function assessTemplating({signature = {}, priorSignatures = [], policy =
     const repeated = (signature.thumbnailTexts || []).find(value => seen.has(normalizeThumbnail(value)));
     if (repeated !== undefined) violations.push({rule: "distinctThumbnailText", actual: String(repeated), limit: "distinct from prior episodes", atMs: null});
   }
+  let freshness = null;
+  if (freshnessPolicy && signature.episodeChoices) {
+    const ledgerRows = priors.filter(prior => prior.episodeChoices).map((prior, index) => ({episodeId: prior.episodeId || `prior-${index}`, episodeChoices: prior.episodeChoices}));
+    freshness = assessFreshnessGate({episodeChoices: signature.episodeChoices, ledgerRows, policy: freshnessPolicy, episodeId});
+    for (const violation of freshness.violations) violations.push({rule: `channelFreshness:${violation.dimension}.${violation.rule}`, actual: violation.actual ?? violation.choice ?? null, limit: violation.limit, atMs: null});
+  }
   return {violations, metrics: {priorEpisodeCount: priors.length, treatmentSequenceJaccard: maxTreatmentSimilarity, titleTokenJaccard: maxTitleSimilarity,
     scriptNgramOverlap: overlap, repeatedThumbnailText: (signature.thumbnailTexts || []).some(value =>
-      priors.some(prior => (prior.thumbnailTexts || []).some(old => normalizeThumbnail(old) === normalizeThumbnail(value))))}};
+      priors.some(prior => (prior.thumbnailTexts || []).some(old => normalizeThumbnail(old) === normalizeThumbnail(value)))),
+    ...(freshness ? {freshness} : {})}};
 }
 
 function audioMarksAiMusicFocus(audioPlan) {
@@ -458,7 +467,7 @@ function intervalsForContentKind(segments, kind, field) {
 export function buildMonetizationReadinessReport({segments = [], runtimeMs, originality, templating, synthetic, packaging, policy = {},
   alignment, titleVariants = [], thumbnailTexts = [], metadataDescription = "", pinnedCommentDraft = "", advertiserFriendlyReview = null,
   copyrightAssets = [], clipUseRecords = [], audioCredits = [], dataCredits = [], creditsDocumentText = "", policySourceSnapshots = [],
-  policySources = [], finalSha256 = null, now = new Date()} = {}) {
+  policySources = [], finalSha256 = null, angleStatement = null, differentiationNote = null, episodeChoices = null, freshnessGate = null, provenance = [], now = new Date()} = {}) {
   const sections = [], makeSection = (id, pass, evidence) => sections.push({id, status: pass ? "PASS" : "FAIL", evidence});
   const runtime = Number(runtimeMs), visualSegments = segments.filter(row => row.projectionScope !== "audio");
   const kinds = [...new Set(segments.map(row => row.contentKind).filter(Boolean))].sort(lexical);
@@ -483,7 +492,10 @@ export function buildMonetizationReadinessReport({segments = [], runtimeMs, orig
     distanceToLimits: {treatmentSequenceJaccard: Number(templateLimits.maxTreatmentSequenceJaccard) - Number(templateMetrics.treatmentSequenceJaccard || 0),
       titleTokenJaccard: Number(templateLimits.maxTitleTokenJaccard) - Number(templateMetrics.titleTokenJaccard || 0),
       scriptNgramOverlap: Number(templateLimits.maxScriptNgramOverlap) - Number(templateMetrics.scriptNgramOverlap || 0)},
-    violations: structuredClone(templating?.violations || []), policyLimits: structuredClone(templateLimits)};
+    violations: structuredClone(templating?.violations || []), policyLimits: structuredClone(templateLimits),
+    appealDossier: {angleStatement: String(angleStatement || ""), differentiationNote: String(differentiationNote || ""), episodeChoices: episodeChoices ? structuredClone(episodeChoices) : null,
+      freshnessGate: freshnessGate ? structuredClone(freshnessGate) : null, provenance: structuredClone(provenance || []), originality: structuredClone(originality?.metrics || {}),
+      disclosure: {containsSyntheticMedia: synthetic?.containsSyntheticMedia === true, reasons: synthetic?.reasons || [], requiredDescriptionLines: synthetic?.descriptionLines || []}, finalSha256}};
   makeSection("inauthentic-template-distance", Boolean(templating && templateMetricsComplete && templating.violations?.length === 0), templatingEvidence);
 
   const disclosure = synthetic || {};
@@ -517,7 +529,17 @@ export function buildMonetizationReadinessReport({segments = [], runtimeMs, orig
     sensitiveEvents: {status: reviewValid ? "PASS" : "FAIL", evidence: reviewValid ? requiredVisualReview : null,
       reason: reviewValid ? null : "current final lacks an independent bound first-thirty-seconds graphic/sensitive-event review"},
   };
-  makeSection("advertiser-friendly", Object.values(advertiserEvidence).every(row => row.status === "PASS"), advertiserEvidence);
+  const certificationCategories = ["graphicImagery", "sensitiveEvents", "shockingContent", "profanity"];
+  advertiserEvidence.studioSelfCertificationPrefill = {
+    instruction: "Review the exact final in YouTube Studio and confirm each suggested answer before submitting self-certification.",
+    source: reviewValid ? "independent current-final advertiser-friendly review" : "no complete current-final category review",
+    categories: Object.fromEntries(certificationCategories.map(category => {
+      const observed = reviewValid ? requiredVisualReview[category] : null;
+      return [category, {suggestedAnswer: observed === "none" ? "No" : observed === "finding" ? "Yes" : observed === "uncertain" ? "Not sure" : "Human review required",
+        observed: observed || "not-reviewed", finalSha256: reviewValid ? requiredVisualReview.finalSha256 : null, requiresHumanConfirmation: true}];
+    })),
+  };
+  makeSection("advertiser-friendly", Object.values(advertiserEvidence).filter(row => row && typeof row.status === "string").every(row => row.status === "PASS"), advertiserEvidence);
 
   const riskRows = (copyrightAssets || []).map((asset, index) => {
     const rightsBasis = asset?.rightsBasis || asset?.rights?.basis || asset?.rights?.license || asset?.license || asset?.licence || null;

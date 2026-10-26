@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChannelProfileV3",
+  "type": "object",
+  "required": ["schemaVersion", "profileId", "version", "status", "proposalId", "channelId", "evidencePackageId", "competitorEvidenceRefs", "userApproval", "profileHash", "registrySnapshotHash", "rightsPolicy", "fallbackPolicy", "globalLimits", "treatmentStyle", "identityAnchors", "formatMenu", "guardrails"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": "ChannelProfileV3"},
+    "profileId": {"type": "string", "minLength": 1},
+    "version": {"const": 3},
+    "status": {"const": "APPROVED"},
+    "proposalId": {"type": "string", "minLength": 1},
+    "channelId": {"type": "string", "minLength": 1},
+    "evidencePackageId": {"type": "string", "minLength": 1},
+    "competitorEvidenceRefs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "userApproval": {"type": "object", "required": ["statement", "approvedAt", "contentHash"], "additionalProperties": false, "properties": {"statement": {"type": "string", "minLength": 1}, "approvedAt": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "contentHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+    "profileHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "registrySnapshotHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "qualificationRefs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+    "rightsPolicy": {"type": "object", "required": ["default", "unknownRights"], "additionalProperties": false, "properties": {"default": {"const": "commercial-editorial-cleared"}, "unknownRights": {"const": "BLOCK"}}},
+    "fallbackPolicy": {"type": "object", "required": ["maxDepth", "allowCrossFamily", "terminalAction"], "additionalProperties": false, "properties": {"maxDepth": {"const": 2}, "allowCrossFamily": {"const": true}, "terminalAction": {"const": "BLOCKED"}}},
+    "globalLimits": {"type": "object", "required": ["maxSimultaneousTreatments", "maxOverlayCountPerMinute", "defaultMinSpacingMs"], "additionalProperties": false, "properties": {"maxSimultaneousTreatments": {"type": "integer", "minimum": 1}, "maxOverlayCountPerMinute": {"type": "integer", "minimum": 1}, "defaultMinSpacingMs": {"type": "integer", "minimum": 0}}},
+    "treatmentStyle": {"type": "object", "required": ["familyWeights"], "additionalProperties": false, "properties": {"familyWeights": {"type": "object", "additionalProperties": false, "patternProperties": {"^[a-z0-9][a-z0-9-]*$": {"type": "integer", "minimum": 0, "maximum": 100}}}}},
+    "identityAnchors": {"type": "array", "minItems": 3, "items": {"$ref": "#/$defs/identityAnchor"}},
+    "formatMenu": {"type": "object", "required": ["structureArchetypes", "hookTypes", "chapterOpenerFamilies", "treatmentFamilies", "musicCueFamilies", "thumbnailCompositionClasses", "titleFormulas"], "additionalProperties": false, "properties": {
+      "structureArchetypes": {"$ref": "#/$defs/menuEntries"}, "hookTypes": {"$ref": "#/$defs/menuEntries"}, "chapterOpenerFamilies": {"$ref": "#/$defs/menuEntries"}, "treatmentFamilies": {"$ref": "#/$defs/menuEntries"}, "musicCueFamilies": {"$ref": "#/$defs/menuEntries"}, "thumbnailCompositionClasses": {"$ref": "#/$defs/menuEntries"}, "titleFormulas": {"$ref": "#/$defs/menuEntries"}
+    }},
+    "guardrails": {"type": "object", "required": ["globalLimits", "avoids", "editorialStandards"], "additionalProperties": false, "properties": {
+      "globalLimits": {"type": "object"}, "avoids": {"type": "array", "items": {"$ref": "#/$defs/avoid"}}, "editorialStandards": {"type": "array", "items": {"type": "string", "minLength": 1}}
+    }},
+    "audioPolicyRef": {"type": "object", "required": ["path", "sha256"], "additionalProperties": false, "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}},
+    "audioPolicyHash": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}
+  },
+  "allOf": [{"if": {"required": ["audioPolicyRef"]}, "then": {"required": ["audioPolicyHash"]}}, {"if": {"required": ["audioPolicyHash"]}, "then": {"required": ["audioPolicyRef"]}}],
+  "$defs": {
+    "identityAnchor": {"type": "object", "required": ["id", "kind", "value", "reason"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1}, "kind": {"type": "string", "enum": ["channel-name", "palette", "typography", "sonic-identity", "narrator-voice", "editorial-standard", "channel-promise"]}, "value": {}, "reason": {"type": "string", "minLength": 1}, "source": {"type": "object", "required": ["path", "sha256"], "additionalProperties": false, "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}}},
+    "menuEntry": {"type": "object", "required": ["id", "weight", "evidenceRefs", "basis"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1}, "weight": {"type": "number", "minimum": 0, "maximum": 100}, "evidenceRefs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "treatmentIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "basis": {"type": "string", "minLength": 1}}},
+    "menuEntries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/menuEntry"}},
+    "avoid": {"type": "object", "required": ["id", "reason", "evidenceRefs"], "additionalProperties": false, "properties": {"id": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "evidenceRefs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "treatmentIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}},
+    "EpisodeChoicesV1": {"type": "object", "required": ["schemaVersion", "structureArchetype", "hookType", "chapterOpenerFamilies", "treatmentFamilies", "musicCueFamilies", "thumbnailCompositionClasses", "titleFormula", "angleStatement", "differentiationNote"], "additionalProperties": false, "properties": {"schemaVersion": {"const": "EpisodeChoicesV1"}, "structureArchetype": {"type": "string", "minLength": 1}, "hookType": {"type": "string", "minLength": 1}, "chapterOpenerFamilies": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "treatmentFamilies": {"type": "array", "items": {"type": "string", "minLength": 1}}, "musicCueFamilies": {"type": "array", "items": {"type": "string", "minLength": 1}}, "thumbnailCompositionClasses": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "titleFormula": {"type": "string", "minLength": 1}, "angleStatement": {"type": "string", "minLength": 20}, "differentiationNote": {"type": "string", "minLength": 20}}},
+    "FreshnessLedgerRowV1": {"type": "object", "required": ["schemaVersion", "channelId", "episodeId", "deliveredAt", "finalSha256", "episodeChoices", "episodeChoicesSignature", "freshnessPolicyHash", "rowHash"], "additionalProperties": false, "properties": {"schemaVersion": {"const": "FreshnessLedgerRowV1"}, "channelId": {"type": "string", "minLength": 1}, "episodeId": {"type": "string", "pattern": "^EP\\d{3}$"}, "deliveredAt": {"type": "string", "format": "date-time"}, "finalSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "episodeChoices": {"$ref": "#/$defs/EpisodeChoicesV1"}, "episodeChoicesSignature": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "freshnessPolicyHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "rowHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}
+  }
+}

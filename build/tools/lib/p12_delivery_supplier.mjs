@@ -18,6 +18,7 @@ import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOrigina
 import {readEpisodeSignatures} from "./episode_signatures.mjs";
 import {runFinalMediaQa, requireFinalMediaQaPass} from "./final_media_qa.mjs";
 import {resolveStaticSpanEvidence} from "./render_oracle.mjs";
+import {appendFreshnessLedgerRow, assessFreshnessGate, episodeChoicesSignature, loadFreshnessPolicy, readFreshnessLedger} from "./channel_freshness.mjs";
 
 export const P12_LICENSE_BASIS = Object.freeze({
   "public-domain": "public-domain",
@@ -33,6 +34,27 @@ export const P12_LICENSE_BASIS = Object.freeze({
   owned: "licensed",
   "generated-user-authorized": "creator-permission",
 });
+
+function readFreshnessProfile(root, channelId) {
+  const projectFile = safeProjectFile(root, "build/channel_project.json", "P12 channel project");
+  const project = fs.existsSync(projectFile) ? JSON.parse(fs.readFileSync(projectFile, "utf8")) : {};
+  const profileId = String(project.profileId || project.channelProfileId || channelId || "");
+  const configFile = safeProjectFile(root, "build/config/channel_profiles.json", "P12 approved channel profile index");
+  if (!fs.existsSync(configFile)) return null;
+  const profile = JSON.parse(fs.readFileSync(configFile, "utf8")).profiles?.[profileId];
+  return profile?.schemaVersion === "ChannelProfileV3" ? profile : null;
+}
+
+function readA04EpisodeChoices(root, episode, channelId) {
+  const relative = `scripts/${episode}/episode_choices.json`, file = safeProjectFile(root, relative, "P12 A04 episode choices");
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) fail("MISSING_FIELD", "P12 requires the current A04 EpisodeChoicesV1 binding");
+  let binding;
+  try { binding = JSON.parse(fs.readFileSync(file, "utf8")); } catch (error) { fail("MISSING_FIELD", `P12 A04 episode choices are malformed: ${error.message}`); }
+  const choices = binding?.episodeChoices;
+  if (binding?.schemaVersion !== "A04EpisodeChoicesBindingV1" || binding.episodeId !== episode || binding.channelId !== channelId ||
+      binding.episodeChoicesSignature !== episodeChoicesSignature(choices)) fail("STALE_CHECKPOINT", "P12 A04 episode choices are stale or do not match the active episode/channel");
+  return {binding, choices, path: relative, sha256: sha256File(file)};
+}
 
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const fail = (code, message) => { throw Object.assign(new Error(message), {code, errorClass: code, action: code === "MISSING_FIELD" ? "DEFER" : "BLOCK_RUN"}); };
@@ -365,11 +387,33 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
       const time = node => Number(node.wordStartMs ?? (Number(node.startSec) * 1000));
       return time(a.node) - time(b.node) || a.index - b.index;
     }).map(({node}) => node);
+  const freshnessProfile = readFreshnessProfile(input.context.root, channelId);
+  let freshnessPolicy = null, freshnessLedger = [], a04Binding = null, episodeChoices = null, freshnessGate = null;
+  if (freshnessProfile) {
+    freshnessPolicy = loadFreshnessPolicy({root: input.context.root});
+    freshnessLedger = readFreshnessLedger({root: input.context.root, channelSlug: channelId});
+    a04Binding = readA04EpisodeChoices(input.context.root, input.context.episode, channelId);
+    const treatmentIdToFamily = new Map((freshnessProfile.formatMenu.treatmentFamilies || []).flatMap(row => (row.treatmentIds || []).map(id => [id, row.id])));
+    const treatmentFamilies = [...new Set(visualNodes.map(node => node.treatmentFamily || treatmentIdToFamily.get(node.treatmentId) || node.treatmentId).filter(Boolean).map(String))];
+    const audioRows = [...(packageInput.audioPlan?.music?.cues || []), ...(packageInput.audioPlan?.music?.tracks || []), ...(packageInput.audioPlan?.music?.tracks ? [] : packageInput.audioPlan?.music ? [packageInput.audioPlan.music] : [])];
+    const musicCueFamilies = [...new Set(audioRows.map(row => row.family || row.mood || row.cueFamily || row.role || row.cueId || row.candidateId).filter(Boolean).map(String))];
+    const thumbnailCompositionClasses = [...new Set((packageInput.thumbnailManifest.variants || []).map((row, index) => row.compositionClass || a04Binding.choices.thumbnailCompositionClasses[index] || row.concept || row.patternId).filter(Boolean).map(String))];
+    const titleFormula = String(packageInput.metadataDraft.titleVariants?.[0]?.formulaId || packageInput.metadataDraft.titleVariants?.[0]?.patternId || a04Binding.choices.titleFormula);
+    episodeChoices = {...a04Binding.choices,
+      treatmentFamilies: treatmentFamilies.length ? treatmentFamilies : a04Binding.choices.treatmentFamilies,
+      musicCueFamilies: musicCueFamilies.length ? musicCueFamilies : a04Binding.choices.musicCueFamilies,
+      thumbnailCompositionClasses: thumbnailCompositionClasses.length ? thumbnailCompositionClasses : a04Binding.choices.thumbnailCompositionClasses,
+      titleFormula,
+    };
+    freshnessGate = assessFreshnessGate({episodeChoices, ledgerRows: freshnessLedger, policy: freshnessPolicy, episodeId: input.context.episode});
+    if (!freshnessGate.ok) fail("FRESHNESS_GATE_FAIL", `P12 channel freshness gate failed: ${freshnessGate.violations.map(row => `${row.dimension}.${row.rule}`).join(", ")}`);
+  }
   const signature = episodeSignature({treatmentSequence: visualNodes.map(node => node.treatmentId), title: packageInput.metadataDraft.titleVariants?.[0]?.text || "",
-    scriptText: packageInput.scriptText, thumbnailTexts, policy});
+    scriptText: packageInput.scriptText, thumbnailTexts, episodeChoices, policy});
   const priorSignatures = readEpisodeSignatures({root: input.context.root, channelId, limit: policy.templating.compareLastEpisodes})
     .filter(row => row.episodeId !== input.context.episode).map(row => row.signature);
-  const templating = assessTemplating({signature, priorSignatures, policy});
+  const priorChoiceSignatures = freshnessLedger.filter(row => row.episodeId !== input.context.episode).map(row => ({episodeId: row.episodeId, episodeChoices: row.episodeChoices}));
+  const templating = assessTemplating({signature, priorSignatures: [...priorSignatures, ...priorChoiceSignatures], policy, freshnessPolicy, episodeId: input.context.episode});
   let policySnapshotState;
   try { policySnapshotState = JSON.parse(fs.readFileSync(path.join(input.context.root, "build/runtime/maintenance/youtube_policy_snapshots.json"), "utf8")); }
   catch (error) {
@@ -393,7 +437,9 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
     metadataDescription: deterministicMetadata.description, pinnedCommentDraft: deterministicMetadata.sourceCredits?.pinnedCommentDraft || "",
     advertiserFriendlyReview: packageInput.advertiserFriendlyReview || input.watchthrough?.review?.advertiserFriendlyReview || null,
     copyrightAssets: [...clipRecords, ...audioCopyrightAssets, ...audioCredits, ...dataCredits], clipUseRecords: clipRecords, audioCredits, dataCredits,
-    creditsDocumentText, policySourceSnapshots, policySources, finalSha256: input.assembly?.finalHash});
+    creditsDocumentText, policySourceSnapshots, policySources, finalSha256: input.assembly?.finalHash,
+    angleStatement: episodeChoices?.angleStatement || null, differentiationNote: episodeChoices?.differentiationNote || null, episodeChoices, freshnessGate,
+    provenance: packageInput.manifestBindings || []});
   const platformComplianceReceipt = complianceReceipt({episodeId: input.context.episode, runId: input.context.runId, policyHash, policy, originality, templating, synthetic, packaging,
     readinessReport, policySourceSnapshots, checks});
   if (platformComplianceReceipt.status !== "PASS") {
@@ -432,6 +478,19 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
   if (standardsArtifact.path!==result.artifacts.find(row=>row.role==="standards")?.path||standardsArtifact.sha256!==result.artifacts.find(row=>row.role==="standards")?.sha256||sha256File(safeProjectFile(input.context.root,standardsRelative,"P12 standards audit"))!==standardsArtifact.sha256) fail("STALE_CHECKPOINT", "P12 standards artifact changed after producer return");
   const activeRun=input.context.runId,stageRun=input.context.stageRunId;
   if(result.metadata?.status!=="PASS"||result.metadata?.episode!==input.context.episode||result.metadata?.pipelineRunId!==activeRun||result.metadata?.runId!==stageRun||result.metadata?.stageRunId!==stageRun||result.metadata?.finalSha256!==input.assembly?.finalHash) fail("STALE_CHECKPOINT", "P12 delivery result metadata is stale or not bound to the current stage and final");
+  if (freshnessProfile && episodeChoices && freshnessGate && freshnessPolicy) {
+    const dossier = {schemaVersion: "FreshnessAppealDossierV1", channelId, episodeId: input.context.episode, runId: input.context.runId,
+      finalSha256: input.assembly.finalHash, angleStatement: episodeChoices.angleStatement, differentiationNote: episodeChoices.differentiationNote,
+      episodeChoices, episodeChoicesSignature: episodeChoicesSignature(episodeChoices), freshnessGate, originality: originality.metrics,
+      disclosure: {containsSyntheticMedia: synthetic.containsSyntheticMedia, reasons: synthetic.reasons, requiredDescriptionLines: synthetic.descriptionLines},
+      provenance: [...(packageInput.manifestBindings || []), ...(packageInput.profileBinding ? [packageInput.profileBinding] : [])],
+      policySourceSnapshots, createdAt: new Date().toISOString()};
+    atomicJson(input.context.root, `videos/${input.context.episode}/appeal_dossier.json`, dossier);
+    const ledger = appendFreshnessLedgerRow({root: input.context.root, channelSlug: channelId, channelId, episodeId: input.context.episode,
+      deliveredAt: new Date().toISOString(), finalSha256: input.assembly.finalHash, episodeChoices, policy: freshnessPolicy});
+    result.freshnessLedger = {path: ledger.path, rowHash: ledger.row.rowHash, appended: ledger.appended};
+    result.appealDossier = {path: `videos/${input.context.episode}/appeal_dossier.json`, sha256: sha256File(safeProjectFile(input.context.root, `videos/${input.context.episode}/appeal_dossier.json`, "P12 appeal dossier"))};
+  }
   return result;
 }
 

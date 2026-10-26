@@ -13,6 +13,53 @@ const stable = value => Array.isArray(value) ? value.map(stable) : value && type
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
 const asError = (path, code, message) => ({path, code, message});
 
+const MENU_DEFAULTS = Object.freeze({
+  structureArchetypes: ["chronological-build", "investigation", "failure-autopsy", "versus", "scale-tour", "single-number-spine"],
+  hookTypes: ["present-day-stake", "mystery-question", "human-story", "scale-shock", "reversal"],
+  chapterOpenerFamilies: ["question", "artifact-reveal", "visual-scale", "contradiction", "source-context", "consequence"],
+  musicCueFamilies: ["restrained-tension", "discovery", "scale", "reflection", "quiet-evidence"],
+  thumbnailCompositionClasses: ["object-hero", "contrast-versus", "text-led-curiosity", "scale-in-context", "map-locator", "mechanism-cutaway", "source-document", "human-scale", "before-after", "single-stat", "route-perspective", "structural-silhouette"],
+  titleFormulas: ["consequence-question", "scale-contrast", "hidden-system", "failure-mechanism", "single-number", "how-it-works"],
+});
+
+const menuDefaults = values => values.map(id => ({id, weight: 50, evidenceRefs: [], basis: "engine format option; available for editorial selection, not a usage mandate"}));
+
+/** Convert observed competitor signals into weighted menu options; no trigger count becomes a requirement. */
+export function formatMenuFromProfileSource(source = {}) {
+  const proposalRules = source.visualSignature || {};
+  const v2Rules = {essentialRules: source.essentialRules || [], optionalRules: source.optionalRules || []};
+  const observedRules = [...(proposalRules.essentialRules || []), ...(proposalRules.optionalRules || []), ...(v2Rules.essentialRules || []), ...(v2Rules.optionalRules || [])];
+  const treatmentGroups = new Map();
+  for (const rule of observedRules) {
+    const family = String(rule.treatmentFamily || "").trim();
+    if (!family) continue;
+    const evidenceRefs = uniqueSorted(rule.evidenceRefs || []);
+    const treatmentIds = uniqueSorted([...(rule.candidateTreatmentIds || []), ...(rule.fallbackTreatmentIds || []), ...(rule.preferredTreatmentIds || [])]);
+    const weight = Math.max(0, Math.min(100, Number.isFinite(rule.weight) ? rule.weight : Math.round(40 + Math.min(5, evidenceRefs.length) * 10)));
+    const prior = treatmentGroups.get(family) || {id: family, weight: 0, evidenceRefs: new Set(), treatmentIds: new Set(), observations: 0};
+    prior.weight += weight;
+    prior.observations++;
+    evidenceRefs.forEach(value => prior.evidenceRefs.add(value));
+    treatmentIds.forEach(value => prior.treatmentIds.add(value));
+    treatmentGroups.set(family, prior);
+  }
+  const treatmentFamilies = [...treatmentGroups.values()].map(row => ({id: row.id, weight: Math.round(row.weight / row.observations),
+    evidenceRefs: [...row.evidenceRefs].sort(lexical), treatmentIds: [...row.treatmentIds].sort(lexical),
+    basis: `weighted from ${row.evidenceRefs.size} competitor evidence reference(s); selectable guidance only`})).sort((a, b) => lexical(a.id, b.id));
+  if (!treatmentFamilies.length) treatmentFamilies.push({id: "evidence-explainer", weight: 50, evidenceRefs: [], treatmentIds: [], basis: "engine fallback menu option; no competitor treatment evidence was supplied"});
+  return {
+    structureArchetypes: menuDefaults(MENU_DEFAULTS.structureArchetypes),
+    hookTypes: menuDefaults(MENU_DEFAULTS.hookTypes),
+    chapterOpenerFamilies: menuDefaults(MENU_DEFAULTS.chapterOpenerFamilies),
+    treatmentFamilies,
+    musicCueFamilies: menuDefaults(MENU_DEFAULTS.musicCueFamilies),
+    thumbnailCompositionClasses: menuDefaults(MENU_DEFAULTS.thumbnailCompositionClasses),
+    titleFormulas: menuDefaults(MENU_DEFAULTS.titleFormulas),
+  };
+}
+
+export function formatMenuFromProposal(proposal) { return formatMenuFromProfileSource(proposal); }
+
 export class ChannelProfileProposalError extends Error {
   constructor(code, message, details = {}) { super(message); this.name = "ChannelProfileProposalError"; this.code = code; this.details = details; }
 }

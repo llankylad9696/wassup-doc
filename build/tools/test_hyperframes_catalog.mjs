@@ -32,7 +32,8 @@ const run=async()=>{
   const adoptedProfile=JSON.parse(fs.readFileSync(path.resolve("build/config/hyperframes_catalog_adopted.json"),"utf8"));
   assert.deepEqual(new Set(titanicPolicy.preferItems),new Set(adoptedProfile.items.map(row=>row.id)),"Titanic Works preference list must track the complete W69 integrated set");
   const channelInitSource=fs.readFileSync(path.resolve("build/tools/channel_init.mjs"),"utf8");
-  assert.match(channelInitSource,/catalogPolicy: \{ allowCategories: \["\*"\], avoidCategories: \[\], avoidItems: \[\], preferItems: \[\]/,"channel_init must use a neutral all-catalog bootstrap policy");
+  assert.match(channelInitSource,/catalogPolicy: \{ allowCategories: \["\*"\], avoidCategories: \[\], avoidItems: \[\], notes:/,"channel_init must use a neutral all-catalog bootstrap policy without a static preference list");
+  assert.doesNotMatch(channelInitSource,/preferItems:/,"channel_init must not pin static preferred catalog items");
   const metadata=[
     {name:"source-panel",sourceCollection:"HeyGen HyperFrames registry / CLI catalog",sourceRecordType:"component",title:"Source Panel",category:["document / evidence"],description:"Source-bound archival document card",tags:["document","source"],fitClassification:"ADOPT"},
     {name:"social-post",sourceCollection:"HeyGen HyperFrames registry / CLI catalog",sourceRecordType:"block",title:"Social Post",category:["product / UI showcase"],description:"Mock UI social post template",tags:["social","mock-ui"]},

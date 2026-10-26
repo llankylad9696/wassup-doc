@@ -70,19 +70,22 @@ assert.throws(() => approveChannelProfile({root: complianceRoot, proposal, userA
 const disabledSnapshot = snapshot({blocked: ["still-motion"]});
 const disabledProposal = structuredClone(proposal);
 disabledProposal.registrySnapshotHash = hashTreatmentRegistrySnapshot(disabledSnapshot);
-assert.throws(() => approveChannelProfile({root: complianceRoot, proposal: disabledProposal, userApproval: approval(), registrySnapshot: disabledSnapshot}), error => error.code === "TREATMENT_UNQUALIFIED");
+const disabledProfile = approveChannelProfile({root: complianceRoot, proposal: disabledProposal, userApproval: approval(), registrySnapshot: disabledSnapshot});
+assert(disabledProfile.formatMenu.treatmentFamilies.some(row => row.treatmentIds.includes("still-motion")), "unqualified competitor evidence remains an optional menu row");
+assert(!disabledProfile.qualificationRefs.includes(crypto.createHash("sha256").update("still-motion").digest("hex")), "unqualified menu options do not claim qualification evidence");
 
-const unsatisfiable = structuredClone(profile);
-unsatisfiable.essentialRules[0].maxCount = 0;
-unsatisfiable.profileHash = profileHash(unsatisfiable);
-assert(validateChannelProfile(unsatisfiable, {proposal, registrySnapshot: current}).errors.some(row => row.code === "INVALID_PROFILE" || row.code === "UNSATISFIABLE_LIMIT"));
+const staticMenu = structuredClone(profile);
+staticMenu.formatMenu.hookTypes[0].preferredTreatmentIds = ["still-motion"];
+staticMenu.profileHash = profileHash(staticMenu);
+assert(validateChannelProfile(staticMenu, {proposal, registrySnapshot: current}).errors.some(row => row.code === "INVALID_PROFILE"), "V3 refuses static preferred-treatment lists");
 
 const forbiddenProposal = structuredClone(proposal);
 forbiddenProposal.visualSignature.forbiddenRules.push({ruleId: "forbid-still-motion", scope: "trigger", trigger: {event: "named_entity", requiredFields: ["entity"]}, treatmentFamily: "annotation", treatmentIds: ["still-motion"], evidenceRefs: proposal.evidenceRefs, reason: "Fixture forbidden overlap"});
 assert.throws(() => approveChannelProfile({root: complianceRoot, proposal: forbiddenProposal, userApproval: approval(), registrySnapshot: current}), error => error.code === "FORBIDDEN_OVERLAP");
 
-assert(profile.essentialRules.every(rule => !("candidateTreatmentIds" in rule) && !("fallbackTreatmentIds" in rule)), "approved rules carry no fixed candidate or fallback lists");
-assert.deepEqual(profile.essentialRules[0].preferredTreatmentIds, [...new Set([...proposal.visualSignature.essentialRules[0].candidateTreatmentIds, ...proposal.visualSignature.essentialRules[0].fallbackTreatmentIds])].sort(), "proposal candidates and fallbacks become non-exclusive preferences");
+assert.equal(profile.schemaVersion, "ChannelProfileV3");
+assert.equal(Object.hasOwn(profile, "essentialRules"), false, "approved V3 profiles contain no per-trigger mandate list");
+assert(profile.formatMenu.treatmentFamilies.every(row => !("preferredTreatmentIds" in row) && !("minCount" in row)), "observed treatments become optional weighted menu entries");
 assert.deepEqual(profile.fallbackPolicy, {maxDepth: proposal.fallbackPolicy.maxDepth, allowCrossFamily: true, terminalAction: "BLOCKED"});
 assert.deepEqual(profile.treatmentStyle, {familyWeights: {}});
 

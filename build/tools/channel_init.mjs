@@ -14,6 +14,7 @@ import {
   writeRegistry,
 } from "./lib/channel_projects.mjs";
 import {ensureRuntimeIgnored, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
+import {validateChannelIntake} from "./lib/channel_profile_validator.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
@@ -92,7 +93,7 @@ function styleMix(domainId) {
   return { documentary: 1 };
 }
 
-function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null }) {
+function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null, presenterMode = "faceless", presentsAsExpert = false }) {
   const look = strategy.lookProfile;
   if (!look || typeof look !== "object") throw new Error(`domain strategy ${domainId} has no complete lookProfile`);
   return {
@@ -106,7 +107,8 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
     format_overlay: formatOverlayId,
     profile_mix: styleMix(domainId),
     lookProfile: { ...look, brand: name },
-    catalogPolicy: { allowCategories: ["*"], avoidCategories: [], avoidItems: [], preferItems: [], notes: "The full HyperFrames catalog remains visible for every video. Prefer, avoid, and category choices are channel guidance; reassess each beat against topic, evidence, channel standards, and variation history." },
+    catalogPolicy: { allowCategories: ["*"], avoidCategories: [], avoidItems: [], notes: "The full HyperFrames catalog remains visible for every video. Category choices and reasoned avoids are channel guidance; reassess each beat against topic, evidence, channel standards, and variation history." },
+    presenter: {mode: presenterMode, presentsAsExpert},
     audience: { age_range: "to be selected", knowledge_level: "to be selected", region: "to be selected", language: "en-US", reading_speed: "medium", visual_sensitivity: "to be selected" },
     editorial: { authority_level: "to be selected", evidence_burden: "source-transparent", sensationalism: "to be selected", visual_density: "to be selected" },
     confidence: 0,
@@ -114,8 +116,10 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
   };
 }
 
-export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, profileId = null, engineRoot }) {
-  const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId });
+export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, profileId = null, engineRoot, presenterMode = "faceless", presentsAsExpert = false }) {
+  const intake = validateChannelIntake({niche: `${domainId} ${strategy.description || ""}`, presenter: {mode: presenterMode}, presentsAsExpert});
+  if (!intake.ok) throw Object.assign(new Error(intake.reason), {code: intake.code});
+  const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId, presenterMode, presentsAsExpert });
   const formatDna = readJson(path.join(engineRoot, "production", "FORMAT_DNA.template.json"), "neutral format DNA template");
   if (!Array.isArray(formatDna.graphics?.itemTakeover?.durationSec) || formatDna.graphics.itemTakeover.durationSec.length !== 2) {
     throw new Error("neutral format DNA template must declare graphics.itemTakeover.durationSec as a two-value range");
@@ -128,6 +132,8 @@ export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, f
     status: "bootstrap-placeholder",
   });
   writeJsonAtomic(path.join(root, "build", "intelligence", "channel_profile.json"), profile);
+  // Profiles are channel-owned. A new channel must not inherit another channel's approved profile registry.
+  writeJsonAtomic(path.join(root, "build", "config", "channel_profiles.json"), {schemaVersion: 1, profiles: {}});
   writeJsonAtomic(path.join(root, "build", "config", "narration_profile.json"), {
     schemaVersion: 1, status: "unlocked", voiceId: null, voiceName: null, selectionSource: null, language: "en-GB", pronunciationLexicon: [],
     source: "channel bootstrap", notes: "Select and independently lock the channel voice before production.",
@@ -197,6 +203,9 @@ function main() {
   const requestedDomain = requireValue("--domain");
   const domain = canonicalDomain(engineRoot, requestedDomain);
   const format = canonicalFormat(engineRoot, value("--format"));
+  const presenterMode = text(value("--presenter-mode") || "faceless").toLowerCase();
+  const presentsAsExpert = args.includes("--presents-as-expert");
+  if (!["faceless", "human", "ai", "ai-persona", "synthetic-persona", "avatar"].includes(presenterMode)) throw new Error("--presenter-mode must be faceless, human, or a registered AI persona mode");
   const sourceBranch = text(value("--from-branch")) || "codex/astra";
   const sourceHead = resolveBranch(engineRoot, sourceBranch);
   const parent = path.dirname(engineRoot);
@@ -211,7 +220,7 @@ function main() {
   try {
     ensureRuntimeIgnored(target);
     clearCopiedState(target);
-    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, profileId: value("--profile-id"), engineRoot });
+    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, profileId: value("--profile-id"), engineRoot, presenterMode, presentsAsExpert });
     const runtimePathsUntracked = untrackRuntimeState(target);
     const record = {
       slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, formatOverlay: format.id, engineRoot: path.resolve(engineRoot), sourceHead,

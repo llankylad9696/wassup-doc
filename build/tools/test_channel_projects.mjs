@@ -41,11 +41,13 @@ function fixtureRepo() {
   copy(path.join(ROOT, "build", "config", "disk_budget.json"), path.join(root, "build", "config", "disk_budget.json"));
   copy(path.join(ROOT, "build", "config", "engine_tree_policy.json"), path.join(root, "build", "config", "engine_tree_policy.json"));
   copy(path.join(ROOT, "build", "config", "engine_release_policy.json"), path.join(root, "build", "config", "engine_release_policy.json"));
+  copy(path.join(ROOT, "build", "config", "channel_freshness_policy.json"), path.join(root, "build", "config", "channel_freshness_policy.json"));
   copy(path.join(ROOT, "production", "FORMAT_DNA.template.json"), path.join(root, "production", "FORMAT_DNA.template.json"));
   for (const file of fs.readdirSync(path.join(ROOT, "build", "style_profiles"))) copy(path.join(ROOT, "build", "style_profiles", file), path.join(root, "build", "style_profiles", file));
   write(path.join(root, ".env"), "TEST_CHANNEL_KEY=secret-fixture\n");
   write(path.join(root, "build", "runtime", "build_delegation.json"), JSON.stringify({ schemaVersion: 1, fixture: true }) + "\n");
   write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "fixture-archive", domain_strategy: "engineering-megaprojects", niche_id: "engineering-megaprojects", profile_mix: { documentary: 1 }, audience: { age_range: "25-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["synthetic fixture"] }) + "\n");
+  writeJson(path.join(root, "build", "config", "channel_profiles.json"), {schemaVersion: 1, profiles: {}});
   write(path.join(root, "production", "inbox", "README.md"), "fixture inbox\n");
   write(path.join(root, "production", "NEXT_STEP.md"), "Fixture Archive prior recovery\n");
   write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Fixture Archive prior competitor notes\n");
@@ -85,6 +87,7 @@ try {
 
   const profile = JSON.parse(fs.readFileSync(path.join(channelDir, "build", "intelligence", "channel_profile.json"), "utf8"));
   assert.equal(profile.channel_id, "space-explainer");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "config", "channel_profiles.json"), "utf8")), {schemaVersion: 1, profiles: {}}, "a new channel starts with an empty channel-owned V3 profile registry");
   assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "config", "narration_profile.json"), "utf8")).status, "unlocked");
   assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "episode_cursor.json"), "utf8")).episode, null);
   assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "stage_journal.json"), "utf8")).episode, null);
@@ -122,11 +125,13 @@ try {
     dependencyCollector: () => ({ schemaVersion: 1, failures: [], upgradeProposals: [], npmAuditProduction: { metadata: { vulnerabilities: { high: 0 } } } }),
     registryWatcher: async () => ({ status: "fresh", checkedAt: "2026-09-23T04:00:00.000Z" }),
     staleSweep: options => { sweepCalls.push(options); return {ok: true, inspected: 0, cleaned: 0}; },
+    youtubePolicyWatcher: async ({now}) => ({status: "PASS", checkedAt: now.toISOString(), sourcesChecked: 0}),
     onlineCheck: async () => true,
   });
   assert.deepEqual(sweepCalls.map(row => [row.deep, row.pruneOwnedStores, path.resolve(row.root)]), [[true, false, path.resolve(channelDir)]], "daily maintenance runs the full unpruned stale-state sweep in the channel (W596)");
   assert.equal(maintenance.status, "PASS", JSON.stringify(maintenance.findings));
   assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "maintenance", "daily_report.json")), true, "daily maintenance must write inside the channel project");
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "config", "channel_profiles.json")), true, "daily maintenance preserves the channel-owned V3 profile registry");
 
   const registry = JSON.parse(fs.readFileSync(path.join(fixture.parent, "channels", "registry.json"), "utf8"));
   assert.equal(registry.channels["space-explainer"].root, channelDir);
@@ -136,13 +141,16 @@ try {
   assert.equal(initialStatus.channels[0].clean, false, "uncommitted bootstrap must be visible to status");
   git(channelDir, ["add", "."]);
   git(channelDir, ["commit", "-m", "bootstrap space explainer channel"]);
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "config", "channel_profiles.json")), true, "committing bootstrap retains the profile registry");
   const cleanStatus = JSON.parse(run(ROOT, process.execPath, [STATUS, "--engine-root", fixture.root, "--json"]));
   assert.equal(cleanStatus.channels[0].clean, true);
   assert.equal(cleanStatus.channels[0].pendingEngineUpdates, 0);
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "config", "channel_profiles.json")), true, "status inspection preserves the profile registry");
 
   write(path.join(fixture.root, "engine-shared-change.txt"), "engine update\n");
   git(fixture.root, ["add", "engine-shared-change.txt"]);
   git(fixture.root, ["commit", "-m", "engine update"]);
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "config", "channel_profiles.json")), true, "engine commits preserve the channel-owned profile registry");
   const sync = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--unreleased", "--json"]));
   assert.equal(sync.status, "synced-overlay");
   assert.equal(fs.readFileSync(path.join(channelDir, "engine-shared-change.txt"), "utf8").replaceAll("\r\n", "\n"), "engine update\n");
