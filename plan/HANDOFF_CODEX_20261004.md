@@ -8276,3 +8276,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   (checked out in every lane worktree). Disk free 70 GB.
 - Running: W751d, W761, W763, W766, W768a (facts: candidate originals, purge paths, release-evidence readers). W768b (design +
   implementation) follows W768a.
+
+## UPDATE 632 (2026-10-26 ~05:05 SAST) W761 collected; W769 + W761b ordered
+- 1ef10ed55 W761 gated auto-adopt (dry run: maplibre-gl 6.15.0 -> 6.16.0 candidate, nothing adopted); cb35b4890 shared rows
+  (HARDCODED tiers, affected mappings, rule auto-adopt-isolated-gated-branch). Retire .worktrees/W761 with lane_close
+  --superseded-by 1ef10ed55 once it is quiet.
+- Director gap found: W755 decision 2 (Remotion compositions as a catalog source, sidecar render) was designed 10-25 but never
+  ordered -> W769 (after W751d). W761b (release train consumes pending auto-adopt branches + auto-adopt runs the W769 intake)
+  after W769.
+- Train plan: ship #1 after W751d, W763, W766, W767 are collected -> draft P04->P13 with scorecard. Ship #2 (W768b storage,
+  W769, W761b) before the A01-A05 rerun / full pass.
+- Running: W751d, W763, W766, W768a.
