@@ -17,7 +17,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
-import {createNetworkIsolatedHyperFramesCli, startHyperFramesRenderSession} from "./lib/hyperframes_render_wrapper.mjs";
+import {createNetworkIsolatedHyperFramesCli, runHyperFramesCheck, startHyperFramesRenderSession} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
@@ -125,7 +125,8 @@ function verifyCatalogChapterIfPresent(chDir) {
 }
 
 function runHyperFrames(chDir, commandArgs, options = {}) {
-  if (!verifyCatalogChapterIfPresent(chDir)) return sh("npx", ["hyperframes", ...commandArgs], options);
+  verifyCatalogChapterIfPresent(chDir);
+  if (commandArgs[0] === "render") runHyperFramesCheck(ROOT, chDir, {env: options.env || process.env});
   const isolated = createNetworkIsolatedHyperFramesCli(ROOT);
   const spawnOptions = withHyperframesSpawnOptions(options);
   const baseEnv = spawnOptions.env || process.env;

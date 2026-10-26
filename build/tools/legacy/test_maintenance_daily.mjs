@@ -1,3 +1,4 @@
+import { HYPERFRAMES_VERSION } from "../lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -97,13 +98,13 @@ const writeRegistry = (relative, value) => {
   return file;
 };
 writeRegistry("build/config/llm_routing.json", {tasks: {}});
-writeRegistry("build/config/maintenance_policy.json", {domains: {hyperframesRegistry: {pinnedVersion: "0.8.67", autoAdopt: false}}});
+writeRegistry("build/config/maintenance_policy.json", {domains: {hyperframesRegistry: {pinnedVersion: HYPERFRAMES_VERSION, autoAdopt: false}}});
 const registryIndexFile = writeRegistry("build/runtime/maintenance/hyperframes_catalog_index.json", {kind: "previous-catalog-index", generatedAt: "2026-09-29T00:00:00.000Z"});
 const registryIndexBeforeFailure = fs.readFileSync(registryIndexFile);
 let registryWatchCalls = 0;
 const registryRefresh = async ({root: watchedRoot, policy}) => {
   assert.equal(watchedRoot, registryRoot);
-  assert.equal(policy.domains.hyperframesRegistry.pinnedVersion, "0.8.67");
+  assert.equal(policy.domains.hyperframesRegistry.pinnedVersion, HYPERFRAMES_VERSION);
   registryWatchCalls += 1;
   if (registryWatchCalls === 1) {
     writeRegistry("build/runtime/maintenance/hyperframes_catalog_index.json", {kind: "hyperframes-catalog-index", generatedAt: "2026-09-30T04:00:00.000Z", items: [], counts: {total: 0}});

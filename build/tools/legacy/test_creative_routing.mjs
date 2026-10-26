@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "../lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -111,7 +112,7 @@ let s09PromptBytes = 0;
     fs.copyFileSync(path.join(ROOT, relative), target);
   }
   const adoptedCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
-  write(root, "build/runtime/maintenance/hyperframes_catalog_index.json", buildHyperFramesCatalogIndex({registryItems: [], inventoryRecords: [], adopted: adoptedCatalog, pinnedVersion: "0.8.67", now: new Date("2026-09-25T00:00:00.000Z")}));
+  write(root, "build/runtime/maintenance/hyperframes_catalog_index.json", buildHyperFramesCatalogIndex({registryItems: [], inventoryRecords: [], adopted: adoptedCatalog, pinnedVersion: HYPERFRAMES_VERSION, now: new Date("2026-09-25T00:00:00.000Z")}));
   write(root, "build/intelligence/channel_profile.json", {
     channel_id: "engineering-megaprojects", domain_strategy: "engineering-megaprojects",
     lookProfile: {palette: {signal: "#dca64b", ink: "#101319", paper: "#f5f2e8"}, typography: {body: "Inter"}},

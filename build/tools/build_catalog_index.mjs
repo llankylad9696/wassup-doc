@@ -7,11 +7,12 @@ import {Worker,isMainThread,parentPort,workerData} from "node:worker_threads";
 import {pathToFileURL} from "node:url";
 import {buildHyperFramesCatalogIndex, installHyperFramesCatalogItem} from "./lib/hyperframes_catalog.mjs";
 import {deriveCatalogItemFields, sha256} from "./lib/catalog_item_qualification.mjs";
+import {HYPERFRAMES_VERSION} from "./lib/hyperframes_version.mjs";
 
 const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
-const PIN="0.8.67";
+const PIN=HYPERFRAMES_VERSION;
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
 const normalize=value=>String(value||"").replaceAll("\\","/");
@@ -19,12 +20,15 @@ const inside=(parent,child)=>{const rel=path.relative(path.resolve(parent),path.
 
 function packageInfo(root=ROOT){
   const project=readJson(path.join(root,"package.json"));
-  const installed=readJson(path.join(root,"node_modules","hyperframes","package.json"));
+  const override=process.env.W760_HYPERFRAMES_PACKAGE_ROOT;
+  const packageRoot=override?path.resolve(override):path.join(root,"node_modules","hyperframes");
+  if(override&&!inside(root,packageRoot))throw new Error("catalog-index: package override must remain inside the current project root");
+  const installed=readJson(path.join(packageRoot,"package.json"));
   const packagePin=String(project.devDependencies?.hyperframes||project.dependencies?.hyperframes||"").replace(/^[~^]/,"");
   if(packagePin!==PIN||installed.version!==PIN)throw new Error(`catalog-index: expected HyperFrames ${PIN}; package=${packagePin||"missing"}, installed=${installed.version||"missing"}`);
-  const bin=path.resolve(root,"node_modules","hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
+  const bin=path.resolve(packageRoot,typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
   if(!fs.existsSync(bin))throw new Error("catalog-index: pinned HyperFrames CLI is missing");
-  return{installed,bin,packageRoot:path.resolve(root,"node_modules","hyperframes")};
+  return{installed,bin,packageRoot};
 }
 
 export function parseCatalogOutput(stdout){

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 // W744 item 2 + the episode-run trigger (user 2026-10-25): findings -> one deduplicated order each, a digest of new and
 // resolved findings, session-start attention for unlinked high findings, and maintenance due by age (never by clock).
 import assert from "node:assert/strict";
@@ -14,7 +15,7 @@ const write = (rel, value) => { const file = path.join(root, rel); fs.mkdirSync(
 const read = rel => JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
 try {
   fs.mkdirSync(path.join(root, "plan", "tools"), {recursive: true});
-  const hf = v => ({type: "dependency-outdated", severity: "medium", package: "hyperframes", current: "0.8.67", latest: v, message: `hyperframes 0.8.67 -> ${v}`});
+  const hf = v => ({type: "dependency-outdated", severity: "medium", package: "hyperframes", current: HYPERFRAMES_VERSION, latest: v, message: `hyperframes ${HYPERFRAMES_VERSION} -> ${v}`});
   const degraded = {type: "provider-contract-degraded", severity: "high", provider: "usgs", message: "usgs degraded"};
   const info = {type: "active-render-skip", severity: "info", message: "deferred"};
 

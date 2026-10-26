@@ -1,6 +1,6 @@
 # Modal chapter render worker
 
-The `wassup-render-worker` app runs in every discovered Modal workspace. Its image includes the released engine tree with secrets, episode media, and runtime state excluded. Each render run gets a `wassup-render-<renderRunId>` Volume. The caller uploads only declared chapter files and local assets referenced by each chapter's `index.html`. Workers copy only files needed by their shard into a temporary engine tree and invoke the existing `build/tools/render_chapter.mjs` path. HyperFrames remains pinned by the engine lockfile to `0.8.67`; the renderer keeps its existing `--gpu` flag.
+The `wassup-render-worker` app runs in every discovered Modal workspace. Its image includes the released engine tree with secrets, episode media, and runtime state excluded. Each render run gets a `wassup-render-<renderRunId>` Volume. The caller uploads only declared chapter files and local assets referenced by each chapter's `index.html`. Workers copy only files needed by their shard into a temporary engine tree and invoke `build/tools/hyperframes_render_cli.mjs`, which checks the composition, applies the network-isolated CLI patch, and renders with `--gpu`. HyperFrames uses the exact version in the engine lockfile.
 
 ## Workspace setup
 

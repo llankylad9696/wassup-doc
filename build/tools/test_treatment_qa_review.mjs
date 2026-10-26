@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 // W629 (F22): the treatment semantic reviewer. No network: the LLM adapter (runTask) is faked.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -56,7 +57,7 @@ fs.copyFileSync(path.join(realRoot, "build", "config", "llm_routing.json"), path
 const framesDir = path.join(root, "frames");
 fs.mkdirSync(framesDir);
 const frames = ["10", "50", "90"].map(n => { const file = path.join(framesDir, `t-${n}.png`); fs.writeFileSync(file, Buffer.concat([PNG, Buffer.from(`pad${n}`)])); return {label: `${n}%`, file, timeSec: Number(n) / 10}; });
-const renderIdentity = buildTreatmentRenderIdentity({root, rendererSourceSha256: "a".repeat(64), params: {label: "Capacity"}, fixturePayload: {rows: 2}, sampleTimesSec: [0.6, 3, 5.4], hyperframesVersion: "0.8.67", engineTreeSha256: "b".repeat(64)});
+const renderIdentity = buildTreatmentRenderIdentity({root, rendererSourceSha256: "a".repeat(64), params: {label: "Capacity"}, fixturePayload: {rows: 2}, sampleTimesSec: [0.6, 3, 5.4], hyperframesVersion: HYPERFRAMES_VERSION, engineTreeSha256: "b".repeat(64)});
 const answerFor = (verdict, {observation = "The label reads Capacity in full and the bar reaches its value mark."} = {}) => JSON.stringify({
   checks: profile.checks.map((_, index) => ({checkId: `check-${index + 1}`, observation, pass: verdict === "PASS" || index > 0})),
   verdict,

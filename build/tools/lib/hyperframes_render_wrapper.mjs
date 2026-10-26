@@ -5,61 +5,130 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { spawn } from "node:child_process";
 import net from "node:net";
-import { withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
+import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
+import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
+
+function isWithin(parent, child) {
+  const relative = path.relative(parent, child);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+export function resolveHyperFramesPackageRoot(projectRoot) {
+  const root = path.resolve(projectRoot);
+  const override = process.env.W760_HYPERFRAMES_PACKAGE_ROOT;
+  if (override) {
+    const candidate = path.resolve(override);
+    if (!isWithin(root, candidate)) throw new Error("hyperframes-render-wrapper: package override must remain inside the current project root");
+    return candidate;
+  }
+  return path.join(root, "node_modules", "hyperframes");
+}
+
+function jsFiles(directory) {
+  const files = [];
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...jsFiles(file));
+    else if (entry.isFile() && entry.name.endsWith(".js")) files.push(file);
+  }
+  return files.sort((a, b) => a.localeCompare(b));
+}
 
 export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServer = false } = {}) {
-  const packageRoot = path.join(projectRoot, "node_modules", "hyperframes");
+  const root = path.resolve(projectRoot);
+  const packageRoot = resolveHyperFramesPackageRoot(root);
   const packageJsonPath = path.join(packageRoot, "package.json");
-  if (!fs.existsSync(packageJsonPath) || JSON.parse(fs.readFileSync(packageJsonPath, "utf8")).version !== "0.8.67") throw new Error("hyperframes-render-wrapper: catalog render requires the pinned HyperFrames 0.8.67 package");
+  if (!fs.existsSync(packageJsonPath)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames package.json is missing");
+  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+  if (packageJson.version !== HYPERFRAMES_VERSION) throw new Error(`hyperframes-render-wrapper: package.json pins HyperFrames ${HYPERFRAMES_VERSION}; installed package is ${packageJson.version || "missing"}`);
   const sourceDist = path.join(packageRoot, "dist");
-  const sourceCli = path.join(sourceDist, "cli.js");
-  if (!fs.existsSync(sourceCli)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames CLI bundle is missing");
-  const original = fs.readFileSync(sourceCli, "utf8");
-  const anchor = 'const chromeArgs = [\n    "--no-sandbox",';
-  if (original.split(anchor).length !== 2) throw new Error("hyperframes-render-wrapper: pinned CLI has no unique browser-argument isolation anchor");
-  const networkFlags = [
-    '"--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1,EXCLUDE ::1",',
-    '"--proxy-server=http://127.0.0.1:9",',
-    '"--proxy-bypass-list=localhost;127.0.0.1;[::1]",',
-    '"--disable-background-networking",',
-    '"--disable-webrtc",',
-  ].join("\n    ");
-  let patched = original.replace(anchor, `const chromeArgs = [\n    ${networkFlags}\n    "--no-sandbox",`);
-  if (producerServer) {
-    const serverEntryAnchor = 'isPublicServerEntry = entryScript.endsWith("/public-server.js") || entryScript.endsWith("/src/server.ts");';
-    const cliDispatchAnchor = "await executeCli();";
-    if (patched.split(serverEntryAnchor).length !== 2 || patched.split(cliDispatchAnchor).length !== 2) throw new Error("hyperframes-render-wrapper: pinned producer server entry anchors are missing or ambiguous");
-    patched = patched.replace(serverEntryAnchor, 'isPublicServerEntry = entryScript.replaceAll("\\\\", "/").endsWith("/public-server.js") || entryScript.replaceAll("\\\\", "/").endsWith("/src/server.ts");');
-    patched = patched.replace(cliDispatchAnchor, "init_server();\nif (!isPublicServerEntry) await executeCli();");
+  const binRelative = typeof packageJson.bin === "string" ? packageJson.bin : packageJson.bin?.hyperframes;
+  const sourceBin = path.resolve(packageRoot, binRelative || "bin/hyperframes.mjs");
+  const sourceBinRelative = path.relative(packageRoot, sourceBin);
+  if (!isWithin(packageRoot, sourceBin) || !fs.existsSync(sourceBin) || !fs.existsSync(sourceDist)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames CLI bundle or package entry is missing/unsafe");
+  const browserAnchor = "args: withHyperframesBrowserMarker(options.args),";
+  const serverAnchor = 'var isPublicServerEntry = entryScript.endsWith("/public-server.js") || entryScript.endsWith("/src/server.ts");';
+  const bundleFiles = jsFiles(sourceDist);
+  let browserAnchorCount = 0;
+  let serverEntrySource = null;
+  const sourceDigest = crypto.createHash("sha256").update(JSON.stringify(packageJson)).update("\\0");
+  const patchedFiles = [];
+  for (const file of bundleFiles) {
+    const original = fs.readFileSync(file, "utf8");
+    sourceDigest.update(path.relative(sourceDist, file).replaceAll("\\", "/")).update("\\0").update(original).update("\\0");
+    const matches = original.split(browserAnchor).length - 1;
+    browserAnchorCount += matches;
+    const patched = original.replaceAll(browserAnchor, `args: withHyperframesBrowserMarker([...((options.args) || []), ${HYPERFRAMES_NETWORK_ISOLATION_ARGS.map(value => JSON.stringify(value)).join(", ")}]),`);
+    if (original.includes(serverAnchor)) {
+      if (serverEntrySource) throw new Error("hyperframes-render-wrapper: producer-server entry anchor is ambiguous");
+      serverEntrySource = file;
+    }
+    patchedFiles.push({file, source: original, patched});
   }
-  const key = crypto.createHash("sha256").update(original).update(producerServer ? "producer-server" : "cli").digest("hex").slice(0, 24);
-  const isolatedRoot = path.join(projectRoot, "build", "runtime", "hyperframes-network-isolated", key);
+  if (browserAnchorCount !== 2) throw new Error(`hyperframes-render-wrapper: expected two supported browser-launch isolation anchors, found ${browserAnchorCount}`);
+  if (producerServer && !serverEntrySource) throw new Error("hyperframes-render-wrapper: producer-server entry anchor is missing");
+  const sourceSha256 = sourceDigest.update(producerServer ? "producer-server" : "cli").digest("hex");
+  const key = sourceSha256.slice(0, 24);
+  const isolatedRoot = path.join(root, "build", "runtime", "hyperframes-network-isolated", key);
   const isolatedPackage = path.join(isolatedRoot, "node_modules", "hyperframes");
-  fs.mkdirSync(path.join(isolatedPackage, "bin"), {recursive: true});
-  fs.mkdirSync(path.join(isolatedPackage, "dist"), {recursive: true});
-  const sourceBin = path.join(packageRoot, "bin", "hyperframes.mjs");
-  const sourcePackageJson = path.join(packageRoot, "package.json");
-  for (const [source, target] of [[sourceBin, path.join(isolatedPackage, "bin", "hyperframes.mjs")], [sourcePackageJson, path.join(isolatedPackage, "package.json")]]) {
-    if (!fs.existsSync(source)) throw new Error(`hyperframes-render-wrapper: required pinned CLI file is missing: ${path.relative(packageRoot, source)}`);
-    fs.copyFileSync(source, target);
+  fs.mkdirSync(isolatedPackage, {recursive: true});
+  fs.cpSync(path.join(packageRoot, "bin"), path.join(isolatedPackage, "bin"), {recursive: true, force: true});
+  fs.cpSync(sourceDist, path.join(isolatedPackage, "dist"), {recursive: true, force: true});
+  fs.copyFileSync(packageJsonPath, path.join(isolatedPackage, "package.json"));
+  const sourceModules = path.dirname(packageRoot), isolatedModules = path.dirname(isolatedPackage);
+  const runtimeDependencies = [
+    ...Object.keys(packageJson.dependencies || {}).map(name => ({name, optional: false})),
+    ...Object.keys(packageJson.optionalDependencies || {}).map(name => ({name, optional: true})),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  for (const {name: dependency, optional} of runtimeDependencies) {
+    const source = path.resolve(sourceModules, dependency), target = path.resolve(isolatedModules, dependency);
+    if (!isWithin(sourceModules, source)) throw new Error(`hyperframes-render-wrapper: installed dependency path is unsafe: ${dependency}`);
+    if (!fs.existsSync(source)) {
+      if (optional) continue;
+      throw new Error(`hyperframes-render-wrapper: required installed dependency is missing: ${dependency}`);
+    }
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    let linked = false;
+    try { linked = fs.realpathSync(target) === fs.realpathSync(source); } catch {}
+    if (!linked) {
+      try { const stats = fs.lstatSync(target); if (stats.isSymbolicLink() || stats.isDirectory()) fs.rmSync(target, {recursive: true, force: true}); } catch {}
+      fs.symlinkSync(source, target, "junction");
+    }
   }
-  for (const entry of fs.readdirSync(sourceDist, {withFileTypes: true})) {
-    const from = path.join(sourceDist, entry.name), to = path.join(isolatedPackage, "dist", entry.name);
-    if (entry.isDirectory()) fs.cpSync(from, to, {recursive: true, dereference: false, force: true});
-    else fs.copyFileSync(from, to);
+  for (const item of patchedFiles) if (item.patched !== item.source) fs.writeFileSync(path.join(isolatedPackage, "dist", path.relative(sourceDist, item.file)), item.patched);
+  const isolatedDist = path.join(isolatedPackage, "dist");
+  const isolatedBin = path.join(isolatedPackage, sourceBinRelative);
+  if (producerServer) fs.copyFileSync(path.join(isolatedDist, path.relative(sourceDist, serverEntrySource)), path.join(isolatedDist, "public-server.js"));
+  return {cli: isolatedBin, server: path.join(isolatedDist, "public-server.js"), sha256: sourceSha256, isolation: "chrome-host-resolver-proxy-and-background-network-denial"};
+}
+
+export function runHyperFramesCheck(projectRoot, projectDir, {timeoutMs = 120_000, env = process.env, maxBuffer = 32 * 1024 * 1024, fixtureTempRoot = null} = {}) {
+  const root = path.resolve(projectRoot), composition = path.resolve(projectDir);
+  let allowed = isWithin(root, composition);
+  if (!allowed && fixtureTempRoot) {
+    const tempRoot = path.resolve(fixtureTempRoot), osTemp = path.resolve(os.tmpdir());
+    allowed = isWithin(fs.realpathSync(osTemp), fs.realpathSync(tempRoot)) && isWithin(fs.realpathSync(tempRoot), fs.realpathSync(composition));
   }
-  fs.writeFileSync(path.join(isolatedPackage, "dist", "cli.js"), patched);
-  return {cli: path.join(isolatedPackage, "bin", "hyperframes.mjs"), sha256: crypto.createHash("sha256").update(patched).digest("hex"), isolation: "chrome-host-resolver-and-csp"};
+  if (!allowed) throw new Error("hyperframes-render-wrapper: check project must remain under the repository root or the explicitly bounded OS temp fixture root");
+  const isolated = createNetworkIsolatedHyperFramesCli(root);
+  const checked = spawnSync(process.execPath, [isolated.cli, "check", composition], withHyperframesSpawnOptions({
+    cwd: root, shell: false, windowsHide: true, encoding: "utf8", timeout: timeoutMs, maxBuffer,
+    env: {
+      ...env,
+      HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
+      NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
+      PRODUCER_FORCE_SCREENSHOT: "true", PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
+    },
+  }));
+  if (checked.error || checked.status !== 0) throw new Error(`HyperFrames check failed before render (exit=${checked.status}): ${checked.error?.message || checked.stderr || checked.stdout || "no diagnostic"}`);
+  return {stdout: checked.stdout || "", stderr: checked.stderr || "", cliSha256: isolated.sha256};
 }
 
 /** Start the pinned local producer once so its browser lease pool survives chapter jobs. */
 export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 30_000, maxDurationSeconds = 600, env = {} } = {}) {
   const root = path.resolve(projectRoot);
   const isolated = createNetworkIsolatedHyperFramesCli(root, { producerServer: true });
-  const isolatedDist = path.join(path.dirname(path.dirname(isolated.cli)), "dist");
-  const serverEntry = path.join(isolatedDist, "public-server.js");
-  const cliEntry = path.join(isolatedDist, "cli.js");
-  fs.copyFileSync(cliEntry, serverEntry);
+  const serverEntry = isolated.server;
   const port = await new Promise((resolve, reject) => {
     const probe = net.createServer();
     probe.once("error", reject);
@@ -83,8 +152,8 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
       PRODUCER_DISABLE_HEALTH_WORKER: "1",
       PRODUCER_ENABLE_BROWSER_POOL: "true",
       PRODUCER_BROWSER_GPU_MODE: "auto",
-      PRODUCER_FORCE_SCREENSHOT: "false",
-      PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "true",
+      PRODUCER_FORCE_SCREENSHOT: "true",
+      PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
       FFMPEG_ENCODE_TIMEOUT_MS: String(Math.max(900_000, Math.round(maxDurationSeconds * 5_000))),
       HF_SEGMENTED_CAPTURE: "auto",
       HF_SEGMENTED_MIN_SECONDS: "130.000001",
@@ -119,6 +188,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     cliSha256: isolated.sha256,
     async render({ projectDir, outputPath, fps, quality, timeoutMs: renderTimeout = 30 * 60 * 1000 }) {
       if (closed) throw new Error("HyperFrames render session is closed");
+      runHyperFramesCheck(root, projectDir, {timeoutMs: Math.min(600_000, renderTimeout), env});
       const requestStart = performance.now();
       let response;
       try {
@@ -156,7 +226,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
 }
 
 /** Canonical GPU-only HyperFrames render wrapper used by W69 visual fixtures. */
-export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTempRoot, fps = 30, timeoutMs = 30 * 60 * 1000, quality = "draft", networkIsolation = null } = {}) {
+export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTempRoot, fps = 30, timeoutMs = 30 * 60 * 1000, quality = "draft", networkIsolation = null, env = process.env } = {}) {
   const projectRoot = path.resolve(root || process.cwd());
   const composition = path.resolve(projectDir || "");
   const output = path.resolve(outputFile || "");
@@ -184,11 +254,12 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
     if (!/Content-Security-Policy/i.test(html) || !/connect-src\s+'none'/i.test(html) || !/font-src\s+'self'\s+file:\s+data:/i.test(html)) throw new Error("hyperframes-render-wrapper: catalog render is missing its offline CSP");
   }
   if (!Number.isFinite(Number(fps)) || Number(fps) < 1 || Number(fps) > 60) throw new Error("hyperframes-render-wrapper: fps must be between 1 and 60");
-  const standardCli = path.join(projectRoot, "node_modules", "hyperframes", "bin", "hyperframes.mjs");
-  const cli = networkIsolation === "csp-enforced" ? createNetworkIsolatedHyperFramesCli(projectRoot).cli : standardCli;
+  const isolated = createNetworkIsolatedHyperFramesCli(projectRoot);
+  const cli = isolated.cli;
   if (!fs.existsSync(cli)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames CLI is missing");
-  const installed = JSON.parse(fs.readFileSync(path.join(projectRoot, "node_modules", "hyperframes", "package.json"), "utf8"));
-  if (installed.version !== "0.8.67") throw new Error(`hyperframes-render-wrapper: W69 requires HyperFrames 0.8.67, found ${installed.version || "unknown"}`);
+  const installed = JSON.parse(fs.readFileSync(path.join(resolveHyperFramesPackageRoot(projectRoot), "package.json"), "utf8"));
+  if (installed.version !== HYPERFRAMES_VERSION) throw new Error(`hyperframes-render-wrapper: expected HyperFrames ${HYPERFRAMES_VERSION}, found ${installed.version || "unknown"}`);
+  runHyperFramesCheck(projectRoot, composition, {timeoutMs: Math.min(timeoutMs, 600_000), fixtureTempRoot, env});
   const args = [cli, "render", composition, "-o", output, "--format", "mp4", "--quality", quality, "--fps", String(fps), "--workers", "1", "--gpu"];
   const started = performance.now();
   const result = spawnSync(process.execPath, args, withHyperframesSpawnOptions({
@@ -198,9 +269,11 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
     env: {
-      ...process.env,
-      PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true",
-      ...(networkIsolation === "csp-enforced" ? {HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9", NO_PROXY: "localhost,127.0.0.1,::1"} : {}),
+      ...env,
+      PRODUCER_FORCE_SCREENSHOT: "true",
+      PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
+      HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
+      NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
     },
   }));
   const elapsedSeconds = (performance.now() - started) / 1000;

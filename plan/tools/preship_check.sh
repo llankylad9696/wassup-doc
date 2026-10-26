@@ -59,10 +59,14 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(process.cwd());
+const manifestPath = path.join(root, "package.json");
 const dependency = path.join(root, "node_modules", "hyperframes", "package.json");
 if (!fs.existsSync(dependency)) throw new Error("preship bootstrap did not expose the locked HyperFrames package");
+const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+const pinnedVersion = manifest.devDependencies?.hyperframes || manifest.dependencies?.hyperframes;
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(String(pinnedVersion || ""))) throw new Error("preship package.json does not declare an exact HyperFrames version");
 const hyperframes = JSON.parse(fs.readFileSync(dependency, "utf8"));
-if (hyperframes.version !== "0.8.67") throw new Error(`preship requires HyperFrames 0.8.67; resolved ${hyperframes.version || "unknown"}`);
+if (hyperframes.version !== pinnedVersion) throw new Error(`preship requires HyperFrames ${pinnedVersion}; resolved ${hyperframes.version || "unknown"}`);
 const implementationFiles = [
   "build/tools/lib/model_worker_pool.mjs",
   "build/tools/lib/media_pool_adapter.mjs",

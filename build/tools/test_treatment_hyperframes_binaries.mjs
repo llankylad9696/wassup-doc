@@ -48,9 +48,9 @@ assert.match(chapter, /runHyperFrames\(chDir,\s*\["render"[\s\S]*?"--gpu"[\s\S]*
 assert.match(chapter, /renderSession\.render\(/, "batched chapters render through the reusable producer session");
 assert.match(chapter, /if \(all\)[\s\S]*?startHyperFramesRenderSession[\s\S]*?for \(const d of dirs\)[\s\S]*?renderOne\(d, renderSession\)/, "--all uses one producer session for its sequential chapter loop");
 assert.match(chapter, /runHyperFrames\(d,\s*\["check"[\s\S]*?withHyperframesSpawnOptions\(/, "chapter check carries the shared spawn options");
-assert.match(chapter, /function runHyperFrames[\s\S]*?sh\("npx", \["hyperframes", \.\.\.commandArgs\]/, "non-catalog chapters still use the audited npx hyperframes shim");
+assert.match(chapter, /function runHyperFrames[\s\S]*?createNetworkIsolatedHyperFramesCli\(ROOT\)[\s\S]*?spawnSync\(process\.execPath, \[isolated\.cli, \.\.\.commandArgs\]/, "every chapter uses the pinned network-isolated HyperFrames CLI");
 const fixture = fs.readFileSync(path.join(ROOT, "build", "tools", "render_treatment_fixture.mjs"), "utf8");
-assert.match(fixture, /"render",\s*COMPOSITION_DIR[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/);
+assert.match(fixture, /renderHyperFramesGpu\(\{[\s\S]*?root: ROOT, projectDir: COMPOSITION_DIR, outputFile, fixtureTempRoot: FIXTURE_ROOT/);
 assert.match(fixture, /"doctor",\s*"--json"[\s\S]*?withHyperframesSpawnOptions\(/);
 const ec2 = fs.readFileSync(path.join(ROOT, "build", "tools", "ec2_render.mjs"), "utf8");
 assert.match(ec2, /npx hyperframes render chapter[^\n]*--gpu/, "EC2 chapter render command keeps --gpu");

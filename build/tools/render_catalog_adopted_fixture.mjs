@@ -10,6 +10,7 @@ import { loadTreatmentRegistry, loadTreatmentRenderer, renderTreatmentFragment, 
 import { computeRegistryHash } from "./lib/capability_registry.mjs";
 import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 import {writeDollyScene} from "./lib/dolly_fixture_scene.mjs";
 import {caseContentSha256, claimFixtureRoot, identityCss, runTreatmentFixtureQa} from "./lib/treatment_fixture_qa.mjs";
@@ -302,7 +303,7 @@ export function catalogGateDescriptor(row) {
   return descriptor;
 }
 
-export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) {
+export async function buildAndRenderCatalogAdoptedFixture({ only = null, skipSemantic = false } = {}) {
   const phaseMs = {}, started = Date.now(); let mark = started;
   const lap = name => { const now = Date.now(); phaseMs[name] = now - mark; mark = now; };
   const built = await buildCatalogAdoptedFixtureComposition({ only });
@@ -332,6 +333,7 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
   // Deterministic HyperFrames check gate over every case, then the pinned semantic review on the full-resolution frames (W629).
   const qa = await runTreatmentFixtureQa({
     root: ROOT, projectDir: PROJECT, episode: FIXTURE_EPISODE, qaProfileSha256: built.qaProfilesHash, gateToolSha: treatmentGateToolSha({root: ROOT}),
+    skipSemantic,
     cases: reviewInputs.map(({row, sheet}) => ({caseId: row.id, treatmentId: row.id, contentSha256: row.contentSha256, ...catalogGateDescriptor(row), frames: sheet.samples.map(sample => ({label: sample.label, file: sample.file, timeSec: sample.timeSec}))})),
     treatments: Object.fromEntries(reviewInputs.map(({row, result, sheet}) => [row.id, {qaProfile: row.qaProfile, rendererModule: row.rendererModule,
       profile: {checks: row.qaChecks, completenessFrame: row.completenessFrame, legibilityFrames: row.legibilityFrames},
@@ -339,10 +341,10 @@ export async function buildAndRenderCatalogAdoptedFixture({ only = null } = {}) 
   });
   lap("gateAndReview");
   const semanticRows = qa.rows;
-  const semanticReview = {status: semanticRows.every(row => row.passed) ? "passed" : semanticRows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, deterministicGate: qa.gate, wallClock: {gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs}, framesDir: FRAME_DIR, rows: semanticRows};
+  const semanticReview = {status: skipSemantic ? "not-run" : semanticRows.every(row => row.passed) ? "passed" : semanticRows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_EPISODE, mayAccept: false, deterministicGate: qa.gate, wallClock: {gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs}, framesDir: FRAME_DIR, rows: semanticRows};
   const engineCommit = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true}).trim();
   const pixelsPassed = results.length === (only?.length || 46) && results.every(row => row.rendered);
-  const summary = { schemaVersion: 1, generatedAt: new Date().toISOString(), status: pixelsPassed && semanticReview.status === "passed" ? "passed" : "failed", hyperframesVersion: "0.8.67", registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, semanticReview, wallClock: {...phaseMs, gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs, totalMs: Date.now() - started}, results, createdAt: new Date().toISOString() };
+  const summary = { schemaVersion: 1, generatedAt: new Date().toISOString(), status: pixelsPassed && (skipSemantic || semanticReview.status === "passed") ? "passed" : "failed", reviewScope: skipSemantic ? "deterministic-pixel-only" : "full", hyperframesVersion: HYPERFRAMES_VERSION, registryHash: built.registryHash, qaProfilesHash: built.qaProfilesHash, producerHash: sha(fs.readFileSync(fileURLToPath(import.meta.url))), engineCommit, render: { ...render, outputFile: path.relative(ROOT, video).replaceAll("\\", "/"), sha256: sha(fs.readFileSync(video)), fps: FPS, gpu: render.gpu }, itemCount: results.length, contactSheets: results.length, pixelsPassed, semanticReview, wallClock: {...phaseMs, gateMs: qa.gate.wallClockMs, reviewMs: qa.reviewWallClockMs, totalMs: Date.now() - started}, results, createdAt: new Date().toISOString() };
   write(path.join(PROTO_ROOT, "catalog-adopted-fixture-summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   if (summary.status !== "passed") throw new Error(`catalog fixture checks failed: pixel=${results.filter(row => !row.rendered).map(row => row.id).join(", ")}; review=${semanticRows.filter(row => !row.passed).map(row => `${row.treatmentId}:${row.errorClass || row.verdict}`).join(", ")}`);
   return summary;
@@ -361,7 +363,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const built = await buildCatalogAdoptedFixtureComposition({ only: onlyFromArgv() });
     console.log(`render_catalog_adopted_fixture: BUILD-ONLY OK (${built.rows.length} treatments; fixture inputs validated)`);
   } else {
-    const summary = await buildAndRenderCatalogAdoptedFixture({ only: onlyFromArgv() });
+    const summary = await buildAndRenderCatalogAdoptedFixture({ only: onlyFromArgv(), skipSemantic: process.argv.includes("--pixel-only") });
     console.log(`render_catalog_adopted_fixture: ${summary.status.toUpperCase()} (${summary.itemCount} treatments, ${summary.contactSheets} JPGs, GPU=${summary.render.gpu})`);
   }
 }

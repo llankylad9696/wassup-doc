@@ -12,18 +12,22 @@ import modal
 
 APP_NAME = "wassup-render-worker"
 NODE_VERSION = "22"
-HYPERFRAMES_VERSION = "0.8.67"
 VOLUME_NAME = os.environ.get("RENDER_VOLUME_NAME", "wassup-render-runs")
 VOLUME_PATH = "/mnt/wassup-render-runs"
 MODULE_STARTED = time.monotonic()
 ENGINE_ROOT = Path(__file__).resolve().parents[2]
+with open(ENGINE_ROOT / "package.json", encoding="utf-8") as package_handle:
+    _engine_package = json.load(package_handle)
+HYPERFRAMES_VERSION = _engine_package.get("devDependencies", {}).get("hyperframes") or _engine_package.get("dependencies", {}).get("hyperframes")
+if not HYPERFRAMES_VERSION:
+    raise RuntimeError("engine package.json does not pin HyperFrames")
 
 app = modal.App(APP_NAME)
 volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("npm", "ffmpeg", "fonts-liberation", "fonts-noto-color-emoji", "libnss3", "libatk1.0-0", "libatk-bridge2.0-0", "libcups2", "libdrm2", "libxkbcommon0", "libxcomposite1", "libxdamage1", "libxfixes3", "libxrandr2", "libgbm1", "libasound2")
-    .run_commands(f"npm install --global node@22 hyperframes@{HYPERFRAMES_VERSION}")
+    .run_commands(f"npm install --global node@{NODE_VERSION}")
     .add_local_dir(str(ENGINE_ROOT), "/engine", copy=True, ignore=[
         ".git", ".git/**", ".codex/**", ".agents/**", ".env", ".env.*", "node_modules/**", ".worktrees/**", ".tmp/**",
         "assets/**", "videos/**", "scripts/**", "research/**", "channels/**", "production/jobs/**",
@@ -82,7 +86,7 @@ def render_shard(manifest):
         if local_root not in chapter.parents or not (chapter / "index.html").is_file():
             raise ValueError("chapter path escapes copied project or lacks index.html")
         output = chapter / "render.mp4"
-        command = ["hyperframes", "render", str(chapter), "-o", str(output), "--format", "mp4", "--quality", "delivery", "--fps", str(manifest["frameRate"]), "--gpu"]
+        command = ["node", str(local_root / "build/tools/hyperframes_render_cli.mjs"), "--project", str(chapter), "--output", str(output), "--quality", "delivery", "--fps", str(manifest["frameRate"]), "--gpu"]
         render_started = time.monotonic()
         result = subprocess.run(command, cwd=local_root, check=False, capture_output=True, text=True, timeout=3500)
         render_ms = int((time.monotonic() - render_started) * 1000)

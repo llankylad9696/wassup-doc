@@ -37,9 +37,9 @@
       "baselineInventoryFile": "build/fixtures/orders/W63/catalog_inventory.json",
       "adoptedTreatmentsFile": "build/config/hyperframes_catalog_adopted.json",
       "inventoryFile": "build/runtime/maintenance/hyperframes_registry_inventory.json",
-      "indexFile": "build/runtime/maintenance/hyperframes_catalog_index.json",
+      "indexFile": "build/config/hyperframes_catalog_index.json",
       "reviewFile": "build/runtime/maintenance/hyperframes_registry_review.json",
-      "pinnedVersion": "0.8.67",
+      "pinnedVersion": "0.8.200",
       "autoAdopt": false
     },
     "providerSearchCache": {

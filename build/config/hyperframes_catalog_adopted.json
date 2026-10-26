@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "hyperframesVersion": "0.8.67",
+  "hyperframesVersion": "0.8.200",
   "adoption": "director-approved",
   "items": [
     {
@@ -126,7 +126,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/hw-arrow.html",
         "sourceExample": "compositions/components/hw-arrow.html"
@@ -271,7 +271,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/hw-box-label.html",
         "sourceExample": "compositions/components/hw-box-label.html"
@@ -416,7 +416,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/hw-callout-circle.html",
         "sourceExample": "compositions/components/hw-callout-circle.html"
@@ -577,7 +577,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/outline-draw.html",
         "sourceExample": "compositions/components/outline-draw.html"
@@ -722,7 +722,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/vox-annotate.html",
         "sourceExample": "compositions/components/vox-annotate.html"
@@ -883,7 +883,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/hw-path-text.html",
         "sourceExample": "compositions/hw-path-text.html"
@@ -1028,7 +1028,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/yt-circle-pointer.html",
         "sourceExample": "compositions/components/yt-circle-pointer.html"
@@ -1173,7 +1173,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/freeze-frame-dressing.html",
         "sourceExample": "compositions/freeze-frame-dressing.html"
@@ -1320,7 +1320,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/camera-rig-depth-stack.html",
         "sourceExample": "compositions/components/camera-rig-depth-stack.html"
@@ -1465,7 +1465,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/parallax-zoom.html",
         "sourceExample": "compositions/components/parallax-zoom.html"
@@ -1610,7 +1610,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/parallax-unzoom.html",
         "sourceExample": "compositions/components/parallax-unzoom.html"
@@ -1742,7 +1742,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/push-in.html",
         "sourceExample": "compositions/components/push-in.html"
@@ -1874,7 +1874,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/pull-back-reveal.html",
         "sourceExample": "compositions/components/pull-back-reveal.html"
@@ -2043,7 +2043,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/rack-focus.html",
         "sourceExample": "compositions/rack-focus.html"
@@ -2193,7 +2193,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/camera-dolly-zoom.html",
         "sourceExample": "compositions/camera-dolly-zoom.html"
@@ -2379,7 +2379,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/decline-chart.html",
         "sourceExample": "compositions/components/decline-chart.html"
@@ -2566,7 +2566,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/count-up.html",
         "sourceExample": "compositions/components/count-up.html"
@@ -2753,7 +2753,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/number-wheel.html",
         "sourceExample": "compositions/components/number-wheel.html"
@@ -2944,7 +2944,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/split-flap-board.html",
         "sourceExample": "compositions/split-flap-board.html"
@@ -3130,7 +3130,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/mk-line-graph.html",
         "sourceExample": "compositions/mk-line-graph.html"
@@ -3321,7 +3321,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/animated-bar-chart.html",
         "sourceExample": "compositions/components/animated-bar-chart.html"
@@ -3507,7 +3507,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-example-port",
         "componentFile": "compositions/components/nyt-graph.html",
         "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/nyt-graph"
@@ -3754,7 +3754,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/bar-chart-race.html",
         "sourceExample": "compositions/bar-chart-race.html"
@@ -3997,7 +3997,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/comparison-split.html",
         "sourceExample": "compositions/components/comparison-split.html"
@@ -4319,7 +4319,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/before-after-wipe.html",
         "sourceExample": "compositions/components/before-after-wipe.html"
@@ -4486,7 +4486,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/us-map-flow.html",
         "sourceExample": "compositions/us-map-flow.html"
@@ -4644,7 +4644,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/us-map.html",
         "sourceExample": "compositions/us-map.html"
@@ -4789,7 +4789,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/marker-highlight.html",
         "sourceExample": "compositions/components/marker-highlight.html"
@@ -4938,7 +4938,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/strikethrough-replace.html",
         "sourceExample": "compositions/components/strikethrough-replace.html"
@@ -5045,7 +5045,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/grain-overlay.html",
         "sourceExample": "compositions/components/grain-overlay.html"
@@ -5151,7 +5151,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-example-port",
         "componentFile": "compositions/components/warm-grain.html",
         "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/warm-grain"
@@ -5257,7 +5257,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/vignette.html",
         "sourceExample": "compositions/components/vignette.html"
@@ -5417,7 +5417,7 @@
       "requiresSourceBinding": true,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/grade-split-reveal.html",
         "sourceExample": "compositions/components/grade-split-reveal.html"
@@ -5564,7 +5564,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/pan-stations.html",
         "sourceExample": "compositions/components/pan-stations.html"
@@ -5711,7 +5711,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/scroll-camera-story.html",
         "sourceExample": "compositions/components/scroll-camera-story.html"
@@ -5841,7 +5841,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/titlecard-calm.html",
         "sourceExample": "compositions/components/titlecard-calm.html"
@@ -5971,7 +5971,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-example-port",
         "componentFile": "compositions/components/vignelli.html",
         "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/vignelli"
@@ -6101,7 +6101,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-example-port",
         "componentFile": "compositions/components/swiss-grid.html",
         "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/swiss-grid"
@@ -6231,7 +6231,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/lt-side-rule.html",
         "sourceExample": "compositions/lt-side-rule.html"
@@ -6361,7 +6361,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/lt-accent-underline.html",
         "sourceExample": "compositions/lt-accent-underline.html"
@@ -6540,7 +6540,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/cut-the-curve.html",
         "sourceExample": "compositions/components/cut-the-curve.html"
@@ -6713,7 +6713,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/match-cut.html",
         "sourceExample": "compositions/components/match-cut.html"
@@ -6888,7 +6888,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/text-match-cut.html",
         "sourceExample": "compositions/components/text-match-cut.html"
@@ -7062,7 +7062,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/directional-wipe.html",
         "sourceExample": "compositions/components/directional-wipe.html"
@@ -7235,7 +7235,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/fade-through.html",
         "sourceExample": "compositions/components/fade-through.html"
@@ -7412,7 +7412,7 @@
       "requiresSourceBinding": false,
       "reconstructionLabel": "Illustrative reconstruction",
       "registry": {
-        "pin": "0.8.67",
+        "pin": "0.8.200",
         "installedAs": "registry-component",
         "componentFile": "compositions/components/light-sweep-pass.html",
         "sourceExample": "compositions/components/light-sweep-pass.html"

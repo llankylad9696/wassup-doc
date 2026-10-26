@@ -13,6 +13,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
+import { renderHyperFramesGpu, resolveHyperFramesPackageRoot } from "./lib/hyperframes_render_wrapper.mjs";
 import { trackSubject } from "./lib/subject_tracking.mjs";
 import { TRACKING_RESULT_SCHEMA_VERSION, trackingCacheKey } from "./tracking_worker.mjs";
 import { assertFixtureEpisode, FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
@@ -122,8 +123,9 @@ function classifyRenderFailure(output) {
 
 function recordHyperframesDoctor() {
   fs.mkdirSync(FIXTURE_ROOT, { recursive: true });
+  const packageRoot = resolveHyperFramesPackageRoot(ROOT);
   const args = [
-    path.join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs"),
+    path.join(packageRoot, "bin", "hyperframes.mjs"),
     "doctor", "--json",
   ];
   const result = run(process.execPath, args, withHyperframesSpawnOptions({ timeout: 2 * 60 * 1000 }));
@@ -149,26 +151,23 @@ function currentEngineCommit() {
 }
 
 function hyperframesRender(outputFile, {fps = PROJECT_FPS} = {}) {
-  const args = [
-    path.join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs"),
-    "render", COMPOSITION_DIR, "-o", outputFile, "--format", "mp4", "--quality", "draft",
-    "--fps", String(fps), "--workers", "1", "--gpu",
-  ];
   const started = performance.now();
-  const result = run(process.execPath, args, withHyperframesSpawnOptions({
-    timeout: 30 * 60 * 1000,
-    env: { ...process.env, PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true" },
-  }));
-  const elapsedSeconds = (performance.now() - started) / 1000;
-  if (result.status !== 0 || !fs.existsSync(outputFile)) {
-    const diagnostic = `${result.stdout || ""}\n${result.stderr || ""}`.trim();
-    const classification = classifyRenderFailure(diagnostic || result.error?.message);
-    const error = new Error(`HyperFrames fixture render failed (${classification}, exit=${result.status}):\n${diagnostic || result.error?.message || "no diagnostic"}`);
-    error.classification = classification;
-    error.diagnostic = diagnostic;
-    throw error;
+  let result;
+  try {
+    result = renderHyperFramesGpu({
+      root: ROOT, projectDir: COMPOSITION_DIR, outputFile, fixtureTempRoot: FIXTURE_ROOT,
+      fps, timeoutMs: 30 * 60 * 1000, quality: "draft", env: { ...process.env, PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true" },
+    });
+  } catch (error) {
+    const diagnostic = String(error.message || error);
+    const classification = classifyRenderFailure(diagnostic);
+    const wrapped = new Error(`HyperFrames fixture render failed (${classification}):\n${diagnostic}`);
+    wrapped.classification = classification;
+    wrapped.diagnostic = diagnostic;
+    throw wrapped;
   }
-  return { elapsedSeconds, outputFile: relativeRoot(outputFile), bytes: fs.statSync(outputFile).size };
+  const elapsedSeconds = (performance.now() - started) / 1000;
+  return { ...result, elapsedSeconds, outputFile: relativeRoot(outputFile), bytes: fs.statSync(outputFile).size };
 }
 
 const contract = resolveCreativeContract(ROOT, {

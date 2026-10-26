@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 1,
+  "fixture": "catalog-adopted",
+  "hyperframesVersion": "0.8.200",
+  "gpu": true,
+  "pixelOnly": true,
+  "status": "passed",
+  "pixelsPassed": true,
+  "deterministicGatePassed": true,
+  "semanticReview": "not-run",
+  "itemCount": 46,
+  "renderSha256": "ab569180bdcc17b30a7a6fc6432a6cc9f11c2abbf05fe4d7014869afd505c235",
+  "baseline": {
+    "hyperframesVersion": "0.8.67",
+    "renderSha256": "08093c70b45575f98f9e43a11623e416bb163844f54692772c436f74c5a573a2",
+    "gpu": true
+  },
+  "comparisons": [
+    {
+      "id": "hw-arrow",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987957
+    },
+    {
+      "id": "hw-box-label",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988046
+    },
+    {
+      "id": "hw-callout-circle",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988178
+    },
+    {
+      "id": "outline-draw",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988352
+    },
+    {
+      "id": "vox-annotate",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988402
+    },
+    {
+      "id": "hw-path-text",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987994
+    },
+    {
+      "id": "yt-circle-pointer",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988109
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988274
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987707
+    },
+    {
+      "id": "parallax-zoom",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987613
+    },
+    {
+      "id": "parallax-unzoom",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987638
+    },
+    {
+      "id": "push-in",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987552
+    },
+    {
+      "id": "pull-back-reveal",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987933
+    },
+    {
+      "id": "rack-focus",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.987622
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988286
+    },
+    {
+      "id": "decline-chart",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997535
+    },
+    {
+      "id": "count-up",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.999419
+    },
+    {
+      "id": "number-wheel",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.9992
+    },
+    {
+      "id": "split-flap-board",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.998311
+    },
+    {
+      "id": "mk-line-graph",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997817
+    },
+    {
+      "id": "animated-bar-chart",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997526
+    },
+    {
+      "id": "nyt-graph",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997755
+    },
+    {
+      "id": "bar-chart-race",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997974
+    },
+    {
+      "id": "comparison-split",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997738
+    },
+    {
+      "id": "before-after-wipe",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.986624
+    },
+    {
+      "id": "us-map-flow",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.994986
+    },
+    {
+      "id": "us-map",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.994437
+    },
+    {
+      "id": "marker-highlight",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.98784
+    },
+    {
+      "id": "strikethrough-replace",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.989262
+    },
+    {
+      "id": "grain-overlay",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.989796
+    },
+    {
+      "id": "warm-grain",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.989972
+    },
+    {
+      "id": "vignette",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.990128
+    },
+    {
+      "id": "grade-split-reveal",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.988585
+    },
+    {
+      "id": "pan-stations",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997479
+    },
+    {
+      "id": "scroll-camera-story",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.995175
+    },
+    {
+      "id": "titlecard-calm",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.998494
+    },
+    {
+      "id": "vignelli",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.99816
+    },
+    {
+      "id": "swiss-grid",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.997941
+    },
+    {
+      "id": "lt-side-rule",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.989476
+    },
+    {
+      "id": "lt-accent-underline",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.989275
+    },
+    {
+      "id": "cut-the-curve",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.993218
+    },
+    {
+      "id": "match-cut",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.993449
+    },
+    {
+      "id": "text-match-cut",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.992109
+    },
+    {
+      "id": "directional-wipe",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.991471
+    },
+    {
+      "id": "fade-through",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.993837
+    },
+    {
+      "id": "light-sweep-pass",
+      "status": "changed",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "contactSheetSSIM": 0.990576
+    }
+  ]
+}

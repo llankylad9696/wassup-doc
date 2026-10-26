@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -46,7 +47,7 @@ try {
   const failed = catalogItem("failed-item");
   const stale = catalogItem("stale-item");
   writeJson(root, "build/config/treatment_registry.json", {schemaVersion: 1, treatments: [engineRow]});
-  writeJson(root, "build/config/hyperframes_catalog_index.json", {schemaVersion: 1, pinnedHyperFramesVersion: "0.8.67", items: [...qualified, failed, stale]});
+  writeJson(root, "build/config/hyperframes_catalog_index.json", {schemaVersion: 1, pinnedHyperFramesVersion: HYPERFRAMES_VERSION, items: [...qualified, failed, stale]});
   for (const item of qualified) writeJson(root, `build/qualification/catalog_items/${item.id}.json`, currentRecord(item));
   writeJson(root, `build/qualification/catalog_items/${failed.id}.json`, {status: "FAIL", itemHash: failed.itemHash, implementationHash: fixtureImplementationHash});
   writeJson(root, `build/qualification/catalog_items/${stale.id}.json`, currentRecord(stale, {itemHash: sha("stale item hash")}));
@@ -106,7 +107,7 @@ try {
   assert.equal(rankCatalogTreatmentsForBeat({root, beat: {intent: "engineering history texture"}, catalogTreatments: expandedRows, profile: {catalogPolicy: wildcard}, topK: 100}).items.length, 24, "catalog shortlist remains capped at 24 per beat");
 
   const integrated = catalogItem("engine-base", {families: ["camera"]});
-  writeJson(root, "build/config/hyperframes_catalog_index.json", {schemaVersion: 1, pinnedHyperFramesVersion: "0.8.67", items: [...qualified, failed, stale, integrated]});
+  writeJson(root, "build/config/hyperframes_catalog_index.json", {schemaVersion: 1, pinnedHyperFramesVersion: HYPERFRAMES_VERSION, items: [...qualified, failed, stale, integrated]});
   writeJson(root, `build/qualification/catalog_items/${integrated.id}.json`, currentRecord(integrated));
   assert.equal(catalogTreatmentRows({root}).some(row => row.id === "catalog:engine-base"), false, "an integrated engine treatment does not get a duplicate catalog row");
 

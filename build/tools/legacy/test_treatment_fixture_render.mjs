@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "../lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -142,7 +143,7 @@ if (pixelOnly) {
 }
 const catalogSummary = await buildAndRenderCatalogAdoptedFixture();
 assert.equal(catalogSummary.status, "passed");
-assert.equal(catalogSummary.hyperframesVersion, "0.8.67");
+assert.equal(catalogSummary.hyperframesVersion, HYPERFRAMES_VERSION);
 assert.equal(catalogSummary.itemCount, 46);
 assert.equal(catalogSummary.contactSheets, 46);
 assert.equal(catalogSummary.render.gpu, true, "catalog fixture must use the GPU-only render wrapper");

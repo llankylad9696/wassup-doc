@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 // Rules treatment-deterministic-check-gate + treatment-qa-no-legacy-stage-names (W629 wiring, 2026-10-16): both treatment fixtures run
 // the deterministic gate over every case, then the semantic review per treatment with the deterministic result, full frames and render
 // identity; the live treatment-QA code carries no S-era stage name.
@@ -21,7 +22,7 @@ const treatments = {
   "count-up": {qaProfile: "p", profile: {checks: ["x"]}, rendererModule: "build/tools/lib/treatment_fixture_qa.mjs"},
 };
 const gateCalls = [], reviewCalls = [];
-const runGate = async args => { gateCalls.push(args); return {gateVersion: "g1", hyperframesVersion: "0.8.67", passed: false, projects: [],
+const runGate = async args => { gateCalls.push(args); return {gateVersion: "g1", hyperframesVersion: HYPERFRAMES_VERSION, passed: false, projects: [],
   results: args.treatments.map(t => ({treatmentId: t.id, passed: t.id !== "map#b", summary: t.id === "map#b" ? "FAIL motion_frozen" : "PASS", identitySha256: "a".repeat(64), findings: t.id === "map#b" ? [{code: "motion_frozen"}] : []}))}; };
 const runReview = async args => { reviewCalls.push(args); return {treatmentId: args.treatmentId, passed: args.deterministic.passed, verdict: args.deterministic.passed ? "PASS" : "FAIL", deterministic: {passed: args.deterministic.passed, summary: args.deterministic.summary}}; };
 
@@ -34,7 +35,7 @@ const map = reviewCalls.find(call => call.treatmentId === "map");
 assert.equal(map.deterministic.passed, false, "a treatment fails the deterministic gate when any of its variants fails");
 assert.match(map.deterministic.summary, /map#b: FAIL motion_frozen/);
 assert.equal(map.frames.length, 6, "the review sees every variant's full-resolution frames");
-assert.equal(map.renderIdentity.hyperframesVersion, "0.8.67");
+assert.equal(map.renderIdentity.hyperframesVersion, HYPERFRAMES_VERSION);
 assert.deepEqual(map.renderIdentity.sampleTimesSec, [0, 1, 2, 0, 1, 2]);
 assert.equal(out.rows.find(row => row.treatmentId === "map").deterministic.findings[0].caseId, "map#b", "findings keep their case id");
 assert.equal(out.rows.find(row => row.treatmentId === "count-up").passed, true);

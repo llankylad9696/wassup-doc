@@ -1,3 +1,4 @@
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -16,7 +17,7 @@ function write(file, contents) {
 }
 
 function compileFixture({name, type, filename, html}) {
-  const itemHash = sha(`${name}@0.8.67:${html}`), pin = "0.8.67";
+  const itemHash = sha(`${name}@${HYPERFRAMES_VERSION}:${html}`), pin = HYPERFRAMES_VERSION;
   const relative = `compositions/${type === "component" ? "components/" : ""}${filename}`;
   const cacheDir = path.join(tempRoot, "build/runtime/catalog-cache", `${name}@${itemHash}`);
   const cachedHtml = path.join(cacheDir, relative);
@@ -38,7 +39,7 @@ function compileFixture({name, type, filename, html}) {
   assert.equal(result.verification.verified, 1);
   assert.match(result.chapterHtml, /connect-src 'none'/, "catalog chapter carries the isolation CSP");
   assert.match(result.markup, /data-start="1\.2500" data-duration="2\.5000" data-track-index="7" data-width="1280" data-height="720"/);
-  assert.match(result.markup, /data-catalog-item-version="0\.8\.67"/);
+  assert.ok(result.markup.includes(`data-catalog-item-version="${HYPERFRAMES_VERSION}"`));
   if (type === "block") assert.match(result.markup, /data-composition-src="\.\.\/\.\.\/catalog\//);
   else {
     assert.match(result.markup, /generic-catalog-component/);

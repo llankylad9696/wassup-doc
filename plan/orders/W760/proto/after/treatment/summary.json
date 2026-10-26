@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 5,
+  "fixture": "treatment",
+  "hyperframesVersion": "0.8.200",
+  "pixelOnly": true,
+  "semanticReview": "not-run (pixel-only regression)",
+  "pixelChecksPassed": true,
+  "renderFps": 5,
+  "width": 1920,
+  "height": 1080,
+  "beatCount": 56,
+  "durationSec": 121,
+  "renderSha256": {
+    "render-a.mp4": "c6bd93ebafd8d1e24092f504a58a71b87ca895e713fc484713e1e3e83e2309fb",
+    "render-b.mp4": "c9c4006589eb7affc0ec5ddef4ecaaf7d6b6cc1d5293a5a5d8000753a4178164"
+  },
+  "comparisons": [
+    {
+      "treatmentId": "callout",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 15,
+      "status": "changed",
+      "contactSheetSSIM": 0.948984
+    },
+    {
+      "treatmentId": "chart",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.977049
+    },
+    {
+      "treatmentId": "stat-callout",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 18,
+      "status": "changed",
+      "contactSheetSSIM": 0.987427
+    },
+    {
+      "treatmentId": "evidence-card",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.973227
+    },
+    {
+      "treatmentId": "comparison",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.957539
+    },
+    {
+      "treatmentId": "diagram",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.983328
+    },
+    {
+      "treatmentId": "designed-scene",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 6,
+      "status": "changed",
+      "contactSheetSSIM": 0.970876
+    },
+    {
+      "treatmentId": "brand-components",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 0,
+      "status": "no-before-baseline",
+      "contactSheetGlobalSsim": null,
+      "contactSheetSSIM": null
+    },
+    {
+      "treatmentId": "map-locator",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.972436
+    },
+    {
+      "treatmentId": "map-route",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.967194
+    },
+    {
+      "treatmentId": "map-choropleth",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.968131
+    },
+    {
+      "treatmentId": "globe-corridor",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.97574
+    },
+    {
+      "treatmentId": "object-3d",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.985402
+    },
+    {
+      "treatmentId": "camera-rig-depth-stack",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.965754
+    },
+    {
+      "treatmentId": "parallax-zoom",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.966215
+    },
+    {
+      "treatmentId": "parallax-unzoom",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.965387
+    },
+    {
+      "treatmentId": "push-in",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.967611
+    },
+    {
+      "treatmentId": "pull-back-reveal",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.967045
+    },
+    {
+      "treatmentId": "rack-focus",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.964406
+    },
+    {
+      "treatmentId": "camera-dolly-zoom",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.963932
+    },
+    {
+      "treatmentId": "tracked-annotation",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.971156
+    },
+    {
+      "treatmentId": "still-motion",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 15,
+      "status": "changed",
+      "contactSheetSSIM": 0.948303
+    },
+    {
+      "treatmentId": "video",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 12,
+      "status": "changed",
+      "contactSheetSSIM": 0.969714
+    },
+    {
+      "treatmentId": "atmosphere",
+      "frameHashesIdentical": 0,
+      "frameHashesCompared": 3,
+      "status": "changed",
+      "contactSheetSSIM": 0.932607
+    }
+  ]
+}

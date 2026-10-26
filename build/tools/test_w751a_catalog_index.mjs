@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {HYPERFRAMES_VERSION} from "./lib/hyperframes_version.mjs";
 import {buildHyperFramesCatalogIndex} from "./lib/hyperframes_catalog.mjs";
 import {deriveCatalogItemFields,sha256} from "./lib/catalog_item_qualification.mjs";
 import {parseCatalogOutput} from "./build_catalog_index.mjs";
@@ -33,7 +34,7 @@ assert.throws(()=>parseCatalogOutput(JSON.stringify([{name:"bad",type:"example"}
 const adopted=JSON.parse(fs.readFileSync(path.join(root,"build/config/hyperframes_catalog_adopted.json"),"utf8"));
 assert(adopted.items.length>0,"W69 integrated registry items should be present");
 const integratedName=adopted.items[0].id;
-const index=buildHyperFramesCatalogIndex({registryItems:[{...row,name:integratedName},{...row,name:"fixture-generic"}],inventoryRecords:[],adopted,pinnedVersion:"0.8.67",now:new Date("2026-10-25T00:00:00.000Z")});
+const index=buildHyperFramesCatalogIndex({registryItems:[{...row,name:integratedName},{...row,name:"fixture-generic"}],inventoryRecords:[],adopted,pinnedVersion:HYPERFRAMES_VERSION,now:new Date("2026-10-25T00:00:00.000Z")});
 assert.equal(index.items.find(item=>item.id===integratedName).tier,"integrated");
 assert.equal(index.items.find(item=>item.id==="fixture-generic").tier,"catalog");
 
@@ -41,6 +42,7 @@ const generated=path.join(root,"build/config/hyperframes_catalog_index.json");
 assert(fs.existsSync(generated),"build_catalog_index.mjs must generate the committed full registry index");
 const committed=JSON.parse(fs.readFileSync(generated,"utf8"));
 assert.equal(committed.counts.registryItems,448);
+assert.equal(committed.pinnedHyperFramesVersion,HYPERFRAMES_VERSION,"the generated committed index binds the current package pin");
 assert.equal(committed.items.filter(item=>item.type!=="example-port").length,448);
 assert.equal(committed.items.filter(item=>item.tier==="integrated"&&item.type!=="example-port").length,42);
 assert.equal(committed.items.filter(item=>item.tier==="integrated").length,46,"all W69 ports remain integrated, including the four example-only ports");

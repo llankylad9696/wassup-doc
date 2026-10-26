@@ -149,7 +149,7 @@ function resolveCheckCli({root, hyperframesRoot, cliPath}) {
     if (!fs.existsSync(cli)) throw new Error(`HyperFrames CLI is missing: ${cli}`);
     return {cli, isolation: "none"};
   }
-  // Same isolated binary resolution as p11_render_chapters.mjs (pinned 0.8.67 with browser-level network isolation).
+  // Same isolated binary resolution as p11_render_chapters.mjs (current package.json pin with browser-level network isolation).
   const isolated = createNetworkIsolatedHyperFramesCli(hyperframesRoot || root);
   return {cli: isolated.cli, isolation: isolated.isolation};
 }

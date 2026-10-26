@@ -4,8 +4,9 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
+import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
 
-const PIN = "0.8.67";
+const PIN = HYPERFRAMES_VERSION;
 const json = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const atomic = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" }); renameWithRetry(tmp, file, {removeSourceOnFailure: true}); };
@@ -36,7 +37,12 @@ function parseCatalog(result) {
   try { parsed = JSON.parse(String(result.stdout || "")); } catch (error) { throw new Error(`registry-json-invalid: ${error.message}`); }
   const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
   if (!items || items.some(row => !row?.name || !["block", "component"].includes(String(row.type).toLowerCase()))) throw new Error("registry-schema-invalid: catalog must be a JSON list of blocks/components with names");
-  return items.map(row => ({ name: String(row.name), type: String(row.type).toLowerCase(), title: String(row.title || row.name), description: String(row.description || ""), tags: Array.isArray(row.tags) ? row.tags.map(String) : [] })).sort((a, b) => identity(a).localeCompare(identity(b)));
+  return items.map(row => ({
+    name: String(row.name), type: String(row.type).toLowerCase(), title: String(row.title || row.name),
+    description: String(row.description || ""), tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    ...(row.dimensions && typeof row.dimensions === "object" ? { dimensions: row.dimensions } : {}),
+    ...(row.duration !== undefined ? { duration: row.duration } : row.durationSeconds !== undefined ? { durationSeconds: row.durationSeconds } : {}),
+  })).sort((a, b) => identity(a).localeCompare(identity(b)));
 }
 
 export function inspectHyperFramesRegistryWatch({ root = process.cwd(), now = new Date(), policy } = {}) {
@@ -68,7 +74,7 @@ export function inspectHyperFramesRegistryWatch({ root = process.cwd(), now = ne
 export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(), policy, runHyperFrames } = {}) {
   const settings = policy?.domains?.hyperframesRegistry;
   if (!settings) throw new Error("maintenance_policy.json requires domains.hyperframesRegistry");
-  if (settings.pinnedVersion !== PIN || settings.autoAdopt !== false) throw new Error("hyperframes-registry-watch: policy must pin 0.8.67 and disable auto-adoption");
+  if (settings.pinnedVersion !== PIN || settings.autoAdopt !== false) throw new Error(`hyperframes-registry-watch: policy must pin ${PIN} and disable auto-adoption`);
   const installed = pinnedHyperFrames(root);
   const invoke = runHyperFrames || ((_root, args) => spawnSync(process.execPath, [installed.bin, ...args], { cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 32 * 1024 * 1024 }));
   const prior = lastInventory(root, settings.inventoryFile, settings.baselineInventoryFile);

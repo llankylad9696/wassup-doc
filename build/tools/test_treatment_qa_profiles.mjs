@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -81,7 +82,7 @@ assert.match(qa.profiles["annotation-v1"].checks.join(" ").toLowerCase(), /no mo
 // W629: the S27 cache identity is the render input identity (never contact-sheet bytes); each input below must invalidate it.
 const fingerprint = {model: "gemini-fixture", tiebreakModel: "gemini-tiebreak", promptTemplateSha256: "1".repeat(64), requestFormatVersion: "fixture-v1", routeSha256: "2".repeat(64)};
 const identityBase = {
-  renderIdentity: {rendererSourceSha256: "a".repeat(64), params: {label: "x"}, fixturePayload: {rows: 2}, hyperframesVersion: "0.8.67", engineTreeSha256: "b".repeat(64), sampleTimesSec: [1, 3, 5]},
+  renderIdentity: {rendererSourceSha256: "a".repeat(64), params: {label: "x"}, fixturePayload: {rows: 2}, hyperframesVersion: HYPERFRAMES_VERSION, engineTreeSha256: "b".repeat(64), sampleTimesSec: [1, 3, 5]},
   treatmentId: "fixture-treatment", qaProfile: "fixture-profile", qaProfileSha256: "c".repeat(64), systemText: "Review the final frame.", fingerprint, deterministicSummary: "PASS",
 };
 const reviewIdentity = buildTreatmentReviewIdentity(identityBase).sha256;

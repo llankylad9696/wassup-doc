@@ -1,3 +1,4 @@
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -39,7 +40,7 @@ const run=async()=>{
     {name:"open-chart",sourceCollection:"HeyGen HyperFrames registry / CLI catalog",sourceRecordType:"block",title:"Open Chart",category:["data visualization"],description:"Animated source data chart",tags:["chart","data"],variableCount:4,durationSeconds:3,license:"MIT",licenseEvidence:"fixture metadata"},
   ];
   const registry=metadata.map(row=>({name:row.name,type:row.sourceRecordType,title:row.title,description:row.description,tags:row.tags||[],duration:row.durationSeconds}));
-  const index=buildHyperFramesCatalogIndex({registryItems:registry,inventoryRecords:metadata,adopted,pinnedVersion:"0.8.67",now:new Date("2026-09-25T12:00:00Z")});
+  const index=buildHyperFramesCatalogIndex({registryItems:registry,inventoryRecords:metadata,adopted,pinnedVersion:HYPERFRAMES_VERSION,now:new Date("2026-09-25T12:00:00Z")});
   assert.equal(index.counts.total,5,"four registry records and an integrated example port are indexed");
   assert.equal(index.counts.genericCatalogItems,3);
   assert.equal(index.items.find(row=>row.id==="open-chart").license,"MIT");
@@ -88,7 +89,7 @@ const run=async()=>{
   assert.equal(validateCatalogSlots(item,{...itemSlots,image:{file:"assets/unrelated.jpg",sha256:"a".repeat(64)}},evidenceBinding).valid,false,"generic image slots must use the beat's exact current census asset");
   const decorativeItem={...item,factualSafetyNotes:["Decorative treatment only — never use as factual evidence."]};
   assert.equal(validateCatalogSlots(decorativeItem,{...itemSlots,data:{...itemSlots.data,claim:"invented fact"}},evidenceBinding).valid,false,"decorative-only items cannot carry factual claims");
-  write("build/config/hyperframes_registry_hashes.json",{schemaVersion:1,pinnedHyperFramesVersion:"0.8.67",items:{"open-chart":{itemVersion:item.version,hyperframesVersion:"0.8.67",files:{"compositions/components/open-chart.html":sha(Buffer.from(catalogHtml)),"compositions/components/open-chart.js":sha(Buffer.from(catalogScript))}}}});
+  write("build/config/hyperframes_registry_hashes.json",{schemaVersion:1,pinnedHyperFramesVersion:HYPERFRAMES_VERSION,items:{"open-chart":{itemVersion:item.version,hyperframesVersion:HYPERFRAMES_VERSION,files:{"compositions/components/open-chart.html":sha(Buffer.from(catalogHtml)),"compositions/components/open-chart.js":sha(Buffer.from(catalogScript))}}}});
   const installedFiles=[];let installCalls=0,renderCalls=0;
   const install=async()=>{installCalls++;for(const [relative,contents] of [["compositions/components/open-chart.html",catalogHtml],["compositions/components/open-chart.js",catalogScript]]){const file=write(relative,contents);installedFiles.push({path:relative,sha256:sha(fs.readFileSync(file))});}return{status:"installed",files:installedFiles};};
   const verifyFixture=async({item,slots,brandTokens,installed,fixtureCacheKey})=>{renderCalls++;assert.equal(installed.status,"installed");const result=applyGenericCatalogBindings(catalogHtml,{slots,brandTokens});assert(result.boundSlots.includes("text"));const render=write(`build/runtime/catalog-fixtures/${fixtureCacheKey}.mp4`,Buffer.alloc(2048,7));return{status:"passed",cacheKey:fixtureCacheKey,renderPath:path.relative(root,render).replaceAll("\\","/"),renderSha256:sha(fs.readFileSync(render)),renderBytes:2048,gpu:true};};
@@ -157,9 +158,10 @@ const run=async()=>{
   assert.throws(()=>validateAuthoredCatalogTransition({item:index.items.find(row=>row.id==="whip-pan-cut"),policy:profile.catalogPolicy,reason:"A specific seam explains this movement across the old bridge."}),/excluded by this channel policy/);
   assert.equal(validateAuthoredCatalogTransition({item:index.items.find(row=>row.id==="source-panel"),policy:profile.catalogPolicy,reason:"The authored seam marks the shift from original plans to present-day structure."}).allowed,true);
 
-  const policy={domains:{hyperframesRegistry:{maxAgeSeconds:86400,pinnedVersion:"0.8.67",autoAdopt:false,baselineInventoryFile:"build/fixtures/orders/W63/catalog_inventory.json",adoptedTreatmentsFile:"build/config/hyperframes_catalog_adopted.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",indexFile:"build/runtime/maintenance/hyperframes_catalog_index.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json"}}};
-  write("package.json",{devDependencies:{hyperframes:"0.8.67"}});write("node_modules/hyperframes/package.json",{version:"0.8.67",bin:{hyperframes:"bin/hyperframes.mjs"}});write("node_modules/hyperframes/bin/hyperframes.mjs","fixture");
-  write("node_modules/hyperframes/dist/cli.js",'const chromeArgs = [\n    "--no-sandbox",\n];\n');
+  const policy={domains:{hyperframesRegistry:{maxAgeSeconds:86400,pinnedVersion:HYPERFRAMES_VERSION,autoAdopt:false,baselineInventoryFile:"build/fixtures/orders/W63/catalog_inventory.json",adoptedTreatmentsFile:"build/config/hyperframes_catalog_adopted.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",indexFile:"build/config/hyperframes_catalog_index.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json"}}};
+  write("package.json",{devDependencies:{hyperframes:HYPERFRAMES_VERSION}});write("node_modules/hyperframes/package.json",{version:HYPERFRAMES_VERSION,bin:{hyperframes:"bin/hyperframes.mjs"}});write("node_modules/hyperframes/bin/hyperframes.mjs","fixture");
+  const browserLaunchAnchor="args: withHyperframesBrowserMarker(options.args),";
+  write("node_modules/hyperframes/dist/cli.js",`${browserLaunchAnchor}\n${browserLaunchAnchor}\n`);
   const isolatedCli=createNetworkIsolatedHyperFramesCli(root);
   const isolatedCliSource=fs.readFileSync(path.resolve(path.dirname(isolatedCli.cli),"../dist/cli.js"),"utf8");
   assert.match(isolatedCliSource,/--host-resolver-rules=MAP \* ~NOTFOUND/);
@@ -170,7 +172,7 @@ const run=async()=>{
   let catalogAddCalled=false;
   await assert.rejects(()=>installHyperFramesCatalogItem({root,item,run:()=>{catalogAddCalled=true;return{status:0,stdout:"{}",stderr:""};}}),/no immutable registry file hashes/);
   assert.equal(catalogAddCalled,false,"unhashed registry content is refused before the install/add command executes");
-  write("build/config/hyperframes_registry_hashes.json",{schemaVersion:1,pinnedHyperFramesVersion:"0.8.67",items:{"open-chart":{itemVersion:item.version,hyperframesVersion:"0.8.67",files:{"compositions/components/open-chart.html":sha(Buffer.from(catalogHtml)),"compositions/components/open-chart.js":sha(Buffer.from(catalogScript))}}}});
+  write("build/config/hyperframes_registry_hashes.json",{schemaVersion:1,pinnedHyperFramesVersion:HYPERFRAMES_VERSION,items:{"open-chart":{itemVersion:item.version,hyperframesVersion:HYPERFRAMES_VERSION,files:{"compositions/components/open-chart.html":sha(Buffer.from(catalogHtml)),"compositions/components/open-chart.js":sha(Buffer.from(catalogScript))}}}});
   let installEnvironment=null;
   const installedNoScripts=await installHyperFramesCatalogItem({root,item,run:(_executable,_args,options)=>{installEnvironment=options.env;return{status:0,stdout:JSON.stringify({filesWritten:["compositions/components/open-chart.html","compositions/components/open-chart.js"]}),stderr:""};}});
   assert.equal(installedNoScripts.status,"installed");
@@ -180,9 +182,17 @@ const run=async()=>{
   assert.match(renderChapterSource,/verifyGenericCatalogChapter/);
   assert.match(renderChapterSource,/createNetworkIsolatedHyperFramesCli/);
   assert.match(renderChapterSource,/runHyperFrames\(d,\s*\["check"/);
-  write("build/fixtures/orders/W63/catalog_inventory.json",{pinnedHyperFramesVersion:"0.8.67",records:metadata});write("build/config/hyperframes_catalog_adopted.json",{items:adopted.items});
+  write("build/fixtures/orders/W63/catalog_inventory.json",{pinnedHyperFramesVersion:HYPERFRAMES_VERSION,records:metadata});write("build/config/hyperframes_catalog_adopted.json",{items:adopted.items});
+  const catalogIndexForWatch={...index,items:index.items.map(item=>{
+    const source=registry.find(row=>row.name===item.id);
+    return source?{...item,registryIdentityHash:sha(JSON.stringify({name:source.name,type:source.type,title:source.title||source.name,description:source.description||"",tags:source.tags||[],dimensions:source.dimensions||null,duration:source.duration??null}))}:item;
+  })};
+  write(policy.domains.hyperframesRegistry.indexFile,catalogIndexForWatch);
+  const indexBeforeWatch=fs.readFileSync(path.join(root,policy.domains.hyperframesRegistry.indexFile));
   const watched=checkHyperFramesRegistry({root,policy,now:new Date("2026-09-25T13:00:00Z"),runHyperFrames:()=>({status:0,stdout:JSON.stringify(registry),stderr:""})});
-  assert.equal(watched.indexCount,5);assert.equal(read(policy.domains.hyperframesRegistry.indexFile).counts.total,5);
+  assert.equal(watched.indexCount,registry.length,"watch reports the live registry inventory count");
+  assert.deepEqual(fs.readFileSync(path.join(root,policy.domains.hyperframesRegistry.indexFile)),indexBeforeWatch,"watch checks but never writes the index owned by build_catalog_index.mjs");
+  assert.equal(read(policy.domains.hyperframesRegistry.indexFile).counts.total,5,"the prebuilt index still includes the integrated example port");
   assert.equal(inspectHyperFramesRegistryWatch({root,policy,now:new Date("2026-09-25T13:01:00Z")}).fresh,true);
   console.log("test_hyperframes_catalog: PASS (complete index, per-channel policy, generic binding/cache, fail-closed fallback, authored transitions, mocked daily registry)");
 };

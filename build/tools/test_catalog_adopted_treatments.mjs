@@ -1,3 +1,4 @@
+import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ const sceneById = new Map(scenes.kinds.map(row => [row.id, row]));
 const hash = crypto.createHash("sha256").update("w69-synthetic").digest("hex");
 const source = id => ({ sourceId: `SYNTH-${id}`, sourceType: "synthetic-fixture", citation: `Synthetic input for ${id}; not factual source material.`, sha256: hash, dateSourceId: `SYNTH-${id}` });
 
-assert.equal(metadata.hyperframesVersion, "0.8.67");
+assert.equal(metadata.hyperframesVersion, HYPERFRAMES_VERSION);
 assert.equal(CATALOG_TREATMENT_IDS.length, 46);
 assert.equal(ids.size, 46);
 assert.equal(validateTreatmentRegistry(registry).length, 0);
