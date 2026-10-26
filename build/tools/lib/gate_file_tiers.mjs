@@ -282,6 +282,7 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/ChannelProfileV3.schema.json",
   "build/tools/lib/channel_freshness.mjs",
   "build/tools/test_w767_channel_freshness.mjs",
+  "build/tools/test_w767b_v3_lifecycle.mjs",
   // W766b: compliance integration test (binding provenance, advertiser-friendly opening review, policy watch step).
   "build/tools/test_w766b_compliance_integration.mjs",
   // W768b: content-verified episode media dedupe (deletes duplicates behind hard links) and its storage test.
