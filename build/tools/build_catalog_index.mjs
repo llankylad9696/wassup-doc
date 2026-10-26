@@ -4,7 +4,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import os from "node:os";
 import {Worker,isMainThread,parentPort,workerData} from "node:worker_threads";
-import {pathToFileURL} from "node:url";
+import {fileURLToPath,pathToFileURL} from "node:url";
 import {buildHyperFramesCatalogIndex, installHyperFramesCatalogItem} from "./lib/hyperframes_catalog.mjs";
 import {deriveCatalogItemFields, sha256} from "./lib/catalog_item_qualification.mjs";
 import {localizeCatalogAssets} from "./lib/generic_catalog_emission.mjs";
@@ -14,6 +14,10 @@ const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
 const ASSET_LOCALIZATION_VERSION=4;
+// A cached localization is valid only for the localizer code and licence grants that produced it (a fix must never be hidden by the cache).
+const TOOL_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const LOCALIZER_IDENTITY=sha256(JSON.stringify(["build/tools/lib/generic_catalog_emission.mjs","build/config/licence_grants.json"]
+  .map(relative=>{const file=path.join(TOOL_ROOT,relative);return[relative,fs.existsSync(file)?fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n"):null];})));
 const PIN=HYPERFRAMES_VERSION;
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
@@ -190,7 +194,7 @@ function findCachedItem(root,cacheRoot,name,sourceIdentityHash=null,{allowBudget
     const dir=path.join(cacheRoot,dirName),manifestFile=path.join(dir,"cache-manifest.json");
     try{
       const manifest=readJson(manifestFile);
-      const valid=manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.files?.every(row=>{const file=path.resolve(root,row.cachePath);return inside(dir,file)&&fs.existsSync(file)&&sha256(fs.readFileSync(file))===row.sha256;});
+      const valid=manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY&&manifest.files?.every(row=>{const file=path.resolve(root,row.cachePath);return inside(dir,file)&&fs.existsSync(file)&&sha256(fs.readFileSync(file))===row.sha256;});
       if(valid&&(!sourceIdentityHash||manifest.sourceIdentityHash===sourceIdentityHash)){
         const result={dir,manifest,registryItem:readJson(path.join(dir,"registry-item.json"))};
         const budgetFailed=(manifest.assetLocalization?.failures||[]).some(row=>row.class==="catalog-cache-asset-budget-exceeded");
@@ -210,9 +214,9 @@ function pruneStaleCatalogCaches(root,cacheRoot){
     if(!inside(cacheRoot,directory)||fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: unsafe content cache entry ${entry.name}`);
     const manifestFile=path.join(directory,"cache-manifest.json");
     let manifest;try{manifest=readJson(manifestFile);}catch{throw new Error(`catalog-index: stale cache manifest is missing or malformed for ${entry.name}`);}
-    if(manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION)continue;
+    if(manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY)continue;
     const split=entry.name.lastIndexOf("@"),name=entry.name.slice(0,split),itemHash=entry.name.slice(split+1);
-    if(manifest.schemaVersion!==1||![1,2,3].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
+    if(manifest.schemaVersion!==1||![1,2,3,4].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
     for(const row of manifest.files){
       const file=path.resolve(root,row.cachePath);
       if(!inside(directory,file)||!fs.existsSync(file)||!fs.statSync(file).isFile()||sha256(fs.readFileSync(file))!==row.sha256)throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
@@ -305,7 +309,7 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
   const itemManifest=installedFiles.find(file=>file.path==="registry-item.json");
   if(!itemManifest)throw new Error(`catalog-index: installer did not retain registry-item.json for ${row.name}`);
   const fileIdentity=installedFiles.filter(file=>file.path!=="registry-item.json").map(file=>({path:file.path,sha256:sha256(file.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
-  const itemHash=sha256(JSON.stringify({schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity,assetLocalization:localized.assetLocalization}));
+  const itemHash=sha256(JSON.stringify({schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity,assetLocalization:localized.assetLocalization}));
   const finalDir=path.join(cacheRoot,`${row.name}@${itemHash}`);
   if(fs.existsSync(finalDir)){
     const existing=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row));
@@ -319,7 +323,7 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
     fileRows.push({path:file.path,cachePath:path.relative(root,target).replaceAll("\\","/"),sha256:sha256(file.bytes),bytes:file.bytes.length});
   }
   const sourceIdentityHash=cliRowIdentity(row);
-  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
+  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
   atomicJson(path.join(finalDir,"cache-manifest.json"),manifest);
   return{dir:finalDir,manifest,registryItem};
 }
