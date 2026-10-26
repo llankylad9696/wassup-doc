@@ -8347,3 +8347,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   no intent map, mix repair could swap to weaker shots, no "stronger option missed" check -> W770 (after W751d).
 - Plan: W751d -> dispatch W770 + W769 (disjoint) -> ship #1 (includes W770 so the draft validates it) -> migrate Titanic Works to
   V3 -> draft P04->P13.
+
+## UPDATE 639 (2026-10-26 ~14:25 SAST) W751d taken over; work pulse running; W770 + W769 lanes
+- User asked whether real work was happening. Findings: W751d ran ~10 h; its sandbox has no network, so 364/449 catalog items
+  failed font/asset licence localization for environmental reasons, and it re-ran the suite 12 times. Director stopped it,
+  collected the CODE only (45efa8675; acceptance tests pass in main), not the offline records/index.
+- Networked intake + requalification in main (task b8zgmi06z): first requalify attempt failed all 448 with
+  catalog-cache-file-missing (intake never ran in main) -> rebuilding build/config/hyperframes_catalog_index.json with network
+  (~15 items/min), then qualify_catalog_items.mjs. Collect: commit the index + build/qualification/catalog_items when PASS counts
+  are reviewed by class.
+- NEW work pulse (user: "add a pulse that watches the work being done"): plan/tools/work_pulse.mjs + test, rule
+  director-work-pulse, DECISIONS row. Running in watch mode (task bpn4chf9u); it exits on a new alert -> act, then restart it.
+  lane.sh now refuses a second live lane per worktree (incident: W770b started inside W770's worktree; W770b stopped, W770 kept).
+- Running lanes: W770 (intent-first selection; original lane, ~80 min), W769 (Remotion compositions). W761b waits for W769.
+- Next: review requalification -> collect W770/W769 -> W761b -> ship #1 -> migrate Titanic Works to V3 -> draft P04->P13.
