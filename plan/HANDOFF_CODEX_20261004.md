@@ -8449,3 +8449,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   build/qualification/catalog_items -> Remotion live intake + qualify -> ship #1.
 - Worktrees W769, W769b, W770, W771, W761b are collected; retire them with the lane retire route (they hold node_modules
   junctions: never a plain recursive delete).
+
+## UPDATE 647 (2026-10-26) - live catalog trial; harness fixes; W771b dispatched; console-window flashes fixed
+
+- Index rebuilt with 640 px JPEG posters (localized 362, failed 3, posters 114; cache under budget). 12-item live trial with the
+  W771 harness: 0/12 at first, every failure a harness defect; fixed in a1a382f68 (multi-line CLI JSON, snippet meta/startTime,
+  block own dimensions, GSAP plugins, review canvas, content variables = declared defaults, F5 by PSNR >= 45 dB, single-quote
+  escaping incl. production hyperframes_catalog escapeHtml). Now arc-motion-path PASS, blur-in passes all automatic checks.
+- Remaining classes (agent-cursor template mount, caption transcript data, local data fetch, inline module imports, app-showcase CSS,
+  avatar-group-hover data slot, aurora CSS motion, bar-chart callouts, ai-answer-rank ground, haiku tie-break, test writing into
+  plan/) -> order W771b DISPATCHED (copies 20 real cached items into its worktree; reads main cache read-only).
+- User reported black console windows flashing: work pulse / storage guard / director+session guard hooks spawned git/ps without
+  windowsHide; fixed 9a512eea6; pulse restarted.
+- NEXT: collect W771b -> full 448 requalify -> commit index + records -> Remotion live intake -> ship #1.
