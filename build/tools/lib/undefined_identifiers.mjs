@@ -23,6 +23,8 @@ const BROWSER_EVALUATION_GLOBALS = new Map([
   ["build/tools/render_treatment_fixture.mjs", new Set(["window", "document", "getComputedStyle", "DOMMatrixReadOnly"])],
   // collectProbeFacts and the page readiness callback run inside the fixture page (puppeteer page.evaluate).
   ["build/tools/lib/treatment_check_gate.mjs", new Set(["window", "document", "getComputedStyle", "DOMMatrix"])],
+  // W751a: the network-isolation audit and text walker run inside the catalog fixture page (puppeteer evaluate).
+  ["build/tools/lib/catalog_item_qualification.mjs", new Set(["window", "document", "NodeFilter", "getComputedStyle"])],
   // The operator dashboard script runs only in the browser page served by build/tools/operator_ui/server.mjs.
   ["build/tools/operator_ui/public/app.js", new Set(["window", "document", "Node", "CSS"])],
 ]);

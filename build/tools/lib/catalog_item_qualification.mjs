@@ -512,7 +512,7 @@ function validateSyntheticSlots(root,fixture){
   return{pass:failures.length===0,failures};
 }
 
-export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,makeSheet=writeContactSheet}={}){
+export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,makeSheet=writeContactSheet}={}){
   const reasons=[];const checks={};let fixture=null,firstFrames=[],contactSheet=null,renderedAt=new Date().toISOString(),projectToRemove=null;
   try{
     if(!item||!item.id||!item.itemHash||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-item-input-invalid");
