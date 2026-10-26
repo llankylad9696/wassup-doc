@@ -8472,3 +8472,19 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Rule official-contract-first: lane.sh exit 71 for ecosystem-integration orders without official docs (e74c66e49); DECISIONS row.
 - Worktrees W751d, W771 retired (retire_worktrees.sh); W768b refused (589 MB untracked: decide manually).
 - NEXT: collect W771b -> full 448 requalify; collect W769c -> Remotion re-intake + qualify; W772 facts -> blocker orders; ship #1.
+
+## UPDATE 649 (2026-10-26 21:40) - storage reclaim (user-approved); W772 collected; G1 fixed; W773 dispatched
+- User approved storage reclaim (2026-10-26, verbatim: "i give the ok and approval"). Done, all link-safe (realpath inside repo, reparse
+  points unlinked link-only, re-scan before delete): engine .tmp rehearsal channel copies titanic-works (11.4 GB, 10-05) and
+  titanic-works-pilot (9.8 GB, 10-22) + .tmp/w358-adopted-* (3.7 GB) removed; worktrees scc-break, shadow-A02, W768b, W772 retired
+  via retire_worktrees.sh (HEADs at refs/archive/worktrees/*, patches in archive/worktree-patches-20261026/); W768b's stray nested
+  clone (PowerShell-named dir) removed after its diff was saved. ENG-rel, EP001-readiness, W383 are script-protected: kept.
+- Channel: engine purgeSupersededRunMedia (allowPreP05, same path as the stale-state sweep; keeps every record-referenced file) is
+  running in the background on titanic-works EP001 (9 superseded runs); receipt lands at
+  build/runtime/episode-media-retention/EP001.superseded.json in the channel. Re-measure storage after it ends.
+- W772 collected (56668c760): all P04-P13 blocked by R1 (release #1 + adopt), G1, provider qualifications E1-E4 (live runs), S1.
+  G1 = the ENGINE's own untracked build/gate_manifest.json still embedded pre-W221 evidence (channel manifest is fine): fixed with
+  the canonical `node build/tools/migrate_gate_evidence.mjs --apply` (426 approvals; verifyManifestGateEvidence true; backup in
+  scratchpad). S1 = P04 764 s vs 600 s: three redundant post-loop page walks -> W773 order (1007db531), dispatched.
+- Running lanes: W771b (catalog checks), W769c (Remotion extraction), W773 (P04 single walk). Collect each on completion.
+- Next: collect W771b -> full catalog requalification -> collect W769c, W773 -> ship #1 -> channel sync/adopt -> draft P04->P13.
