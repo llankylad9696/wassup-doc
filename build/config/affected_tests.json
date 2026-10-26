@@ -45,7 +45,7 @@
     {"path":"build/schemas/StageWallclockReviewV1.schema.json","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
     {"path":"build/tools/test_title_safe_containment.mjs","tests":["build/tools/test_title_safe_containment.mjs"]},
     {"path":"build/tools/lib/adaptive_contract.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_adaptive_contract.mjs"]},
-    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs", "build/tools/test_w769_remotion_catalog.mjs"]},
     {"path":"build/tools/lib/p_chapter_audit.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
@@ -69,7 +69,7 @@
     {"path":"build/tools/lib/p_spatial_routing.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/p08_image_work_orders.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/test_w753a_wiring.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
-    {"path":"build/tools/p10_lock_compile.mjs","tests":["build/tools/test_render_graph_compile.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs","build/tools/test_w763_edit_rhythm.mjs"]},
+    {"path":"build/tools/p10_lock_compile.mjs","tests":["build/tools/test_render_graph_compile.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs","build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w769_remotion_catalog.mjs"]},
     {"path":"build/tools/p08_gap_resolution.mjs","tests":["build/tools/test_p08_gap_resolution.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/data_adapters/geonames.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
     {"path":"build/tools/lib/data_adapters/sketchfab.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
@@ -3822,6 +3822,34 @@
     {
       "path": "build/tools/test_w770_intent_selection.mjs",
       "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/config/remotion_library_intake.json",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/remotion_library_intake.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/lib/remotion_catalog.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/lib/remotion_sidecar_render.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/qualify_remotion_items.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/test_w769_remotion_catalog.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
+    },
+    {
+      "path": "build/tools/lib/catalog_treatments.mjs",
+      "tests": ["build/tools/test_w769_remotion_catalog.mjs"]
     },
     {
       "path": "build/config/edit_rhythm_policy.json",

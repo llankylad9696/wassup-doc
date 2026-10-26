@@ -17,6 +17,13 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/build_catalog_index.mjs",
   "build/tools/qualify_catalog_items.mjs",
   "build/tools/lib/catalog_item_qualification.mjs",
+  // W769: Remotion catalog source (intake config/runner, row shape, sidecar renderer, qualification judge) and its test.
+  "build/config/remotion_library_intake.json",
+  "build/tools/remotion_library_intake.mjs",
+  "build/tools/lib/remotion_catalog.mjs",
+  "build/tools/lib/remotion_sidecar_render.mjs",
+  "build/tools/qualify_remotion_items.mjs",
+  "build/tools/test_w769_remotion_catalog.mjs",
   // W765: engine pulse thresholds (static policy).
   "build/config/engine_pulse_policy.json",
   // W764: validation scorecard (CLEAN exit criterion) and canary capture are judges of a validation pass.

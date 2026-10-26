@@ -45,6 +45,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/remotion_library_intake.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/treatment_editorial_intents.json",
       "tier": "HARDCODED"
     },
@@ -462,6 +466,45 @@
     }
   ],
   "rules": [
+    {
+      "id": "remotion-sidecar-catalog-source",
+      "statement": "Remotion compositions are a catalog source: intake only licence-cleared sources (Remotion Free License grant or verified MIT/MIT-0), render through the bundle-once sidecar with an explicit browser and no network, qualify by two identical renders, and select only a current PASS record; a selected item compiles to a P10 video layer with provenance (W769).",
+      "source": "DECISIONS 2026-10-25 full ecosystems, not subsets; plan/orders/W755/W755.opus.md decision 2; plan/orders/W769/W769.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/remotion_sidecar_render.mjs",
+          "symbol": "browserExecutable"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w769_remotion_catalog.mjs",
+          "symbol": "W769 Remotion catalog intake, qualification, stale-selection, P10 layer, and explicit-browser checks passed.",
+          "assertion": "W769 Remotion catalog intake, qualification, stale-selection, P10 layer, and explicit-browser checks passed."
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-remotion-library-intake",
+      "statement": "build/config/remotion_library_intake.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/remotion_library_intake.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
     {
       "id": "intent-first-treatment-selection",
       "statement": "Each beat's treatment is chosen by editorial intent: P03 VisualPlanV2 carries an intent and 2-3 ranked options, P04 sources every option, P07 records intentServed and whyNotOthers with base+overlay pairing, mix repair swaps only inside the comparable fit band, one independent review triggers at most one re-decision, and P12 flags a stronger option missed; the fill ladder is only gap fill and tie-break (W770).",
