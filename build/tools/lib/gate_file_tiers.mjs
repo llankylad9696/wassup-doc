@@ -294,6 +294,11 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/TimelineDensityReportV1.schema.json",
   "build/tools/lib/edit_rhythm.mjs",
   "build/tools/test_w763_edit_rhythm.mjs",
+  // W770: intent-first treatment selection (editorial intent map, P07 independent review/re-decision) and its test.
+  "build/config/treatment_editorial_intents.json",
+  "build/tools/lib/treatment_editorial_intents.mjs",
+  "build/tools/lib/p07_editorial_check.mjs",
+  "build/tools/test_w770_intent_selection.mjs",
   "build/tools/youtube_policy_watch.mjs",
   "build/tools/test_w766_compliance_classes.mjs",
   "build/config/archive_pull_policy.json",

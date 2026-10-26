@@ -50,7 +50,7 @@
     {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
     {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_qualification_refresh.mjs","build/tools/test_p04_variant_admission.mjs","build/tools/test_p05_ladder_retry.mjs"]},
-    {"path":"build/tools/lib/query_builders/shared.mjs","tests":["build/tools/test_p04_variant_admission.mjs"]},
+    {"path":"build/tools/lib/query_builders/shared.mjs","tests":["build/tools/test_p04_variant_admission.mjs", "build/tools/test_w770_intent_selection.mjs"]},
     {"path":"build/schemas/ProviderPreflightV1.schema.json","tests":["build/tools/test_p04_variant_admission.mjs"]},
     {"path":"build/tools/test_p04_variant_admission.mjs","tests":["build/tools/test_p04_variant_admission.mjs"]},
     {"path":"build/tools/refresh_provider_qualifications.mjs","tests":["build/tools/test_qualification_refresh.mjs"]},
@@ -58,7 +58,7 @@
     {"path":"build/tools/test_route_requalification.mjs","tests":["build/tools/test_route_requalification.mjs"]},
     {"path":"build/tools/test_qualification_refresh.mjs","tests":["build/tools/test_qualification_refresh.mjs"]},
     {"path":"plan/tools/ship_release.sh","tests":["build/tools/test_qualification_refresh.mjs","build/tools/test_route_requalification.mjs"]},
-    {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p03_p06_pipeline.mjs","build/tools/test_p04_budget_carry.mjs","build/tools/test_p04_candidate_conflict.mjs","build/tools/test_p04_circuit_lockout.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_demand.mjs","build/tools/test_p04_frontier.mjs","build/tools/test_p04_frontier_scale.mjs","build/tools/test_p04_handoff_edges.mjs","build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_p04_provider_degrade.mjs","build/tools/test_p04_transient_classification.mjs","build/tools/test_page_resume.mjs","build/tools/test_perf_invariants.mjs","build/tools/test_production_routing.mjs","build/tools/test_p_stage_reuse_ledger.mjs","build/tools/test_stage_wallclock_overhead.mjs","build/tools/test_stage_wallclock_review.mjs","build/tools/test_w495_p04_sourcing.mjs","build/tools/test_w511_media_memory.mjs","build/tools/test_w529_p04_speed.mjs","build/tools/test_w681_query_anchors.mjs","build/tools/test_w690l_authoring_front_end.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/p04_discovery.mjs","tests":["build/tools/test_p03_p06_pipeline.mjs","build/tools/test_p04_budget_carry.mjs","build/tools/test_p04_candidate_conflict.mjs","build/tools/test_p04_circuit_lockout.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_demand.mjs","build/tools/test_p04_frontier.mjs","build/tools/test_p04_frontier_scale.mjs","build/tools/test_p04_handoff_edges.mjs","build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_p04_provider_degrade.mjs","build/tools/test_p04_transient_classification.mjs","build/tools/test_page_resume.mjs","build/tools/test_perf_invariants.mjs","build/tools/test_production_routing.mjs","build/tools/test_p_stage_reuse_ledger.mjs","build/tools/test_stage_wallclock_overhead.mjs","build/tools/test_stage_wallclock_review.mjs","build/tools/test_w495_p04_sourcing.mjs","build/tools/test_w511_media_memory.mjs","build/tools/test_w529_p04_speed.mjs","build/tools/test_w681_query_anchors.mjs","build/tools/test_w690l_authoring_front_end.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs", "build/tools/test_w770_intent_selection.mjs"]},
     {"path":"build/tools/lib/provider_frontier.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/QueryLedgerV2.schema.json","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs"]},
     {"path":"build/schemas/*.schema.json","tests":["build/tools/test_artifact_set_schema_sync.mjs"]},
@@ -124,7 +124,7 @@
     },
     {
       "path": "build/tools/lib/p03_visual_plan.mjs",
-      "tests": ["build/tools/test_w619_claim_levels.mjs"]
+      "tests": ["build/tools/test_w619_claim_levels.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/test_w605_run_config_schema.mjs",
@@ -3796,6 +3796,34 @@
       "tests": ["build/tools/test_w766_compliance_classes.mjs"]
     },
     {
+      "path": "build/tools/lib/p04_demand.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/coverage_feedback.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/fallback_ladder.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/config/treatment_editorial_intents.json",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/treatment_editorial_intents.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p07_editorial_check.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
+      "path": "build/tools/test_w770_intent_selection.mjs",
+      "tests": ["build/tools/test_w770_intent_selection.mjs"]
+    },
+    {
       "path": "build/config/edit_rhythm_policy.json",
       "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
     },
@@ -3817,23 +3845,23 @@
     },
     {
       "path": "build/tools/p07_allocate.mjs",
-      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/p07_base_allocation.mjs",
-      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/p07_overlay_resolution.mjs",
-      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/lib/p07_mix_repair.mjs",
-      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/lib/p12_critic_defect.mjs",
-      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs", "build/tools/test_w770_intent_selection.mjs"]
     },
     {
       "path": "build/tools/dedupe_episode_media.mjs",

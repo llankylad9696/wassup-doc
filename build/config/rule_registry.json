@@ -45,6 +45,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/treatment_editorial_intents.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/edit_rhythm_policy.json",
       "tier": "HARDCODED"
     },
@@ -458,6 +462,45 @@
     }
   ],
   "rules": [
+    {
+      "id": "intent-first-treatment-selection",
+      "statement": "Each beat's treatment is chosen by editorial intent: P03 VisualPlanV2 carries an intent and 2-3 ranked options, P04 sources every option, P07 records intentServed and whyNotOthers with base+overlay pairing, mix repair swaps only inside the comparable fit band, one independent review triggers at most one re-decision, and P12 flags a stronger option missed; the fill ladder is only gap fill and tie-break (W770).",
+      "source": "User 2026-10-26: \"As the director you should intelligently decide what goes where isn't that the best approach?\"; DECISIONS 2026-10-26 The director chooses the strongest treatment per beat by editorial intent; plan/orders/W770/W770.opus.md",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/p07_editorial_check.mjs",
+          "symbol": "reviewAndRedecideOnce"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w770_intent_selection.mjs",
+          "symbol": "P12 accepts the stronger-option-missed defect route",
+          "assertion": "P12 accepts the stronger-option-missed defect route"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-treatment-editorial-intents",
+      "statement": "build/config/treatment_editorial_intents.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_editorial_intents.json: \"schemaVersion\": \"TreatmentEditorialIntentsV1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
     {
       "id": "config-policy-platform-compliance-policy",
       "statement": "build/config/platform_compliance_policy.json is an executable policy input (per-channel YouTube compliance, W688); it is HARDCODED, frozen at P00 and its registration is regression-tested.",
