@@ -8387,3 +8387,18 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - RUNNING: node build/tools/qualify_catalog_items.mjs (real isolated renders, pool) -> .tmp/requalify_net3.out. Then review
   PASS/FAIL by class and commit build/config/hyperframes_catalog_index.json + build/qualification/catalog_items.
 - Lanes W770 (final 366-test affected run) and W769 still running; W761b waits for W769.
+
+## UPDATE 642 (2026-10-26) - qualifier rebuilt to the official HyperFrames contract (W771); W770 collected
+
+- W770 collected (ed8dbb5e2 code, f54b389ef shared rows; registry/architecture/census/W770 tests PASS; its 6 suite failures are
+  the known pending-requalify/timeouts).
+- Qualification after the licence fixes passed ~5/52 sampled. User asked whether we follow the official HyperFrames docs; we did
+  not: the harness mounts components as sub-compositions, forces one ground, never applies the component "Timeline integration:"
+  recipe, and wraps baked text in FIXTURE markers. Official quality bar (registry skill component-quality-bar.md "The mount
+  harness") prescribes mount by shape, own ground, paused GSAP root, >=4 frames, viewed verdict. DECISIONS row 2026-10-26;
+  order W771 + W771.opus.md (docs copied into plan/orders/W771/docs) DISPATCHED (lane running). Interim fixes e28696531 kept.
+  Stopped the 7 h requalify (would be redone). Live requalify in main after W771 is collected.
+- Remotion: W769 to be reviewed at collection against plan/orders/W769/remotion_contract_review.md (official SSR + flicker rules).
+- RUNNING: lanes W769, W771; pulse (restart: node plan/tools/work_pulse.mjs --watch). Storage: build/runtime/catalog-fixtures 2.8 GB
+  of render roots to prune after W771.
+- NEXT: collect W769 (contract review) -> W761b; collect W771 -> live requalify -> commit index + records; ship #1.
