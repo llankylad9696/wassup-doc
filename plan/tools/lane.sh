@@ -363,13 +363,39 @@ run_codex_accounts() {
   codex_marker="$base_codex_marker"; codex_log_from=1; unset CODEX_HOME
   return $rc
 }
+# Earliest epoch at which any listed Codex account's exhaustion marker expires (empty when none is marked).
+earliest_codex_reset() {
+  local home best="" epoch
+  while IFS= read -r home; do
+    account_marker "$home"
+    [ -f "$codex_marker" ] || continue
+    epoch="$(date -d "$(cat "$codex_marker")" +%s 2>/dev/null)" || continue
+    { [ -z "$best" ] || [ "$epoch" -lt "$best" ]; } && best="$epoch"
+  done < <(codex_homes)
+  codex_marker="$base_codex_marker"; unset CODEX_HOME
+  printf '%s' "$best"
+}
 run_codex_or_agent_space() {
-  local rc
+  local rc waits=0 reset now
   run_codex_accounts; rc=$?
-  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && ! any_codex_available; then
-    echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
-    route=agent-space; run_agent_space; rc=$?
-  fi
+  # 2026-10-26: Agent.Space returns 403 (no active plan), so the old fallback killed W755a and W760 mid-order. Agent.Space is
+  # used only when LANE_AGENT_SPACE=1; otherwise a quota stop waits for the earliest account reset (bounded) and resumes on Codex
+  # in the same worktree, keeping the lane's uncommitted work.
+  while [ $rc -ne 0 ] && ! any_codex_available; do
+    if [ "${LANE_AGENT_SPACE:-0}" = 1 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
+      echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space (LANE_AGENT_SPACE=1)" >> "$log"
+      route=agent-space; run_agent_space; return $?
+    fi
+    reset="$(earliest_codex_reset)"; now="$(date +%s)"
+    if [ -z "$reset" ] || [ $(( reset - now )) -gt $(( ${LANE_QUOTA_WAIT_MAX_HOURS:-6} * 3600 )) ] || [ "$waits" -ge "${LANE_QUOTA_WAITS:-3}" ]; then
+      echo "[lane] Codex quota exhausted; no account resets within ${LANE_QUOTA_WAIT_MAX_HOURS:-6} h (waits=$waits); stopping" >> "$log"
+      break
+    fi
+    waits=$((waits + 1))
+    echo "[lane] Codex quota exhausted; waiting until $(date -d "@$((reset + 60))" '+%Y-%m-%d %H:%M') to resume on Codex (wait $waits)" >> "$log"
+    sleep $(( reset - now + 60 ))
+    run_codex_accounts; rc=$?
+  done
   return $rc
 }
 
