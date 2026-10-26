@@ -106,6 +106,20 @@
       "summary": "Lane claimed P12 lacks static-hold exemption",
       "status": "done",
       "resolution": "director verified: exemptions consistent at P11, P12 and final acceptance (facts.md director review)"
+    },
+    {
+      "id": "MAINT-PCD-7",
+      "source": "maintenance 2026-10-26 providerDocsWatch",
+      "summary": "7 data providers falsely degraded by placeholder-stripped canaries (eurostat, oecd-sdmx, world-bank-indicators, usgs-water-services, usbr-rise, geonames, nominatim)",
+      "status": "ordered",
+      "order": "W778"
+    },
+    {
+      "id": "MAINT-PCD-5",
+      "source": "maintenance 2026-10-26 providerDocsWatch",
+      "summary": "agent-space plan expired; twelve-labs 403; noaa-photo and usgs sciencebase bot challenges; assemblyai spec change without free probe",
+      "status": "waiting",
+      "waitingOn": "after W778: live re-probe in main with credentials; record provider-blocked in a director order where there is no bypass (rule: fix providers, never remove)"
     }
   ]
 }
