@@ -212,7 +212,7 @@ const mediaPolicy = JSON.parse(fs.readFileSync(new URL("../config/media_review_p
 const target = resolveVisualMixTargets(mediaPolicy, {format: "Documentary", channel_id: "titanic-works"});
 const assessment = assessVisualMix([{visualClass: "footage"}, {visualClass: "designed"}, {visualClass: "held"}], target);
 assert.equal(assessment.status, "warning");
-assert.equal(assessment.dominantCause, "storyboard design treatments, including cards with a reviewed still");
+assert.equal(assessment.dominantCause, "storyboard design treatments over reviewed media");
 assert.equal(assessment.targets.minimumRealVisualShare, target.minimumRealVisualShare);
 assert.equal(assessment.targets.provenance.minimumRealVisualShare.source, "build/config/media_review_policy.json");
 const photoBackedMix = assessVisualMix([{visualClass: "photo-backed-design"}, {visualClass: "footage"}, {visualClass: "held"}], target);

@@ -10,7 +10,7 @@ import {semanticPassGraph, assignGlobally, assignPartial} from "./lib/selection_
 import {youtubeSourceVarietyErrors} from "./lib/youtube_source_variety.mjs";
 import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 
-// The S18 census rule covers plain evidence cards as a capped last resort.
+// The S18 census rejects retired evidence cards; the production ladder has four rungs.
 
 const policy = JSON.parse(fs.readFileSync(new URL("../config/media_review_policy.json", import.meta.url), "utf8"));
 const domainConfig = JSON.parse(fs.readFileSync(new URL("../config/domain_strategies.json", import.meta.url), "utf8"));
@@ -93,13 +93,12 @@ const fillLadder = [
   {treatmentId:"still-motion",mediaType:"image",contentMatchScore:0.9},
   {treatmentId:"chart",outcome:"designed-selected",contentMatchScore:1},
   {treatmentId:"generated",outcome:"generated-selected",contentMatchScore:1},
-  {treatmentId:"evidence-card",selectedMediaType:"evidence-card",contentMatchScore:1},
 ];
-for (const [index, rung] of ["real-footage","reviewed-still","catalog-treatment","generated-illustration","evidence-card"].entries()) {
+for (const [index, rung] of ["real-footage","reviewed-still","catalog-treatment","generated-illustration"].entries()) {
   const selected = chooseVisualFill(fillLadder.slice(index));
   assert.equal(selected?.fillRung, rung, `W545 visual fill chooses ${rung} before lower rungs`);
 }
-const policyShift = {visualMixTargets:{defaults:{minimumRealVisualShare:0.4,minimumMovingFootageShare:0.2,maximumDesignedShare:0.5,maximumGeneratedShare:0.1}},visualFillPriority:{maxEvidenceCardShare:0.05}};
+const policyShift = {visualMixTargets:{defaults:{minimumRealVisualShare:0.4,minimumMovingFootageShare:0.2,maximumDesignedShare:0.5,maximumGeneratedShare:0.1}},visualFillPriority:{}};
 assert.equal(resolveVisualMixTargets(policyShift).minimumRealVisualShare,0.4,"W545 check reads the current resolved default visual target");
 policyShift.visualMixTargets.byChannel = {fixture:{minimumRealVisualShare:0.8}};
 assert.equal(resolveVisualMixTargets(policyShift,{channel_id:"fixture"}).minimumRealVisualShare,0.8,"W545 channel resolver changes the consumer target without a duplicated literal");
@@ -119,34 +118,9 @@ assert.equal(chooseVisualFill([{treatmentId: "video", mediaType: "video"}], {his
 assert.equal(chooseVisualFill([{treatmentId: "warm-grain", outcome: "designed-selected"}]), null,
   "atmosphere/look layers never qualify as fills");
 
-const cardCap = validateVisualFillPriority({allocations: rows([
-  ...Array.from({length: 19}, () => ({selectedMediaType: "video"})),
-  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
-]), policy});
-const cardAllocationTotal = Object.values(cardCap.counts).reduce((sum, count) => sum + count, 0);
-assert.equal(cardCap.maximumCards, Math.floor(cardAllocationTotal * cardCap.targets.maxEvidenceCardShare + 1e-9));
-assert.equal(cardCap.status, "within-targets");
-const overCap = validateVisualFillPriority({allocations: rows([
-  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
-  ...Array.from({length: 9}, () => ({selectedMediaType: "video"})),
-  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
-  ...Array.from({length: 9}, () => ({selectedMediaType: "video"})),
-]), policy});
-assert.equal(overCap.status, "blocked");
-assert.match(overCap.violations.join(" "), /episode cap/);
-
-const blockedCard = validateVisualFillPriority({
-  allocations: rows([{selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"}, ...Array.from({length: 19}, () => ({selectedMediaType: "video"}))]),
-  alternativesByAllocation: {a0: [{treatmentId: "chart", outcome: "designed-selected", selectedMediaType: "designed", reviewed: true}]},
-  policy,
-});
-assert.match(blockedCard.violations.join(" "), /higher-priority catalog-treatment/);
-const blockedCardForStill = validateVisualFillPriority({
-  allocations: rows([{selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"}, ...Array.from({length: 19}, () => ({selectedMediaType: "video"}))]),
-  alternativesByAllocation: {a0: [{mediaType: "image", reviewed: true, eligible: true}]},
-  policy,
-});
-assert.match(blockedCardForStill.violations.join(" "), /higher-priority reviewed-still/);
+assert.throws(() => classifyVisualFill({selectedMediaType:"evidence-card",assignmentResolution:"evidence-card"}), /card path is retired/,
+  "plain evidence cards are rejected from the production fill ladder");
+assert.throws(() => classifyVisualFill({selectedMediaType:"text-card",treatmentId:"text-card"}), /card path is retired/);
 
 const variety = validateVisualFillPriority({allocations: rows([
   {selectedMediaType: "designed", treatmentId: "chart", heavy: true},
@@ -160,8 +134,7 @@ const nonAdjacentRepeat = validateVisualFillPriority({allocations: rows([
   {selectedMediaType: "designed", treatmentId: "chart"}, {selectedMediaType: "video", treatmentId: "video"}, {selectedMediaType: "designed", treatmentId: "chart"},
 ]), policy});
 assert(!nonAdjacentRepeat.violations.some(value => /repeats on adjacent beats/.test(value)), "a different fill between two charts resets the adjacent-treatment check");
-const lyingRung = validateVisualFillPriority({allocations: rows([{selectedMediaType: "evidence-card", fillRung: "real-footage", assignmentResolution: "evidence-card"}]), policy});
-assert.match(lyingRung.violations.join(" "), /conflicts with selected media\/outcome/);
+assert.throws(() => validateVisualFillPriority({allocations: rows([{selectedMediaType: "evidence-card", fillRung: "real-footage", assignmentResolution: "evidence-card"}]), policy}), /card path is retired/);
 
 const warning = validateVisualFillPriority({allocations: rows(Array.from({length: 20}, () => ({selectedMediaType: "image"}))), policy});
 assert.equal(warning.status, "warning");
@@ -197,4 +170,4 @@ const catalogPlan = planTreatment({intent: "Harbour survey number panel", mediaT
 assert.equal(catalogPlan.catalogCandidates.length, 2, "every fresh watcher item enters the planner candidate set");
 assert.equal(catalogPlan.selected.treatmentId, `catalog:${genericId}`, "a matching fixture-verified fresh catalog item is selectable through the fill planner");
 assert.equal(catalogPlan.selected.params.catalogItem.fixtureStatus, "passed");
-console.log("visual fill priority: complete registry, fresh catalog, rung order, clip preference, overlays, card cap, gate failure, variety, and mix warning passed");
+console.log("visual fill priority: complete registry, fresh catalog, rung order, clip preference, overlays, card rejection, gate failure, variety, and mix warning passed");

@@ -12,7 +12,7 @@ const read=name=>JSON.parse(fs.readFileSync(path.join(root,"build/config",name),
 const policy=read("media_review_policy.json"),lock=read("channel_target_locks.json"),registry=read("treatment_registry.json");
 const target=resolveVisualMixTargets(policy,{channel_id:"titanic-works"});
 assert.equal(loadChannelTargetLock({root,profile:{channelId:"titanic-works"}}).targetHash,lock.locks["titanic-works"].targetHash,"Titanic Works resolves exactly the locked target object");
-assert.deepEqual([target.minimumRealVisualShare,target.minimumMovingFootageShare,target.maximumDesignedShare,target.maximumGeneratedShare,target.maxEvidenceCardShare],[0.55,0.30,0.40,0.02,0.04]);
+assert.deepEqual([target.minimumRealVisualShare,target.minimumMovingFootageShare,target.maximumDesignedShare,target.maximumGeneratedShare],[0.55,0.30,0.40,0.02]);
 assert.deepEqual(target.capabilityFloors,{maps:0.06,threeDimensional:0,data:0.05,annotationOverRealMedia:0.10},"user 2026-10-17: no 3D share floor (a topic may have no 3D asset)");
 assert.deepEqual(target.availabilityHeroes,[{mediaType:"model3d",category:"threeDimensional",minShotsPerAsset:1}],"user 2026-10-17: every reviewed 3D model gets a hero shot");
 {const bad=structuredClone(policy);bad.visualMixTargets.byChannel["titanic-works"].availabilityHeroes=[{mediaType:"model3d",category:"nope",minShotsPerAsset:1}];

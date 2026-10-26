@@ -70,8 +70,7 @@
   },
   "visualFillPriority": {
     "schemaVersion": 1,
-    "order": ["real-footage", "reviewed-still", "catalog-treatment", "generated-illustration", "evidence-card"],
-    "maxEvidenceCardShare": 0.05,
+    "order": ["real-footage", "reviewed-still", "catalog-treatment", "generated-illustration"],
     "maxConsecutiveHeavy": 2,
     "noConsecutiveSameTreatment": true,
     "preferVideoAtSameRung": true

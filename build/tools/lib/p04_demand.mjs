@@ -12,11 +12,11 @@ const mediaClass = row => row?.mediaType || row?.requestedMediaType || row?.inve
 const tierClass = row => contentClassFor({...p03PlannerFields(row),...row,visualRole:row?.visualRole||row?.visualPlan?.visualRole});
 const SUBJECT_TIER_CLASSES = new Set(["historical", "named-landmark", "modern-landmark", "people-events", "maps-documents"]);
 const LAST_RESORT_TIER = 4;
-const KINDS = Object.freeze(["footage","still","designed","generated","evidenceCard"]);
+const KINDS = Object.freeze(["footage","still","designed","generated"]);
 const visualKind = candidate => {
   const selectedMediaType=({"open-video":"video","open-photo":"image",still:"image",map:"image",document:"image",diagram:"image"})[candidate.mediaType]||candidate.mediaType;
   const fill = classifyVisualFill({selectedMediaType,visualClass:candidate.visualClass,outcome:candidate.outcome,treatmentId:candidate.treatmentId});
-  return ({"real-footage":"footage","reviewed-still":"still","catalog-treatment":"designed","generated-illustration":"generated","evidence-card":"evidenceCard"})[fill];
+  return ({"real-footage":"footage","reviewed-still":"still","catalog-treatment":"designed","generated-illustration":"generated"})[fill];
 };
 const requiredKind = row => [row?.mediaType,row?.requestedMediaType,row?.inventoryQuery?.mediaKind,row?.context?.mediaType].some(value=>["video","open-video","footage"].includes(value)) ? "footage" : null;
 const emptyCounts = () => Object.fromEntries(KINDS.map(kind=>[kind,0]));
@@ -154,7 +154,7 @@ export function projectP04VisualMix(requirements, frontier, targets) {
       if(reviewableCandidate(candidate,byId.get(row.requirementId)))options.get(row.requirementId).set(canonicalAssetIdentity(candidate),candidate);
     }
   }
-  const order={footage:0,still:1,designed:2,generated:3,evidenceCard:4};
+  const order={footage:0,still:1,designed:2,generated:3};
   const rows=[],slotKinds=new Map();
   for(const requirement of primary){
     const id=idOf(requirement),slots=slotsFor(requirement);
@@ -163,19 +163,18 @@ export function projectP04VisualMix(requirements, frontier, targets) {
     const kinds=[];
     for(let slot=0;slot<slots;slot++){
       const candidate=candidates[slot],kind=candidate?visualKind(candidate):"held";
-      kinds.push(kind);rows.push({visualClass:({footage:"footage",still:"still-motion",designed:"designed",generated:"generated",evidenceCard:"evidence-card",held:"held"})[kind]});
+      kinds.push(kind);rows.push({visualClass:({footage:"footage",still:"still-motion",designed:"designed",generated:"generated",held:"held"})[kind]});
     }
     slotKinds.set(id,kinds);
   }
   const assessment=assessVisualMix(rows,targets);
   const total=rows.length;
-  const shares={...assessment.shares,real:total?(assessment.counts.footage+assessment.counts.stillMotion)/total:0,evidenceCard:total?rows.filter(row=>row.visualClass==="evidence-card").length/total:0};
+  const shares={...assessment.shares,real:total?(assessment.counts.footage+assessment.counts.stillMotion)/total:0};
   const shortfalls={
     minimumRealVisualShare:Math.max(0,Math.ceil(targets.minimumRealVisualShare*total-1e-9)-assessment.counts.footage-assessment.counts.stillMotion),
     minimumMovingFootageShare:Math.max(0,Math.ceil(targets.minimumMovingFootageShare*total-1e-9)-assessment.counts.footage),
     maximumDesignedShare:Math.max(0,assessment.counts.designedTreatment-Math.floor(targets.maximumDesignedShare*total+1e-9)),
     maximumGeneratedShare:Math.max(0,assessment.counts.generated-Math.floor(targets.maximumGeneratedShare*total+1e-9)),
-    maxEvidenceCardShare:Math.max(0,slotKinds.size?rows.filter(row=>row.visualClass==="evidence-card").length-Math.floor(targets.maxEvidenceCardShare*total+1e-9):0),
   };
   return {targets,shares,counts:assessment.counts,total,shortfalls,met:Object.values(shortfalls).every(value=>value===0),slotKinds};
 }
@@ -185,7 +184,7 @@ export function mixPriority(requirement,snapshot,mix){
   if(snapshot?.requiredKind==="footage"&&snapshot.counts.footage<snapshot.slots)return 3;
   if(mix.shortfalls.minimumMovingFootageShare&&kinds.some(kind=>kind!=="footage"))return 2;
   if(mix.shortfalls.minimumRealVisualShare&&kinds.some(kind=>!["footage","still"].includes(kind)))return 1;
-  if((mix.shortfalls.maximumDesignedShare||mix.shortfalls.maximumGeneratedShare||mix.shortfalls.maxEvidenceCardShare)&&kinds.some(kind=>!["footage","still"].includes(kind)))return 1;
+  if((mix.shortfalls.maximumDesignedShare||mix.shortfalls.maximumGeneratedShare)&&kinds.some(kind=>!["footage","still"].includes(kind)))return 1;
   return 0;
 }
 
@@ -236,7 +235,7 @@ export function demandHandoff({requirements, snapshot, frontier, queries, reason
   for (const row of frontier.queryLedger || []) if (met.has(row.requirementId) && !stillNeeded.has(row.requirementId) && (["deferred", "running"].includes(row.status) || row.status === "completed" && row.nextCursor !== null))
     notNeeded.push({requirementId:row.requirementId,providerId:row.providerId,queryVariantId:row.queryVariantId,pageKey:row.pageKey,status:"not-needed",reason:"requirement-met",priorStatus:row.status});
   const gaps = snapshot.filter(row => !row.met).map(row => ({code: "P04_REQUIREMENT_GAP", requirementId: row.requirementId, need: row.need, have: row.have, reason}));
-  if(mix)for(const [target,shortfall] of Object.entries(mix.shortfalls))if(shortfall>0)gaps.push({code:"P04_MIX_GAP",target,shortfall,actual:mix.shares[({minimumRealVisualShare:"real",minimumMovingFootageShare:"footage",maximumDesignedShare:"designed",maximumGeneratedShare:"generated",maxEvidenceCardShare:"evidenceCard"})[target]]??null,required:mix.targets[target],reason});
+  if(mix)for(const [target,shortfall] of Object.entries(mix.shortfalls))if(shortfall>0)gaps.push({code:"P04_MIX_GAP",target,shortfall,actual:mix.shares[({minimumRealVisualShare:"real",minimumMovingFootageShare:"footage",maximumDesignedShare:"designed",maximumGeneratedShare:"generated"})[target]]??null,required:mix.targets[target],reason});
   const deferred = (frontier.queryLedger || []).filter(row => (!met.has(row.requirementId)||stillNeeded.has(row.requirementId)) && ["deferred", "running"].includes(row.status));
   return {notNeeded, gaps, deferred, met: met.size, unmet: snapshot.length-met.size,mix};
 }

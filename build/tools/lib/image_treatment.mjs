@@ -43,7 +43,6 @@ export function derivativeRights(entry = {}, item = {}) {
 }
 
 function evidenceStill(allocation, item, entry, policy) {
-  if (allocation.assignmentResolution === "evidence-card" || allocation.selectedMediaType === "evidence-card") return true;
   if ([allocation, item, entry].some(row => row && [row.mustRemainUnaltered, row.preserveOriginal, row.factualEvidence].includes(true))) return true;
   if (item.evidenceUse === "primary" || item.preserveExactSource === true || item.requireExactAsset === true) return true;
   const actualKind = String(entry.actualMedia?.kind || "").toLowerCase();

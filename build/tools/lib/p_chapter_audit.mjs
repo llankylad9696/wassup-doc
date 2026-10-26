@@ -67,7 +67,7 @@ export function auditPChapterComposition({root,context,renderGraph,chapterInput,
       const readConfig=(relative,fallback)=>{const file=path.join(root,relative);return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):fallback;};
       const auditRules={...readConfig("build/audit_rules.json",{}),...readConfig(`videos/${context.episode}/audit_rules.json`,{})};
       const productionStrings=renderGraph.nodes.flatMap(row=>[row.rationale,row.spoken_summary,row.reuseRationale,row.thematicReason].filter(value=>typeof value==="string"));
-      const readableIds=renderGraph.nodes.filter(row=>/stat|chart|comparison|list|quote|citation|evidence-card|designed-scene/i.test(row.treatmentId||"")).map(row=>row.nodeId);
+      const readableIds=renderGraph.nodes.filter(row=>/stat|chart|comparison|list|quote|citation|designed-scene/i.test(row.treatmentId||"")).map(row=>row.nodeId);
       const premium=auditPPremiumGates({html,timeline,config:{auditRules,productionStrings,readableIds,renderSignature:readConfig("build/config/render_signature_profile.json",{}),spell:readConfig("build/spell_config.json",{langs:["en"],ignore:[]}),chapterId:chapterInput.chapterId,narrationWords,boundDataValues}});
       for(const [gate,issues] of Object.entries(premium))for(const issue of issues)findings.push(`premium ${gate}: ${issue}`);
     }catch(error){findings.push(`premium audit could not evaluate chapter: ${error.message}`);}

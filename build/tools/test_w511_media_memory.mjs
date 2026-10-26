@@ -190,10 +190,10 @@ test("P07 candidateSummary carries priorUse only for previously used media and t
   const {allocateBaseAndSignature, projectBaseAllocationInputs} = await import("./p07_base_allocation.mjs");
   const {FIXTURE_RANGE_LABEL, assertFixtureEpisode} = await import("./lib/fixture_episode.mjs");
   const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
-  const opportunities = {episodeId, requirements: [{opportunityId: "op-base", beatId: "beat-base", kind: "base", requiredness: "MANDATORY", candidateTreatmentIds: ["push"], wordIds: ["w-000001"]}]};
+  const opportunities = {episodeId, requirements: [{opportunityId: "op-base", beatId: "beat-base", kind: "base", requiredness: "MANDATORY", candidateTreatmentIds: ["catalog:still-camera"], wordIds: ["w-000001"]}]};
   const wordAlignment = {episodeId, words: [{wordId: "w-000001", text: "first", startMs: 0, endMs: 500, confidence: 1}]};
   const inventory = {schemaVersion: "InventorySummaryV1", candidateHash: H("c"), capabilitySnapshotHash: H("d"), terminalGap: [],
-    usable: [{candidateId: "wikimedia:a", opportunityId: "op-base", treatmentOptions: ["push"]}, {candidateId: "wikimedia:c", opportunityId: "op-base", treatmentOptions: ["push"]}],
+    usable: [{candidateId: "wikimedia:a", opportunityId: "op-base", kind: "image", treatmentOptions: []}, {candidateId: "wikimedia:c", opportunityId: "op-base", kind: "image", treatmentOptions: []}],
     qualifiedTreatmentCoverage: {covered: 1, total: 1, opportunities: [{opportunityId: "op-base", status: "COVERED"}]}};
   inventory.capabilitySnapshot = {registryHash: inventory.capabilitySnapshotHash, treatments: [{id: "push", status: "qualified"}]};
   const root = mkRoot();
@@ -203,9 +203,10 @@ test("P07 candidateSummary carries priorUse only for previously used media and t
     const annotated = candidates.map(row => { const priorUse = priorUseFlag(memory, row, {episodeId}); return priorUse ? {...row, priorUse} : row; });
     assert.deepEqual(annotated.filter(row => row.priorUse).map(row => row.candidateId), ["wikimedia:a"]);
     let request;
-    const client = async req => { request = req; return {text: JSON.stringify({beats: [{beatId: "beat-base", candidateId: "wikimedia:c", treatmentId: "push", opportunityIds: ["op-base"], rationale: "fresh media", fallbackChain: [], parameterOptions: []}]}),
+    const catalogTreatmentChoices = {"op-base": [{treatmentId: "catalog:still-camera", catalogItemId: "still-camera-01", assetClasses: ["image"], rank: 1, whenToUse: "A restrained camera move over a reviewed still", slots: [], slotBindings: {}, slotBindingSources: {}}]};
+    const client = async req => { request = req; return {text: JSON.stringify({beats: [{beatId: "beat-base", candidateId: "wikimedia:c", treatmentId: "catalog:still-camera", opportunityIds: ["op-base"], rationale: "fresh media", fallbackChain: [], parameterOptions: []}]}),
       authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: req.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
-    await allocateBaseAndSignature({inventory, opportunities, wordAlignment, candidates: annotated, checks: [], opusClient: client, opusBudget: {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-w511"}});
+    await allocateBaseAndSignature({inventory, opportunities, wordAlignment, candidates: annotated, checks: [], catalogTreatmentChoices, opusClient: client, opusBudget: {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-w511"}});
     const summaries = Object.fromEntries(JSON.parse(request.userText).options[0].options.map(option => [option.candidateId, option.candidateSummary]));
     assert.deepEqual(summaries["wikimedia:a"].priorUse, {used: true, nearDuplicate: false, episodes: ["EP001"]});
     assert.equal("priorUse" in summaries["wikimedia:c"], false, "fresh media keeps the unchanged summary shape");

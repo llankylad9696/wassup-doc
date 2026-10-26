@@ -43,7 +43,7 @@
           "expectedAccepts": {"type": "number", "minimum": 0},
           "met": {"type": "boolean"},
           "requiredKind": {"type": ["string", "null"], "enum": ["footage", null]},
-          "counts": {"type": "object", "additionalProperties": false, "required": ["footage", "still", "designed", "generated", "evidenceCard"], "properties": {"footage": {"type": "integer", "minimum": 0}, "still": {"type": "integer", "minimum": 0}, "designed": {"type": "integer", "minimum": 0}, "generated": {"type": "integer", "minimum": 0}, "evidenceCard": {"type": "integer", "minimum": 0}}}
+          "counts": {"type": "object", "additionalProperties": false, "required": ["footage", "still", "designed", "generated"], "properties": {"footage": {"type": "integer", "minimum": 0}, "still": {"type": "integer", "minimum": 0}, "designed": {"type": "integer", "minimum": 0}, "generated": {"type": "integer", "minimum": 0}, "evidenceCard": {"type": "integer", "minimum": 0, "description": "Legacy P04 read compatibility only; never emitted as a fill kind."}}}
         }
       }
     },
@@ -57,7 +57,7 @@
           "requirementId": {"type": "string", "minLength": 1},
           "need": {"type": "integer", "minimum": 1},
           "have": {"type": "integer", "minimum": 0},
-          "target": {"enum": ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "maxEvidenceCardShare"]},
+          "target": {"enum": ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare"]},
           "shortfall": {"type": "integer", "minimum": 1},
           "actual": {"type": "number", "minimum": 0, "maximum": 1},
           "required": {"type": "number", "minimum": 0, "maximum": 1},

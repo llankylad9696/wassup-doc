@@ -104,8 +104,8 @@ test("P10 production path binds the look after the final enhancement rebind and 
 
 test("P08 production path syncs only bound generated residuals using an isolated fixture store", () => {
   const p08 = source("build/tools/p08_gap_resolution.mjs");
-  assert.match(p08, /import \{syncP08TransparentImageWorkOrders\} from "\.\/lib\/p08_image_work_orders\.mjs";/);
-  const hook = p08.indexOf("await syncP08TransparentImageWorkOrders({context,resolutions,workOrderInputs:context.services?.p08TransparentImageWorkOrderInputs||{}});");
+  assert.match(p08, /import \{[^}]*syncP08TransparentImageWorkOrders[^}]*\} from "\.\/lib\/p08_image_work_orders\.mjs";/);
+  const hook = p08.indexOf("await syncP08TransparentImageWorkOrders({context,resolutions,workOrderInputs:allWorkOrderInputs});");
   const base = p08.indexOf("const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/selection`;");
   assert(hook >= 0 && base > hook, "P08 must sync after final resolution and before it publishes outputs");
 

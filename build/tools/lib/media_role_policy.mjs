@@ -297,26 +297,31 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
   const channelKey = clean(profile.channel_id || profile.channelId || profile.channel).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const format = policy.visualMixTargets?.byFormat?.[formatKey] || {};
   const channel = policy.visualMixTargets?.byChannel?.[channelKey] || {};
-  const hasAdvanced = ["capabilityFloors", "variety", "maxEvidenceCardShare", "provenance"].some(key => Object.hasOwn(channel, key));
-  if (hasAdvanced && (!["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "capabilityFloors", "variety", "maxEvidenceCardShare", "provenance"].every(key => Object.hasOwn(channel, key)) ||
+  const hasAdvanced = ["capabilityFloors", "variety", "provenance"].some(key => Object.hasOwn(channel, key));
+  if (hasAdvanced && (!["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "capabilityFloors", "variety", "provenance"].every(key => Object.hasOwn(channel, key)) ||
       !["maps", "threeDimensional", "data", "annotationOverRealMedia"].every(key => Object.hasOwn(channel.capabilityFloors || {}, key)) ||
       !["maximumSingleTreatmentShare", "noConsecutiveSameMapMode", "maxConsecutiveHeavy", "noConsecutiveSameTreatment"].every(key => Object.hasOwn(channel.variety || {}, key))))
     throw new Error(`media review policy has partial advanced visual mix targets for ${channelKey}`);
-  const values = {...defaults, ...format, ...channel,
-    maxEvidenceCardShare: channel.maxEvidenceCardShare ?? policy.visualFillPriority?.maxEvidenceCardShare};
-  const required = ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "maxEvidenceCardShare"];
+  const values = {...defaults, ...format, ...channel};
+  const required = ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare"];
   for (const key of required) {
     if (typeof values[key] !== "number" || !Number.isFinite(values[key]) || values[key] < 0 || values[key] > 1) throw new Error(`media review policy is missing valid numeric visual mix target ${key}`);
     values[key] = Number(values[key]);
   }
   const provenance = Object.fromEntries(required.map(key => [key, {
-    path: key === "maxEvidenceCardShare" && channel[key] === undefined ? "visualFillPriority.maxEvidenceCardShare"
-      : channel[key] !== undefined ? `visualMixTargets.byChannel.${channelKey}.${key}`
+    path: channel[key] !== undefined ? `visualMixTargets.byChannel.${channelKey}.${key}`
         : format[key] !== undefined ? `visualMixTargets.byFormat.${formatKey}.${key}`
           : `visualMixTargets.defaults.${key}`,
     source: "build/config/media_review_policy.json",
     ...(channel[key] !== undefined && typeof channel.provenance === "string" ? {decision:channel.provenance} : {}),
   }]));
+  // Preserve numeric fields carried by an existing protected target lock as identity metadata.
+  // Fill enforcement reads only the four active targets above; deprecated caps are not assessed.
+  for (const [key, value] of Object.entries(channel)) if (!required.includes(key) && typeof value === "number") provenance[key] = {
+    path: `visualMixTargets.byChannel.${channelKey}.${key}`,
+    source: "build/config/media_review_policy.json",
+    ...(typeof channel.provenance === "string" ? {decision:channel.provenance} : {}),
+  };
   if (hasAdvanced) {
     for (const value of Object.values(values.capabilityFloors)) if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) throw new Error(`media review policy has invalid capability floor for ${channelKey}`);
     const variety = values.variety;
@@ -338,7 +343,7 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
 }
 
 export function assessVisualMix(rows = [], targets = {}, {pendingShotCount = 0} = {}) {
-  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0, evidenceCard: 0};
+  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0};
   const capabilityCounts = Object.fromEntries(Object.keys(targets.capabilityFloors || {}).map(key => [key, 0]));
   const treatmentCounts = new Map();
   let lastMapModes = [], lastTreatments = [], heavyRun = 0;
@@ -355,7 +360,6 @@ export function assessVisualMix(rows = [], targets = {}, {pendingShotCount = 0} 
     else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.BLOCKED) counts.blocked += 1;
     else { counts.designed += 1; counts.designedTreatment += 1; }
     if (row.designedTreatment === true && [TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE, TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION].includes(visualClass)) counts.designedTreatment += 1;
-    if (row.evidenceCard === true || visualClass === "evidence-card") counts.evidenceCard += 1;
     for (const key of Object.keys(capabilityCounts)) if ((row.capabilityCategories || []).includes(key)) capabilityCounts[key] += 1;
     const treatmentIds = [...new Set(row.treatmentIds || (row.treatmentId ? [row.treatmentId] : []))];
     for (const id of treatmentIds) treatmentCounts.set(id, (treatmentCounts.get(id) || 0) + 1);
@@ -382,11 +386,10 @@ export function assessVisualMix(rows = [], targets = {}, {pendingShotCount = 0} 
   miss("minimumMovingFootageShare", shares.footage, targets.minimumMovingFootageShare, "minimum");
   miss("maximumDesignedShare", capShare(counts.designedTreatment), targets.maximumDesignedShare, "maximum");
   miss("maximumGeneratedShare", capShare(counts.generated), targets.maximumGeneratedShare, "maximum");
-  if (Number.isFinite(targets.maxEvidenceCardShare)) miss("maxEvidenceCardShare", capShare(counts.evidenceCard), targets.maxEvidenceCardShare, "maximum");
   for (const [key, floor] of Object.entries(targets.capabilityFloors || {})) miss(`capabilityFloors.${key}`, total ? capabilityCounts[key] / total : 0, floor, "minimum");
   if (targets.variety?.maximumSingleTreatmentShare !== undefined) for (const [id, count] of treatmentCounts) miss(`variety.maximumSingleTreatmentShare.${id}`, capShare(count), targets.variety.maximumSingleTreatmentShare, "maximum");
   const causes = [
-    [counts.designedTreatment, "storyboard design treatments, including cards with a reviewed still"],
+    [counts.designedTreatment, "storyboard design treatments over reviewed media"],
     [counts.generated, "generated residuals after current real-source coverage"],
     [counts.queuedForReview, "current topic-pool clips queued for independent review"],
     [counts.queuedForTerminalReview, "narrative residuals awaiting bounded terminal proof"],
@@ -436,7 +439,7 @@ export function assessAllocationVisualMix({allocation, candidates = [], overlays
     const photoBacked = real && !moving && all.some(row => row.category !== "other" && row.category !== "annotationOverRealMedia");
     const categories = [...new Set(all.filter(row => row.category !== "annotationOverRealMedia" || ["video","footage","image","photo","still","document"].includes(row.overlayMediaType || medium)).map(row => row.category))];
     return {beatId:beat.beatId, visualClass:generated ? "generated" : moving ? "footage" : photoBacked ? "photo-backed-design" : real ? "still-motion" : designed ? "designed" : "held", designedTreatment:designed,
-      capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, evidenceCard:beat.treatmentId === "evidence-card", fairUse:isFallbackRightsBasis(source.rights?.license)};
+      capabilityCategories:categories, treatmentIds:all.filter(row => row.varietyExempt !== true).map(row => row.id), mapModes:all.filter(row => row.category === "maps").map(row => row.id), heavy:designed && !real, fairUse:isFallbackRightsBasis(source.rights?.license)};
   });
   const assessment = assessVisualMix(rows, targets, {pendingShotCount});
   if (!rows.length) assessment.violations.push({key:"allocation",actual:0,target:1});

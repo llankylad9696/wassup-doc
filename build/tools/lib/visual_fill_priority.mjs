@@ -12,12 +12,11 @@ export const VISUAL_FILL_ORDER = Object.freeze([
   "reviewed-still",
   "catalog-treatment",
   "generated-illustration",
-  "evidence-card",
 ]);
 
 const FILL_RANK = new Map(VISUAL_FILL_ORDER.map((name, index) => [name, index]));
 const OVERLAY_ID = /(?:^|[-_])(?:grain|vignette|warm-grain|grade|look|atmosphere|texture|overlay)(?:$|[-_])/i;
-const GENERIC_MEDIA_TREATMENTS = new Set(["video", "still-motion", "designed-scene", "evidence-card", "generated-last"]);
+const GENERIC_MEDIA_TREATMENTS = new Set(["video", "still-motion", "designed-scene", "generated-last"]);
 
 function repeatableTreatmentId(value) {
   const id = clean(value);
@@ -33,11 +32,13 @@ export function classifyVisualFill(row = {}) {
   const tier = clean(row.selectedMediaType || row.mediaType || row.sourceType || row.tier).toLowerCase();
   const outcome = clean(row.outcome).toLowerCase();
   const treatmentId = clean(row.treatmentId || row.assignment?.treatmentId);
-  if (tier === "evidence-card" || row.assignmentResolution === "evidence-card" || row.visualClass === "evidence-card") return "evidence-card";
+  if (["evidence-card", "text-card"].includes(tier) || ["evidence-card", "text-card"].includes(treatmentId.toLowerCase()) || ["evidence-card", "text-card"].includes(clean(row.assignmentResolution).toLowerCase()) || ["evidence-card", "text-card"].includes(clean(row.visualClass).toLowerCase())) {
+    throw new Error(`visual fill card path is retired for ${row.allocationId || row.beatId || "unknown allocation"}`);
+  }
   if (outcome === "generated-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.GENERATED) return "generated-illustration";
   if (["video", "footage"].includes(tier) || row.actualMedia?.kind === "video" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE) return "real-footage";
+  if (["image", "still", "photo", "document"].includes(tier) || row.actualMedia?.kind === "image" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN) return "reviewed-still";
   if (treatmentId && !isAtmosphereLayer(treatmentId) && (outcome === "designed-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.DESIGNED || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN)) return "catalog-treatment";
-  if (["image", "still", "photo", "document"].includes(tier) || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN) return "reviewed-still";
   if (outcome === "designed-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.DESIGNED) return "catalog-treatment";
   if (FILL_RANK.has(declared)) return declared;
   return "catalog-treatment";
@@ -50,8 +51,8 @@ export function loadVisualFillPolicy(root = process.cwd()) {
   catch (error) { throw new Error(`visual fill priority policy unavailable or invalid: ${error.message}`); }
   const fillPolicy = policy?.visualFillPriority;
   if (fillPolicy?.schemaVersion !== 1 || !Array.isArray(fillPolicy.order) || JSON.stringify(fillPolicy.order) !== JSON.stringify(VISUAL_FILL_ORDER)) throw new Error("visual fill priority policy order is missing or inconsistent");
-  if (!(Number(fillPolicy.maxEvidenceCardShare) >= 0 && Number(fillPolicy.maxEvidenceCardShare) <= 0.05) || !Number.isInteger(fillPolicy.maxConsecutiveHeavy) || fillPolicy.maxConsecutiveHeavy < 1 || fillPolicy.noConsecutiveSameTreatment !== true || fillPolicy.preferVideoAtSameRung !== true)
-    throw new Error("visual fill priority policy must cap evidence cards at five percent and require clip preference, heavy pacing, and treatment rotation");
+  if (!Number.isInteger(fillPolicy.maxConsecutiveHeavy) || fillPolicy.maxConsecutiveHeavy < 1 || fillPolicy.noConsecutiveSameTreatment !== true || fillPolicy.preferVideoAtSameRung !== true)
+    throw new Error("visual fill priority policy must require heavy pacing, clip preference, and treatment rotation");
   return policy;
 }
 
@@ -75,7 +76,7 @@ export function validateSourcingMixBands(allocations=[],bands=null,{strategyId=n
       else if(tier==="historical-api"||["nara","loc","commons-agency","internet-archive","wikimedia"].includes(provider))category="archivalActualSubjectAndEra";
       else if(tier==="stock-api"||["pexels","pixabay","unsplash","openverse"].includes(provider))category="genericStockContext";
       else if(tier==="generated-last"||fill==="generated-illustration")category="aiImagery";
-      else if(["designed-scene","evidence-card"].includes(tier)||fill==="catalog-treatment")category="mapsDiagramsDocumentsAndMotionGraphics";
+      else if(tier==="designed-scene"||fill==="catalog-treatment")category="mapsDiagramsDocumentsAndMotionGraphics";
     }
     if(seconds[category]===undefined)unclassified+=duration;else seconds[category]+=duration;
   }
@@ -120,13 +121,11 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
     .filter(row => row?.lane === "visual-primary" || !row?.lane)
     .sort((a, b) => number(a.timelineStartSec) - number(b.timelineStartSec) || clean(a.allocationId).localeCompare(clean(b.allocationId)));
   const targets = resolveVisualMixTargets(policy, profile);
-  const maxCardShare = targets.maxEvidenceCardShare;
   const maxConsecutiveHeavy = number(policy.visualFillPriority?.maxConsecutiveHeavy);
   if (!Number.isFinite(maxConsecutiveHeavy) || maxConsecutiveHeavy < 1) throw new Error("resolved media review policy is missing maxConsecutiveHeavy");
-  const counts = {"real-footage": 0, "reviewed-still": 0, "catalog-treatment": 0, "generated-illustration": 0, "evidence-card": 0};
+  const counts = {"real-footage": 0, "reviewed-still": 0, "catalog-treatment": 0, "generated-illustration": 0};
   const violations = [];
   const warnings = [];
-  let cardRun = 0;
   let heavyRun = 0;
   let priorTreatment = "";
   for (const row of rows) {
@@ -134,10 +133,6 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
     if (FILL_RANK.has(clean(row.fillRung)) && clean(row.fillRung) !== fill) violations.push(`${row.allocationId || row.beatId}: declared fillRung ${row.fillRung} conflicts with selected media/outcome ${fill}`);
     counts[fill] = (counts[fill] || 0) + 1;
     const id = repeatableTreatmentId(row.treatmentId || row.evidenceCardSpec?.treatmentId);
-    if (fill === "evidence-card") {
-      cardRun += 1;
-      if (cardRun > 1) violations.push(`${row.allocationId || row.beatId}: evidence cards cannot be consecutive`);
-    } else cardRun = 0;
     if (id && id === priorTreatment) violations.push(`${row.allocationId || row.beatId}: fill treatment ${id} repeats on adjacent beats`);
     priorTreatment = id;
     if (row.heavy === true) heavyRun += 1;
@@ -174,8 +169,6 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
   reportMix("maximumDesignedShare",shares["catalog-treatment"],maximumDesignedShare,false);
   reportMix("maximumGeneratedShare",shares["generated-illustration"],targets.maximumGeneratedShare,false);
   reportMix("minimumMovingFootageShare",shares["real-footage"],targets.minimumMovingFootageShare,true);
-  const maximumCards = Math.floor(total * maxCardShare + 1e-9);
-  if (counts["evidence-card"] > maximumCards) violations.push(`plain evidence cards ${counts["evidence-card"]} exceed episode cap ${maximumCards}/${total} (${maxCardShare})`);
-  return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, maximumCards, targets, targetProvenance:targets.provenance,
+  return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, targets, targetProvenance:targets.provenance,
     sourcingBandProvenance:sourcingContract.provenance||null, violations, warnings};
 }

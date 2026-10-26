@@ -168,6 +168,7 @@ import {deriveStillLayers,groundStillTarget,stillDerivationReady,groundingReady,
 // W626: P10 binds P04 data values, materializes each selected designed (source-free) beat into a hash-bound asset row, and walks the ranked
 // treatment fallbacks. Shared by produceP10 and the contained rehearsal so the two cannot drift. `geodataOptions` are test/rehearsal fixtures only.
 export async function bindAndMaterializeAllocation({context,allocation,opportunities,inventory,registry,dataValuesFor,assets=[],candidates=[],geodataOptions={}}={}){
+  for(const beat of allocation?.beats||[])if(["evidence-card","text-card"].includes(String(beat.treatmentId||"").toLowerCase()))throw Object.assign(new Error(`P10 retired card fill ${beat.treatmentId} is not selectable`),{code:"COVERAGE_BLOCK"});
   const designedById=new Map();
   // Engine-owned params (media source, script-context titles, consts) are bound before validation; see lib/p10_param_binders.mjs.
   const assetByCandidate=new Map((assets||[]).map(row=>[row.candidateId,row])),candidateById=new Map((candidates||[]).map(row=>[row.candidateId,row])),opportunityById=new Map((opportunities||[]).map(row=>[row.opportunityId,row])),treatmentById=new Map((registry?.treatments||[]).map(row=>[row.id,row]));

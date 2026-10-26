@@ -190,8 +190,7 @@ export function buildInventorySummary({candidates, checks, opportunities, capabi
   };
   for (const op of opportunities) {
     const dataTreatments = dataFedTreatments(op);
-    const evidenceCard = (op.candidateTreatmentIds || []).includes("evidence-card") && (op.dataRefs || []).some(ref => ref.kind === "source-claim" && ref.refIds?.length) && capabilities?.get("evidence-card")?.status === "qualified";
-    const treatmentOptions = sorted([...dataTreatments, ...(evidenceCard ? ["evidence-card"] : [])]);
+    const treatmentOptions = sorted(dataTreatments);
     if (!treatmentOptions.length) continue;
     const candidateId = `designed:${hash({opportunityId: op.opportunityId, treatmentIds: treatmentOptions, dataValueSetHash: dataValues?.dataValueSetHash || null}).slice(0, 24)}`;
     const entry = {candidateId, opportunityId: op.opportunityId, kind: "designed", provenance: DESIGNED_PROVENANCE, rightsState: "VALUE", technicalState: "NOT_APPLICABLE", relevanceState: "VALUE", fieldStates: [], durationMs: null, treatmentOptions};

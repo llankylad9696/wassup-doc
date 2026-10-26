@@ -145,6 +145,7 @@ export async function emitPChapter({context,renderGraph,chapterInput,assetManife
   clips.push(`<audio class="clip" data-role="chapter-audio-mix" data-start="0" data-duration="${(chapterAudio.receipt.durationMs/1000).toFixed(3)}" data-media-start="0" data-volume="1" data-track-index="0" src="${escape(mixRel)}"></audio>`);
   const designedTimelines=[],designedFps=Number(context.deliveryProfile?.profile?.video?.fps)||30;let designedVendors=null;
   for(const node of renderGraph.nodes){
+    if(["evidence-card","text-card"].includes(String(node.treatmentId||"").toLowerCase()))throw Object.assign(new Error(`P11 retired card fill ${node.treatmentId} is not renderable`),{code:"COVERAGE_BLOCK"});
     const declaredAsset=declared.get(node.assetId),nodeWindow=(chapterInput.overlays||[]).find(row=>row.nodeId===node.nodeId),windowBound=Number.isInteger(nodeWindow?.sourceOffsetMs);
     const start=Math.max(node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(node.wordEndMs,chapterInput.presentationEndMs);if(end<=start)continue;
     const {asset,file}=resolveAsset(node.assetId,node.sourceHash),kind=asset.assetKind||asset.kind;

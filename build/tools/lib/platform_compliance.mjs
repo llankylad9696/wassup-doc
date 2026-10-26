@@ -45,8 +45,8 @@ const asRows = value => Array.isArray(value) ? value : Array.isArray(value?.item
 const candidateIndex = value => new Map(asRows(value).filter(row => row?.candidateId).map(row => [row.candidateId, row]));
 const normalizeCategory = value => String(value || "").trim().toLowerCase();
 const ORIGINAL_CATEGORIES = new Set([
-  "map", "maps", "data", "model3d", "threedimensional", "annotation", "annotationoverrealmedia",
-  "callout", "lower-third", "lowerthird", "evidence", "document", "treatment-over-real",
+  "map", "maps", "data", "chart", "model3d", "3d", "threedimensional", "annotation", "annotationoverrealmedia",
+  "callout", "lower-third", "lowerthird", "document", "treatment-over-real", "catalog", "catalog-treatment",
 ]);
 function categoryFor(registry, treatmentId) {
   const catalog = registry?.treatments ?? registry?.categories?.treatments ?? registry?.treatmentCategories?.treatments ?? registry;
@@ -54,7 +54,7 @@ function categoryFor(registry, treatmentId) {
   if (isObject(catalog)) return catalog[treatmentId]?.category ?? null;
   return null;
 }
-const treatmentIsOriginal = (registry, treatmentId) => ORIGINAL_CATEGORIES.has(normalizeCategory(categoryFor(registry, treatmentId)).replaceAll(" ", ""));
+const treatmentIsOriginal = (registry, treatmentId) => String(treatmentId || "").startsWith("catalog:") || ORIGINAL_CATEGORIES.has(normalizeCategory(categoryFor(registry, treatmentId)).replaceAll(" ", ""));
 const generatedTypes = new Set(["ai-reconstruction", "generated-photoreal", "altered-real-footage", "ai-music-main-focus", "generated", "generated-media"]);
 function providerFor(candidate) {
   return String(candidate?.providerId || candidate?.recipe?.providerId || candidate?.transferRecipe?.providerId || candidate?.provenance?.providerId || "").trim().toLowerCase();

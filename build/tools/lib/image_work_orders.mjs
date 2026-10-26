@@ -13,18 +13,20 @@ export const TRANSPARENT_IMAGE_WORK_ORDER_CONTRACT = Object.freeze({
   manifestRequired: true,
 });
 
-export function makeTransparentImageWorkOrder({root = process.cwd(), episode, stage = "S17", jobId = null, packetFile, artifactFile, inputHashes = {}, dependencies = [], attemptPolicy = {maxAttempts: 1}} = {}) {
+export function makeTransparentImageWorkOrder({root = process.cwd(), episode, stage = "S17", jobId = null, packetFile, artifactFile, inputHashes = {}, dependencies = [], attemptPolicy = {maxAttempts: 1}, illustration = null} = {}) {
   if (!String(packetFile || "").trim() || !String(artifactFile || "").trim()) throw new Error("transparent image work order requires packetFile and artifactFile");
+  if (illustration && (illustration.visualLabel !== "illustration" || illustration.illustrativeOnly !== true || illustration.claimsRealPhoto !== false || !String(illustration.treatmentId || "").startsWith("catalog:") || !String(illustration.catalogItemId || "").trim()))
+    throw new Error("generated illustration work order requires an explicit illustration label, no-photo claim, and qualified catalog treatment");
   return makeWorkOrder({
     root,
     episode,
     stage,
     type: TRANSPARENT_IMAGE_WORK_ORDER_TYPE,
-    inputs: {jobId, packetFile: String(packetFile), artifactFile: String(artifactFile)},
+    inputs: {jobId, packetFile: String(packetFile), artifactFile: String(artifactFile), ...(illustration ? {illustration} : {})},
     inputHashes,
     dependencies,
     allowedCapabilities: ["image-generation", "transparent-alpha"],
-    completionContract: {...TRANSPARENT_IMAGE_WORK_ORDER_CONTRACT, artifactFile: String(artifactFile)},
+    completionContract: {...TRANSPARENT_IMAGE_WORK_ORDER_CONTRACT, artifactFile: String(artifactFile), ...(illustration ? {illustration} : {})},
     attemptPolicy,
   });
 }

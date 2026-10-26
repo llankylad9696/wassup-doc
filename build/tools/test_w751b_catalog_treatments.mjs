@@ -21,8 +21,8 @@ const engineRow = {
   rightsPolicy: "reviewed-media", renderer: {kind: "subcomposition", module: "build/treatments/engine-base.mjs"},
   qaProfile: "engine-v1", costClass: "low", hardwareClass: "cpu-light", enabledByDefault: true, status: "qualified",
 };
-function catalogItem(id, {families = ["texture"], title = id, description = `Use ${id} for this visual beat.`, slots = [], category = null} = {}) {
-  const item = {id, type: "component", tier: "catalog", kind: "component", title, description, tags: ["engineering", id], families: category ? [category] : families,
+function catalogItem(id, {families = ["texture"], title = id, description = `Use ${id} for this visual beat.`, slots = [], category = null, assetClasses = []} = {}) {
+  const item = {id, type: "component", tier: "catalog", kind: "component", title, description, tags: ["engineering", id], families: category ? [category] : families, assetClasses,
     dimensions: {width: 1920, height: 1080}, durationSec: {min: 1, max: 12}, slots, contentBearing: slots.length > 0, flags: {},
     fileHashes: [{path: `compositions/components/${id}.html`, sha256: sha(`${id}-source`)}]};
   item.itemHash = sha(JSON.stringify(item));
@@ -40,7 +40,7 @@ try {
 `); }
   fixtureImplementationHash = catalogQualifierImplementationHash(root);
   const qualified = [
-    catalogItem("grain-overlay", {families: ["texture", "overlay"]}),
+    catalogItem("grain-overlay", {families: ["texture", "overlay"], assetClasses: ["image"]}),
     catalogItem("product-card", {category: "product / UI showcase", description: "A product panel for concise headline cards.", slots: [{name: "headline", type: "text", visible: true}]}),
     catalogItem("map-transition", {families: ["map", "transition"], title: "Dam route map", description: "Use a verified map transition to show the route.", slots: [{name: "surveyYear", type: "number", visible: true}]}),
   ];
@@ -100,8 +100,8 @@ try {
   assert(capped.dropped.some(row => row.code === "CATALOG_HISTORY_CAP" && row.reason.includes("maxPerSection")), "history caps drop the item with a reason");
 
   const beatInventory = {candidateHash: sha("beat-inventory"), usable: [{candidateId: "candidate-1", opportunityId: "op-1", kind: "image", treatmentOptions: ["engine-base"]}], capabilitySnapshot: {treatments: [{id: "engine-base", status: "qualified"}]}};
-  const beatOptions = [...baseAllocationUnits({inventory: beatInventory, opportunities: [{opportunityId: "op-1", beatId: "beat-1", wordIds: ["w-1"]}], wordAlignment: {words: [{wordId: "w-1", startMs: 0, endMs: 500}]}, catalogTreatmentChoices: {"op-1": [{treatmentId: "catalog:grain-overlay", catalogItemId: "grain-overlay", rank: 1, whenToUse: "A restrained film grain texture", slots: [], slotBindings: {}, slotBindingSources: {}}]}}).groups.values()][0];
-  assert.deepEqual(beatOptions.options.map(row => row.treatmentId).sort(), ["catalog:grain-overlay", "engine-base"], "P07 beat candidates include engine and catalog treatments");
+  const beatOptions = [...baseAllocationUnits({inventory: beatInventory, opportunities: [{opportunityId: "op-1", beatId: "beat-1", wordIds: ["w-1"]}], wordAlignment: {words: [{wordId: "w-1", startMs: 0, endMs: 500}]}, catalogTreatmentChoices: {"op-1": [{treatmentId: "catalog:grain-overlay", catalogItemId: "grain-overlay", rank: 1, whenToUse: "A restrained film grain texture", assetClasses: ["image"], slots: [], slotBindings: {}, slotBindingSources: {}}]}}).groups.values()][0];
+  assert.deepEqual(beatOptions.options.map(row => row.treatmentId).sort(), ["catalog:grain-overlay"], "a reviewed still requires a qualified catalog image treatment");
   assert.equal(beatOptions.options.find(row => row.catalogItemId)?.catalogTreatment.whenToUse, "A restrained film grain texture");
   const expandedRows = [...rows, ...Array.from({length: 30}, (_, index) => ({...rows[0], catalogItemId: `extra-${index}`, catalogItem: {...rows[0].catalogItem, id: `extra-${index}`, title: `Engineering texture ${index}`, description: "Engineering texture for documentary history visuals."}, description: "Engineering texture for documentary history visuals."}))];
   assert.equal(rankCatalogTreatmentsForBeat({root, beat: {intent: "engineering history texture"}, catalogTreatments: expandedRows, profile: {catalogPolicy: wildcard}, topK: 100}).items.length, 24, "catalog shortlist remains capped at 24 per beat");

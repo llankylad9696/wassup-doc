@@ -43,7 +43,7 @@ assert.doesNotThrow(() => parseProviderScope(argv), "the real S08 package and su
 
 const mediaResolverSource = read("build/tools/lib/media_role_policy.mjs");
 const visualValidatorSource = read("build/tools/lib/visual_fill_priority.mjs");
-const noDuplicatedVisualExpectations = /(?:minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare|maxEvidenceCardShare)\s*:\s*0\./;
+const noDuplicatedVisualExpectations = /(?:minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare)\s*:\s*0\./;
 assert.doesNotMatch(mediaResolverSource, noDuplicatedVisualExpectations, "visual mix resolver must not own literal fallback thresholds");
 assert.match(visualValidatorSource, /resolveVisualMixTargets\(policy, profile\)/, "S18 validator must consume the shared media policy resolver");
 assert.doesNotMatch(visualValidatorSource, /targets\.(?:minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare)\s*\?\?\s*0\./,
@@ -63,7 +63,7 @@ const consumers = [
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/shadow_s15.mjs",
 ];
-const expectationFields = "minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare|maxEvidenceCardShare|movingFootageTarget|maxConsecutiveHeavy";
+const expectationFields = "minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare|movingFootageTarget|maxConsecutiveHeavy";
 const thresholdLiteral = new RegExp(`\\b(?:${expectationFields})\\s*(?::|=)\\s*-?\\d+(?:\\.\\d+)?`, "g");
 const expectationSources = [...consumers, "build/tools/test_media_role_policy.mjs", "build/tools/test_visual_fill_priority.mjs", "build/tools/test_treatment_ladder_identity.mjs"];
 const localLiteralAllowlist = new Map([
@@ -71,7 +71,7 @@ const localLiteralAllowlist = new Map([
 ]);
 for (const file of expectationSources) {
   const source = read(file);
-  assert.doesNotMatch(source, /(?:minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare|maxEvidenceCardShare|movingFootageTarget|maxConsecutiveHeavy)\s*\?\?\s*-?\d+(?:\.\d+)?/,
+  assert.doesNotMatch(source, /(?:minimumRealVisualShare|minimumMovingFootageShare|maximumDesignedShare|maximumGeneratedShare|movingFootageTarget|maxConsecutiveHeavy)\s*\?\?\s*-?\d+(?:\.\d+)?/,
     `${file} cannot restore a local fallback for a resolver-owned visual policy value`);
   const matches = [...source.matchAll(thresholdLiteral)].map(match => match[0]);
   const allowed = localLiteralAllowlist.get(file);
@@ -79,8 +79,8 @@ for (const file of expectationSources) {
   const unexpected = matches.filter(match => !(allowed && match === allowed.literal));
   assert.deepEqual(unexpected, [], `${file} duplicates a media expectation owned by a resolver: ${unexpected.join(", ")}`);
 }
-assert.match(read("build/tools/lib/visual_fill_priority.mjs"), /Number\(fillPolicy\.maxEvidenceCardShare\)\s*<=\s*0\.05/,
-  "local policy validation must retain the five-percent evidence-card ceiling; this is a non-loosening schema guard, not an expected output value");
+assert.doesNotMatch(read("build/tools/lib/visual_fill_priority.mjs"), /maxEvidenceCardShare/,
+  "the retired evidence-card ceiling has no policy reader");
 
 const adaptive = read("build/tools/lib/adaptive_contract.mjs");
 const creative = read("build/tools/lib/creative_director.mjs");

@@ -93,14 +93,18 @@ assert.equal(barePayload.opportunities[0].idealShot,null);
 
 const visualOpportunities = structuredClone(opportunities);
 visualOpportunities.requirements[0].visualPlan = {visualRole:"process",idealShot:"Workers assembling a dam spillway"};
+visualOpportunities.requirements[1].candidateTreatmentIds.push("still-motion");
+const visualInventory = {...inventory, usable: inventory.usable.map(row => row.opportunityId === "op-signature"
+  ? {...row, kind: "image", treatmentOptions: [...row.treatmentOptions, "still-motion"]} : row)};
 const visualCandidates = [
   {candidateId:"candidate-base",mediaType:"video",technical:{durationMs:4200},providerId:"archive-one"},
   {candidateId:"candidate-signature",mediaType:"image",technical:{durationMs:null},providerId:"archive-two"},
 ];
+const visualChoices = choices.map(row => row.opportunityIds.includes("op-signature") ? {...row, treatmentId:"still-motion"} : row);
 const visualChecks = [{candidateId:"candidate-base",requirementId:"op-base",visualAssessment:{caption:"Workers assembling concrete spillway forms",score:91,verdict:"MATCH",shotScale:"wide"}}];
 let visualRequest;
-await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,checks:visualChecks,
-  opusClient:clientFor(decision(choices),request=>{visualRequest=request;}),opusBudget:budget});
+await allocateBaseAndSignature({inventory:visualInventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,checks:visualChecks,
+  opusClient:clientFor(decision(visualChoices),request=>{visualRequest=request;}),opusBudget:budget});
 const visualPayload=JSON.parse(visualRequest.userText);
 assert.deepEqual(visualPayload.options[0].options[0].candidateSummary,
   {caption:"Workers assembling concrete spillway forms",visualScore:91,visualVerdict:"MATCH",shotScale:"wide",mediaType:"video",durationMs:4200,providerId:"archive-one"});
@@ -112,12 +116,12 @@ assert.equal(visualPayload.opportunities[1].visualRole,null);
 assert.equal(visualPayload.opportunities[1].idealShot,null);
 assert.match(visualRequest.systemText,/caption best shows the shot's idealShot/);
 let changedCaptionRequest;
-await allocateBaseAndSignature({inventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,
+await allocateBaseAndSignature({inventory:visualInventory,opportunities:visualOpportunities,wordAlignment,candidates:visualCandidates,
   checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}],
-  opusClient:clientFor(decision(choices),request=>{changedCaptionRequest=request;}),opusBudget:budget});
+  opusClient:clientFor(decision(visualChoices),request=>{changedCaptionRequest=request;}),opusBudget:budget});
 assert.notEqual(changedCaptionRequest.requestId,visualRequest.requestId,"caption changes must invalidate allocation request identity");
-const projectedVisual=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
-const projectedChanged=projectBaseAllocationInputs({inventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
+const projectedVisual=projectBaseAllocationInputs({inventory:visualInventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
+const projectedChanged=projectBaseAllocationInputs({inventory:visualInventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
   checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}]});
 assert.deepEqual(projectedVisual.candidates.map(row=>row.candidateId),["candidate-base"]);
 assert.deepEqual(projectedVisual.checks.map(row=>row.requirementId),["op-base"]);
@@ -186,7 +190,7 @@ try {
   try{
     fs.mkdirSync(path.join(mixRoot,"build/config"),{recursive:true});
     for(const name of ["treatment_registry.json","treatment_categories.json"])fs.copyFileSync(path.join(process.cwd(),"build/config",name),path.join(mixRoot,"build/config",name));
-    const policy={visualMixTargets:{defaults:{minimumRealVisualShare:0,minimumMovingFootageShare:0,maximumDesignedShare:0.4,maximumGeneratedShare:1},byFormat:{},byChannel:{"fixture-channel":{maximumDesignedShare:0.4}}},visualFillPriority:{maxEvidenceCardShare:1,maxConsecutiveHeavy:2,noConsecutiveSameTreatment:true}};
+    const policy={visualMixTargets:{defaults:{minimumRealVisualShare:0,minimumMovingFootageShare:0,maximumDesignedShare:0.4,maximumGeneratedShare:1},byFormat:{},byChannel:{"fixture-channel":{maximumDesignedShare:0.4}}},visualFillPriority:{maxConsecutiveHeavy:2,noConsecutiveSameTreatment:true,preferVideoAtSameRung:true,schemaVersion:1,order:["real-footage","reviewed-still","catalog-treatment","generated-illustration"]}};
     fs.writeFileSync(path.join(mixRoot,"build/config/media_review_policy.json"),JSON.stringify(policy));
     const targets=resolveVisualMixTargets(policy,{channelId:"fixture-channel"});
     fs.writeFileSync(path.join(mixRoot,"build/config/channel_target_locks.json"),JSON.stringify({schemaVersion:1,locks:{"fixture-channel":{targetHash:`sha256:${sha(canonicalJson(targets))}`,provenance:"fixture"}}}));

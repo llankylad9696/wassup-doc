@@ -128,16 +128,27 @@ function treatmentQualifiedFor({treatment, opportunity, coverage, treatmentId}) 
 }
 const catalogChoiceRows = (choices, opportunityId) => Array.isArray(choices?.[opportunityId]) ? choices[opportunityId] : [];
 const isCatalogTreatmentId = value => typeof value === "string" && value.startsWith("catalog:");
+const isRetiredCardTreatment = value => ["evidence-card", "text-card"].includes(String(value || "").trim().toLowerCase());
+const isStillMediaType = value => /^(?:image|still|photo|document|archival-image|archival-still)$/.test(String(value || "").trim().toLowerCase());
+const isStillCandidate = row => isStillMediaType(row?.mediaType) || isStillMediaType(row?.kind) || isStillMediaType(row?.assetClass);
+const isRegisteredImageTreatment = treatmentId => {
+  if (!registryById) { const rows=loadTreatmentRegistry().treatments||[]; registryById=new Map(rows.map(item=>[item.id,item])); }
+  return (registryById.get(treatmentId)?.assetClasses||[]).some(value=>/^(?:image|still|photo|archival-image|archival-still)$/i.test(String(value||"").trim()));
+};
+const isCatalogImageTreatment = choice => (choice?.assetClasses || choice?.catalogTreatment?.assetClasses || [])
+  .some(value => /^(?:image|still|photo|archival-image|archival-still)$/i.test(String(value || "").trim()));
 function availableForOpportunity(inventory, opportunity, capabilities, catalogTreatmentChoices = {}) {
   const rows = inventory.usable.filter(row => isObject(row) && row.opportunityId === opportunity.opportunityId);
   const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === opportunity.opportunityId)?.status === "COVERED";
-  const engineOptions = rows.flatMap(row => row.treatmentOptions.filter(id => treatmentQualifiedFor({treatment: capabilities.get(id), opportunity, coverage, treatmentId: id}) && engineBindable(id, row, opportunity))
+  const engineOptions = rows.flatMap(row => row.treatmentOptions.filter(id => !isRetiredCardTreatment(id) && (!isStillCandidate(row) || isRegisteredImageTreatment(id)) && treatmentQualifiedFor({treatment: capabilities.get(id), opportunity, coverage, treatmentId: id}) && engineBindable(id, row, opportunity))
     .flatMap(treatmentId => {
       const subjectBbox = treatmentId === "camera-dolly-zoom" ? subjectBboxForShot({ ...opportunity, ...row }) : null;
       if (treatmentId === "camera-dolly-zoom" && !subjectBbox) return [];
       return [{candidateId: row.candidateId, treatmentId, ...(subjectBbox ? {subjectBbox} : {})}];
     }));
-  const catalogOptions = rows.flatMap(row => catalogChoiceRows(catalogTreatmentChoices, opportunity.opportunityId).map(choice => ({candidateId: row.candidateId, treatmentId: choice.treatmentId, catalogItemId: choice.catalogItemId})));
+  const catalogOptions = rows.flatMap(row => catalogChoiceRows(catalogTreatmentChoices, opportunity.opportunityId)
+    .filter(choice => !isRetiredCardTreatment(choice.treatmentId) && (!isStillCandidate(row) || isCatalogImageTreatment(choice)))
+    .map(choice => ({candidateId: row.candidateId, treatmentId: choice.treatmentId, catalogItemId: choice.catalogItemId})));
   return [...engineOptions, ...catalogOptions];
 }
 
@@ -388,7 +399,9 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
     existing.opportunityIds.push(op.opportunityId);
     existing.wordIds.push(...wordIds);
     for (const row of inventory.usable.filter(item => item.opportunityId === op.opportunityId)) {
+      const stillCandidate = isStillCandidate({...row, mediaType: candidateSummaryFor(row, op).mediaType});
       for (const treatmentId of row.treatmentOptions || []) {
+        if (isRetiredCardTreatment(treatmentId) || stillCandidate && !isRegisteredImageTreatment(treatmentId)) continue;
         const treatment = inventory.capabilitySnapshot?.treatments?.find(item => item.id === treatmentId);
         const coverage = inventory.qualifiedTreatmentCoverage?.opportunities?.find(item => item.opportunityId === op.opportunityId)?.status === "COVERED";
         const qualified = treatmentQualifiedFor({treatment, opportunity: op, coverage, treatmentId});
@@ -398,10 +411,11 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
         }
       }
       for (const choice of catalogChoiceRows(catalogTreatmentChoices, op.opportunityId)) {
+        if (isRetiredCardTreatment(choice.treatmentId) || stillCandidate && !isCatalogImageTreatment(choice)) continue;
         existing.options.set(`${row.candidateId}\0${choice.treatmentId}`, {
           candidateId: row.candidateId, treatmentId: choice.treatmentId, catalogItemId: choice.catalogItemId,
           candidateSummary: candidateSummaryFor(row, op), catalogRank: choice.rank,
-          catalogTreatment: {id: choice.treatmentId, catalogItemId: choice.catalogItemId, whenToUse: choice.whenToUse, slots: choice.slots},
+          catalogTreatment: {id: choice.treatmentId, catalogItemId: choice.catalogItemId, whenToUse: choice.whenToUse, slots: choice.slots, assetClasses: choice.assetClasses || []},
           catalogSlotBindings: choice.slotBindings, catalogSlotBindingSources: choice.slotBindingSources,
         });
       }
@@ -493,7 +507,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
-    "A designed candidate is a data-driven graphic with no source media. Its map, chart, stat, or evidence-card parameters must come from the bound claim evidence; never invent facts or a source image.",
+    "A designed candidate is a data-driven graphic with no source media. Its map, chart, or stat-callout parameters must come from bound evidence; never invent facts or a source image.",
     "Return strict JSON only: {\"beats\":[{\"beatId\",\"candidateId\",\"treatmentId\",\"opportunityIds\",\"rationale\",\"fallbackChain\",\"parameterOptions\"}]}.",
     "Cover every mandatory signature opportunity. Never invent IDs or timing. fallbackChain entries use candidateId and treatmentId. parameterOptions is an array of {name,value}.",
     "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; when candidateSummary.priorUse is present the channel already used that media in an earlier episode, so choose a fresh comparable candidate unless it is clearly the better shot; never choose a candidate whose caption contradicts the narration.",
@@ -503,7 +517,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
     ...(variety?.holds ? [HOLD_PROMPT_TEXT(variety.holds.policy)] : []),
     ...(visualMixTargets ? ["Use the supplied locked channel visual mix targets to balance the full episode. Preserve real source evidence and rotate qualified map, three-dimensional, data, and real-media annotation treatments where the options fit. A chapter batch is part of the episode, so use priorRows to avoid overusing a treatment; never invent a source or treatment to meet a target."] : []),
-    ...(platformCompliance ? [`Every third-party run longer than ${platformCompliance.maxThirdPartyRunMs} ms needs an original element (designed shot, map/data/3D, annotation, callout, lower third, evidence card or treatment-over-real).`] : []),
+    ...(platformCompliance ? [`Every third-party run longer than ${platformCompliance.maxThirdPartyRunMs} ms needs an original element (qualified catalog treatment, map, chart/data, 3D, annotation, callout, lower third, or treatment over reviewed media).`] : []),
     ...(heroMediaTypes.length ? [`Every offered option whose mediaType is one of ${heroMediaTypes.join(", ")} is a reviewed real hero asset (e.g. a 3D model of the subject): give each such candidate at least one unit as its base in that asset class treatment (e.g. object-3d with a highlight and annotation) at the moment it is the subject. Never leave one unused.`] : []),
     ...(designedBudget ? ["A unit marked carriesDesignedOverlay will receive an essential map, chart or 3D overlay after this allocation, so it already counts as designed in maximumDesignedShare: give it real footage or a real still with motion as its base. designedBudget.designedShareLeftForOtherUnits is the designed share left for every other unit across the episode; keep designed base treatments within it."] : []),
   ].join("\n");
