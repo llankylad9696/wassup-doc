@@ -81,6 +81,12 @@ export function itemGround(item, html, posterGround = null, registryItem = null)
     const color = colorFromExpression(declared?.default ?? cssValue);
     if (color) return {color:color.hex,source:`item-canvas-token-default:${token}`,inkColor:null,inkSource:null};
   }
+  const customGrounds = [...clean.matchAll(/--([\w-]*(?:ground|canvas|background)[\w-]*)\s*:\s*([^;}]+)/gi)];
+  for (const [, name, cssValue] of customGrounds) {
+    const declared = variables.find(row => row?.id === name && row?.default !== undefined);
+    const color = colorFromExpression(declared?.default ?? cssValue);
+    if (color) return {color:color.hex,source:`item-canvas-token-default:--${name}`,inkColor:null,inkSource:null};
+  }
   const poster = parseColor(posterGround || item?.posterGround);
   if (poster) return {color:poster.hex,source:"official-preview-poster-dominant-edge",inkColor:null,inkSource:null};
 
@@ -158,11 +164,12 @@ function rootDocument({item, duration, width, height, ground, requiresWebGpu, bo
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground}}.brand-fixture{position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground};--hf-ui-canvas:${background};--_hf-ui-canvas:${background};${item?.flags?.webgpu?"" : ""}}</style>${head}</head><body><main class="brand-fixture" id="${rootId}" data-composition-id="${rootId}" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}"${requiresWebGpu?" data-requires-webgpu":""}${rootVariables}><div class="catalog-ground" style="position:absolute;inset:0;background:${background};pointer-events:none;z-index:0"></div>${body}</main><script>window.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(rootId)}]=window.__timelines[${JSON.stringify(rootId)}]||gsap.timeline({paused:true});</script><script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body></html>`;
 }
 
-export function buildSubcompositionHost({item, sourcePath, durationSec, width, height, ground, variableValues = {}, requiresWebGpu = false, variables = []} = {}) {
+export function buildSubcompositionHost({item, sourcePath, durationSec, width, height, ground, variableValues = {}, requiresWebGpu = false, variables = [], hostRootId = null} = {}) {
   const id = String(item?.id || "");
   const w = validDimension(width ?? item?.dimensions?.width,1920), h = validDimension(height ?? item?.dimensions?.height,1080);
   const duration = Number(durationSec) > 0 ? Number(durationSec) : boundedDuration(item);
-  const mount = `<div id="catalog-item-mount" class="clip" data-composition-id="${escapeHtml(id)}" data-composition-src="${escapeHtml(normalize(sourcePath))}" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${w}" data-height="${h}"${valuesAttribute(variableValues)}></div>`;
+  const rootId = typeof hostRootId === "string" && /^[A-Za-z][\w:.-]*$/.test(hostRootId) ? hostRootId : id || "catalog-item-mount";
+  const mount = `<div id="${escapeHtml(rootId)}" class="clip" data-composition-id="${escapeHtml(id)}" data-composition-src="${escapeHtml(normalize(sourcePath))}" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${w}" data-height="${h}"${valuesAttribute(variableValues)}></div>`;
   return rootDocument({item,duration,width:w,height:h,ground,requiresWebGpu,body:mount});
 }
 
@@ -277,7 +284,7 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
       const found=rootPattern.exec(html);
       if(found){const declaration=` data-composition-variables='${escapeHtml(JSON.stringify(variableDefinitions))}'`;html=html.replace(found[0],`<${found[1]}${found[2]}${declaration}>`);fs.writeFileSync(htmlFile,html);}
     }
-    indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions});
+    indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions,hostRootId:shape.compositionId});
   } else {
     const snippet = extractSnippet(html,htmlRelative,duration);
     const wrapper = `<div id="catalog-item-mount" class="clip" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${width}" data-height="${height}"${valuesAttribute(variableValues)}${variablesAttribute(variableDefinitions)}>${snippet.markup}</div>`;
@@ -293,29 +300,38 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
   return {projectRoot,indexHtml,shape,ground,variableDefinitions,variableValues,duration,width,height,recipe:evidence.recipe,sourcePath:htmlRelative};
 }
 
-export function catalogMechanicalCriteria({item,html,registryItem = {}} = {}) {
+export function catalogMechanicalCriteria({item,html,registryItem = {},sourceFiles = []} = {}) {
   const clean = stripComments(html).replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>|<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"").replace(/<!doctype[^>]*>|<\/?(?:html|head|body|template)\b[^>]*>/gi,"");
   const shape = itemShape(html);
   const recipe = extractTimelineRecipe(html);
+  const allSource = [html,...(Array.isArray(sourceFiles)?sourceFiles:[]).map(row=>typeof row==="string"?row:row?.text||"")].join("\n");
+  const sourceWithoutComments = stripComments(allSource);
+  const cssAnimations = [...sourceWithoutComments.matchAll(/@(?:-webkit-)?keyframes\s+([-\w]+)/gi)].map(row=>row[1]);
+  const hasSeekableCssAnimation = cssAnimations.some(name => {
+    const escaped = name.replace(/[|\\{}()[\]^$+*?.]/g,"\\$&");
+    return new RegExp("(?:^|[;{])\\s*animation(?:-name)?\\s*:[^;}]*\\b"+escaped+"\\b","i").test(sourceWithoutComments);
+  });
+  const hasSeekEventAdapter = /\baddEventListener\s*\(\s*["']hf-seek["']/i.test(sourceWithoutComments);
   const tags = [...(item?.tags||[]),...(item?.category||[])].join(" ");
   const description = `${item?.title||""} ${item?.description||""} ${tags}`.toLowerCase();
   const promisesMotion = /\b(?:animate|animation|motion|transition|wipe|reveal|slide|scale|rotate|bounce|fade|blur|sweep|stagger|kinetic|draw|race|pulse|move|spin|shake|zoom)\b/i.test(description);
   const deliberateStatic = /\b(?:static|still|passive|non[- ]animated|no motion|without motion)\b/i.test(description);
   const attachment = /\b(?:attachment|splitter|utility|helper|filter|plugin)\b/i.test(description);
   const markupCount = [...clean.matchAll(/<[a-z][\w:-]*(?:\s[^>]*)?>/gi)].length;
-  const hasTimelineRegistration = /__timelines/.test(stripComments(html));
+  const hasTimelineRegistration = /__timelines/.test(sourceWithoutComments);
   const x1Exempt = deliberateStatic ? "N3" : attachment && markupCount===0 ? "N6" : null;
-  const x1Pass = shape.kind === "subcomposition" ? hasTimelineRegistration : Boolean(recipe || hasTimelineRegistration || !promisesMotion || x1Exempt);
+  const hasMotionIntegration = Boolean(recipe || hasTimelineRegistration || hasSeekableCssAnimation || hasSeekEventAdapter);
+  const x1Pass = Boolean(hasMotionIntegration || !promisesMotion || x1Exempt);
   const numberVariables = Array.isArray(registryItem.variables) ? registryItem.variables.filter(row=>row?.type==="number") : [];
   const unboundedNumbers = numberVariables.filter(row=>!Number.isFinite(Number(row.min))||!Number.isFinite(Number(row.max))).map(row=>row.id);
   const randomSources = [...new Set((stripComments(html).match(/\b(?:Math\s*\.\s*random|Date\s*\.\s*now|performance\s*\.\s*now|requestAnimationFrame)\b/gi)||[]).map(value=>value.replace(/\s+/g,"")))];
   const criteria = {
-    X1:{pass:x1Pass,exemption:x1Exempt,shape:shape.kind,hasTimelineRegistration,recipeApplied:Boolean(recipe),reason:x1Pass?null:"motion is promised but no timeline registration or integration recipe is present"},
+    X1:{pass:x1Pass,exemption:x1Exempt,shape:shape.kind,hasTimelineRegistration,recipeApplied:Boolean(recipe),cssAnimationSeekable:hasSeekableCssAnimation,seekEventAdapter:hasSeekEventAdapter,reason:x1Pass?null:"motion is promised but no timeline registration or HyperFrames-seekable integration is present"},
     X6:{pass:markupCount>0,exemption:attachment&&markupCount===0?"N6":null,markupElementCount:markupCount,reason:markupCount?null:"source contains no markup after comments, style, and script are removed"},
     X7:{pass:randomSources.length===0,candidate:randomSources.length>0,sources:randomSources,reason:randomSources.length?"non-deterministic source requires visual seekability review":null},
     X8:{pass:unboundedNumbers.length===0,candidate:unboundedNumbers.length>0,variables:unboundedNumbers,reason:unboundedNumbers.length?"number variables require both min and max bounds":null},
   };
-  return {shape,recipe,criteria,markupCount,promisesMotion,deliberateStatic,attachment};
+  return {shape,recipe,criteria,markupCount,promisesMotion,deliberateStatic,attachment,hasSeekableCssAnimation,hasSeekEventAdapter};
 }
 
 export async function dominantEdgeColor(imageBytes) {

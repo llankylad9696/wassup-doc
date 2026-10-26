@@ -29,7 +29,7 @@ async function composeReviewFrame({root, destination, frameBytes, contactSheetPa
   // The canvas holds the 1280x720 frame on the left; the contact sheet and poster stack in the 400 px column beside it.
   const output=await sharp({create:{width:1680,height:720,channels:3,background:"#1b1230"}}).composite(parts).jpeg({quality:84}).toBuffer();
   fs.mkdirSync(path.dirname(destination),{recursive:true});fs.writeFileSync(destination,output);
-  return {path:destination,sha256:digest(output)};
+  return {path:destination,sha256:digest(output),width:1680,height:720,bytes:output.length};
 }
 
 /** One routed semantic review for a mounted catalog item. Unavailable review stays UNREVIEWED. */
@@ -50,7 +50,7 @@ export async function reviewCatalogVisual({root=process.cwd(),item,contactSheet,
       const frame=selected[index];
       const file=path.join(reviewDir,`${labels[index]}.jpg`);
       const composed=await composeReviewFrame({root,destination:file,frameBytes:frame.bytes,contactSheetPath:sheetFile,posterPath:posterBytes?posterFile:null});
-      reviewFrames.push({label:labels[index],file:composed.path,timeSec:frame.timeSec,sha256:composed.sha256});
+      reviewFrames.push({label:labels[index],file:composed.path,timeSec:frame.timeSec,sha256:composed.sha256,width:composed.width,height:composed.height,bytes:composed.bytes});
     }
     const checks=[
       `F1: The installed item is named ${item.id}. Description: ${String(item.description||item.title||"No description was supplied.")}. Confirm the rendered subject is specific to this description; the contact sheet is shown beside each sample and the official registry poster is the lower reference panel when available.`,
@@ -61,9 +61,10 @@ export async function reviewCatalogVisual({root=process.cwd(),item,contactSheet,
     const identity={rendererSourceSha256:String(item.implementationHash||item.itemHash),params:{shape:criteria.shape||null,ground:ground||null},fixturePayload:{itemHash:item.itemHash||null,contactSheetSha256:base.contactSheetSha256,posterSha256:base.posterSha256,description:String(item.description||item.title||"")},hyperframesVersion:JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8")).version,engineTreeSha256:qualificationInputsHash(root),sampleTimesSec:selected.map(row=>Number(row.timeSec))};
     base.renderIdentitySha256=digest(JSON.stringify(identity));
     const result=await reviewTreatmentFrames({root,episode:fixtureEpisodeForItem(item),treatmentId:item.id,qaProfile:"catalog-item-visual-v1",profile,frames:reviewFrames,deterministicSummary:"HyperFrames lint, check, and two independent GPU renders are recorded in the catalog qualification evidence.",renderIdentity:identity,useCache:true,...(runTask?{runTask}:{}),...(sleep?{sleep}:{}),evidence:{contactSheet:contactSheet.replaceAll("\\","/"),contactSheetSha256:base.contactSheetSha256,posterSha256:base.posterSha256,ground}});
-    if (result.outcome==="PASS"||result.verdict==="PASS") return {...base,status:"PASS",verdict:result.verdict,outcome:result.outcome,votes:result.votes||[],tiebreak:result.tiebreak||null,reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,usage:result.usage||[],requestId:result.requestId||null,frames:result.frames||reviewFrames.map(row=>({label:row.label,sha256:row.sha256,timeSec:row.timeSec}))};
-    if (result.outcome==="FAIL"||result.verdict==="FAIL") return {...base,status:"FAIL",verdict:result.verdict,outcome:result.outcome,reason:result.reason||result.note||"visual review found a failed F criterion",votes:result.votes||[],tiebreak:result.tiebreak||null,reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,usage:result.usage||[],requestId:result.requestId||null,frames:result.frames||reviewFrames.map(row=>({label:row.label,sha256:row.sha256,timeSec:row.timeSec}))};
-    return {...base,status:"UNREVIEWED",reason:result.reason||result.errorClass||"visual-review-unavailable",errorClass:result.errorClass||null,votes:result.votes||[],usage:result.usage||[],reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,requestId:result.requestId||null,frames:result.frames||reviewFrames.map(row=>({label:row.label,sha256:row.sha256,timeSec:row.timeSec}))};
+    const frameEvidence=reviewFrames.map(({label,sha256,timeSec,width,height,bytes})=>({label,sha256,timeSec,width,height,bytes}));
+    if (result.outcome==="PASS"||result.verdict==="PASS") return {...base,status:"PASS",verdict:result.verdict,outcome:result.outcome,votes:result.votes||[],tiebreak:result.tiebreak||null,majority:result.majority||null,retryCount:result.retryCount??null,reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,usage:result.usage||[],requestId:result.requestId||null,frames:result.frames||frameEvidence,frameAttachments:frameEvidence};
+    if (result.outcome==="FAIL"||result.verdict==="FAIL") return {...base,status:"FAIL",verdict:result.verdict,outcome:result.outcome,reason:result.reason||result.note||"visual review failed a named F criterion",votes:result.votes||[],tiebreak:result.tiebreak||null,majority:result.majority||null,retryCount:result.retryCount??null,reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,usage:result.usage||[],requestId:result.requestId||null,frames:result.frames||frameEvidence,frameAttachments:frameEvidence};
+    return {...base,status:"UNREVIEWED",reason:result.reason||result.errorClass||"visual-review-unavailable",errorClass:result.errorClass||null,votes:result.votes||[],tiebreak:result.tiebreak||null,majority:result.majority||null,retryCount:result.retryCount??null,usage:result.usage||[],reviewInputSha256:result.reviewInputSha256||null,reviewerFingerprint:result.reviewerFingerprint||null,requestId:result.requestId||null,frames:result.frames||frameEvidence,frameAttachments:frameEvidence};
   } catch(error) {
     return {...base,status:"UNREVIEWED",reason:String(error?.message||error).slice(0,500),errorClass:error?.errorClass||"review-unavailable"};
   }

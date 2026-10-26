@@ -171,7 +171,10 @@ export function deriveCatalogItemFields({row, registryItem, files = [], factualS
     }
   }
   const tags = Array.isArray(registryItem?.tags) ? registryItem.tags : Array.isArray(row?.tags) ? row.tags : [];
-  const scriptDetails = scriptDataDetails(sourceFiles);
+  // Inline arrays and numeric constants are shipped implementation unless the registry
+  // declares a generic data slot. Guessing they are input rewrites transcripts, chart data
+  // and layout tables, and creates slots that the item never offered.
+  const scriptDetails = [];
   const slots = [...visible, ...variables, ...mediaSlots, ...scriptDetails].filter(slot => slot.type !== "network" && !(decorativeOnly && slot.type === "data"));
   const slotTypes = unique(slots.map(slot => slot.type));
   const flags = {
@@ -185,7 +188,7 @@ export function deriveCatalogItemFields({row, registryItem, files = [], factualS
   const dimensions = registryItem?.dimensions || row?.dimensions || null;
   const durationSec = Number(registryItem?.duration ?? row?.duration ?? 0) || null;
   const familyTags = unique(tags.map(value => String(value).trim().toLowerCase()).filter(Boolean)).sort();
-  const contentBearing = slots.some(slot => slot.type === "text" || slot.type === "image" || slot.valueType === "number" || slot.shape === "inline-numeric-literals");
+  const contentBearing = slots.some(slot => slot.type === "text" || slot.type === "image" || slot.valueType === "number");
   const fileHashes = files.map(file => ({path:normalizeRelative(file.path), sha256:file.sha256 || sha256(file.bytes || file.text || "")})).sort((a,b)=>a.path.localeCompare(b.path));
   return {kind:String(row?.type || registryItem?.type || "").toLowerCase().replace(/^hyperframes:/,""),dimensions,durationSec,families:familyTags,slots,slotTypes,contentBearing,decorativeOnly,flags,fileHashes};
 }
@@ -228,7 +231,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     .replace(/<[^>]*\bdata-hf-slot\s*=\s*(["'])data:[A-Za-z0-9_.-]+\1[^>]*\/?>/gi, "")
     .replace(/\{\{\s*data\.[A-Za-z0-9_.-]+\s*\}\}/gi, "");
   const slots = {text:{},image:{},video:{},data:{},timing:{startSec:0,durationSec:Math.max(1,Number(item.durationSec)||Number(item.duration)||5)}};
-  const details = Array.isArray(item.slots) ? item.slots.filter(row => row.source!=="visible-dom-text"&&row.source!=="declared-variable"&&!(decorativeOnly && row.type === "data")) : [];
+  const details = Array.isArray(item.slots) ? item.slots.filter(row => row.source!=="visible-dom-text"&&row.source!=="declared-variable"&&!row.shape&&!(decorativeOnly && row.type === "data")) : [];
   const shippedText=readVisibleTextLiterals(sourceHtml).rows.map(row=>row.value.trim()).filter(Boolean);
   let textCount=0, imageCount=0, videoCount=0;
   const idFor = (type,index) => `${type}-${String(index).padStart(3,"0")}`;
@@ -240,7 +243,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     else if(type==="data")slots.data[key]=key==="rows"?[{label:"FIXTURE-data-row",value:1}]:"FIXTURE-data";
   }
   textCount=genericRefs.filter(row=>row.type==="text").length;
-  const sourceDataDetails=details.filter(row=>row.type==="data");
+  const sourceDataDetails=details.filter(row=>row.type==="data"&&!row.shape);
   if(sourceDataDetails.length||genericRefs.some(row=>row.type==="data")){
     slots.data.sourceId="FIXTURE-SOURCE";
     slots.data.claimKey="fixture-data";
@@ -300,7 +303,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     sourceHtml = /<head\b[^>]*>/i.test(sourceHtml) ? sourceHtml.replace(/<head\b[^>]*>/i, match => `${match}${prelude}`) : sourceHtml.replace(/<body\b[^>]*>/i, match => `${match}${prelude}`);
   }
   const localAssetShim=localCatalogAssetFetchShim(root,copied,html.path);
-  if(localAssetShim)sourceHtml=/<head\b[^>]*>/i.test(sourceHtml)?sourceHtml.replace(/<head\b[^>]*>/i,match=>`${match}${localAssetShim}`):sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}${localAssetShim}`);
+  if(localAssetShim)sourceHtml=injectCatalogRuntimeScript(sourceHtml,localAssetShim);
   sourceHtml=replaceCssCsp(sourceHtml,strictFixtureCsp);
   fs.writeFileSync(htmlFile,sourceHtml);
   const slotNeeds=[...new Set(details.map(row=>row.type).filter(type=>["text","image","video","audio","data","timing"].includes(type)))].map(type=>({type:type==="audio"?"video":type,required:true,source:"registry-derived"}));
@@ -310,6 +313,34 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
   if(sourceDataDetails.length&&!slotNeeds.some(row=>row.type==="data"))slotNeeds.push({type:"data",required:true,source:"inline-data"});
   for(const type of ["text","image","video","data"])if(!Object.keys(slots[type]).length||decorativeOnly&&type==="data")delete slots[type];
   return {sourceDirectory,htmlFile,installedFiles:[...copied,{path:syntheticAssets.image,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.image)).replaceAll("\\","/")},{path:syntheticAssets.video,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.video)).replaceAll("\\","/")}],slots,item:{...item,decorativeOnly,slots:slotNeeds},fixtureVariableValues,shippedText,counts:{text:textCount,image:imageCount,video:videoCount,data:decorativeOnly?0:sourceDataDetails.length},dataBinding,decorativeConstants};
+}
+
+function openingTagOutsideComment(html,tagName,start=0,end=html.length){
+  const pattern=new RegExp(`<${tagName}\\b[^>]*>`,"ig");pattern.lastIndex=start;
+  let match;
+  while((match=pattern.exec(html))&&match.index<end){
+    const before=html.slice(0,match.index),commentStart=before.lastIndexOf("<!--"),commentEnd=before.lastIndexOf("-->");
+    if(commentStart<=commentEnd)return match;
+  }
+  return null;
+}
+
+function injectCatalogRuntimeScript(html,script){
+  const template=openingTagOutsideComment(html,"template");
+  if(template)return html.slice(0,template.index+template[0].length)+script+html.slice(template.index+template[0].length);
+  const body=openingTagOutsideComment(html,"body");
+  if(body){
+    const bodyStart=body.index+body[0].length,bodyClose=html.toLowerCase().indexOf("</body",bodyStart),bodyEnd=bodyClose<0?html.length:bodyClose;
+    const pattern=/<([a-z][\w:-]*)([^>]*)>/ig;pattern.lastIndex=bodyStart;let match,root=null;
+    while((match=pattern.exec(html))&&match.index<bodyEnd){
+      const before=html.slice(0,match.index),commentStart=before.lastIndexOf("<!--"),commentEnd=before.lastIndexOf("-->");
+      if(commentStart>commentEnd)continue;
+      if(/\bdata-composition-id\s*=/.test(match[2])){root=match;break;}
+    }
+    const at=root?root.index+root[0].length:bodyStart;
+    return html.slice(0,at)+script+html.slice(at);
+  }
+  return script+html;
 }
 
 export function buildFixtureEvidence({root,slots,assetPath}) {
@@ -338,21 +369,24 @@ export function replaceCssCsp(html, csp) {
 }
 
 function localCatalogAssetFetchShim(root,copied,htmlPath){
-  const base=path.posix.dirname(htmlPath),assets={},maxBytes=5*1024*1024;let total=0;
+  const assets={},basenameCounts=new Map(),maxBytes=5*1024*1024;let total=0;
+  for(const row of copied){if(row.path===htmlPath)continue;const basename=path.posix.basename(row.path);basenameCounts.set(basename,(basenameCounts.get(basename)||0)+1);}
   for(const row of copied){
     if(row.path===htmlPath)continue;
-    const relative=path.posix.relative(base,row.path);
-    if(!relative||relative.startsWith("../")||path.posix.isAbsolute(relative))continue;
     const file=path.resolve(root,row.sourcePath);let bytes;
     try{bytes=fs.readFileSync(file);}catch{continue;}
     if(!bytes.length||bytes.length>maxBytes||total+bytes.length>maxBytes)continue;
-    const extension=path.posix.extname(relative).toLowerCase();
+    const extension=path.posix.extname(row.path).toLowerCase();
     const mime=({".css":"text/css",".html":"text/html",".js":"text/javascript",".json":"application/json",".svg":"image/svg+xml",".ttf":"font/ttf",".otf":"font/otf",".woff":"font/woff",".woff2":"font/woff2",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp"})[extension]||"application/octet-stream";
-    assets[relative]={data:bytes.toString("base64"),mime};total+=bytes.length;
+    const relative=path.posix.normalize(row.path).replace(/^\.\/+/,"").replace(/^\/+/,"");
+    assets[relative]={data:bytes.toString("base64"),mime};
+    const basename=path.posix.basename(row.path);
+    if(basenameCounts.get(basename)===1)assets[basename]={data:bytes.toString("base64"),mime};
+    total+=bytes.length;
   }
   if(!Object.keys(assets).length)return "";
   const serialized=JSON.stringify(assets).replaceAll("<","\\u003c");
-  return `<script data-catalog-local-assets>(function(){const assets=${serialized};const nativeFetch=window.fetch.bind(window);window.fetch=function(input,init){let url;try{url=new URL(typeof input==="string"?input:input.url,document.baseURI)}catch{return nativeFetch(input,init)}if(url.origin===location.origin&&url.protocol===location.protocol&&(init?.method||input?.method||"GET").toUpperCase()==="GET"){let key=null;try{const pathname=decodeURIComponent(url.pathname);key=Object.keys(assets).find(candidate=>pathname.endsWith("/"+candidate.replaceAll("\\\\","/")))}catch{}if(key){const asset=assets[key],bytes=Uint8Array.from(atob(asset.data),value=>value.charCodeAt(0));return Promise.resolve(new Response(bytes,{status:200,headers:{"Content-Type":asset.mime}}))}}return nativeFetch(input,init)}})();</script>`;
+  return `<script data-catalog-local-assets>(function(){if(window.__catalogLocalAssetFetchShimInstalled)return;window.__catalogLocalAssetFetchShimInstalled=true;const assets=${serialized};const nativeFetch=window.fetch.bind(window);window.fetch=function(input,init){let url;try{url=new URL(typeof input==="string"?input:input.url,document.baseURI)}catch{return nativeFetch(input,init)}const loopback=url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);const sameOrigin=url.origin===location.origin&&url.protocol===location.protocol;if((sameOrigin||loopback)&&(init?.method||input?.method||"GET").toUpperCase()==="GET"){let key=null;try{const pathname=decodeURIComponent(url.pathname);key=Object.keys(assets).find(candidate=>pathname.endsWith("/"+candidate.replaceAll("\\\\","/")))}catch{}if(key){const asset=assets[key],bytes=Uint8Array.from(atob(asset.data),value=>value.charCodeAt(0));return Promise.resolve(new Response(bytes,{status:200,headers:{"Content-Type":asset.mime}}))}}return nativeFetch(input,init)}})();</script>`;
 }
 
 export function parseArgs(argv) {
@@ -697,7 +731,8 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     const sourceRow=installedFiles.find(row=>/\.html?$/i.test(String(row.path||row)));
     const originalHtml=fs.readFileSync(path.resolve(root,String(sourceRow.path||sourceRow)),"utf8");
     const shape=itemShape(originalHtml),ground=itemGround(item,originalHtml,item.posterGround,registryItem);
-    const mechanical=catalogMechanicalCriteria({item,html:originalHtml,registryItem});
+    const sourceFiles=fixture.installedFiles.filter(row=>row.sourcePath&&/\.(?:html?|css|js|mjs)$/i.test(row.path)&&fs.existsSync(path.resolve(root,row.sourcePath))).map(row=>({path:row.path,text:fs.readFileSync(path.resolve(root,row.sourcePath),"utf8")}));
+    const mechanical=catalogMechanicalCriteria({item,html:originalHtml,registryItem,sourceFiles});
     checks.shape=shape;checks.ground=ground;checks.variables={bound:fixture.fixtureVariableValues,styleAndTimingDefaultsKept:(registryItem.variables||[]).filter(row=>row?.role!=="content").map(row=>({id:row.id,default:row.default}))};
     checks.criteria={...mechanical.criteria};
     const assetPaths=createPlaceholderMedia(root,sourceDirectory,fixture.installedFiles);

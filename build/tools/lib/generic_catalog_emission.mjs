@@ -255,10 +255,12 @@ export async function localizeCatalogAssets({files = [], registryItem = {}, fetc
     let text = output.get(filePath).toString("utf8");
     // Resource hints are not assets; remove them so they cannot trigger egress or false license failures.
     text = text.replace(/<link\b(?=[^>]*\brel\s*=\s*(["']?)(?:preconnect|dns-prefetch)\1)[^>]*>/gi, "");
-    const importPattern = /@import\s+(?:url\(\s*)?["']?(https:\/\/fonts\.googleapis\.com\/[^"')\s;]+)["']?\s*\)?\s*([^;]*);/gi;
+    // Google font axes use semicolons inside the URL (for example wght@400;500;700).
+    // A quote-aware URL capture prevents the old pattern from leaving a truncated axis in CSS.
+    const importPattern = /@import\s+(?:url\(\s*)?(?:["'](https:\/\/fonts\.googleapis\.com\/[^"']+)["']|(https:\/\/fonts\.googleapis\.com\/[^)\s;]+))\s*\)?\s*([^;]*);/gi;
     const imports = [...text.matchAll(importPattern)];
     for (const match of imports) {
-      const css = await googleFontCss(match[1], filePath);
+      const css = await googleFontCss(match[1]||match[2], filePath);
       if (css !== null) text = text.replace(match[0], css);
     }
     const links = [...text.matchAll(/<link\b[^>]*>/gi)];
@@ -285,9 +287,15 @@ export async function localizeCatalogAssets({files = [], registryItem = {}, fetc
     for (const match of text.matchAll(/<(?:script|img|image|video|audio|source|link)\b[^>]*\b(?:src|href|poster)\s*=\s*(["'])(https?:\/\/[^"']+)\1[^>]*>/gi)) candidates.add(match[2]);
     for (const match of text.matchAll(/url\(\s*(["']?)(https?:\/\/[^)'"\s]+)\1\s*\)/gi)) candidates.add(match[2]);
     for (const match of text.matchAll(/\bsrcset\s*=\s*(["'])([^"']+)\1/gi)) for(const entry of match[2].split(",")){const url=/^\s*(https?:\/\/\S+)/i.exec(entry)?.[1];if(url)candidates.add(url);}
-    for (const match of text.matchAll(/@import\s+(?:url\(\s*)?["']?(https?:\/\/[^"')\s;]+)["']?\s*\)?\s*[^;]*;/gi)) candidates.add(match[1]);
+    for (const match of text.matchAll(/@import\s+(?:url\(\s*)?(?:["'](https?:\/\/[^"']+)["']|(https?:\/\/[^)\s;]+))\s*\)?\s*[^;]*;/gi)) candidates.add(match[1]||match[2]);
+    const moduleSources=[];
+    if(/\.(?:m?js)$/i.test(filePath))moduleSources.push(text);
+    if(/\.html?$/i.test(filePath)){
+      for(const match of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(/\btype\s*=\s*["']module["']/i.test(match[1])&&!/\bsrc\s*=/.test(match[1]))moduleSources.push(match[2]);
+      for(const match of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))if(/\btype\s*=\s*["']importmap["']/i.test(match[1]))try{const map=JSON.parse(match[2]);const visit=value=>{if(typeof value==="string"&&/^https?:\/\//i.test(value))candidates.add(value);else if(Array.isArray(value))for(const row of value)visit(row);else if(value&&typeof value==="object")for(const row of Object.values(value))visit(row);};visit(map);}catch{}
+    }
+    for(const source of moduleSources)for(const match of source.matchAll(/\b(?:import|export)\s*(?:\(\s*["'](https?:\/\/[^"']+)["']\s*\)|["'](https?:\/\/[^"']+)["']|[^'";]*?\sfrom\s*["'](https?:\/\/[^"']+)["'])/g))candidates.add(match[1]||match[2]||match[3]);
     if (/\.(?:m?js)$/i.test(filePath)) {
-      for (const match of text.matchAll(/\bimport\s*(?:\(\s*["'](https?:\/\/[^"']+)["']\s*\)|[^'";]*?\sfrom\s*["'](https?:\/\/[^"']+)["'])/g)) candidates.add(match[1] || match[2]);
       for (const match of text.matchAll(/\b(?:importScripts|require)\s*\(\s*["'](https?:\/\/[^"']+)["']/g)) candidates.add(match[1]);
       for (const match of text.matchAll(/\b(?:fetch|WebSocket)\s*\(\s*["'](https?:\/\/[^"']+)["']/g)) fail("network-asset-unlicensed", match[1], "runtime network endpoints cannot be localized as static catalog assets");
     }
