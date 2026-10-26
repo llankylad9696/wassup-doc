@@ -8557,3 +8557,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   for hyperframes 0.8.206 + remotion 4.0.539 gates. Collect with plan/tools/collect_auto_adopt.sh when green.
 - W779 (facts, 59e96ba16) dispatched: what installing each pinned Remotion source's deps takes. Lanes: W777, W779.
 - Next: daily result -> collect auto-adopt -> skills refresh confirmed -> ONE full catalog requalification in main -> ship #1.
+
+## UPDATE 656 (2026-10-27 02:20) - auto-adopt baseline gate and cleanup fixed; YouTube watch false positives fixed; daily re-run
+- First real daily run: discovery now proposes hyperframes 0.8.206, remotion 4.0.539, maplibre-gl, three, sharp; it failed at
+  baseline-fixture-render because W761 required catalog.deterministicGatePassed, which render_catalog_adopted_fixture.mjs never
+  wrote (tests stubbed the fixture). Fixed + producer/consumer contract test (af86f0fcd).
+- Rejected-candidate cleanup failed on dependency junctions (git worktree remove), leaving branch auto/adopt-20261026 (0 commits,
+  deleted). Cleanup now unlinks links first, prunes, deletes the branch; real-git junction regression (48bc72263).
+- 7 false provider degradations CLEARED by W778. Remaining degraded: agent-space, assemblyai, noaa-photo, twelve-labs, usgs.
+- youtube-policy-change was a watcher false positive (per-request numeric token line; locale flip): fixed a3acab2fb; digest classes
+  4 (policy) and 5 (generic). npm audit 16 high ledgered (MAINT-AUDIT-HIGH, after auto-adopt).
+- Running: daily maintenance re-run (.tmp/maint/daily_20261027b.json, task bmuebu8qj); lanes W777, W779.
