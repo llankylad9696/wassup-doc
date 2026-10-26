@@ -8533,3 +8533,17 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Running: W771b, W777, W778 lanes; `node build/tools/maintenance_daily.mjs --auto-adopt-dry-run` (output .tmp/maint/dryrun_20261027.json).
 - Next: read the dry run; run the real daily (gated auto-adopt to hyperframes 0.8.206 on auto/adopt-20261027) once it shows the
   expected plan; collect W771b; collect the auto-adopt branch; one full catalog requalification; ship #1.
+
+## UPDATE 654 (2026-10-27 00:55) - auto-adopt unblocked twice; gate manifest committed; W778 collected; daily maintenance running
+- Dry run showed auto-adopt failing at dependency-discovery: npm outdated --json (19.5 KB; array rows per dependent) was cut by a
+  12 KB output cap and misreported. Fixed in maintenance_dependencies.mjs + test_maintenance_dependencies.mjs (948aa4da6); live
+  probe failures [].
+- build/gate_manifest.json is TRACKED (committed 2026-09-16 in the embedded format the HEAD reader rejects; that is W772 G1 for
+  every worktree/release checkout). Committed the canonical migration + build/gate_evidence/ (b569daeb4); 426 approvals and all other
+  fields byte-identical; verify true.
+- W778 collected (f9f826fbc): adapter-profile canaries; live 5/7 pass, oecd 500 transient, geonames credential-missing in lane.
+- Running: `node build/tools/maintenance_daily.mjs` (output .tmp/maint/daily_20261027.json/.err): skills refresh, provider re-probe
+  (should clear the 7 false degradations), gated auto-adopt branch auto/adopt-20261027 (hyperframes 0.8.206, remotion 4.0.539).
+  Lanes: W771b, W777.
+- Next: read the daily result; collect the auto-adopt branch via plan/tools/collect_auto_adopt.sh when its gates are green; then
+  collect W771b and run the one full catalog requalification.
