@@ -12,6 +12,8 @@ import {CRITICAL_TESTS, STRESS_TESTS, planHardeningSuite} from "./hardening_test
 import {computeEngineTreeHash, engineTreeEntries, isChannelOwnedPath, isEngineOwnedPath, isRuntimeStatePath} from "./engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./gate_integrity.mjs";
+
+const ENGINE_SOURCE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 import {activateBuildDelegation, readBuildDelegation} from "./build_delegation.mjs";
 import {adoptedEngineRelease} from "./automatic_repair.mjs";
 import {resolveGateEvidence} from "./gate_evidence.mjs";
@@ -343,6 +345,10 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
   }
   for (const relative of GATE_FILES_HARDCODED) {
     if (fs.existsSync(path.join(root, relative))) continue;
+    // Protected JSON configs are read by real code during the fixture (channel_sync loads the engine freshness policy, W767b):
+    // they carry the engine's real bytes; a "# fixture" placeholder is not JSON.
+    const engineFile = path.join(ENGINE_SOURCE_ROOT, relative);
+    if (/\.json$/i.test(relative) && fs.existsSync(engineFile)) { write(root, relative, fs.readFileSync(engineFile, "utf8")); continue; }
     const fixture = /(^|\/)test_[^/]+\.mjs$/i.test(relative) ? "// fixture test stub\n" : "# fixture protected file\n";
     write(root, relative, fixture);
   }
