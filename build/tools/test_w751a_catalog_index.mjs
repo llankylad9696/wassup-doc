@@ -28,6 +28,11 @@ assert(audioOnly.slots.some(slot=>slot.type==="audio"),"audio src is represented
 assert.equal(audioOnly.contentBearing,false,"audio alone is not a visible content slot");
 const numericData=deriveCatalogItemFields({row:{name:"numeric-data",type:"block"},registryItem:{name:"numeric-data",type:"hyperframes:block"},files:[{path:"compositions/numeric-data.html",text:"<script>const points = [{value: 17}];</script>"}]});
 assert.equal(numericData.contentBearing,true,"inline numeric data is content-bearing");
+const decorativeData=deriveCatalogItemFields({row:{name:"aurora-drift",type:"component",tags:["chart","data"]},registryItem:{name:"aurora-drift",type:"hyperframes:component"},factualSafetyNotes:["Decorative treatment only — never use as factual evidence."],files:[{path:"compositions/aurora-drift.html",text:"<script>const points = [{value: 17}];</script>"}]});
+assert.equal(decorativeData.decorativeOnly,true);
+assert.equal(decorativeData.slots.some(slot=>slot.type==="data"),false,"decorative treatments never receive an inferred data slot");
+const decorativeIndex=buildHyperFramesCatalogIndex({registryItems:[{name:"aurora-drift",type:"component",tags:["chart","data"]}],inventoryRecords:[{name:"aurora-drift",sourceCollection:"HeyGen HyperFrames registry / CLI catalog",category:["decorative"],tags:["chart","data"]}],adopted:{items:[]},pinnedVersion:HYPERFRAMES_VERSION,now:new Date("2026-10-25T00:00:00.000Z")});
+assert.equal(decorativeIndex.items[0].slots.some(slot=>slot.type==="data"),false,"slot inference respects the decorative-only role");
 assert.equal(parseCatalogOutput(JSON.stringify([row])).length,1);
 assert.throws(()=>parseCatalogOutput(JSON.stringify([{name:"bad",type:"example"}])),/complete block\/component list/);
 
@@ -48,4 +53,5 @@ assert.equal(committed.items.filter(item=>item.tier==="integrated"&&item.type!==
 assert.equal(committed.items.filter(item=>item.tier==="integrated").length,46,"all W69 ports remain integrated, including the four example-only ports");
 assert(committed.items.filter(item=>item.type!=="example-port").every(item=>/^[a-f0-9]{64}$/i.test(item.itemHash)&&Array.isArray(item.fileHashes)&&item.fileHashes.length>0));
 assert.equal(new Set(committed.items.map(item=>item.id.toLowerCase())).size,committed.items.length);
+assert(committed.items.filter(item=>item.type!=="example-port").every(item=>Array.isArray(item.families)&&item.families.every(family=>/^[a-z][a-z0-9-]*$/.test(family))),"catalog families must be valid treatment-registry family IDs; numeric-leading tags receive a family prefix");
 console.log("test_w751a_catalog_index: PASS (CLI schema, derived fields, W69 tiers, complete pinned index)");

@@ -72,7 +72,8 @@ async function qualifyIndexedItem({root,item,implementationHash,now=()=>new Date
   }else{
     result=await qualifyCatalogItem({root,item,registryItem,installedFiles:cached.files,implementationHash});
   }
-  return{schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",checks:result.checks||{},reasons:[...new Set(result.reasons||[])],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
+  const failures=Array.isArray(result.failures)?result.failures:(result.status==="PASS"?[]:[{class:result.reasons?.[0]||"catalog-qualification-failed",reason:result.reasons?.[0]||"qualification failed",stderrTail:"",origin:"item"}]);
+  return{schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
 }
 
 function runQualificationWorkerPool(root,rows,size,implementationHash,onComplete){
@@ -132,7 +133,8 @@ export async function qualifyCatalogItems({root=ROOT,only=[],max=null,qualify=qu
       let result;
       if(!cached.valid||!registryItem){const reason=!cached.valid?cached.reason:"catalog-registry-item-missing";result={status:"FAIL",checks:{cache:{pass:false,reason}},reasons:[reason],itemHash:item.itemHash,implementationHash,renderedAt:now().toISOString(),contactSheet:null};}
       else result=await qualify({root,item,registryItem,installedFiles:cached.files,implementationHash});
-      const record={schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",checks:result.checks||{},reasons:[...new Set(result.reasons||[])],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
+      const failures=Array.isArray(result.failures)?result.failures:(result.status==="PASS"?[]:[{class:result.reasons?.[0]||"catalog-qualification-failed",reason:result.reasons?.[0]||"qualification failed",stderrTail:"",origin:"item"}]);
+      const record={schemaVersion:1,name:item.id,type:item.type,status:result.status==="PASS"?"PASS":"FAIL",failureClass:failures[0]?.class||null,stderrTail:failures[0]?.stderrTail||"",failures,checks:result.checks||{},reasons:[...new Set(result.reasons||failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt:result.renderedAt||now().toISOString(),contactSheet:result.contactSheet||null,...(result.contactSheetBytes?{contactSheetBytes:result.contactSheetBytes}:{}),...(result.contactSheetSha256?{contactSheetSha256:result.contactSheetSha256}:{})};
       atomicJson(path.join(root,QUALIFICATION_ROOT,`${item.id}.json`),record);return{...record,id:item.id};
     },async result=>onComplete(result));
   const allRecords=[...skipped,...completed];
@@ -148,7 +150,7 @@ if(!isMainThread&&parentPort){
     if(message?.type==="stop"){parentPort.close();return;}
     if(message?.type!=="qualify")return;
     try{const record=await qualifyIndexedItem(message);parentPort.postMessage({type:"complete",record});}
-    catch(error){parentPort.postMessage({type:"complete",record:{schemaVersion:1,name:message.item?.id||"unknown",type:message.item?.type||null,status:"FAIL",checks:{execution:{pass:false,reason:String(error?.message||error).slice(0,500)}},reasons:["qualification-worker-execution-failed"],itemHash:message.item?.itemHash||null,implementationHash:message.implementationHash,renderedAt:new Date().toISOString(),contactSheet:null}});}
+    catch(error){const diagnostic=String(error?.stderrTail||"").slice(-4000);parentPort.postMessage({type:"complete",record:{schemaVersion:1,name:message.item?.id||"unknown",type:message.item?.type||null,status:"FAIL",failureClass:"qualification-worker-execution-failed",stderrTail:diagnostic,failures:[{class:"qualification-worker-execution-failed",reason:String(error?.message||error).slice(0,500),stderrTail:diagnostic,origin:"environment"}],checks:{execution:{pass:false,reason:String(error?.message||error).slice(0,500),stderrTail:diagnostic}},reasons:["qualification-worker-execution-failed"],itemHash:message.item?.itemHash||null,implementationHash:message.implementationHash,renderedAt:new Date().toISOString(),contactSheet:null}});}
   });
 }
 

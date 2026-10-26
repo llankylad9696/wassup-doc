@@ -48,11 +48,246 @@ function escape(value) {
 }
 
 export function catalogIsolationCsp() {
-  return "default-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; img-src 'self' data:; media-src 'self' data:; frame-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self' data:";
+  return "default-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; img-src 'self' data:; media-src 'self' data:; frame-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self' file: data:";
+}
+
+const LOCALIZED_ASSET_MAX_BYTES = 5 * 1024 * 1024;
+const sha256 = value => sha(value);
+const fontPath = url => /\.(?:woff2?|ttf|otf)(?:$|[?#])/i.test(String(url));
+const tail = value => String(value || "").slice(-4000);
+
+function recordedAssetLicense(registryItem, url) {
+  const rows = [registryItem?.assetLicenses, registryItem?.assets, registryItem?.licenses]
+    .flatMap(value => Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : []);
+  const row = rows.find(value => value && typeof value === "object" && String(value.url || value.source || "") === url);
+  if (!row) return null;
+  const name = String(row.license || row.spdx || "").trim();
+  const normalized = /^(?:OFL(?:-1\.1)?|SIL Open Font License(?: Version 1\.1)?)$/i.test(name) ? "OFL-1.1"
+    : /^(?:Apache(?: License)?(?:-2\.0| 2\.0)|Apache-2\.0)$/i.test(name) ? "Apache-2.0" : null;
+  return normalized && String(row.licenseEvidence || row.evidence || "").trim()
+    ? {license: normalized, licenseEvidence: String(row.licenseEvidence || row.evidence).trim()}
+    : null;
+}
+
+function safeAssetUrl(value) {
+  let parsed;
+  try { parsed = new URL(String(value).startsWith("//") ? `https:${value}` : value); } catch { return null; }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+  parsed.hash = "";
+  return parsed.href;
+}
+
+async function fetchAsset(url, fetchImpl) {
+  const response = await fetchImpl(url, {redirect: "error", signal: AbortSignal.timeout(30_000)});
+  if (!response?.ok) throw new Error(`HTTP ${response?.status ?? "unavailable"}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > LOCALIZED_ASSET_MAX_BYTES) throw new Error(`asset size outside 1..${LOCALIZED_ASSET_MAX_BYTES} byte intake limit`);
+  return bytes;
+}
+
+function supportedLicenseText(text) {
+  if (/SIL OPEN FONT LICENSE(?: Version 1\.1)?/i.test(text)) return "OFL-1.1";
+  if (/Apache License[\s\S]{0,300}Version 2\.0/i.test(text)) return "Apache-2.0";
+  return null;
+}
+
+function assetExtension(url) {
+  let extension = "";
+  try { extension = path.posix.extname(new URL(url).pathname).toLowerCase(); } catch {}
+  return /^\.[a-z0-9]{1,8}$/.test(extension) ? extension : ".asset";
+}
+
+function relativeAssetUrl(sourcePath, targetPath) {
+  const relative = path.posix.relative(path.posix.dirname(sourcePath), targetPath);
+  return relative.startsWith(".") ? relative : `./${relative}`;
+}
+
+const HYPERFRAMES_GOOGLE_FONT_WEIGHTS = Object.freeze({
+  "inter":"400;500;600;700;800;900", "roboto":"400;500;700;900", "montserrat":"400;500;600;700;800;900",
+  "poppins":"400;500;600;700;800;900", "bebas neue":"400", "oswald":"400;500;600;700", "anton":"400",
+  "playfair display":"400;500;600;700;800;900", "lora":"400;500;600;700", "pacifico":"400",
+  "permanent marker":"400", "fira code":"400;500;600;700",
+});
+
+function splitFontFamilies(value) {
+  const families=[];let current="",quote=null,depth=0;
+  for(const char of String(value||"")){
+    if(quote){if(char===quote)quote=null;else current+=char;continue;}
+    if(char==='"'||char==="'"){quote=char;continue;}
+    if(char==="("){depth++;current+=char;continue;}
+    if(char===")"){depth=Math.max(0,depth-1);current+=char;continue;}
+    if(char===","&&depth===0){if(current.trim())families.push(current.trim());current="";continue;}
+    current+=char;
+  }
+  if(current.trim())families.push(current.trim());
+  return families;
+}
+
+function fontFamilyCandidates(text) {
+  const declared=new Set([...String(text).matchAll(/@font-face\s*\{[^}]*?font-family\s*:\s*(["']?)([^;"'}]+)\1/gi)].map(row=>row[2].trim().toLowerCase()));
+  const candidates=new Map();
+  for(const match of String(text).matchAll(/font-family\s*:\s*([^;}]+)/gi))for(const family of splitFontFamilies(match[1])){
+    const key=family.trim().replace(/^(["'])(.*)\1$/,"$2").toLowerCase();
+    if(HYPERFRAMES_GOOGLE_FONT_WEIGHTS[key]&&!declared.has(key))candidates.set(key,key);
+  }
+  return [...candidates.values()];
+}
+
+function googleFontsStylesheetUrl(family) {
+  const key=String(family).toLowerCase(),canonical=Object.keys(HYPERFRAMES_GOOGLE_FONT_WEIGHTS).find(name=>name===key);
+  if(!canonical)throw new Error(`unsupported HyperFrames Google font family: ${family}`);
+  const encoded=encodeURIComponent(canonical).replaceAll("%20","+");
+  return `https://fonts.googleapis.com/css2?family=${encoded}:wght@${HYPERFRAMES_GOOGLE_FONT_WEIGHTS[canonical]}&display=swap`;
+}
+
+function addLocalizedFontFaces(text, filePath, css) {
+  if(/\.css$/i.test(filePath))return `${text}\n${css}`;
+  const style=`<style data-catalog-local-fonts>${css}</style>`;
+  if(/<head\b[^>]*>/i.test(text))return text.replace(/<head\b[^>]*>/i,match=>`${match}${style}`);
+  return `${style}${text}`;
+}
+
+/** Localize only explicitly licensed static assets. Runtime network APIs are left untouched and fail qualification. */
+export async function localizeCatalogAssets({files = [], registryItem = {}, fetchImpl = globalThis.fetch} = {}) {
+  if (typeof fetchImpl !== "function") throw new Error("catalog asset localization requires fetch");
+  const original = files.map(file => ({path: normalize(file.path), bytes: Buffer.from(file.bytes)}));
+  const output = new Map(original.map(file => [file.path, Buffer.from(file.bytes)]));
+  const assets = new Map(), licenses = [], failures = [], fetched = new Map();
+  const fetchOnce = async url => {
+    if (!fetched.has(url)) fetched.set(url, fetchAsset(url, fetchImpl));
+    return fetched.get(url);
+  };
+  const storeAsset = (sourceUrl, bytes, relativePath, license, evidence) => {
+    const hash = sha256(bytes);
+    const filePath = relativePath || `assets/${hash}${assetExtension(sourceUrl)}`;
+    assets.set(filePath, bytes);
+    licenses.push({url: sourceUrl, path: filePath, sha256: hash, license, licenseEvidence: evidence});
+    return filePath;
+  };
+  const fail = (failureClass, url, reason) => failures.push({class: failureClass, url, reason: tail(reason)});
+
+  async function googleFontCss(url, hostPath) {
+    let css;
+    try { css = (await fetchOnce(url)).toString("utf8"); }
+    catch (error) { fail("external-font-license-unverified", url, error.message); return null; }
+    const faces = [...css.matchAll(/@font-face\s*\{[\s\S]*?\}/gi)];
+    if (!faces.length) { fail("external-font-license-unverified", url, "Google Fonts returned no @font-face declarations"); return null; }
+    const localFaces = [];
+    for (const [face] of faces) {
+      const family = /font-family\s*:\s*["']?([^;"'}]+)/i.exec(face)?.[1]?.trim();
+      if (!family) { fail("external-font-license-unverified", url, "font family is missing from @font-face"); return null; }
+      const slug = family.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const licenseCandidates = [
+        `https://raw.githubusercontent.com/google/fonts/main/ofl/${slug}/OFL.txt`,
+        `https://raw.githubusercontent.com/google/fonts/main/apache/${slug}/LICENSE.txt`,
+        `https://raw.githubusercontent.com/google/fonts/main/apache/${slug}/LICENSE`,
+      ];
+      let licenseBytes=null,license=null,licenseUrl=null,lastLicenseError=null;
+      for (const candidate of licenseCandidates) {
+        try {
+          const bytes=await fetchOnce(candidate),recognized=supportedLicenseText(bytes.toString("utf8"));
+          if(recognized){licenseBytes=bytes;license=recognized;licenseUrl=candidate;break;}
+        } catch(error) { lastLicenseError=error; }
+      }
+      if (!license) { fail("font-license-not-allowed", url, `${family}: no matching OFL/Apache-2.0 license in the official Google Fonts source${lastLicenseError?`: ${lastLicenseError.message}`:""}`); return null; }
+      const evidence = `${licenseUrl}#sha256=${sha256(licenseBytes)}`;
+      let rewritten = face;
+      const fontUrls = [...face.matchAll(/url\(\s*(["']?)(https?:\/\/[^)'"\s]+)\1\s*\)/gi)].map(row => row[2]);
+      if (!fontUrls.length) { fail("external-font-license-unverified", url, `${family}: no downloadable font file was declared`); return null; }
+      for (const fontUrl of fontUrls) {
+        let safeUrl = safeAssetUrl(fontUrl);
+        if (!safeUrl || !fontPath(safeUrl)) { fail("external-font-license-unverified", fontUrl, `${family}: unsafe or unsupported font URL`); return null; }
+        let bytes;
+        try { bytes = await fetchOnce(safeUrl); }
+        catch (error) { fail("external-font-license-unverified", safeUrl, `${family}: ${error.message}`); return null; }
+        const assetPath = storeAsset(safeUrl, bytes, `assets/fonts/${sha256(bytes)}${assetExtension(safeUrl)}`, license, evidence);
+        const localUrl = relativeAssetUrl(hostPath, assetPath);
+        rewritten = rewritten.replaceAll(fontUrl, localUrl);
+      }
+      localFaces.push(rewritten);
+    }
+    return localFaces.join("\n");
+  }
+
+  const textQueue = [...output.keys()].filter(file => /\.(?:html?|css|m?js|svg|xml)$/i.test(file));
+  const processedTextFiles = new Set();
+  while (textQueue.length) {
+    const filePath = textQueue.shift();
+    if (processedTextFiles.has(filePath)) continue;
+    processedTextFiles.add(filePath);
+    let text = output.get(filePath).toString("utf8");
+    // Resource hints are not assets; remove them so they cannot trigger egress or false license failures.
+    text = text.replace(/<link\b(?=[^>]*\brel\s*=\s*(["']?)(?:preconnect|dns-prefetch)\1)[^>]*>/gi, "");
+    const importPattern = /@import\s+(?:url\(\s*)?["']?(https:\/\/fonts\.googleapis\.com\/[^"')\s;]+)["']?\s*\)?\s*([^;]*);/gi;
+    const imports = [...text.matchAll(importPattern)];
+    for (const match of imports) {
+      const css = await googleFontCss(match[1], filePath);
+      if (css !== null) text = text.replace(match[0], css);
+    }
+    const links = [...text.matchAll(/<link\b[^>]*>/gi)];
+    for (const [tag] of links) {
+      const href = /\bhref\s*=\s*(["'])(https:\/\/fonts\.googleapis\.com\/[^"']+)\1/i.exec(tag)?.[2];
+      if (!href) continue;
+      const css = await googleFontCss(href, filePath);
+      if (css !== null) text = text.replace(tag, `<style data-catalog-local-fonts>${css}</style>`);
+    }
+
+    // HyperFrames resolves named web fonts during its pre-render check, even when
+    // the source names a family without an explicit Google Fonts URL. Localize
+    // those families during intake so the isolated qualification never triggers
+    // the compiler's own network font fetch.
+    if (/\.(?:html?|css|svg)$/i.test(filePath)) {
+      for(const family of fontFamilyCandidates(text)){
+        const css=await googleFontCss(googleFontsStylesheetUrl(family),filePath);
+        if(css!==null)text=addLocalizedFontFaces(text,filePath,css);
+      }
+    }
+
+    const replacements = new Map();
+    const candidates = new Set();
+    for (const match of text.matchAll(/<(?:script|img|image|video|audio|source|link)\b[^>]*\b(?:src|href|poster)\s*=\s*(["'])(https?:\/\/[^"']+)\1[^>]*>/gi)) candidates.add(match[2]);
+    for (const match of text.matchAll(/url\(\s*(["']?)(https?:\/\/[^)'"\s]+)\1\s*\)/gi)) candidates.add(match[2]);
+    for (const match of text.matchAll(/\bsrcset\s*=\s*(["'])([^"']+)\1/gi)) for(const entry of match[2].split(",")){const url=/^\s*(https?:\/\/\S+)/i.exec(entry)?.[1];if(url)candidates.add(url);}
+    for (const match of text.matchAll(/@import\s+(?:url\(\s*)?["']?(https?:\/\/[^"')\s;]+)["']?\s*\)?\s*[^;]*;/gi)) candidates.add(match[1]);
+    if (/\.(?:m?js)$/i.test(filePath)) {
+      for (const match of text.matchAll(/\bimport\s*(?:\(\s*["'](https?:\/\/[^"']+)["']\s*\)|[^'";]*?\sfrom\s*["'](https?:\/\/[^"']+)["'])/g)) candidates.add(match[1] || match[2]);
+      for (const match of text.matchAll(/\b(?:importScripts|require)\s*\(\s*["'](https?:\/\/[^"']+)["']/g)) candidates.add(match[1]);
+      for (const match of text.matchAll(/\b(?:fetch|WebSocket)\s*\(\s*["'](https?:\/\/[^"']+)["']/g)) fail("network-asset-unlicensed", match[1], "runtime network endpoints cannot be localized as static catalog assets");
+    }
+    for (const originalUrl of candidates) {
+      if ([...replacements.keys()].includes(originalUrl)) continue;
+      const url = safeAssetUrl(originalUrl);
+      if (!url) { fail(fontPath(originalUrl) ? "external-font-license-unverified" : "network-asset-unlicensed", originalUrl, "only credential-free HTTPS assets can be localized"); continue; }
+      if (url.includes("fonts.googleapis.com")) { fail("external-font-license-unverified", url, "Google Fonts reference could not be localized"); continue; }
+      const recorded = recordedAssetLicense(registryItem, url);
+      if (!recorded) { fail(fontPath(url) ? "external-font-license-unverified" : "network-asset-unlicensed", url, "no exact URL-bound OFL/Apache license and evidence is recorded"); continue; }
+      let bytes;
+      try { bytes = await fetchOnce(url); }
+      catch (error) { fail(fontPath(url) ? "external-font-license-unverified" : "network-asset-unlicensed", url, error.message); continue; }
+      let assetPath = assets.get(`url:${url}`);
+      if (!assetPath) {
+        assetPath = storeAsset(url, bytes, null, recorded.license, recorded.licenseEvidence);
+        assets.set(`url:${url}`, assetPath);
+      }
+      replacements.set(originalUrl, relativeAssetUrl(filePath, assetPath));
+      if (/\.(?:css|m?js|svg|xml)$/i.test(assetPath) && !processedTextFiles.has(assetPath)) {
+        output.set(assetPath, Buffer.from(bytes));
+        textQueue.push(assetPath);
+      }
+    }
+    for (const [url, local] of replacements) text = text.replaceAll(url, local);
+    output.set(filePath, Buffer.from(text));
+  }
+
+  for (const [filePath, bytes] of assets) if (!filePath.startsWith("url:") && !output.has(filePath)) output.set(filePath, bytes);
+  const localized = [...output].map(([filePath, bytes]) => ({path: filePath, bytes})).sort((a, b) => a.path.localeCompare(b.path));
+  const status = failures.length ? "failed" : licenses.length ? "localized" : "none";
+  return {files: localized, assetLocalization: {status, assets: licenses.map(({url, path: assetPath, sha256: hash}) => ({url, path: assetPath, sha256: hash})), licenses: licenses.map(({url, path: assetPath, sha256: hash, license, licenseEvidence}) => ({url, path: assetPath, sha256: hash, license, licenseEvidence})), failures}};
 }
 
 function addCatalogCsp(html) {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${catalogIsolationCsp()}">`;
+  const emissionCsp = catalogIsolationCsp().replace("font-src 'self' file: data:", "font-src 'self' data:");
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${emissionCsp}">`;
   if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => `${match}${meta}`);
   if (/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i, match => `${match}<head>${meta}</head>`);
   return `<!doctype html><html><head>${meta}</head><body>${html}</body></html>`;

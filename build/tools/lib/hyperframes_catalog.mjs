@@ -25,11 +25,12 @@ function slotNeeds(item) {
   const sourceText = `${item.id} ${item.title} ${item.description} ${(item.tags || []).join(" ")} ${(item.category || []).join(" ")}`;
   const tokenSet = words(sourceText);
   const categories = (item.category || []).join(" ").toLowerCase();
+  const decorativeOnly = (item.factualSafetyNotes || []).some(note => /decorative treatment only/i.test(note));
   const needs = [];
   if (Number(item.variableCount) > 0 || [...tokenSet].some(word => ["title","text","headline","label","caption","quote","copy","name"].includes(word))) needs.push({type:"text",required:true,reason:"registry variables or text fields"});
   if (/image|photo|gallery|picture|thumbnail|showcase/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"image",required:true,reason:"item presents image/media slots"});
   if (/video|footage|clip|reel/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"video",required:true,reason:"item presents video/media slots"});
-  if (/data|chart|graph|stat|number|counter|finance/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"data",required:true,reason:"item presents factual data slots; bind cited values"});
+  if (!decorativeOnly && /data|chart|graph|stat|number|counter|finance/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"data",required:true,reason:"item presents factual data slots; bind cited values"});
   if (/transition|wipe|cut|camera|motion|animation|kinetic|reveal/.test(`${categories} ${[...tokenSet].join(" ")}`) || Number(item.durationSeconds) > 0) needs.push({type:"timing",required:true,reason:"item uses animation or boundary timing"});
   return needs;
 }
@@ -77,10 +78,10 @@ function makeRegistryItem(row, inventoryRecords, ports, pinnedVersion) {
     slots:[],tone:[],energy:"medium",nicheSuitabilityHints:[],factualSafetyNotes:[],compatibility:{},license:"",licenseEvidence:"",
     tier:port?"integrated":"catalog",integratedTreatment:port || null,
   };
+  item.factualSafetyNotes=factualSafety(item,source);
   item.slots=slotNeeds({...item,variableCount:source.variableCount,durationSeconds:source.durationSeconds});
   Object.assign(item,toneEnergy(item));
   item.nicheSuitabilityHints=nicheHints(item,source);
-  item.factualSafetyNotes=factualSafety(item,source);
   item.compatibility={pinnedHyperFrames:pinnedVersion,minimumCliVersion:source.versionCompatibility?.minimumCliVersion || "not declared in item metadata",status:source.versionCompatibility?.compatibilityOn0_8_67 === "verified" ? "verified" : "not individually render-verified",note:source.versionCompatibility?.compatibilityNote || "Must pass an isolated fixture render before production use."};
   item.license=source.license || "Apache-2.0 (HyperFrames package default; inspect bundled assets separately)";
   item.licenseEvidence=source.licenseEvidence || "No item-specific license evidence in W63 inventory.";
@@ -167,6 +168,7 @@ export function validateCatalogSlots(item,slots,evidence=null) {
     if(need.type==="timing"&&value!==undefined&&(!value||typeof value!=="object"||![value.startSec,value.durationSec].every(entry=>Number.isFinite(Number(entry)))||Number(value.startSec)<0||Number(value.durationSec)<=0))errors.push("timing slots require non-negative startSec and positive durationSec");
   }
   const decorative=(item?.factualSafetyNotes||[]).some(note=>/decorative treatment only/i.test(note));
+  if(decorative&&(item.slots||[]).some(need=>need.type==="data"))errors.push("decorative-only catalog items cannot declare a factual data slot");
   const factualData=slots.data;
   if(factualData!==undefined){
     const claim=evidence?.claims?.[factualData.claimKey];
@@ -285,13 +287,13 @@ export async function installHyperFramesCatalogItem({root=process.cwd(),item,tim
   return{status:"installed",files:relFiles.map(relative=>({path:relative,sha256:registryContent.files.find(row=>row.path===relative)?.sha256||null})),itemId:item.id,itemVersion:item.version,registryContent,payloadSummary:{id:payload.id||payload.name||item.id}};
 }
 
-export function renderGenericCatalogFixture({root=process.cwd(),projectDir,outputFile,renderWrapper}={}) {
+export function renderGenericCatalogFixture({root=process.cwd(),projectDir,outputFile,renderWrapper,requiresWebGpu=false}={}) {
   const render=renderWrapper||renderHyperFramesGpu;
   if(typeof render!=="function")throw new Error("catalog-fixture-failed: an isolated GPU render wrapper is required");
   const index=path.join(projectDir,"index.html");
   const html=fs.readFileSync(index,"utf8");
   if(!/Content-Security-Policy/i.test(html)||!/connect-src\s+'none'/i.test(html)||!/font-src\s+'self'\s+file:\s+data:/i.test(html))throw new Error("catalog-fixture-failed: offline CSP must block network egress and allow only cached local fonts");
-  return render({root,projectDir,outputFile,networkIsolation:"csp-enforced"});
+  return render({root,projectDir,outputFile,networkIsolation:"csp-enforced",requiresWebGpu:requiresWebGpu===true});
 }
 
 function escapeHtml(value) { return String(value).replace(/[&<>\"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char])); }
@@ -346,10 +348,10 @@ export function applyGenericCatalogBindings(html,{slots,brandTokens}={}) {
 export async function verifyGenericCatalogFixture({root=process.cwd(),item,slots,brandTokens,installed,fixtureCacheKey,renderWrapper,fixtureRoot="build/runtime/catalog-fixtures/projects"}={}) {
   const projectDir=createCatalogFixtureProject({root,item,slots,brandTokens,installedFiles:installed?.files,targetDirectory:fixtureRoot});
   const outputFile=path.join(projectDir,"fixture.mp4");
-  const result=renderGenericCatalogFixture({root,projectDir,outputFile,renderWrapper});
+  const result=renderGenericCatalogFixture({root,projectDir,outputFile,renderWrapper,requiresWebGpu:item?.flags?.webgpu===true});
   const stat=fs.statSync(outputFile);if(stat.size<1024)throw new Error("catalog-fixture-failed: GPU fixture render produced an empty or implausibly small MP4");
   const renderSha256=sha(fs.readFileSync(outputFile));
-  return{status:"passed",cacheKey:fixtureCacheKey,fixtureProject:path.relative(root,projectDir).replaceAll("\\","/"),renderPath:path.relative(root,outputFile).replaceAll("\\","/"),renderBytes:stat.size,renderSha256,gpu:result.gpu===true};
+  return{status:"passed",cacheKey:fixtureCacheKey,fixtureProject:path.relative(root,projectDir).replaceAll("\\","/"),renderPath:path.relative(root,outputFile).replaceAll("\\","/"),renderBytes:stat.size,renderSha256,gpu:result.gpu===true,browserGpu:result.browserGpu===true};
 }
 
 function cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash,slotBindingsHash}) {
@@ -409,31 +411,55 @@ export async function bindOrFallbackCatalogItem(options={}) {
   }
 }
 
+function ensureCatalogFixtureSubcomposition(html,item,width,height){
+  const attributes=`data-composition-id="${escapeHtml(item.id)}" data-width="${Number(width)}" data-height="${Number(height)}"`;
+  const addDimensions=tag=>{
+    let updated=tag;
+    if(!/\bdata-width\s*=/.test(updated))updated=updated.replace(/>$/,` data-width="${Number(width)}">`);
+    if(!/\bdata-height\s*=/.test(updated))updated=updated.replace(/>$/,` data-height="${Number(height)}">`);
+    return updated;
+  };
+  const bodyMatch=/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i.exec(html);
+  if(bodyMatch){
+    const bodyContent=bodyMatch[1];
+    const compositionRoot=/<[a-z][\w:-]*\b[^>]*\bdata-composition-id\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*>/i.exec(bodyContent);
+    if(compositionRoot){const updated=bodyContent.replace(compositionRoot[0],addDimensions(compositionRoot[0]));return html.replace(bodyMatch[0],bodyMatch[0].replace(bodyContent,updated));}
+    const wrapped=`<div ${attributes}>${bodyContent}</div>`;
+    return html.replace(bodyMatch[0],bodyMatch[0].replace(bodyContent,wrapped));
+  }
+  const headMatch=/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i.exec(html);
+  const head=headMatch?.[1]||"";
+  const content=html.replace(/<!doctype[^>]*>/i,"").replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/i,"").replace(/<\/?(?:html|body)\b[^>]*>/gi,"");
+  const bodyContent=`<div ${attributes}>${content}</div>`;
+  return `<!doctype html><html><head>${head}</head><body>${bodyContent}</body></html>`;
+}
+
 export function createCatalogFixtureProject({root=process.cwd(),item,slots,brandTokens,installedFiles,targetDirectory="build/runtime/catalog-fixtures/projects"}={}) {
   if(!item||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-fixture-project: item and installed registry files are required");
   if(!/^[a-z0-9][a-z0-9-]*$/i.test(item.id))throw new Error("catalog-fixture-project: invalid registry item id");
-  const fixtureBase=path.resolve(root,targetDirectory), projectRoot=path.join(fixtureBase,`${item.id}-${genericFixtureCacheKey(item,brandTokens,slots).slice(0,16)}`);
+  const fixtureKey=genericFixtureCacheKey(item,brandTokens,slots);
+  const fixtureBase=path.resolve(root,targetDirectory), projectRoot=path.join(fixtureBase,`${sha(item.id).slice(0,16)}-${fixtureKey.slice(0,16)}`);
   if(!projectRoot.startsWith(`${fixtureBase}${path.sep}`))throw new Error("catalog-fixture-project: unsafe project directory");
   const repoRoot=path.resolve(root);
   if(fs.existsSync(projectRoot))fs.rmSync(projectRoot,{recursive:true,force:true});
   fs.mkdirSync(path.join(projectRoot,"compositions"),{recursive:true});
-  const htmlSource=installedFiles.map(row=>typeof row==="string"?row:row.path).find(file=>file?.endsWith(".html"));if(!htmlSource)throw new Error("catalog-fixture-project: installed registry item has no HTML source");
-  const htmlPath=path.resolve(root,htmlSource);if(!htmlPath.startsWith(`${repoRoot}${path.sep}`)||!fs.existsSync(htmlPath))throw new Error("catalog-fixture-project: item source is missing or escapes project root");
+  const htmlRow=installedFiles.find(row=>(typeof row==="string"?row:row.path)?.endsWith(".html"));if(!htmlRow)throw new Error("catalog-fixture-project: installed registry item has no HTML source");
+  const htmlSource=typeof htmlRow==="string"?htmlRow:htmlRow.path;
   for(const row of installedFiles){
     const relative=typeof row==="string"?row:row.path;
     if(!relative||path.isAbsolute(relative)||relative.split(/[\\/]/).includes(".."))throw new Error("catalog-fixture-project: unsafe installed file path");
-    const source=path.resolve(root,relative);if(!source.startsWith(`${repoRoot}${path.sep}`)||!fs.existsSync(source)||!fs.statSync(source).isFile())throw new Error(`catalog-fixture-project: installed file missing or outside root: ${relative}`);
+    const sourceRelative=typeof row==="string"?row:(row.sourcePath||row.path);
+    const source=path.resolve(root,sourceRelative);if(!source.startsWith(`${repoRoot}${path.sep}`)||!fs.existsSync(source)||!fs.statSync(source).isFile())throw new Error(`catalog-fixture-project: installed file missing or outside root: ${sourceRelative}`);
     const target=path.resolve(projectRoot,relative);if(!target.startsWith(`${projectRoot}${path.sep}`))throw new Error("catalog-fixture-project: file target escapes isolated project");
     fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(source,target);
   }
   const fixtureHtmlPath=path.resolve(projectRoot,htmlSource); let html=fs.readFileSync(fixtureHtmlPath,"utf8");
-  const bound=applyGenericCatalogBindings(html,{slots,brandTokens});html=bound.html;fs.writeFileSync(fixtureHtmlPath,html);
+  const bound=applyGenericCatalogBindings(html,{slots,brandTokens});html=bound.html;
+  const dimensions=item.integratedTreatment?.dimensions||{};html=ensureCatalogFixtureSubcomposition(html,item,dimensions.width||1920,dimensions.height||1080);fs.writeFileSync(fixtureHtmlPath,html);
   const escaped=escapeHtml;
   const tokens={...brandTokens};
   const css=Object.entries(tokens).map(([key,value])=>`--brand-${key.replace(/[A-Z]/g,char=>`-${char.toLowerCase()}`)}:${escaped(value)}`).join(";");
-  const fixtureHtml=item.type==="block"
-    ? `<main class="brand-fixture" style="${css}"><div data-composition-id="${escaped(item.id)}" data-composition-src="${escaped(path.relative(projectRoot,fixtureHtmlPath).replaceAll("\\","/"))}" data-start="0" data-duration="${Math.max(1,Number(slots.timing?.durationSec)||Number(slots.durationSec)||5)}" data-width="${item.integratedTreatment?.dimensions?.width||1920}" data-height="${item.integratedTreatment?.dimensions?.height||1080}" data-track-index="1"></div></main>`
-    : `<main class="brand-fixture" style="${css}"><div class="registry-component">${html}</div></main>`;
+  const fixtureHtml=`<main class="brand-fixture" style="${css}"><div data-composition-id="${escaped(item.id)}"${item.flags?.webgpu?" data-requires-webgpu":""} data-composition-src="${escaped(path.relative(projectRoot,fixtureHtmlPath).replaceAll("\\","/"))}" data-start="0" data-duration="${Math.max(1,Number(slots.timing?.durationSec)||Number(slots.durationSec)||5)}" data-width="${item.integratedTreatment?.dimensions?.width||1920}" data-height="${item.integratedTreatment?.dimensions?.height||1080}" data-track-index="1"></div></main>`;
   fs.writeFileSync(path.join(projectRoot,"index.html"),`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")}}.brand-fixture{position:relative;width:1920px;height:1080px;overflow:hidden;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")};--accent:${escaped(tokens.accent||"#dca64b")};--brand-accent:${escaped(tokens.accent||"#dca64b")};${css}}</style></head><body>${fixtureHtml}</body></html>`);
   fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width:1920,height:1080,fps:30,duration:Number(slots.timing?.durationSec)||Number(slots.durationSec)||8},null,2));
   fs.writeFileSync(path.join(projectRoot,"catalog-binding.json"),JSON.stringify({schemaVersion:1,itemId:item.id,itemVersion:item.version,slots,brandTokens,boundSlots:bound.boundSlots},null,2));

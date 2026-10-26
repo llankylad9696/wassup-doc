@@ -66,6 +66,11 @@ try{
     assert.equal(record.itemHash,item.itemHash,`${item.id} record must bind the indexed item hash`);
     if(record.implementationHash!==fullImplementationHash)fullStale.push(item.id);
     assert(["PASS","FAIL"].includes(record.status),`${item.id} must have a terminal qualification status`);
+    if(record.status==="FAIL"){
+      assert.equal(typeof record.failureClass,"string",`${item.id} failure must carry a typed class`);
+      assert(Array.isArray(record.failures)&&record.failures.length>0,`${item.id} failure must retain its typed failure records`);
+      assert(record.failures.every(failure=>typeof failure.class==="string"&&typeof failure.stderrTail==="string"),`${item.id} failure records must retain a typed class and exact stderr tail`);
+    }
     fullStatuses[record.status]++;
     if(record.contactSheet){
       const sheet=path.join(projectRoot,record.contactSheet);
@@ -74,6 +79,7 @@ try{
     }
   }
   assert.equal(fullStatuses.PASS+fullStatuses.FAIL,448,"every CLI item has a recorded qualification verdict");
+  assert.equal(fullStale.length,0,"the full pinned catalog qualification must be current at the W760 pin");
   // A record qualified under an older qualifier implementation is stale: the P07/P08 selector must never offer it (W751a collection).
   const selectable=new Set(catalogTreatmentRows({root:projectRoot}).map(row=>String(row.id||"").replace(/^catalog:/,"")));
   for(const id of fullStale)assert(!selectable.has(id),`${id} is stale and must not be selectable`);

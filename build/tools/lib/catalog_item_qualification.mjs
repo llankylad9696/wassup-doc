@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {createRequire} from "node:module";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {pathToFileURL} from "node:url";
 import {verifyGenericCatalogFixture,renderGenericCatalogFixture,validateCatalogSlots,genericFixtureCacheKey} from "./hyperframes_catalog.mjs";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {hyperframesBrowserLaunchArgs,resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
@@ -139,9 +140,11 @@ function replaceInlineDataValues(html,{sourcePath,dataDetails,fixtureData}={}){
   return{html:output,valuesReplaced,failures};
 }
 
-export function deriveCatalogItemFields({row, registryItem, files = []} = {}) {
+export function deriveCatalogItemFields({row, registryItem, files = [], factualSafetyNotes = []} = {}) {
   const sourceFiles = htmlFiles(files);
-  const fullText = files.map(file => file.text ?? file.bytes?.toString("utf8") ?? "").join("\n");
+  const textFiles = files.filter(file => /\.(?:html?|css|js|mjs)$/i.test(file.path));
+  const fullText = textFiles.map(file => file.text ?? file.bytes?.toString("utf8") ?? "").join("\n");
+  const decorativeOnly = factualSafetyNotes.some(note => /decorative treatment only/i.test(note));
   let visibleIndex=0;
   const visible=sourceFiles.flatMap(file=>readVisibleTextLiterals(file.text).rows.map(slot=>({
     type:"text",key:`text-${String(++visibleIndex).padStart(4,"0")}`,sourcePath:normalizeRelative(file.path),valueType:slot.numeric?"number":"string",source:"visible-dom-text",
@@ -167,11 +170,11 @@ export function deriveCatalogItemFields({row, registryItem, files = []} = {}) {
   }
   const tags = Array.isArray(registryItem?.tags) ? registryItem.tags : Array.isArray(row?.tags) ? row.tags : [];
   const scriptDetails = scriptDataDetails(sourceFiles);
-  const slots = [...visible, ...variables, ...mediaSlots, ...scriptDetails].filter(slot => slot.type !== "network");
+  const slots = [...visible, ...variables, ...mediaSlots, ...scriptDetails].filter(slot => slot.type !== "network" && !(decorativeOnly && slot.type === "data"));
   const slotTypes = unique(slots.map(slot => slot.type));
   const flags = {
     usesRandomUnseeded:/\bMath\s*\.\s*random\s*\(/.test(fullText),
-    usesDateNow:/\bDate\s*\.\s*now\s*\(|\bnew\s+Date\s*\(\s*\)/.test(fullText),
+    usesDateNow:/\bDate\s*\.\s*now\s*\(|\bnew\s+Date\s*\(\s*\)|\bperformance\s*\.\s*now\s*\(/.test(fullText),
     network:/\b(?:fetch\s*\(|XMLHttpRequest|WebSocket\s*\()|(?:https?|wss?|ftp):\/\/|(?:src|href)\s*=\s*["']?\/\/|url\(\s*["']?\/\//i.test(fullText),
     externalFonts:/(?:@import\s+(?:url\()?\s*["']?https?:|@font-face[\s\S]{0,600}?url\(\s*["']?https?:|fonts\.googleapis\.com|fonts\.gstatic\.com)/i.test(fullText),
     webgpu:/\bnavigator\s*\.\s*gpu\b|\bwebgpu\b/i.test(fullText),
@@ -182,7 +185,7 @@ export function deriveCatalogItemFields({row, registryItem, files = []} = {}) {
   const familyTags = unique(tags.map(value => String(value).trim().toLowerCase()).filter(Boolean)).sort();
   const contentBearing = slots.some(slot => slot.type === "text" || slot.type === "image" || slot.valueType === "number" || slot.shape === "inline-numeric-literals");
   const fileHashes = files.map(file => ({path:normalizeRelative(file.path), sha256:file.sha256 || sha256(file.bytes || file.text || "")})).sort((a,b)=>a.path.localeCompare(b.path));
-  return {kind:String(row?.type || registryItem?.type || "").toLowerCase().replace(/^hyperframes:/,""),dimensions,durationSec,families:familyTags,slots,slotTypes,contentBearing,flags,fileHashes};
+  return {kind:String(row?.type || registryItem?.type || "").toLowerCase().replace(/^hyperframes:/,""),dimensions,durationSec,families:familyTags,slots,slotTypes,contentBearing,decorativeOnly,flags,fileHashes};
 }
 
 function slotTypeForTag(tag, attr) {
@@ -195,23 +198,38 @@ function slotTypeForTag(tag, attr) {
 export function prepareCatalogFixtureSources({root, item, registryItem, installedFiles, sourceDirectory, syntheticAssets = {image:"fixture-assets/placeholder.svg", video:"fixture-assets/placeholder.mp4"}} = {}) {
   fs.mkdirSync(sourceDirectory,{recursive:true});
   const copied = [];
+  const cachePrefix = `build/runtime/catalog-cache/${item.id}@${item.itemHash}/`;
   for (const file of installedFiles) {
     const relative = normalizeRelative(file.path || file);
     const source = path.resolve(root,relative);
-    const target = path.resolve(sourceDirectory,relative);
+    let localRelative = relative.startsWith(cachePrefix) ? relative.slice(cachePrefix.length) : null;
+    if (!localRelative) {
+      const declaration = (registryItem?.files || []).find(row => {
+        const target = normalizeRelative(row.target || row.path || "");
+        return target && relative.endsWith(`/${target}`) || target === relative;
+      });
+      localRelative = declaration ? normalizeRelative(declaration.target || declaration.path) : path.posix.basename(relative);
+    }
+    if (!localRelative || path.posix.isAbsolute(localRelative) || localRelative.split("/").some(part => !part || part === "." || part === "..")) throw new Error(`catalog-fixture-source-unsafe: ${relative}`);
+    const target = path.resolve(sourceDirectory,...localRelative.split("/"));
     if (!source.startsWith(`${path.resolve(root)}${path.sep}`) || !fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`catalog-fixture-source-missing: ${relative}`);
     if (!target.startsWith(`${path.resolve(sourceDirectory)}${path.sep}`)) throw new Error(`catalog-fixture-source-unsafe: ${relative}`);
-    fs.mkdirSync(path.dirname(target),{recursive:true}); fs.copyFileSync(source,target); copied.push({path:path.relative(root,target).replaceAll("\\","/"),sourcePath:relative});
+    fs.mkdirSync(path.dirname(target),{recursive:true}); fs.copyFileSync(source,target); copied.push({path:localRelative,sourcePath:path.relative(root,target).replaceAll("\\","/"),catalogSourcePath:relative});
   }
   const html = copied.find(row => /\.html?$/i.test(row.sourcePath));
   if (!html) throw new Error("catalog-fixture-source-missing: registry item has no HTML file");
-  const htmlFile = path.resolve(root,html.path);
+  const htmlFile = path.resolve(sourceDirectory,...html.path.split("/"));
   let sourceHtml = fs.readFileSync(htmlFile,"utf8");
+  const decorativeOnly = item.decorativeOnly === true || (item.factualSafetyNotes || []).some(note => /decorative treatment only/i.test(note));
+  if (decorativeOnly) sourceHtml = sourceHtml
+    .replace(/<([A-Za-z][\w:-]*)\b([^>]*\bdata-hf-slot\s*=\s*(["'])data:[A-Za-z0-9_.-]+\3[^>]*)>[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<[^>]*\bdata-hf-slot\s*=\s*(["'])data:[A-Za-z0-9_.-]+\1[^>]*\/?>/gi, "")
+    .replace(/\{\{\s*data\.[A-Za-z0-9_.-]+\s*\}\}/gi, "");
   const slots = {text:{},image:{},video:{},data:{},timing:{startSec:0,durationSec:Math.max(1,Number(item.durationSec)||Number(item.duration)||5)}};
-  const details = Array.isArray(item.slots) ? item.slots : [];
+  const details = Array.isArray(item.slots) ? item.slots.filter(row => !(decorativeOnly && row.type === "data")) : [];
   let textCount=0, imageCount=0, videoCount=0;
   const idFor = (type,index) => `${type}-${String(index).padStart(3,"0")}`;
-  const genericRefs=[...sourceHtml.matchAll(/data-hf-slot\s*=\s*(["'])(text|image|video|data|timing):([A-Za-z0-9_.-]+)\1|\{\{\s*(text|image|video|data|timing)\.([A-Za-z0-9_.-]+)\s*\}\}/gi)].map(match=>({type:(match[2]||match[4]).toLowerCase(),key:match[3]||match[5]}));
+  const genericRefs=[...sourceHtml.matchAll(/data-hf-slot\s*=\s*(["'])(text|image|video|data|timing):([A-Za-z0-9_.-]+)\1|\{\{\s*(text|image|video|data|timing)\.([A-Za-z0-9_.-]+)\s*\}\}/gi)].map(match=>({type:(match[2]||match[4]).toLowerCase(),key:match[3]||match[5]})).filter(row=>!(decorativeOnly&&row.type==="data"));
   for(const {type,key} of genericRefs){
     if(type==="text")slots.text[key]=`FIXTURE-${key}`;
     else if(type==="image")slots.image[key]=syntheticAssets.image;
@@ -225,6 +243,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     slots.data.rows=[{label:"FIXTURE-data-row",value:1}];
   }
   const protectedBlocks=[];
+  const decorativeConstants=Array.isArray(registryItem?.decorativeConstants)?registryItem.decorativeConstants.map(value=>String(value).trim()).filter(Boolean):[];
   const tokenize = /<!--[\s\S]*?-->|<![^>]*>|<\/?[A-Za-z][^>]*>|[^<]+|</g;
   let svgDepth=0, ignoreDepth=0, scriptLiteral=0, htmlOut="";
   for (const tokenMatch of sourceHtml.matchAll(tokenize)) {
@@ -251,12 +270,13 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
       continue;
     }
     if(token==="<"||ignoreDepth>0||!token.trim()){htmlOut+=token;continue;}
+    if(decorativeOnly){decorativeConstants.push(token.trim());htmlOut+=token;continue;}
     const key=idFor("text",++textCount); slots.text[key]=`FIXTURE-${key}`;
     const element=svgDepth>0?"tspan":"span";
     htmlOut+=`<${element} data-hf-slot="text:${key}">${token}</${element}>`;
   }
   sourceHtml=htmlOut;
-  const dataBinding=replaceInlineDataValues(sourceHtml,{sourcePath:html.sourcePath,dataDetails:sourceDataDetails,fixtureData:slots.data});
+  const dataBinding=decorativeOnly?{html:sourceHtml,valuesReplaced:0,failures:[]}:replaceInlineDataValues(sourceHtml,{sourcePath:html.catalogSourcePath||html.sourcePath,dataDetails:sourceDataDetails,fixtureData:slots.data});
   sourceHtml=dataBinding.html;
   if(sourceDataDetails.length){
     sourceHtml=sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}<script type="application/json" data-hf-slot="data:rows">{}</script>`);
@@ -286,7 +306,15 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
       sourceHtml=sourceHtml.replace(variablesMatch[0],`data-composition-variables='${encoded}'`);
     }catch{}
   }
-  const strictFixtureCsp=catalogIsolationCsp().replace("font-src 'self' data:","font-src 'self' file: data:");
+  const strictFixtureCsp=catalogIsolationCsp();
+  if (item.flags?.usesRandomUnseeded || item.flags?.usesDateNow) {
+    const seed = Number.parseInt(String(item.itemHash || "0").slice(0, 8), 16) >>> 0;
+    // HyperFrames deterministic rendering hooks: plan/orders/W759/docs/hyperframes/concepts-determinism.md
+    const prelude = `<script data-catalog-determinism>(function(){const seed=${seed};let state=seed,frameTime=0;const NativeDate=Date;function random(){state=(state+0x6D2B79F5)|0;let value=state;value=Math.imul(value^value>>>15,value|1);value^=value+Math.imul(value^value>>>7,value|61);return((value^value>>>14)>>>0)/4294967296}Math.random=random;class HyperFramesDeterministicDate extends NativeDate{constructor(...args){super(...(args.length?args:[frameTime]))}static now(){return frameTime}}window.Date=HyperFramesDeterministicDate;try{Object.defineProperty(performance,'now',{configurable:true,value:()=>frameTime})}catch{}window.addEventListener('hf-seek',event=>{const time=Number(event.detail&&event.detail.time);frameTime=Number.isFinite(time)?time*1000:0;state=seed});window.__hfCatalogDeterminism={seed,timeSource:'hf-seek',randomSource:'seeded-prng'};})();</script>`;
+    sourceHtml = /<head\b[^>]*>/i.test(sourceHtml) ? sourceHtml.replace(/<head\b[^>]*>/i, match => `${match}${prelude}`) : sourceHtml.replace(/<body\b[^>]*>/i, match => `${match}${prelude}`);
+  }
+  const localAssetShim=localCatalogAssetFetchShim(root,copied,html.path);
+  if(localAssetShim)sourceHtml=/<head\b[^>]*>/i.test(sourceHtml)?sourceHtml.replace(/<head\b[^>]*>/i,match=>`${match}${localAssetShim}`):sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}${localAssetShim}`);
   sourceHtml=replaceCssCsp(sourceHtml,strictFixtureCsp);
   fs.writeFileSync(htmlFile,sourceHtml);
   const slotNeeds=[...new Set(details.map(row=>row.type).filter(type=>["text","image","video","audio","data","timing"].includes(type)))].map(type=>({type:type==="audio"?"video":type,required:true,source:"registry-derived"}));
@@ -294,9 +322,8 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
   if(imageCount&&!slotNeeds.some(row=>row.type==="image"))slotNeeds.push({type:"image",required:true,source:"media-src"});
   if(videoCount&&!slotNeeds.some(row=>row.type==="video"))slotNeeds.push({type:"video",required:true,source:"media-src"});
   if(sourceDataDetails.length&&!slotNeeds.some(row=>row.type==="data"))slotNeeds.push({type:"data",required:true,source:"inline-data"});
-  for(const type of ["text","image","video","data"])if(!Object.keys(slots[type]).length)delete slots[type];
-  const decorativeConstants=Array.isArray(registryItem?.decorativeConstants)?registryItem.decorativeConstants.map(value=>String(value).trim()).filter(Boolean):[];
-  return {sourceDirectory,htmlFile,installedFiles:[...copied.map(row=>({path:row.path})),{path:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.image)).replaceAll("\\","/")},{path:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.video)).replaceAll("\\","/")}],slots,item:{...item,slots:slotNeeds},counts:{text:textCount,image:imageCount,video:videoCount,data:sourceDataDetails.length},dataBinding,decorativeConstants};
+  for(const type of ["text","image","video","data"])if(!Object.keys(slots[type]).length||decorativeOnly&&type==="data")delete slots[type];
+  return {sourceDirectory,htmlFile,installedFiles:[...copied,{path:syntheticAssets.image,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.image)).replaceAll("\\","/")},{path:syntheticAssets.video,sourcePath:path.relative(root,path.resolve(sourceDirectory,syntheticAssets.video)).replaceAll("\\","/")}],slots,item:{...item,decorativeOnly,slots:slotNeeds},counts:{text:textCount,image:imageCount,video:videoCount,data:decorativeOnly?0:sourceDataDetails.length},dataBinding,decorativeConstants};
 }
 
 export function buildFixtureEvidence({root,slots,assetPath}) {
@@ -320,7 +347,26 @@ export function buildFixtureEvidence({root,slots,assetPath}) {
 
 export function replaceCssCsp(html, csp) {
   const meta=`<meta http-equiv="Content-Security-Policy" content="${htmlEscape(csp)}">`;
-  return /<head\b[^>]*>/i.test(html)?String(html).replace(/<head\b[^>]*>/i,match=>`${match}${meta}`):`<!doctype html><html><head>${meta}</head><body>${html}</body></html>`;
+  const withoutPrevious=String(html).replace(/<meta\b[^>]*>/gi,tag=>/\bhttp-equiv\s*=\s*(["'])content-security-policy\1/i.test(tag)?"":tag);
+  return /<head\b[^>]*>/i.test(withoutPrevious)?withoutPrevious.replace(/<head\b[^>]*>/i,match=>`${match}${meta}`):`<!doctype html><html><head>${meta}</head><body>${withoutPrevious}</body></html>`;
+}
+
+function localCatalogAssetFetchShim(root,copied,htmlPath){
+  const base=path.posix.dirname(htmlPath),assets={},maxBytes=5*1024*1024;let total=0;
+  for(const row of copied){
+    if(row.path===htmlPath)continue;
+    const relative=path.posix.relative(base,row.path);
+    if(!relative||relative.startsWith("../")||path.posix.isAbsolute(relative))continue;
+    const file=path.resolve(root,row.sourcePath);let bytes;
+    try{bytes=fs.readFileSync(file);}catch{continue;}
+    if(!bytes.length||bytes.length>maxBytes||total+bytes.length>maxBytes)continue;
+    const extension=path.posix.extname(relative).toLowerCase();
+    const mime=({".css":"text/css",".html":"text/html",".js":"text/javascript",".json":"application/json",".svg":"image/svg+xml",".ttf":"font/ttf",".otf":"font/otf",".woff":"font/woff",".woff2":"font/woff2",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp"})[extension]||"application/octet-stream";
+    assets[relative]={data:bytes.toString("base64"),mime};total+=bytes.length;
+  }
+  if(!Object.keys(assets).length)return "";
+  const serialized=JSON.stringify(assets).replaceAll("<","\\u003c");
+  return `<script data-catalog-local-assets>(function(){const assets=${serialized};const nativeFetch=window.fetch.bind(window);window.fetch=function(input,init){let url;try{url=new URL(typeof input==="string"?input:input.url,document.baseURI)}catch{return nativeFetch(input,init)}if(url.origin===location.origin&&url.protocol===location.protocol&&(init?.method||input?.method||"GET").toUpperCase()==="GET"){let key=null;try{const pathname=decodeURIComponent(url.pathname);key=Object.keys(assets).find(candidate=>pathname.endsWith("/"+candidate.replaceAll("\\\\","/")))}catch{}if(key){const asset=assets[key],bytes=Uint8Array.from(atob(asset.data),value=>value.charCodeAt(0));return Promise.resolve(new Response(bytes,{status:200,headers:{"Content-Type":asset.mime}}))}}return nativeFetch(input,init)}})();</script>`;
 }
 
 export function parseArgs(argv) {
@@ -361,17 +407,39 @@ function boundedRemove(root,target){
   check(target);fs.rmSync(target,{recursive:true,force:false});
 }
 
+async function boundedRemoveRetry(root,target,{attempts=8,delayMs=75}={}){
+  let lastError;
+  for(let attempt=0;attempt<attempts;attempt++){
+    try{boundedRemove(root,target);return;}
+    catch(error){lastError=error;if(!["EPERM","EBUSY","EACCES","ENOTEMPTY"].includes(error?.code)||attempt===attempts-1)break;await new Promise(resolve=>setTimeout(resolve,delayMs*(attempt+1)));}
+  }
+  if(lastError){lastError.message=`catalog-browser-profile-cleanup-failed: ${lastError.message}`;throw lastError;}
+}
+
+async function launchCatalogBrowser(puppeteer,{root,browserPath,args=[]}={}){
+  const profileBase=path.join(root,"build/runtime/catalog-fixtures/browser-profiles"),profile=path.join(profileBase,crypto.randomUUID());
+  fs.mkdirSync(profile,{recursive:true});
+  try{
+    const browser=await puppeteer.launch({executablePath:browserPath,headless:true,userDataDir:profile,args});
+    return{browser,close:async()=>{let closeError=null;try{await browser.close();}catch(error){closeError=error;}try{await boundedRemoveRetry(profileBase,profile);}catch(error){if(closeError)closeError.message=`${closeError.message}; ${error.message}`;else closeError=error;}if(closeError)throw closeError;}};
+  }catch(error){try{await boundedRemoveRetry(profileBase,profile);}catch(cleanupError){error.message=`${error.message}; ${cleanupError.message}`;}throw error;}
+}
+
 function runFfmpegFrame(ffmpegPath,videoPath,seconds){
   const result=spawnSync(ffmpegPath,["-hide_banner","-loglevel","error","-ss",Number(seconds).toFixed(3),"-i",videoPath,"-frames:v","1","-f","image2pipe","-vcodec","png","pipe:1"],{encoding:null,timeout:30000,maxBuffer:24*1024*1024,shell:false,windowsHide:true});
-  if(result.error||result.status!==0||!result.stdout?.length)throw new Error("frame-sampling-failed");
+  if(result.error||result.status!==0||!result.stdout?.length){const error=new Error(`frame-sampling-failed: ${result.error?.message||Buffer.from(result.stderr||[]).toString("utf8").slice(-1000)||`exit ${result.status}`}`);error.stderrTail=Buffer.from(result.stderr||[]).toString("utf8").slice(-4000);throw error;}
   return result.stdout;
 }
 
-async function frameStats(buffer){
+export async function frameStats(buffer,{alphaOnly=false}={}){
   const sharp=(await import("sharp")).default;
+  const {data,info}=await sharp(buffer).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  let nonZeroAlpha=0;
+  for(let index=3;index<data.length;index+=info.channels)if(data[index]>0)nonZeroAlpha++;
+  if(alphaOnly)return{nonBlank:nonZeroAlpha>0,alphaNonZeroPixels:nonZeroAlpha,width:info.width,height:info.height,channels:info.channels,mode:"alpha"};
   const stats=await sharp(buffer).stats();
-  const stdev=Math.max(...stats.channels.map(channel=>Number(channel.stdev)||0));
-  return{nonBlank:stdev>1.1,stdev:Number(stdev.toFixed(3)),width:stats.channels.length?undefined:undefined};
+  const stdev=Math.max(...stats.channels.slice(0,3).map(channel=>Number(channel.stdev)||0));
+  return{nonBlank:stdev>1.1,stdev:Number(stdev.toFixed(3)),width:info.width,height:info.height,alphaNonZeroPixels:nonZeroAlpha,mode:"luma"};
 }
 
 async function writeContactSheet(root,frames,destination){
@@ -417,11 +485,12 @@ export function classifyCatalogFixtureText(texts,boundTextValues=[],decorativeCo
   return{leftovers:visible.filter(value=>!allowedText.has(value)),boundFixtureTextCount:visible.filter(value=>allowedText.has(value)&&value.startsWith("FIXTURE-")).length,decorativeConstants:[...decorativeConstants]};
 }
 
-async function auditFixturePage({root,projectDir,boundTextValues=[],decorativeConstants=[]}){
+async function auditFixturePage({root,projectDir,boundTextValues=[],decorativeConstants=[],transparentOverlay=false,webgpu=false}){
   const require=createRequire(path.join(root,"package.json"));
   const puppeteer=require("puppeteer-core");
   const {browserPath}=resolveHyperframesBinaries();
-  const browser=await puppeteer.launch({executablePath:browserPath,headless:true,args:hyperframesBrowserLaunchArgs([
+  const {browser,close}=await launchCatalogBrowser(puppeteer,{root,browserPath,args:hyperframesBrowserLaunchArgs([
+    ...(webgpu?["--enable-unsafe-webgpu","--disable-dawn-features=use_dxc"]:[]),
     "--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1,EXCLUDE ::1",
     "--proxy-server=http://127.0.0.1:9","--proxy-bypass-list=localhost;127.0.0.1;[::1]","--disable-background-networking","--disable-webrtc",
   ])});
@@ -454,18 +523,52 @@ async function auditFixturePage({root,projectDir,boundTextValues=[],decorativeCo
     const textAudit=classifyCatalogFixtureText(allTexts,boundTextValues,decorativeConstants);
     const leftovers=textAudit.leftovers;
     const networkOk=attempts.length===0&&blocked.length===0&&violations.length===0;
-    return{pass:networkOk&&leftovers.length===0,attemptedNetworkRequests:[...attempts],blockedRequests:[...blocked],cspViolations:violations,fonts,visibleTextCount:allTexts.length,boundFixtureTextCount:textAudit.boundFixtureTextCount,decorativeConstants:textAudit.decorativeConstants,leftovers};
-  }finally{await browser.close();}
+    let alphaAudit=null;
+    if(transparentOverlay){
+      await page.evaluate(()=>{document.documentElement.style.setProperty("background","transparent","important");document.body?.style.setProperty("background","transparent","important");document.querySelector(".brand-fixture")?.style.setProperty("background","transparent","important");});
+      alphaAudit=await frameStats(await page.screenshot({type:"png",omitBackground:true}),{alphaOnly:true});
+    }
+    return{pass:networkOk&&leftovers.length===0,attemptedNetworkRequests:[...attempts],blockedRequests:[...blocked],cspViolations:violations,fonts,visibleTextCount:allTexts.length,boundFixtureTextCount:textAudit.boundFixtureTextCount,decorativeConstants:textAudit.decorativeConstants,leftovers,alphaAudit};
+  }finally{await close();}
+}
+
+export async function probeCatalogWebGpu({root=process.cwd()}={}){
+  const require=createRequire(path.join(root,"package.json"));
+  const puppeteer=require("puppeteer-core");
+  const {browserPath}=resolveHyperframesBinaries();
+  const flags=["--enable-unsafe-webgpu","--disable-dawn-features=use_dxc"];
+  const probeRoot=path.join(root,"build/runtime/catalog-fixtures/webgpu-probes"),probeDir=path.join(probeRoot,crypto.randomUUID());
+  fs.mkdirSync(probeDir,{recursive:true});
+  const probeFile=path.join(probeDir,"probe.html");
+  fs.writeFileSync(probeFile,"<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; connect-src 'none'\"></head><body>WebGPU probe</body></html>");
+  let session=null;
+  try{
+    session=await launchCatalogBrowser(puppeteer,{root,browserPath,args:hyperframesBrowserLaunchArgs(flags)});
+    const {browser}=session;
+    const page=await browser.newPage();
+    await page.goto(pathToFileURL(probeFile).href,{waitUntil:"domcontentloaded",timeout:10000});
+    const probe=await page.evaluate(async()=>{
+      if(!navigator.gpu)return{available:false,reason:"navigator.gpu-missing"};
+      try{
+        const adapter=await Promise.race([navigator.gpu.requestAdapter(),new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
+        if(!adapter)return{available:false,reason:"adapter-unavailable"};
+        const info=adapter.info||{};
+        if(info.isFallbackAdapter)return{available:false,reason:"fallback-adapter",info};
+        return{available:true,info};
+      }catch(error){return{available:false,reason:String(error?.message||error).slice(0,500)}};
+    });
+    return{...probe,browserGpuMode:"hardware",flags:[...flags,...hyperframesBrowserLaunchArgs().filter(value=>value.startsWith("--use-angle=")||value.startsWith("--use-gl="))]};
+  }finally{try{await session?.close();}finally{if(fs.existsSync(probeDir))boundedRemove(probeRoot,probeDir);}}
 }
 
 function lintFixture(root,projectDir){
   const installed=JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8"));
   const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
-  const result=spawnSync(process.execPath,[cli,"lint",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:120000,maxBuffer:8*1024*1024,shell:false,windowsHide:true,env:{...process.env,npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
-  if(result.error)return{pass:false,reason:"lint-process-error",detail:String(result.error.message).slice(0,1000)};
+  const result=spawnSync(process.execPath,[cli,"lint",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:120000,maxBuffer:8*1024*1024,shell:false,windowsHide:true,env:{...process.env,HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+  if(result.error)return{pass:false,reason:"lint-process-failed",detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
   let payload=null;try{payload=JSON.parse(String(result.stdout||"").trim().split(/\r?\n/).filter(Boolean).at(-1));}catch{}
   const errors=Number(payload?.errorCount??payload?.summary?.errors??payload?.errors??0);
-  return{pass:result.status===0&&errors===0,reason:result.status!==0&&errors===0?"lint-process-failed":errors===0?null:"lint-findings",errors,warnings:Number(payload?.summary?.warnings??payload?.warnings??0),detail:result.status!==0?String(result.stdout||result.stderr||"").slice(0,1600):undefined};
+  return{pass:result.status===0&&errors===0,reason:result.status!==0&&errors===0?"lint-process-failed":errors===0?null:"lint-findings",errors,warnings:Number(payload?.summary?.warnings??payload?.warnings??0),detail:result.status!==0?String(result.stdout||result.stderr||"").slice(0,1600):undefined,stderrTail:String(result.stderr||"").slice(-4000)};
 }
 
 function copyFixtureTree(source,target){
@@ -478,7 +581,7 @@ function renderCatalogFixtureGpu(options){
   const config=JSON.parse(fs.readFileSync(path.join(options.projectDir,"hyperframes.json"),"utf8"));
   config.width=640;config.height=360;config.fps=10;
   fs.writeFileSync(path.join(options.projectDir,"hyperframes.json"),JSON.stringify(config,null,2));
-  const rootAttributes=`data-composition-id="catalog-fixture-entry" data-start="0" data-duration="${Math.max(1,Number(config.duration)||8)}" data-width="640" data-height="360" data-no-timeline`;
+  const rootAttributes=`data-composition-id="catalog-fixture-entry"${options.requiresWebGpu?" data-requires-webgpu":""} data-start="0" data-duration="${Math.max(1,Number(config.duration)||8)}" data-width="640" data-height="360" data-no-timeline`;
   let html=fs.readFileSync(index,"utf8");
   if(!/<main\b/i.test(html))throw new Error("catalog-fixture-entry-root-missing");
   html=html.replace(/<main\b([^>]*)>/i,(_match,attributes)=>`<main${attributes} ${rootAttributes}>`).replace(/\.brand-fixture\s*\{/i,match=>`${match}transform:scale(.333333);transform-origin:top left;`);
@@ -504,7 +607,7 @@ function validateSyntheticSlots(root,fixture){
     if(!selected.length)continue;
     const validationItem={...fixture.item,slots:selected};
     const groupSlots={[type]:fixture.slots[type]};
-    const assetPath=type==="image"?fixture.slots.image.file:type==="video"?fixture.slots.video.file:(fixture.installedFiles.find(row=>row.path.endsWith("placeholder.svg"))?.path);
+    const assetPath=type==="image"?fixture.slots.image.file:type==="video"?fixture.slots.video.file:(fixture.installedFiles.find(row=>row.path.endsWith("placeholder.svg"))?.sourcePath);
     const evidence=buildFixtureEvidence({root,slots:groupSlots,assetPath});
     const validation=validateCatalogSlots(validationItem,groupSlots,evidence);
     if(!validation.valid)failures.push(...validation.errors.map(reason=>`${type}: ${reason}`));
@@ -512,40 +615,85 @@ function validateSyntheticSlots(root,fixture){
   return{pass:failures.length===0,failures};
 }
 
+export function classifyCatalogFailure(message,{transparentOverlay=false}={}){
+  const text=String(message||"").toLowerCase();
+  if(/catalog-browser-profile-cleanup-failed|browser cleanup failed/.test(text))return"catalog-browser-cleanup-failed";
+  if(/webgpu|web\s*gpu|navigator\.gpu|adapter unavailable|no hardware webgpu/.test(text))return"webgpu-unavailable";
+  if(/catalog-cache-asset-budget-exceeded|catalog-cache-assets-over-total-limit/.test(text))return"catalog-cache-asset-budget-exceeded";
+  if(/network-asset-unlicensed/.test(text))return"network-asset-unlicensed";
+  if(/font-license-not-allowed/.test(text))return"font-license-not-allowed";
+  if(/external-font-license|external-fonts-present/.test(text))return"external-font-license-unverified";
+  if(/frame-sampling-failed/.test(text))return"frame-sampling-failed";
+  if(/lint-process/.test(text))return"lint-process-failed";
+  if(/enoent|missing asset|asset missing|file not found|net::err_file_not_found|404/.test(text))return"render-missing-asset";
+  if(/delayrender|composition timing|invalid duration|duration.*(?:missing|invalid|must)|seek.*timeout|check did not finish within its deadline|no progress for \d+ s after chrome was ready|hyperframes check failed before render[\s\S]{0,600}etimedout/.test(text))return"render-composition-timing";
+  if(/composition uses gsap but no gsap script is loaded|gsap script (?:is )?(?:missing|not loaded)/.test(text))return"render-script-error";
+  if(/referenceerror|typeerror|syntaxerror|uncaught|script error|javascript exception/.test(text))return"render-script-error";
+  if(/missing_or_empty_sub_composition/.test(text))return"render-missing-asset";
+  if(/text_occluded|content_overlap|layout[_ -](?:error|issue)/.test(text))return"render-layout-error";
+  if(/gpu render failed/.test(text))return"gpu-render-failed";
+  if(/network-isolation|connect-src|csp violation|net::err_|network request/.test(text))return"network-isolation-failed";
+  if(/placeholder|unresolved template|residual text/.test(text))return"residual-placeholder-text";
+  if(/slot-contract|slot .* missing|data slot/.test(text))return"slot-contract-failed";
+  if(/blank|nonblank|empty frame|no visible pixels/.test(text))return transparentOverlay?"render-blank-by-design":"render-blank";
+  if(/determinism|non-deterministic|frame hash/.test(text))return"non-deterministic-frames";
+  return"catalog-qualification-failed";
+}
+
+function makeFailure(failureClass,reason,stderrTail="",origin="item"){
+  return{class:failureClass,reason:String(reason||failureClass),stderrTail:String(stderrTail||"").slice(-4000),origin};
+}
+
 export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,makeSheet=writeContactSheet}={}){
-  const reasons=[];const checks={};let fixture=null,firstFrames=[],contactSheet=null,renderedAt=new Date().toISOString(),projectToRemove=null;
+  const failures=[];const checks={};let fixture=null,firstFrames=[],contactSheet=null,renderedAt=new Date().toISOString(),projectToRemove=null;
   try{
     if(!item||!item.id||!item.itemHash||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-item-input-invalid");
-    const sourceDirectory=path.join(root,"build/runtime/catalog-fixtures/sources",`${item.id}-${crypto.randomUUID()}`);
+    const localization=item.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]};
+    checks.assets={pass:localization.status!=="failed",status:localization.status||"none",localizedAssets:localization.assets||[],licenses:localization.licenses||[],failures:localization.failures||[]};
+    if(localization.status==="failed")for(const row of localization.failures||[])failures.push(makeFailure(row.class||"network-asset-unlicensed",row.reason||row.url||"asset localization failed","",row.class?.includes("budget")?"environment":"item"));
+    if(localization.status==="failed"&&!failures.length)failures.push(makeFailure("network-asset-unlicensed","asset localization failed"));
+    // A failed intake must stay terminal. Rendering it would ask the pinned CLI
+    // to resolve the still-remote URL before the browser CSP can block it.
+    if(localization.status==="failed")return{status:"FAIL",checks,failures,reasons:[...new Set(failures.map(row=>row.reason))],itemHash:item.itemHash,implementationHash,renderedAt,contactSheet:null};
+    const sourceDirectory=path.join(root,"build/runtime/catalog-fixtures/sources",`${sha256(item.id).slice(0,16)}-${crypto.randomUUID().slice(0,8)}`);
     const syntheticAssets={image:"fixture-assets/placeholder.svg",video:"fixture-assets/placeholder.mp4"};
     fixture=prepareCatalogFixtureSources({root,item,registryItem,installedFiles,sourceDirectory,syntheticAssets});
     const assetPaths=createPlaceholderMedia(root,sourceDirectory,fixture.installedFiles);
     fixture.slots.image&&(fixture.slots.image.file=assetPaths.image);
     fixture.slots.video&&(fixture.slots.video.file=assetPaths.video);
     fixture.installedFiles=fixture.installedFiles.filter(row=>!row.path.endsWith("placeholder.svg")&&!row.path.endsWith("placeholder.mp4"));
-    fixture.installedFiles.push({path:assetPaths.image},{path:assetPaths.video});
-    for(const [key,value] of Object.entries(fixture.slots.image||{}))if(key!=="file")fixture.slots.image[key]=assetPaths.image;
-    for(const [key,value] of Object.entries(fixture.slots.video||{}))if(key!=="file")fixture.slots.video[key]=assetPaths.video;
+    fixture.installedFiles.push({path:syntheticAssets.image,sourcePath:assetPaths.image},{path:syntheticAssets.video,sourcePath:assetPaths.video});
+    for(const key of Object.keys(fixture.slots.image||{}))if(key!=="file")fixture.slots.image[key]=assetPaths.image;
+    for(const key of Object.keys(fixture.slots.video||{}))if(key!=="file")fixture.slots.video[key]=assetPaths.video;
     fixture.slots.timing.durationSec=Math.max(1,Number(item.durationSec)||Number(registryItem.duration)||5);
     const slotCheck=validateSyntheticSlots(root,fixture);
     const dataBindingFailures=fixture.dataBinding?.failures||[];
     checks.inlineData={pass:dataBindingFailures.length===0,valuesReplaced:fixture.dataBinding?.valuesReplaced||0,failures:dataBindingFailures};
-    checks.slots={pass:slotCheck.pass&&dataBindingFailures.length===0,slotCount:fixture.item.slots.length,counts:fixture.counts,failures:[...slotCheck.failures,...dataBindingFailures.map(row=>row.reason)],syntheticMarker:"FIXTURE-<slot>"};
-    if(!slotCheck.pass)reasons.push(...slotCheck.failures.map(reason=>`slot-contract-failed: ${reason}`));
-    if(dataBindingFailures.length)reasons.push("inline-data-fixture-binding-failed");
+    checks.slots={pass:slotCheck.pass&&dataBindingFailures.length===0,slotCount:fixture.item.slots.length,counts:fixture.counts,failures:[...slotCheck.failures,...dataBindingFailures.map(row=>row.reason)],syntheticMarker:"FIXTURE-<slot>",role:fixture.item.decorativeOnly?"decoration":"content"};
+    if(!slotCheck.pass)for(const reason of slotCheck.failures)failures.push(makeFailure(classifyCatalogFailure(reason),reason));
+    if(dataBindingFailures.length)for(const row of dataBindingFailures)failures.push(makeFailure("slot-contract-failed",row.reason||"inline data fixture binding failed"));
     const brandTokens={...NEUTRAL_BRAND};
-    const fixtureItem={...fixture.item,id:item.id,type:item.type,itemHash:item.itemHash,version:item.version||item.itemHash,dimensions:item.dimensions,durationSec:item.durationSec};
+    const fixtureItem={...fixture.item,id:item.id,type:item.type,itemHash:item.itemHash,version:item.version||item.itemHash,dimensions:item.dimensions,durationSec:item.durationSec,flags:item.flags||{},factualSafetyNotes:item.factualSafetyNotes||[],category:item.category||[],tags:item.tags||[]};
     const fixtureRoot="build/runtime/catalog-fixtures/projects";
-    projectToRemove=path.resolve(root,fixtureRoot,`${item.id}-${genericFixtureCacheKey(fixtureItem,brandTokens,fixture.slots).slice(0,16)}`);
+    const fixtureKey=genericFixtureCacheKey(fixtureItem,brandTokens,fixture.slots);
+    projectToRemove=path.resolve(root,fixtureRoot,`${sha256(item.id).slice(0,16)}-${fixtureKey.slice(0,16)}`);
     const rendered=await verifyFixture({root,item:fixtureItem,slots:fixture.slots,brandTokens,installed:{files:fixture.installedFiles},fixtureCacheKey:item.itemHash,renderWrapper,fixtureRoot});
     const projectDir=path.resolve(root,rendered.fixtureProject);
     const boundTextValues=[...Object.values(fixture.slots.text||{}),...stringValues(fixture.slots.data||{}),...numberValues(fixture.slots.data||{})];
-    const network=await auditPage({root,projectDir,boundTextValues,decorativeConstants:fixture.decorativeConstants||[]});
+    const isTransparentOverlay=fixture.item.decorativeOnly&&/overlay/.test(`${item.id} ${(item.tags||[]).join(" ")} ${(item.category||[]).join(" ")}`.toLowerCase());
+    const network=await auditPage({root,projectDir,boundTextValues,decorativeConstants:fixture.decorativeConstants||[],transparentOverlay:isTransparentOverlay,webgpu:item.flags?.webgpu===true});
     checks.isolation={pass:network.attemptedNetworkRequests.length===0&&network.blockedRequests.length===0&&network.cspViolations.length===0,attemptedNetworkRequests:network.attemptedNetworkRequests,blockedRequests:network.blockedRequests,cspViolations:network.cspViolations,fonts:network.fonts};
     checks.domText={pass:network.leftovers.length===0,visibleNodes:network.visibleTextCount,boundSlotNodes:network.boundFixtureTextCount,leftovers:network.leftovers,decorativeConstants:network.decorativeConstants||[]};
-    if(!checks.isolation.pass)reasons.push("network-isolation-failed");
-    if(item.flags?.externalFonts)reasons.push("external-fonts-present");
-    if(!checks.domText.pass)reasons.push("residual-placeholder-text");
+    if(!checks.isolation.pass)failures.push(makeFailure("network-isolation-failed","fixture attempted or violated network access"));
+    if(item.flags?.externalFonts)failures.push(makeFailure("external-font-license-unverified","external font references remain in the cached source"));
+    if(!checks.domText.pass)failures.push(makeFailure("residual-placeholder-text",network.leftovers.join(" | ")));
+    if(item.flags?.webgpu){
+      let probe;
+      try{probe=await probeCatalogWebGpu({root});}
+      catch(error){probe={available:false,reason:String(error?.message||error).slice(0,500),stderrTail:String(error?.stderrTail||"").slice(-4000)};}
+      checks.webgpu={pass:probe.available===true,probe};
+      if(!checks.webgpu.pass)failures.push(makeFailure("webgpu-unavailable",checks.webgpu.probe.reason||"no usable hardware WebGPU adapter was reported",checks.webgpu.probe.stderrTail||"","environment"));
+    }else checks.webgpu={pass:true,skipped:true};
     const firstPath=path.resolve(root,rendered.renderPath);
     const duration=Math.max(1,Number(item.durationSec)||fixture.slots.timing.durationSec);
     const fractions=[0.1,0.5,0.9],timestamps=fractions.map(value=>Number((duration*value).toFixed(3)));
@@ -555,25 +703,37 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     for(const timestamp of timestamps){
       const frame=runFfmpegFrame(ffmpegPath,firstPath,timestamp);firstFrames.push(frame);const measured=await frameStats(frame);firstHashes.push({timestampSec:timestamp,sha256:sha256(frame),...measured});if(!measured.nonBlank)allNonBlank=false;
     }
-    checks.render={pass:rendered.status==="passed"&&rendered.gpu===true&&allNonBlank,gpu:rendered.gpu===true,renderBytes:rendered.renderBytes,samples:firstHashes};
-    if(!checks.render.pass)reasons.push("render-failed-or-blank");
+    const alphaPass=isTransparentOverlay&&network.alphaAudit?.nonBlank===true;
+    const renderPass=rendered.status==="passed"&&rendered.gpu===true&&rendered.browserGpu===true&&(isTransparentOverlay?alphaPass:allNonBlank);
+    checks.render={pass:renderPass,gpu:rendered.gpu===true,browserGpu:rendered.browserGpu===true,renderBytes:rendered.renderBytes,transparentOverlay:isTransparentOverlay,blankJudge:isTransparentOverlay?"alpha":"luma",alphaAudit:network.alphaAudit||null,samples:firstHashes};
+    if(!checks.render.pass){
+      const failureClass=isTransparentOverlay?"render-blank-by-design":"render-blank";
+      failures.push(makeFailure(failureClass,isTransparentOverlay?"transparent overlay has no visible alpha pixels":"rendered sample frames are blank"));
+    }
     const secondPath=path.join(projectDir,"fixture-repeat.mp4");
-    const repeat=renderGenericCatalogFixture({root,projectDir,outputFile:secondPath,renderWrapper});
+    renderGenericCatalogFixture({root,projectDir,outputFile:secondPath,renderWrapper,requiresWebGpu:item.flags?.webgpu===true});
     const secondHashes=[];
     for(const timestamp of timestamps)secondHashes.push({timestampSec:timestamp,sha256:sha256(runFfmpegFrame(ffmpegPath,secondPath,timestamp))});
     const diffs=firstHashes.filter((row,index)=>row.sha256!==secondHashes[index]?.sha256).map((row,index)=>({timestampSec:row.timestampSec,first:row.sha256,second:secondHashes[index]?.sha256||null}));
-    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs};
-    if(!checks.determinism.pass)reasons.push("non-deterministic-frames");
+    const deterministicHooks={applied:Boolean(item.flags?.usesRandomUnseeded||item.flags?.usesDateNow),seed:item.flags?.usesRandomUnseeded||item.flags?.usesDateNow?Number.parseInt(String(item.itemHash).slice(0,8),16)>>>0:null,random:item.flags?.usesRandomUnseeded?"seeded-prng":"not-needed",time:item.flags?.usesDateNow?"hf-seek":"not-needed"};
+    checks.determinismHooks={pass:true,...deterministicHooks};
+    checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,hooks:deterministicHooks};
+    if(!checks.determinism.pass)failures.push(makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ after deterministic hooks`));
     checks.lint=lint(root,projectDir);
-    if(!checks.lint.pass)reasons.push(checks.lint.reason||"hyperframes-lint-failed");
+    if(!checks.lint.pass)failures.push(makeFailure(checks.lint.reason==="lint-process-failed"?"lint-process-failed":"hyperframes-lint-findings",checks.lint.detail||checks.lint.reason||"HyperFrames lint failed",checks.lint.stderrTail||""));
     const sheetPath=path.join(root,"build/qualification/catalog_items/contact_sheets",`${item.id}.jpg`);
-    try{contactSheet=await makeSheet(root,firstFrames,sheetPath);}catch(error){reasons.push(String(error.message).startsWith("contact-sheet")?error.message:"contact-sheet-failed");}
-    return{status:reasons.length?"FAIL":"PASS",checks,reasons:[...new Set(reasons)],itemHash:item.itemHash,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null,slotCompatibility:slotCheck.pass?"valid":"invalid",fixtureProject:rendered.fixtureProject,fixtureRender:rendered.renderPath};
+    try{contactSheet=await makeSheet(root,firstFrames,sheetPath);}catch(error){failures.push(makeFailure("contact-sheet-generation-failed",error.message,error.stderrTail||"","environment"));}
+    const reasons=[...new Set(failures.map(row=>row.reason))];
+    return{status:failures.length?"FAIL":"PASS",checks,failures,reasons,itemHash:item.itemHash,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null,slotCompatibility:slotCheck.pass?"valid":"invalid",fixtureProject:rendered.fixtureProject,fixtureRender:rendered.renderPath};
   }catch(error){
-    const message=String(error?.message||error);
-    const reason=item?.flags?.webgpu&&/webgpu|web\s*gpu|navigator\.gpu|adapter unavailable|no adapter/i.test(message)?"webgpu-unavailable":message.split(":")[0].slice(0,100)||"catalog-qualification-failed";
-    reasons.push(reason);
-    return{status:"FAIL",checks:{...checks,execution:{pass:false,reason}},reasons:[...new Set(reasons)],itemHash:item?.itemHash||null,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null};
+    const message=String(error?.message||error),stderr=String(error?.stderrTail||"");
+    const failureClass=classifyCatalogFailure(`${message}\n${stderr}`);
+    failures.push(makeFailure(failureClass,message,stderr,failureClass==="webgpu-unavailable"||failureClass==="frame-sampling-failed"||failureClass==="gpu-render-failed"||failureClass==="catalog-browser-cleanup-failed"?"environment":"item"));
+    if(item?.flags?.webgpu&&!checks.webgpu){
+      try{const probe=await probeCatalogWebGpu({root});checks.webgpu={pass:probe.available===true,probe};if(!probe.available)failures.push(makeFailure("webgpu-unavailable",probe.reason||"no hardware WebGPU adapter was reported","","environment"));}
+      catch(probeError){const probeReason=String(probeError?.message||probeError);checks.webgpu={pass:false,probe:{available:false,reason:probeReason,stderrTail:String(probeError?.stderrTail||"").slice(-4000)}};failures.push(makeFailure("webgpu-unavailable",probeReason,String(probeError?.stderrTail||""),"environment"));}
+    }
+    return{status:"FAIL",checks:{...checks,execution:{pass:false,reason:message,stderrTail:stderr}},failures,reasons:[...new Set(failures.map(row=>row.reason))],itemHash:item?.itemHash||null,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null};
   }finally{
     if(projectToRemove)try{boundedRemove(path.join(root,"build/runtime/catalog-fixtures/projects"),projectToRemove);}catch{}
     if(projectToRemove)try{const renderBase=path.join(root,"build/runtime/catalog-fixtures/render-roots"),renderRoot=path.join(renderBase,path.basename(projectToRemove)),link=path.join(renderRoot,"node_modules","hyperframes");if(fs.existsSync(link)&&fs.lstatSync(link).isSymbolicLink()){if(process.platform==="win32")fs.rmdirSync(link);else fs.unlinkSync(link);}boundedRemove(renderBase,renderRoot);}catch{}

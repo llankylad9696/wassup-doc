@@ -13,6 +13,21 @@ function isWithin(parent, child) {
   return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
+const stderrTail = value => String(value || "").slice(-4000);
+
+function withProjectRuntimeHome(root, env = {}) {
+  const runtime = path.resolve(root, "build/runtime/hf"), home = path.join(runtime, "home"), temp = path.join(runtime, "tmp");
+  fs.mkdirSync(home, {recursive: true});
+  fs.mkdirSync(temp, {recursive: true});
+  return {
+    ...env,
+    HOME: home, USERPROFILE: home,
+    APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
+    XDG_CACHE_HOME: path.join(home, ".cache"), XDG_CONFIG_HOME: path.join(home, ".config"), XDG_DATA_HOME: path.join(home, ".local", "share"),
+    TEMP: temp, TMP: temp, TMPDIR: temp,
+  };
+}
+
 export function resolveHyperFramesPackageRoot(projectRoot) {
   const root = path.resolve(projectRoot);
   const override = process.env.W760_HYPERFRAMES_PACKAGE_ROOT;
@@ -22,6 +37,10 @@ export function resolveHyperFramesPackageRoot(projectRoot) {
     return candidate;
   }
   return path.join(root, "node_modules", "hyperframes");
+}
+
+export function resolveHyperFramesDependencyRoot(packageRoot) {
+  return path.dirname(fs.realpathSync(packageRoot));
 }
 
 function jsFiles(directory) {
@@ -36,7 +55,7 @@ function jsFiles(directory) {
 
 export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServer = false } = {}) {
   const root = path.resolve(projectRoot);
-  const packageRoot = resolveHyperFramesPackageRoot(root);
+  const packageRoot = fs.realpathSync(resolveHyperFramesPackageRoot(root));
   const packageJsonPath = path.join(packageRoot, "package.json");
   if (!fs.existsSync(packageJsonPath)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames package.json is missing");
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
@@ -75,7 +94,8 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
   fs.cpSync(path.join(packageRoot, "bin"), path.join(isolatedPackage, "bin"), {recursive: true, force: true});
   fs.cpSync(sourceDist, path.join(isolatedPackage, "dist"), {recursive: true, force: true});
   fs.copyFileSync(packageJsonPath, path.join(isolatedPackage, "package.json"));
-  const sourceModules = path.dirname(packageRoot), isolatedModules = path.dirname(isolatedPackage);
+  // Fixture projects may expose the pinned package through a junction; resolve dependencies beside its real package target.
+  const sourceModules = resolveHyperFramesDependencyRoot(packageRoot), isolatedModules = path.dirname(isolatedPackage);
   const runtimeDependencies = [
     ...Object.keys(packageJson.dependencies || {}).map(name => ({name, optional: false})),
     ...Object.keys(packageJson.optionalDependencies || {}).map(name => ({name, optional: true})),
@@ -113,14 +133,21 @@ export function runHyperFramesCheck(projectRoot, projectDir, {timeoutMs = 120_00
   const isolated = createNetworkIsolatedHyperFramesCli(root);
   const checked = spawnSync(process.execPath, [isolated.cli, "check", composition], withHyperframesSpawnOptions({
     cwd: root, shell: false, windowsHide: true, encoding: "utf8", timeout: timeoutMs, maxBuffer,
-    env: {
+    env: withProjectRuntimeHome(root, {
       ...env,
+      HYPERFRAMES_NO_TELEMETRY: "1",
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
       PRODUCER_FORCE_SCREENSHOT: "true", PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
-    },
+    }),
   }));
-  if (checked.error || checked.status !== 0) throw new Error(`HyperFrames check failed before render (exit=${checked.status}): ${checked.error?.message || checked.stderr || checked.stdout || "no diagnostic"}`);
+  if (checked.error || checked.status !== 0) {
+    const captured=[checked.stderr,checked.stdout].filter(value=>String(value||"").trim()).join("\n");
+    const error=new Error(`HyperFrames check failed before render (exit=${checked.status}): ${checked.error?.message || captured || "no diagnostic"}`);
+    error.stderrTail=stderrTail(checked.stderr);
+    error.stdoutTail=String(checked.stdout||"").slice(-4000);
+    throw error;
+  }
   return {stdout: checked.stdout || "", stderr: checked.stderr || "", cliSha256: isolated.sha256};
 }
 
@@ -144,10 +171,11 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
     shell: false,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: {
+    env: withProjectRuntimeHome(root, {
       ...process.env,
       ...env,
       PRODUCER_PORT: String(port),
+      HYPERFRAMES_NO_TELEMETRY: "1",
       PRODUCER_MAX_CONCURRENT_RENDERS: "1",
       PRODUCER_DISABLE_HEALTH_WORKER: "1",
       PRODUCER_ENABLE_BROWSER_POOL: "true",
@@ -159,7 +187,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
       HF_SEGMENTED_MIN_SECONDS: "130.000001",
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
-    },
+    }),
   });
   const child = spawn(process.execPath, [serverEntry.replaceAll("\\", "/")], serverOptions);
   process.once("exit", () => { if (child.exitCode === null) child.kill(); });
@@ -260,7 +288,7 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
   const installed = JSON.parse(fs.readFileSync(path.join(resolveHyperFramesPackageRoot(projectRoot), "package.json"), "utf8"));
   if (installed.version !== HYPERFRAMES_VERSION) throw new Error(`hyperframes-render-wrapper: expected HyperFrames ${HYPERFRAMES_VERSION}, found ${installed.version || "unknown"}`);
   runHyperFramesCheck(projectRoot, composition, {timeoutMs: Math.min(timeoutMs, 600_000), fixtureTempRoot, env});
-  const args = [cli, "render", composition, "-o", output, "--format", "mp4", "--quality", quality, "--fps", String(fps), "--workers", "1", "--gpu"];
+  const args = [cli, "render", composition, "-o", output, "--format", "mp4", "--quality", quality, "--fps", String(fps), "--workers", "1", "--browser-gpu", "--gpu"];
   const started = performance.now();
   const result = spawnSync(process.execPath, args, withHyperframesSpawnOptions({
     cwd: projectRoot,
@@ -268,20 +296,22 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
     encoding: "utf8",
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
-    env: {
+    env: withProjectRuntimeHome(projectRoot, {
       ...env,
+      HYPERFRAMES_NO_TELEMETRY: "1",
       PRODUCER_FORCE_SCREENSHOT: "true",
       PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
-    },
+    }),
   }));
   const elapsedSeconds = (performance.now() - started) / 1000;
   if (result.status !== 0 || !fs.existsSync(output)) {
     const diagnostic = `${result.stdout || ""}\n${result.stderr || ""}`.trim();
     const error = new Error(`HyperFrames GPU render failed (exit=${result.status}):\n${diagnostic || result.error?.message || "no diagnostic"}`);
     error.classification = result.error?.code === "ETIMEDOUT" ? "timeout" : "render-failed";
+    error.stderrTail = stderrTail(result.stderr);
     throw error;
   }
-  return { elapsedSeconds, outputFile: path.relative(outputBase, output).replaceAll("\\", "/"), bytes: fs.statSync(output).size, gpu: args.includes("--gpu") };
+  return { elapsedSeconds, outputFile: path.relative(outputBase, output).replaceAll("\\", "/"), bytes: fs.statSync(output).size, gpu: args.includes("--gpu"), browserGpu: args.includes("--browser-gpu") };
 }

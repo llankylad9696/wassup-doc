@@ -7,16 +7,22 @@ import {Worker,isMainThread,parentPort,workerData} from "node:worker_threads";
 import {pathToFileURL} from "node:url";
 import {buildHyperFramesCatalogIndex, installHyperFramesCatalogItem} from "./lib/hyperframes_catalog.mjs";
 import {deriveCatalogItemFields, sha256} from "./lib/catalog_item_qualification.mjs";
+import {localizeCatalogAssets} from "./lib/generic_catalog_emission.mjs";
 import {HYPERFRAMES_VERSION} from "./lib/hyperframes_version.mjs";
 
 const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
+const ASSET_LOCALIZATION_VERSION=4;
 const PIN=HYPERFRAMES_VERSION;
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
 const normalize=value=>String(value||"").replaceAll("\\","/");
 const inside=(parent,child)=>{const rel=path.relative(path.resolve(parent),path.resolve(child));return rel!==""&&rel!==".."&&!rel.startsWith(`..${path.sep}`)&&!path.isAbsolute(rel);};
+function catalogFamilyId(value){
+  const slug=String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  return slug?(/^[a-z]/.test(slug)?slug:`family-${slug}`):"";
+}
 
 function packageInfo(root=ROOT){
   const project=readJson(path.join(root,"package.json"));
@@ -60,6 +66,73 @@ function fileIsBinary(file,bytes){
   return bytes.includes(0);
 }
 
+function sharedFontAssetPath(cacheRoot,relativePath,bytes){
+  const normalized=normalize(relativePath);
+  if(!normalized.startsWith("assets/fonts/")||!bytes||!fileIsBinary(normalized,bytes))return null;
+  const extension=path.extname(normalized).toLowerCase();
+  if(![".woff",".woff2",".ttf",".otf"].includes(extension))return null;
+  return path.join(cacheRoot,"shared-assets","fonts",`${sha256(bytes)}${extension}`);
+}
+
+function ensureSharedFontAsset(cacheRoot,shared,bytes){
+  const sharedRoot=path.join(cacheRoot,"shared-assets"),fontRoot=path.dirname(shared);
+  for(const directory of [sharedRoot,fontRoot]){
+    if(fs.existsSync(directory)&&fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: shared font cache directory is a link: ${path.relative(cacheRoot,directory)}`);
+  }
+  fs.mkdirSync(fontRoot,{recursive:true});
+  const expectedHash=sha256(bytes);
+  if(!fs.existsSync(shared)){
+    const temp=`${shared}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp,bytes,{flag:"wx"});
+    try{fs.renameSync(temp,shared);}
+    catch(error){
+      if(!fs.existsSync(shared))throw error;
+      fs.rmSync(temp,{force:true});
+    }
+  }
+  if(fs.lstatSync(shared).isSymbolicLink()||!fs.statSync(shared).isFile()||sha256(fs.readFileSync(shared))!==expectedHash)throw new Error(`catalog-index: shared font cache integrity check failed: ${path.basename(shared)}`);
+}
+
+function persistCatalogCacheFile(cacheRoot,finalDir,file){
+  const target=path.resolve(finalDir,...normalize(file.path).split("/"));
+  if(!inside(finalDir,target))throw new Error(`catalog-index: unsafe content cache path ${normalize(file.path)}`);
+  fs.mkdirSync(path.dirname(target),{recursive:true});
+  const shared=sharedFontAssetPath(cacheRoot,file.path,file.bytes);
+  if(!shared){fs.writeFileSync(target,file.bytes);return;}
+  ensureSharedFontAsset(cacheRoot,shared,file.bytes);
+  const expectedHash=sha256(file.bytes);
+  try{fs.linkSync(shared,target);}
+  catch(error){
+    if(error?.code==="EEXIST"&&fs.existsSync(target)&&sha256(fs.readFileSync(target))===expectedHash)return;
+    throw new Error(`catalog-index: shared font hard-link failed for ${path.basename(shared)}: ${error.message}`);
+  }
+  if(sha256(fs.readFileSync(target))!==expectedHash)throw new Error(`catalog-index: linked font cache integrity check failed: ${path.basename(shared)}`);
+}
+
+function dedupeCatalogFontFiles(cacheRoot){
+  let linked=0;
+  const itemDirs=fs.readdirSync(cacheRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/@[a-f0-9]{64}$/i.test(entry.name)).map(entry=>path.join(cacheRoot,entry.name));
+  for(const directory of itemDirs){
+    if(fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: refusing to inspect linked cache directory ${path.basename(directory)}`);
+    for(const file of walkFiles(directory)){
+      const relative=normalize(path.relative(directory,file.path)),shared=sharedFontAssetPath(cacheRoot,relative,file.bytes);
+      if(!shared)continue;
+      ensureSharedFontAsset(cacheRoot,shared,file.bytes);
+      const current=fs.statSync(file.path),source=fs.statSync(shared);
+      if(current.dev===source.dev&&current.ino===source.ino)continue;
+      fs.rmSync(file.path);
+      try{fs.linkSync(shared,file.path);}
+      catch(error){
+        fs.writeFileSync(file.path,file.bytes,{flag:"wx"});
+        throw new Error(`catalog-index: shared font hard-link migration failed for ${relative}: ${error.message}`);
+      }
+      if(sha256(fs.readFileSync(file.path))!==sha256(file.bytes))throw new Error(`catalog-index: hard-linked font changed during migration: ${relative}`);
+      linked++;
+    }
+  }
+  return linked;
+}
+
 function enforceSmallAssetBudget(root,cacheRoot,files){
   const budget=readJson(path.join(root,"build/config/disk_budget.json"))?.smallAssetPersistence;
   const maxFile=Number(budget?.maxFileBytes),maxTotal=Number(budget?.maxTotalBytes),allowed=budget?.allowedClasses?.["small-asset"];
@@ -72,9 +145,18 @@ function enforceSmallAssetBudget(root,cacheRoot,files){
     const className=/\.(png|jpe?g|webp|gif|svg)$/i.test(ext)?"image":/\.(mp4|mov|webm)$/i.test(ext)?"video":/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(ext)?"audio":/\.(glb|gltf)$/i.test(ext)?"model3d":"document";
     if(!allowed.includes(className))throw new Error(`catalog-cache-asset-class-not-allowed: ${normalize(file.path)} (${className})`);
     if(bytes.length>maxFile)throw new Error(`catalog-cache-asset-over-file-limit: ${normalize(file.path)} (${bytes.length} > ${maxFile})`);
+    const shared=sharedFontAssetPath(cacheRoot,file.path,bytes);
+    if(shared&&fs.existsSync(shared)){
+      if(sha256(fs.readFileSync(shared))!==sha256(bytes))throw new Error(`catalog-cache-shared-font-hash-mismatch: ${normalize(file.path)}`);
+      continue;
+    }
     bytesTotal+=bytes.length;
   }
-  const priorBytes=fs.existsSync(cacheRoot)?fs.readdirSync(cacheRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/@[a-f0-9]{64}$/i.test(entry.name)).flatMap(entry=>walkFiles(path.join(cacheRoot,entry.name))).filter(file=>fileIsBinary(file.path,file.bytes)).reduce((sum,file)=>sum+file.bytes.length,0):0;
+  const itemDirs=fs.existsSync(cacheRoot)?fs.readdirSync(cacheRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/@[a-f0-9]{64}$/i.test(entry.name)).map(entry=>path.join(cacheRoot,entry.name)):[];
+  const itemBytes=itemDirs.reduce((total,directory)=>total+walkFiles(directory).filter(file=>fileIsBinary(file.path,file.bytes)&&!sharedFontAssetPath(cacheRoot,path.relative(directory,file.path),file.bytes)).reduce((sum,file)=>sum+file.bytes.length,0),0);
+  const sharedRoot=path.join(cacheRoot,"shared-assets");
+  const sharedBytes=walkFiles(sharedRoot).filter(file=>fileIsBinary(file.path,file.bytes)).reduce((sum,file)=>sum+file.bytes.length,0);
+  const priorBytes=itemBytes+sharedBytes;
   if(priorBytes+bytesTotal>maxTotal)throw new Error(`catalog-cache-assets-over-total-limit: ${priorBytes+bytesTotal} > ${maxTotal}`);
 }
 
@@ -83,19 +165,63 @@ function walkFiles(directory){
   const out=[];for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isSymbolicLink())continue;if(entry.isDirectory())out.push(...walkFiles(file));else if(entry.isFile())out.push({path:file,bytes:fs.readFileSync(file)});}return out;
 }
 
-function findCachedItem(cacheRoot,name,sourceIdentityHash=null){
+function cleanStaleCatalogStaging(cacheRoot){
+  const stagingBase=path.resolve(cacheRoot,".staging");
+  if(!inside(cacheRoot,stagingBase))throw new Error("catalog-index: staging directory escaped the cache root");
+  if(!fs.existsSync(stagingBase))return 0;
+  let removed=0;
+  for(const entry of fs.readdirSync(stagingBase,{withFileTypes:true})){
+    if(!/^.+-\d+-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry.name))throw new Error(`catalog-index: unrecognized stale staging entry ${entry.name}`);
+    const target=path.resolve(stagingBase,entry.name),relative=path.relative(stagingBase,target);
+    if(!relative||relative===".."||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative))throw new Error("catalog-index: unsafe stale staging target");
+    fs.rmSync(target,{recursive:true,force:true,maxRetries:20,retryDelay:250});
+    if(fs.existsSync(target))throw new Error(`catalog-index: stale staging cleanup did not remove ${entry.name}`);
+    removed++;
+  }
+  return removed;
+}
+
+function findCachedItem(root,cacheRoot,name,sourceIdentityHash=null,{allowBudgetFailure=true}={}){
   if(!fs.existsSync(cacheRoot))return null;
   const prefix=`${name}@`;
+  let budgetFailureFallback=null;
   for(const dirName of fs.readdirSync(cacheRoot).sort().reverse()){
     if(!dirName.startsWith(prefix))continue;
     const dir=path.join(cacheRoot,dirName),manifestFile=path.join(dir,"cache-manifest.json");
     try{
       const manifest=readJson(manifestFile);
-      const valid=manifest.files?.every(row=>{const file=path.resolve(ROOT,row.cachePath);return inside(dir,file)&&fs.existsSync(file)&&sha256(fs.readFileSync(file))===row.sha256;});
-      if(valid&&(!sourceIdentityHash||manifest.sourceIdentityHash===sourceIdentityHash))return{dir,manifest,registryItem:readJson(path.join(dir,"registry-item.json"))};
+      const valid=manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.files?.every(row=>{const file=path.resolve(root,row.cachePath);return inside(dir,file)&&fs.existsSync(file)&&sha256(fs.readFileSync(file))===row.sha256;});
+      if(valid&&(!sourceIdentityHash||manifest.sourceIdentityHash===sourceIdentityHash)){
+        const result={dir,manifest,registryItem:readJson(path.join(dir,"registry-item.json"))};
+        const budgetFailed=(manifest.assetLocalization?.failures||[]).some(row=>row.class==="catalog-cache-asset-budget-exceeded");
+        if(!budgetFailed)return result;
+        if(allowBudgetFailure)budgetFailureFallback||=result;
+      }
     }catch{}
   }
-  return null;
+  return budgetFailureFallback;
+}
+
+function pruneStaleCatalogCaches(root,cacheRoot){
+  let removed=0;
+  for(const entry of fs.readdirSync(cacheRoot,{withFileTypes:true})){
+    if(!entry.isDirectory()||!/@[a-f0-9]{64}$/i.test(entry.name))continue;
+    const directory=path.resolve(cacheRoot,entry.name);
+    if(!inside(cacheRoot,directory)||fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: unsafe content cache entry ${entry.name}`);
+    const manifestFile=path.join(directory,"cache-manifest.json");
+    let manifest;try{manifest=readJson(manifestFile);}catch{throw new Error(`catalog-index: stale cache manifest is missing or malformed for ${entry.name}`);}
+    if(manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION)continue;
+    const split=entry.name.lastIndexOf("@"),name=entry.name.slice(0,split),itemHash=entry.name.slice(split+1);
+    if(manifest.schemaVersion!==1||![1,2,3].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
+    for(const row of manifest.files){
+      const file=path.resolve(root,row.cachePath);
+      if(!inside(directory,file)||!fs.existsSync(file)||!fs.statSync(file).isFile()||sha256(fs.readFileSync(file))!==row.sha256)throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
+    }
+    fs.rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+    if(fs.existsSync(directory))throw new Error(`catalog-index: stale cache cleanup did not remove ${entry.name}`);
+    removed++;
+  }
+  return removed;
 }
 
 function parseCliJson(stdout){
@@ -162,49 +288,60 @@ function preinstallRegistryItem(root,sourceRoot,item,cacheHome){
   return registryItem;
 }
 
-function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,installed,registryItem){
-  const installedFiles=installed.files.map(file=>({path:normalize(file.path),bytes:fs.readFileSync(path.join(stageRoot,file.path))}));
-  enforceSmallAssetBudget(root,cacheRoot,installedFiles);
+async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,installed,registryItem){
+  const sourceFiles=installed.files.map(file=>({path:normalize(file.path),bytes:fs.readFileSync(path.join(stageRoot,file.path))}));
+  let localized=await localizeCatalogAssets({files:sourceFiles,registryItem});
+  let installedFiles=localized.files;
+  try{enforceSmallAssetBudget(root,cacheRoot,installedFiles);}
+  catch(error){
+    if(!/catalog-cache-asset-(?:class-not-allowed|over-file-limit|over-total-limit)|catalog-cache-assets-over-total-limit/.test(String(error?.message||error)))throw error;
+    const omitted=sourceFiles.filter(file=>fileIsBinary(file.path,file.bytes));
+    const persistable=sourceFiles.filter(file=>!fileIsBinary(file.path,file.bytes));
+    localized={files:persistable,assetLocalization:{status:"failed",assets:[],licenses:[],failures:[...(localized.assetLocalization.failures||[]),{class:"catalog-cache-asset-budget-exceeded",reason:`${String(error?.message||error).slice(-3000)}; omitted binary catalog assets from persistent cache: ${omitted.map(file=>normalize(file.path)).join(", ")||"none"}`} ]}};
+    installedFiles=persistable;
+    enforceSmallAssetBudget(root,cacheRoot,installedFiles);
+  }
   const itemManifest=installedFiles.find(file=>file.path==="registry-item.json");
   if(!itemManifest)throw new Error(`catalog-index: installer did not retain registry-item.json for ${row.name}`);
   const fileIdentity=installedFiles.filter(file=>file.path!=="registry-item.json").map(file=>({path:file.path,sha256:sha256(file.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
-  const itemHash=sha256(JSON.stringify({schemaVersion:1,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity}));
+  const itemHash=sha256(JSON.stringify({schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity,assetLocalization:localized.assetLocalization}));
   const finalDir=path.join(cacheRoot,`${row.name}@${itemHash}`);
   if(fs.existsSync(finalDir)){
-    const existing=findCachedItem(cacheRoot,row.name,cliRowIdentity(row));
+    const existing=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row));
     if(existing?.manifest.itemHash===itemHash)return existing;
     throw new Error(`catalog-index: content-addressed cache target exists but is invalid for ${row.name}`);
   }
   fs.mkdirSync(finalDir,{recursive:true});
   const fileRows=[];
   for(const file of installedFiles){
-    const target=path.join(finalDir,file.path);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,file.bytes);
+    const target=path.resolve(finalDir,...normalize(file.path).split("/"));persistCatalogCacheFile(cacheRoot,finalDir,file);
     fileRows.push({path:file.path,cachePath:path.relative(root,target).replaceAll("\\","/"),sha256:sha256(file.bytes),bytes:file.bytes.length});
   }
   const sourceIdentityHash=cliRowIdentity(row);
-  const manifest={schemaVersion:1,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
+  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
   atomicJson(path.join(finalDir,"cache-manifest.json"),manifest);
   return{dir:finalDir,manifest,registryItem};
 }
 
-function enrichBaseItem(baseItem,row,cached){
-  const files=cached.manifest.files.map(file=>({path:file.path,cachePath:file.cachePath,sha256:file.sha256,bytes:Buffer.from(fs.readFileSync(path.join(ROOT,file.cachePath)))}));
+function enrichBaseItem(root,baseItem,row,cached){
+  const files=cached.manifest.files.map(file=>({path:file.path,cachePath:file.cachePath,sha256:file.sha256,bytes:Buffer.from(fs.readFileSync(path.join(root,file.cachePath)))}));
   const metadata=files.find(file=>file.path==="registry-item.json");
   const registryItem=JSON.parse(metadata.bytes.toString("utf8"));
-  const derived=deriveCatalogItemFields({row,registryItem,files:files.map(file=>({...file,text:file.bytes.toString("utf8")}))});
+  const derived=deriveCatalogItemFields({row,registryItem,files:files.map(file=>({...file,text:file.bytes.toString("utf8")})),factualSafetyNotes:baseItem.factualSafetyNotes});
   const fileHashes=cached.manifest.files.map(file=>({path:file.path,cachePath:file.cachePath,sha256:file.sha256,bytes:file.bytes}));
-  return{...baseItem,...derived,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(ROOT,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),fileHashes,tier:baseItem.tier};
+  const families=[...new Set(derived.families.map(catalogFamilyId).filter(Boolean))].sort();
+  return{...baseItem,...derived,families,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(root,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),fileHashes,assetLocalization:cached.manifest.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]},tier:baseItem.tier};
 }
 
 function buildFromCaches(root,rows,{generatedAt,baseIndex}={}){
   const cacheRoot=path.join(root,CACHE_REL),items=[];
   for(const row of rows){
-    const cached=findCachedItem(cacheRoot,row.name,cliRowIdentity(row));
+    const cached=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row));
     if(!cached)throw new Error(`catalog-index: missing content-addressed cache for ${row.name}; run without --check first`);
     if(cached.manifest.sourceIdentityHash!==cliRowIdentity(row))throw new Error(`catalog-index: CLI metadata changed for ${row.name}; rebuild the cache`);
     const baseItem=baseIndex.items.find(item=>item.id===row.name);
     if(!baseItem)throw new Error(`catalog-index: builder omitted CLI item ${row.name}`);
-    items.push(enrichBaseItem(baseItem,row,cached));
+    items.push(enrichBaseItem(root,baseItem,row,cached));
   }
   const byId=new Map(items.map(item=>[item.id.toLowerCase(),item]));
   for(const item of baseIndex.items)if(!byId.has(String(item.id).toLowerCase()))items.push(item);
@@ -221,28 +358,38 @@ function checkCurrent(root,rows){
 }
 
 async function installOne(root,row,baseItem,cacheRoot,cacheHome){
-  const reusable=findCachedItem(cacheRoot,row.name,cliRowIdentity(row));
+  const reusable=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row),{allowBudgetFailure:false});
   if(reusable?.manifest.sourceIdentityHash===cliRowIdentity(row))return reusable;
-  const stagingRoot=path.join(cacheRoot,".staging",`${row.name}-${process.pid}-${crypto.randomUUID()}`);
+  const stagingBase=path.join(cacheRoot,".staging"),stagingRoot=path.join(stagingBase,`${sha256(row.name).slice(0,12)}-${process.pid}-${crypto.randomUUID()}`);
   fs.mkdirSync(stagingRoot,{recursive:true});
-  const packageInfoLocal=packageInfo(root);
-  const stagePackage=path.join(stagingRoot,"package.json");
-  fs.writeFileSync(stagePackage,JSON.stringify({private:true,devDependencies:{hyperframes:PIN}},null,2));
-  const modules=path.join(stagingRoot,"node_modules");fs.mkdirSync(modules,{recursive:true});
-  const link=path.join(modules,"hyperframes");fs.symlinkSync(packageInfoLocal.packageRoot,link,"junction");
-  const pinFile=path.join(stagingRoot,"build/config/hyperframes_registry_hashes.json");fs.mkdirSync(path.dirname(pinFile),{recursive:true});fs.writeFileSync(pinFile,JSON.stringify({schemaVersion:1,pinnedHyperFramesVersion:PIN,items:{}},null,2));
-  const item={...baseItem,id:row.name,type:row.type,version:baseItem.version,compatibility:{...baseItem.compatibility,pinnedHyperFrames:PIN}};
+  let link=null;
   try{
+    const packageInfoLocal=packageInfo(root);
+    const stagePackage=path.join(stagingRoot,"package.json");
+    fs.writeFileSync(stagePackage,JSON.stringify({private:true,devDependencies:{hyperframes:PIN}},null,2));
+    const modules=path.join(stagingRoot,"node_modules");fs.mkdirSync(modules,{recursive:true});
+    link=path.join(modules,"hyperframes");fs.symlinkSync(packageInfoLocal.packageRoot,link,"junction");
+    const pinFile=path.join(stagingRoot,"build/config/hyperframes_registry_hashes.json");fs.mkdirSync(path.dirname(pinFile),{recursive:true});fs.writeFileSync(pinFile,JSON.stringify({schemaVersion:1,pinnedHyperFramesVersion:PIN,items:{}},null,2));
+    const item={...baseItem,id:row.name,type:row.type,version:baseItem.version,compatibility:{...baseItem.compatibility,pinnedHyperFrames:PIN}};
     const registryItem=preinstallRegistryItem(root,stagingRoot,item,cacheHome);
     const installed=await installHyperFramesCatalogItem({root:stagingRoot,item,timeoutMs:180000,run:createInstaller(root,stagingRoot,item,cacheHome)});
     if(installed.status!=="installed")throw new Error(`catalog-index: item installer did not confirm ${row.name}`);
-    return copyItemToContentCache(root,cacheRoot,row,baseItem,stagingRoot,installed,registryItem);
+    return await copyItemToContentCache(root,cacheRoot,row,baseItem,stagingRoot,installed,registryItem);
   }finally{
-    try{fs.unlinkSync(link);}catch{}
-    const stagingBase=path.join(cacheRoot,".staging");
     const relative=path.relative(stagingBase,stagingRoot);
     if(relative&&relative!==".."&&!relative.startsWith(`..${path.sep}`)){
-      try{fs.rmSync(stagingRoot,{recursive:true,force:true});}catch{}
+      let deferred=false;
+      if(link){
+        try{
+          if(fs.lstatSync(link).isSymbolicLink()){
+            if(process.platform==="win32")fs.rmdirSync(link);
+            else fs.unlinkSync(link);
+          }
+        }catch(error){if(error?.code==="ENOENT"){}else if(["EPERM","EBUSY","EACCES"].includes(error?.code))deferred=true;else throw error;}
+      }
+      try{fs.rmSync(stagingRoot,{recursive:true,force:true,maxRetries:20,retryDelay:250});}
+      catch(error){if(["EPERM","EBUSY","EACCES"].includes(error?.code))deferred=true;else throw error;}
+      if(fs.existsSync(stagingRoot)&&!deferred)throw new Error(`catalog-index: installer staging cleanup did not remove ${row.name}`);
     }
   }
 }
@@ -253,13 +400,20 @@ export async function buildCatalogIndex({root=ROOT,check=false,run=spawnSync}={}
   if(!expectedCount)throw new Error("catalog-index: pinned CLI returned no registry items");
   if(check)return checkCurrent(root,rows);
   const cacheRoot=path.join(root,CACHE_REL),cacheHome=path.join(cacheRoot,".cli-home");fs.mkdirSync(cacheHome,{recursive:true});
+  const staleStaging=cleanStaleCatalogStaging(cacheRoot),staleCaches=pruneStaleCatalogCaches(root,cacheRoot);
+  if(staleStaging||staleCaches)process.stdout.write(`CATALOG_INDEX cleaned_staging=${staleStaging} pruned_stale_caches=${staleCaches}\n`);
   const base=makeBaseIndex(root,rows,{now:new Date()});
   if(base.counts.registryItems!==expectedCount)throw new Error(`catalog-index: index item count ${base.counts.registryItems} != CLI count ${expectedCount}`);
   const baseById=new Map(base.items.map(item=>[item.id,item]));
   const installRows=rows.map(row=>({row,baseItem:baseById.get(row.name)}));
   if(installRows.some(entry=>!entry.baseItem))throw new Error("catalog-index: generated metadata is missing a CLI item");
   const poolSize=Math.max(1,Math.min(4,(os.cpus().length||2)-2));
-  await installPool(root,installRows,cacheRoot,cacheHome,poolSize);
+  let installError=null;try{await installPool(root,installRows,cacheRoot,cacheHome,poolSize);}catch(error){installError=error;}
+  const lateStaging=cleanStaleCatalogStaging(cacheRoot);
+  if(lateStaging)process.stdout.write(`CATALOG_INDEX cleaned_after_workers=${lateStaging}\n`);
+  if(installError)throw installError;
+  const linkedFonts=dedupeCatalogFontFiles(cacheRoot);
+  if(linkedFonts)process.stdout.write(`CATALOG_INDEX shared_fonts_linked=${linkedFonts}\n`);
   const index=buildFromCaches(root,rows,{baseIndex:base});
   if(index.counts.registryItems!==expectedCount||index.items.filter(item=>item.type!=="example-port").length!==expectedCount)throw new Error(`catalog-index: emitted ${index.items.length} items for ${expectedCount} CLI entries`);
   atomicJson(path.join(root,INDEX_REL),index);
