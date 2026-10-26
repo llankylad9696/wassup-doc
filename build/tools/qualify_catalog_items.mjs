@@ -6,6 +6,7 @@ import {Worker,isMainThread,parentPort} from "node:worker_threads";
 import {pathToFileURL} from "node:url";
 import {catalogImplementationHash,qualifyCatalogItem,sha256} from "./lib/catalog_item_qualification.mjs";
 import {catalogQualificationIsCurrent} from "./lib/catalog_qualification_identity.mjs";
+import {removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT=process.cwd();
 const INDEX="build/config/hyperframes_catalog_index.json";
@@ -156,9 +157,24 @@ if(!isMainThread&&parentPort){
   });
 }
 
+/** Interrupted runs leave per-item render roots (2.7 GB found 2026-10-26); remove those older than maxAgeMs, links unlinked first. */
+export function sweepStaleRenderRoots(root=ROOT,{nowMs=Date.now(),maxAgeMs=6*3600_000,remove=removeTempDirSafe}={}){
+  const base=path.join(root,"build/runtime/catalog-fixtures/render-roots");
+  if(!fs.existsSync(base)||fs.lstatSync(base).isSymbolicLink())return{removed:0};
+  let removed=0;
+  for(const entry of fs.readdirSync(base,{withFileTypes:true})){
+    const dir=path.join(base,entry.name),stat=fs.lstatSync(dir);
+    if(nowMs-stat.mtimeMs<maxAgeMs)continue;
+    if(stat.isSymbolicLink())fs.unlinkSync(dir);else if(stat.isDirectory())remove(dir,{allowedRoot:base,maxRetries:5,retryDelay:200});else continue;
+    removed++;
+  }
+  return{removed};
+}
+
 async function main(){
   const options=parseArgs(process.argv.slice(2));
   if(options.help){process.stdout.write("Usage: node build/tools/qualify_catalog_items.mjs [--only <name[,name...]>] [--max <n>]\n");return;}
+  const swept=sweepStaleRenderRoots();if(swept.removed)process.stdout.write(`CATALOG_QUALIFY swept_stale_render_roots=${swept.removed}\n`);
   await qualifyCatalogItems({only:options.only,max:options.max});
 }
 

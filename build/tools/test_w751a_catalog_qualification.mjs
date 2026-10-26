@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {catalogImplementationHash,classifyCatalogFixtureText,deriveCatalogItemFields,prepareCatalogFixtureSources,sha256} from "./lib/catalog_item_qualification.mjs";
-import {qualifyCatalogItems} from "./qualify_catalog_items.mjs";
+import {qualifyCatalogItems,sweepStaleRenderRoots} from "./qualify_catalog_items.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {catalogTreatmentRows} from "./lib/catalog_treatments.mjs";
 
@@ -58,6 +58,11 @@ try{
   assert.equal(failed.fail,1);
   const retried=await qualifyCatalogItems({root:temp,only:["fixture-one"],qualify:failingQualify,implementationHashOverride:crypto.createHash("sha256").update("other-impl").digest("hex")});
   assert.equal(retried.skipped,0,"a FAIL record is never reused: failed work is always re-qualified");
+  const renderBase=path.join(temp,"build/runtime/catalog-fixtures/render-roots"),oldRoot=path.join(renderBase,"old"),freshRoot=path.join(renderBase,"fresh");
+  fs.mkdirSync(path.join(oldRoot,"x"),{recursive:true});fs.mkdirSync(freshRoot,{recursive:true});
+  const removedDirs=[],sweepNow=Date.now();fs.utimesSync(oldRoot,new Date(sweepNow-7*3600_000),new Date(sweepNow-7*3600_000));
+  const swept=sweepStaleRenderRoots(temp,{nowMs:sweepNow,remove:dir=>{removedDirs.push(path.basename(dir));fs.rmSync(dir,{recursive:true,force:true});}});
+  assert.deepEqual([swept.removed,removedDirs],[1,["old"]],"only render roots older than six hours are swept; a live run's fresh root stays");
   assert(catalogImplementationHash(projectRoot).length===64);
   const fullIndex=JSON.parse(fs.readFileSync(path.join(projectRoot,"build/config/hyperframes_catalog_index.json"),"utf8"));
   const fullImplementationHash=catalogImplementationHash(projectRoot);
