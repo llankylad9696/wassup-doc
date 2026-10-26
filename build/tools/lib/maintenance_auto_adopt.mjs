@@ -586,14 +586,36 @@ function writeFailureOrder(root, { date, baseHead, updates, registry, remotion, 
   return normalize(path.relative(root, file));
 }
 
-function removeCandidate(root, branch, target, spawn = spawnSync) {
+function unlinkLinksInside(directory) {
+  const stat = fs.lstatSync(directory);
+  if (stat.isSymbolicLink()) { fs.unlinkSync(directory); return; }
+  if (!stat.isDirectory()) return;
+  for (const entry of fs.readdirSync(directory)) unlinkLinksInside(path.join(directory, entry));
+}
+
+function assertNoLinksInside(directory) {
+  const stat = fs.lstatSync(directory);
+  if (stat.isSymbolicLink()) throw new Error(`refusing recursive removal: link remains at ${directory}`);
+  if (!stat.isDirectory()) return;
+  for (const entry of fs.readdirSync(directory)) assertNoLinksInside(path.join(directory, entry));
+}
+
+export function removeCandidate(root, branch, target, spawn = spawnSync) {
   const base = path.resolve(root, ".worktrees");
   const full = path.resolve(target);
   const relative = path.relative(base, full);
   if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
   if (fs.existsSync(full)) {
+    // 2026-10-27: dependency junctions inside the candidate made `git worktree remove --force` fail, so the branch was never deleted
+    // and the next run refused at branch-identity. Unlink every link first (link only, never its target), then remove.
+    unlinkLinksInside(full);
     const removed = invoke("git", ["worktree", "remove", "--force", full], { cwd: root, timeout: 120000, spawn });
-    if (removed.status !== 0 || fs.existsSync(full)) throw new Error(`failed to remove rejected auto-adopt worktree: ${removed.stderr || full}`);
+    if (fs.existsSync(full)) {
+      assertNoLinksInside(full);
+      fs.rmSync(full, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+    }
+    if (fs.existsSync(full)) throw new Error(`failed to remove rejected auto-adopt worktree: ${removed.stderr || full}`);
+    invoke("git", ["worktree", "prune"], { cwd: root, timeout: 120000, spawn });
   }
   const deleted = invoke("git", ["branch", "-D", branch], { cwd: root, timeout: 120000, spawn });
   if (deleted.status !== 0) throw new Error(`failed to delete rejected auto-adopt branch: ${deleted.stderr || branch}`);

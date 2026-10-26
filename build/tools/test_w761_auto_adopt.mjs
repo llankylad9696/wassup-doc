@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { makeTestTempDir, removeTempDirSafe } from "./lib/test_temp.mjs";
-import { runAutoAdopt } from "./lib/maintenance_auto_adopt.mjs";
+import { runAutoAdopt, removeCandidate } from "./lib/maintenance_auto_adopt.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
 
 const projectRoot = process.cwd();
@@ -168,7 +168,24 @@ try {
     }
     assert.match(catalogProducer, /deterministicGatePassed: semanticRows\.length > 0 && semanticRows\.every\(row => row\.deterministic\?\.passed === true\)/, "determinism is computed from every row's deterministic gate");
   }
-  console.log("test_w761_auto_adopt: PASS (isolated branch and exact lockfile; failure queues an order without a branch; dry-run and channel isolation; baseline fixture summary contract)");
+  // 2026-10-27: a rejected candidate holding dependency junctions must still be removed with its branch (git worktree remove
+  // failed on them, the branch survived, and the next run refused at branch-identity). The junction target must survive.
+  {
+    const repo = path.join(temporary, "junction-repo"), outside = path.join(temporary, "junction-target");
+    fs.mkdirSync(repo, {recursive: true}); fs.mkdirSync(outside, {recursive: true}); fs.writeFileSync(path.join(outside, "keep.txt"), "keep");
+    const git = (...args) => { const r = spawnSync("git", args, {cwd: repo, encoding: "utf8", windowsHide: true}); assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`); return r.stdout.trim(); };
+    git("init", "-q"); git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base");
+    const target = path.join(repo, ".worktrees", "auto-adopt-fixture");
+    git("worktree", "add", "-q", "-b", "auto/adopt-fixture", target, "HEAD");
+    fs.mkdirSync(path.join(target, "deep", "node_modules"), {recursive: true});
+    fs.symlinkSync(outside, path.join(target, "node_modules"), "junction");
+    fs.symlinkSync(outside, path.join(target, "deep", "node_modules", "linked"), "junction");
+    removeCandidate(repo, "auto/adopt-fixture", target);
+    assert.equal(fs.existsSync(target), false, "the candidate worktree is removed");
+    assert.equal(spawnSync("git", ["show-ref", "--verify", "--quiet", "refs/heads/auto/adopt-fixture"], {cwd: repo, windowsHide: true}).status, 1, "the rejected branch is deleted");
+    assert.equal(fs.readFileSync(path.join(outside, "keep.txt"), "utf8"), "keep", "junction targets are never followed or deleted");
+  }
+  console.log("test_w761_auto_adopt: PASS (isolated branch and exact lockfile; failure queues an order without a branch; dry-run and channel isolation; baseline fixture summary contract; junction-safe candidate removal)");
 } finally {
   removeTempDirSafe(temporary, {allowedRoot: process.env.TQP_TEST_TEMP_ROOT});
 }
