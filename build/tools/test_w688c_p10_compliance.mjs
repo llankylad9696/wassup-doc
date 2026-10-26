@@ -32,7 +32,10 @@ const compile=({candidateId,assetId,kind="image",providerId,sourceType,generated
 const thirdParty=compile({candidateId:"commons-fixture",assetId:"asset-third-party",providerId:"wikimedia"}),alignment=alignmentFor(12000),thirdPartyGraph=thirdParty.compiled.renderGraph,thirdPartyManifest=thirdParty.assetManifest;
 assert.throws(() => assertP10Originality({renderGraph:thirdPartyGraph,assetManifest:thirdPartyManifest,alignment,registry,policy}), error => error.code === "PLATFORM_COMPLIANCE_VIOLATION");
 const designed=compile({candidateId:"designed:"+"a".repeat(24),assetId:"asset-designed",kind:"designed",providerId:"designed",durationMs:12000});
-assert.doesNotThrow(() => assertP10Originality({renderGraph:designed.compiled.renderGraph,assetManifest:designed.assetManifest,alignment,registry,policy}),"a compliant compiled graph passes P10 originality assessment");
+const designedGraph=structuredClone(designed.compiled.renderGraph);
+designedGraph.nodes[0].contentKind="catalog-segment";
+designedGraph.nodes[0].boundEvidenceSlots=[{slotId:"fixture-fact",evidenceRef:marker}];
+assert.doesNotThrow(() => assertP10Originality({renderGraph:designedGraph,assetManifest:designed.assetManifest,alignment,registry,policy}),"a catalog segment with bound evidence slots passes P10 originality assessment");
 
 const ai=compile({candidateId:"generated-fixture",assetId:"asset-generated",providerId:"openai",sourceType:"ai-reconstruction",generated:true,durationMs:1000}),aiAlignment=alignmentFor(1000),aiNode=ai.compiled.renderGraph.nodes[0],labels=syntheticLabelsForGraph({renderGraph:ai.compiled.renderGraph,assetManifest:ai.assetManifest,policy});
 assert.deepEqual(labels.get(aiNode.assetId),{text:"Recreated with AI",position:"top-left"});

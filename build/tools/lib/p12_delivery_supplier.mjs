@@ -6,14 +6,14 @@ import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {chapterDurationMatches} from "./p_chapter_audit.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata, buildCaptionPackage} from "./youtube_packaging.mjs";
-import {writeCreditsDocuments} from "./clip_credits.mjs";
+import {buildCreditsDocument, writeCreditsDocuments} from "./clip_credits.mjs";
 import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
 import {auditEpisodeStandards, resolveChannelStandardsPath} from "./channel_standards.mjs";
 import {validateClipUseDecision} from "./clip_use_decision.mjs";
 import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
 import {parseYoutubeRightsStatement} from "./rights_licenses.mjs";
 import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
-import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOriginality, episodeSignature, assessTemplating, syntheticDisclosure, assessPackaging, complianceReceipt} from "./platform_compliance.mjs";
+import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOriginality, episodeSignature, assessTemplating, syntheticDisclosure, assessPackaging, buildMonetizationReadinessReport, complianceReceipt} from "./platform_compliance.mjs";
 import {readEpisodeSignatures} from "./episode_signatures.mjs";
 import {runFinalMediaQa, requireFinalMediaQaPass} from "./final_media_qa.mjs";
 import {resolveStaticSpanEvidence} from "./render_oracle.mjs";
@@ -307,6 +307,14 @@ export function p12CutAssetHashes({renderGraph, renderAssets, selectedAssets} = 
   });
 }
 
+function quotedNarrationShare(records, scriptText) {
+  const count = value => (String(value || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+  const total = count(scriptText);
+  if (!total) fail("MISSING_FIELD", "P12 monetization readiness requires the retained script text to measure quoted narration share");
+  const quoted = (records || []).filter(row => row?.rightsBasis === "fair-use-assessed").reduce((sum, row) => sum + count(row.narrationQuote), 0);
+  return Math.min(1, quoted / total);
+}
+
 /** Write final package artifacts through explicitly qualified, evidence-producing adapters. */
 export async function writeP12DeliveryPackageArtifacts(input = {}) {
   const produce = input.context?.services?.p12?.writeQualifiedDeliveryArtifacts;
@@ -321,11 +329,12 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
   });
   const {binding:_binding,...patternDoc}=patterns;
   const {policy, policyHash, channelId} = loadPlatformCompliance({root: input.context.root, profile: packageInput.profile});
-  const segments = segmentsFromGraph({graph: packageInput.renderGraph, manifest: packageInput.renderAssets});
+  const segments = segmentsFromGraph({graph: packageInput.renderGraph, manifest: packageInput.renderAssets, root: input.context.root});
   const synthetic = syntheticDisclosure({segments, audioPlan: packageInput.audioPlan, policy});
+  const quotedWordShare = quotedNarrationShare(packageInput.clipUseRecords, packageInput.scriptText);
   const originality = assessOriginality({segments, narration: narrationSpans(packageInput.alignment), runtimeMs: packageInput.alignment?.audio?.durationMs,
-    quotedWordShare: 0, policy});
-  const checks = [{rule: "quotedWordShare", status: "PASS", actual: "unavailable", limit: policy.originality.maxQuotedNarrationShare}];
+    quotedWordShare, policy});
+  const checks = [{rule: "quotedWordShare", status: originality.violations.some(row => row.rule === "maxQuotedNarrationShare") ? "FAIL" : "PASS", actual: quotedWordShare, limit: policy.originality.maxQuotedNarrationShare}];
   const deterministicMetadata = buildYouTubeMetadata({episode: input.context.episode, finalSha256: input.assembly?.finalHash,
     draft: {...packageInput.metadataDraft,packagingPatterns:patternDoc}, locale: packageInput.profile.locale || packageInput.profile.language, chapters: input.chapters,
     thumbnailManifest: {thumbnails, packagingPatterns: packageInput.patterns.binding}, credits: "", sourceRecords: packageInput.clipUseRecords, audioCredits: packageInput.audioCredits || [], dataCredits: packageInput.dataCredits || [],
@@ -360,7 +369,32 @@ export async function writeP12DeliveryPackageArtifacts(input = {}) {
   const priorSignatures = readEpisodeSignatures({root: input.context.root, channelId, limit: policy.templating.compareLastEpisodes})
     .filter(row => row.episodeId !== input.context.episode).map(row => row.signature);
   const templating = assessTemplating({signature, priorSignatures, policy});
-  const platformComplianceReceipt = complianceReceipt({episodeId: input.context.episode, runId: input.context.runId, policyHash, policy, originality, templating, synthetic, packaging, checks});
+  let policySnapshotState;
+  try { policySnapshotState = JSON.parse(fs.readFileSync(path.join(input.context.root, "build/runtime/maintenance/youtube_policy_snapshots.json"), "utf8")); }
+  catch (error) {
+    if (error.code !== "ENOENT") fail("PLATFORM_COMPLIANCE_MISSING", `YouTube policy source snapshots are unavailable: ${error.message}`);
+    try { policySnapshotState = JSON.parse(fs.readFileSync(path.join(input.context.root, "build/config/youtube_policy_snapshots.json"), "utf8")); }
+    catch (fallbackError) { fail("PLATFORM_COMPLIANCE_MISSING", `YouTube policy snapshot baseline is unavailable: ${fallbackError.message}`); }
+  }
+  if (policySnapshotState?.schemaVersion !== 1 || !Array.isArray(policySnapshotState.sources)) fail("PLATFORM_COMPLIANCE_MISSING", "YouTube policy source snapshot state is malformed");
+  const policySourceSnapshots = policySnapshotState.sources.map(row => ({url: row.url, snapshotDate: row.snapshotDate || null, sha256: row.sha256 || null, status: row.status || null}));
+  let policySources;
+  try { policySources = JSON.parse(fs.readFileSync(path.join(input.context.root, "build/config/platform_compliance_policy.json"), "utf8")).sources; }
+  catch (error) { fail("PLATFORM_COMPLIANCE_MISSING", `YouTube policy source definitions are unavailable: ${error.message}`); }
+  if (!Array.isArray(policySources) || !policySources.length) fail("PLATFORM_COMPLIANCE_MISSING", "YouTube policy source definitions are malformed");
+  const clipRecords = packageInput.clipUseRecords || [], audioCredits = packageInput.audioCredits || [], dataCredits = packageInput.dataCredits || [];
+  const creditsDocumentText = buildCreditsDocument({episode: input.context.episode, records: clipRecords}).markdown;
+  const audioPlan = packageInput.audioPlan || {};
+  const audioCopyrightAssets = ["tracks", "cues"].flatMap(key => Array.isArray(audioPlan[key]) ? audioPlan[key] : [])
+    .concat(["music", "sfx", "ambience"].flatMap(key => Array.isArray(audioPlan[key]?.cues) ? audioPlan[key].cues : []));
+  const readinessReport = buildMonetizationReadinessReport({segments, runtimeMs: packageInput.alignment?.audio?.durationMs, originality, templating, synthetic, packaging, policy,
+    alignment: packageInput.alignment, titleVariants: packageInput.metadataDraft.titleVariants || [], thumbnailTexts,
+    metadataDescription: deterministicMetadata.description, pinnedCommentDraft: deterministicMetadata.sourceCredits?.pinnedCommentDraft || "",
+    advertiserFriendlyReview: packageInput.advertiserFriendlyReview || input.watchthrough?.review?.advertiserFriendlyReview || null,
+    copyrightAssets: [...clipRecords, ...audioCopyrightAssets, ...audioCredits, ...dataCredits], clipUseRecords: clipRecords, audioCredits, dataCredits,
+    creditsDocumentText, policySourceSnapshots, policySources, finalSha256: input.assembly?.finalHash});
+  const platformComplianceReceipt = complianceReceipt({episodeId: input.context.episode, runId: input.context.runId, policyHash, policy, originality, templating, synthetic, packaging,
+    readinessReport, policySourceSnapshots, checks});
   if (platformComplianceReceipt.status !== "PASS") {
     const failingRules = [...new Set(platformComplianceReceipt.checks.filter(row => row.status === "FAIL").map(row => row.rule))];
     fail("PLATFORM_COMPLIANCE_VIOLATION", `P12 platform compliance failed: ${failingRules.join(", ") || "unknown rule"}`);

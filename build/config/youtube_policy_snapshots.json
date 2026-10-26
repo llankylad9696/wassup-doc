@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {"url":"https://support.google.com/youtube/answer/1311392?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/14328491?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://developers.google.com/youtube/data/reference/rest/v3/videos","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/thread/424874071/updates-to-ai-content-disclosure-and-labels","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2802008?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2801964?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/10834785?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2801973?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2801947?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/9054257?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/6162278?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2797370?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/9783148?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2797454?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/2797468?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"},
+    {"url":"https://support.google.com/youtube/answer/9527654?hl=en","snapshotDate":"2026-10-19","sha256":null,"status":"baseline-date-only"}
+  ]
+}
