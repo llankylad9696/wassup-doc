@@ -22,6 +22,7 @@ try {
   assert.equal(findingKey(hf("0.8.195")), findingKey(hf("0.8.196")), "a newer version of the same package stays one finding identity");
   assert.notEqual(findingKey(degraded), findingKey({...degraded, provider: "noaa-photo"}));
   assert.deepEqual([findingClass(hf("1")), findingClass(degraded), findingClass({type: "skills-refresh-failed"})], [2, 3, 1]);
+  assert.deepEqual([findingClass({type: "youtube-policy-change"}), findingClass({type: "gemini-live-qualification"})], [4, 5], "policy and unknown findings never get the provider-contract steps");
 
   const day1 = writeMaintenanceDigest({root, findings: [hf("0.8.195"), degraded, info, degraded], now: new Date("2026-10-25T06:00:00Z"), skillsRefresh: {status: "refreshed"}});
   assert.deepEqual(day1.counts, {open: 2, new: 2, resolved: 0, high: 1}, "info findings open no order; duplicates collapse");

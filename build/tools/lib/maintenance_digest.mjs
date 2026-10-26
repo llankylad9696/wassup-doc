@@ -37,7 +37,10 @@ export function findingClass(finding) {
   if (/^(skills-|hyperframes-registry-)/.test(type)) return 1;
   if (/^auto-adopt-/.test(type)) return 2;
   if (/^(dependency-|npm-audit-)/.test(type)) return 2;
-  return 3;
+  if (/^provider-/.test(type)) return 3;
+  // 2026-10-27: a YouTube policy finding printed the provider-contract steps (every unknown type fell through to class 3).
+  if (/^youtube-policy-/.test(type)) return 4;
+  return 5;
 }
 
 // Identity is the thing that is wrong, never its current numbers: hyperframes 0.8.195 -> 0.8.196 stays one order.
@@ -60,6 +63,12 @@ const CLASS_STEPS = {
   3: ["The provider contract watch already keeps preflight off a degraded route. Audit the adapter against the provider's",
     "current docs with a live probe and fix it; routing may reorder, never remove a provider. A provider that blocks API",
     "clients (no bypass) is recorded as provider-blocked in a director order."],
+  4: ["Monetization compliance is release-blocking. Read the changed lines (diff.removed / diff.added text) in",
+    "build/runtime/maintenance/youtube_policy_orders.json. Page boilerplate (tokens, locale, navigation) is a watcher defect: fix",
+    "youtube_policy_watch.mjs normalization with a regression. A substantive policy change: update the compliance rows the order",
+    "names (platform_compliance_policy.json, P12 checks) in a director order before the next release."],
+  5: ["No class playbook for this finding type: read its source block in build/runtime/maintenance/daily_report.json, find the",
+    "root cause, and open a director order that names this file."],
 };
 
 function orderBody({key, finding, firstSeen, relative}) {

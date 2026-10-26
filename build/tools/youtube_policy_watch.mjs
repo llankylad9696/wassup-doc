@@ -23,6 +23,11 @@ function writeJsonAtomic(file, value) {
   fs.renameSync(temporary, file);
 }
 
+export const VOLATILE_TOKEN_LINE = /^\d{12,}$/;
+// Without a language preference Google serves a locale per request (2026-10-27: the Data API reference flipped Polish -> English,
+// a 947-line false "change"). Policy sources are compared in English.
+export const POLICY_FETCH_HEADERS = Object.freeze({"user-agent": "WassupDoc-PolicyWatch/1.0", "accept-language": "en-US,en;q=0.9"});
+
 export function normalizePolicyPage(value) {
   const text = String(value || "")
     .replace(/<!--[\s\S]*?-->/g, " ")
@@ -35,7 +40,9 @@ export function normalizePolicyPage(value) {
     .replace(/&quot;|&#34;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/&#(\d+);/g, (_, number) => String.fromCodePoint(Number(number)))
     .replace(/&#x([0-9a-f]+);/gi, (_, number) => String.fromCodePoint(parseInt(number, 16)));
-  return text.split(/\r?\n/).map(line => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n").normalize("NFKC");
+  // 2026-10-27: every Google Help page renders one bare per-request number (e.g. 6263531690988025489), so 15 sources "changed" on
+  // every fetch. A policy line is never a lone long number; such lines are dropped before hashing.
+  return text.split(/\r?\n/).map(line => line.replace(/\s+/g, " ").trim()).filter(line => line && !VOLATILE_TOKEN_LINE.test(line)).join("\n").normalize("NFKC");
 }
 
 function diffLines(previous, current, limit = 80) {
@@ -71,7 +78,7 @@ async function pageFor({url, fetchImpl, fixturePages, timeoutMs}) {
     return String(fixturePages[url]);
   }
   let response;
-  try { response = await fetchImpl(url, {method: "GET", headers: {"user-agent": "WassupDoc-PolicyWatch/1.0"}, signal: AbortSignal.timeout(timeoutMs)}); }
+  try { response = await fetchImpl(url, {method: "GET", headers: {...POLICY_FETCH_HEADERS}, signal: AbortSignal.timeout(timeoutMs)}); }
   catch (error) { throw Object.assign(new Error(`policy page fetch failed for ${url}: ${error.message}`), {code: "YOUTUBE_POLICY_FETCH_FAILED"}); }
   if (!response?.ok) throw Object.assign(new Error(`policy page fetch returned HTTP ${response?.status || "unknown"} for ${url}`), {code: "YOUTUBE_POLICY_FETCH_FAILED"});
   return response.text();

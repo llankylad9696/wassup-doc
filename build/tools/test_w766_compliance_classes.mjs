@@ -124,6 +124,21 @@ try {
   assert.equal(order.orders[0].type, "youtube-policy-change-review");
   assert.ok(order.orders[0].changes[0].diff.removed.includes("Original monetization policy."));
   assert.ok(order.orders[0].changes[0].diff.added.includes("Revised monetization policy."));
+  // 2026-10-27 live false positives: a per-request numeric token line and a per-request locale. Neither is a policy change.
+  assert.equal(normalizePolicyPage("<main><p>Policy text.</p><div>6263531690988025489</div></main>"),
+    normalizePolicyPage("<main><p>Policy text.</p><div>3532729786902572434</div></main>"), "a bare per-request number is not policy text");
+  assert.ok(normalizePolicyPage("<p>Videos must be 12 minutes; see section 2024.</p>").includes("2024"), "numbers inside sentences are kept");
+  const seenHeaders = [];
+  const tokenRoot = makeTestTempDir("w766-youtube-policy-token-");
+  try {
+    const page = "<main><p>Stable policy.</p></main>";
+    writeJson(tokenRoot, "build/config/platform_compliance_policy.json", {schemaVersion: "PlatformCompliancePolicyV1", sources: [{url}]});
+    writeJson(tokenRoot, "build/config/youtube_policy_snapshots.json", {schemaVersion: 1, sources: [{url, snapshotDate: "2026-10-26", sha256: hash(normalizePolicyPage(`${page}<div>111111111111111111</div>`)), normalizedText: normalizePolicyPage(`${page}<div>111111111111111111</div>`)}]});
+    const fetchImpl = async (_url, init) => { seenHeaders.push(init?.headers || {}); return {ok: true, status: 200, text: async () => `${page}<div>222222222222222222</div>`}; };
+    const stable = await runYoutubePolicyWatch({root: tokenRoot, now: new Date("2026-10-27T01:00:00Z"), fetchImpl});
+    assert.equal(stable.changedSourceCount, 0, "a token-only difference is no change");
+    assert.match(String(seenHeaders[0]["accept-language"] || ""), /^en/, "policy pages are fetched in English");
+  } finally { removeTestTempDir(tokenRoot); }
 } finally { removeTestTempDir(watchRoot); }
 
 function removeTestTempDir(root) { removeTempDirSafe(root); }
