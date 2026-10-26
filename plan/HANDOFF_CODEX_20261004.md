@@ -8436,3 +8436,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   worktree only.
 - RUNNING: index rebuild with poster intake (.tmp/reindex4.out); then a 12-item sample requalify, then full 448; lane W769b.
 - NEXT: review sample by criterion -> full requalify -> commit index + records -> collect W769b -> ship #1.
+
+## UPDATE 646 (2026-10-26) - W769b collected (official Remotion contract); no lanes running; catalog rebuild in progress
+
+- W769b collected (0cc0d0bdd code; 80b185c22 rule). Contract checklist plan/orders/W769/remotion_contract_review.md all met: no
+  hardcoded adapters, bundle once, selectComposition + renderMedia with the same inputProps, selected metadata + renderMedia
+  scale, zod validation, determinism/font/delayRender scan, default concurrency. Real renders of @remotion/light-leaks LightLeak
+  and @remotion/shapes Circle viewed.
+- Posters: cached as 640 px JPEG thumbnails, poster intake bound into the cache identity (b638e127e); 270 items declare no poster,
+  64 poster URLs return HTTP 403 (fallback ground by ink, per the official rule).
+- RUNNING: index rebuild (.tmp/reindex5.out). Then: 12-item sample qualify -> review by criterion -> full 448 -> commit index +
+  build/qualification/catalog_items -> Remotion live intake + qualify -> ship #1.
+- Worktrees W769, W769b, W770, W771, W761b are collected; retire them with the lane retire route (they hold node_modules
+  junctions: never a plain recursive delete).
