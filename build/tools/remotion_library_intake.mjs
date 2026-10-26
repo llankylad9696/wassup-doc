@@ -78,14 +78,14 @@ function gitSourceRoot({root, source, cacheRoot, offlineFixture, fixtureRoot}) {
   }
   fs.mkdirSync(path.dirname(destination), {recursive: true});
   const temp = `${destination}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  const clone = spawnSync("git", ["clone", "--filter=blob:none", "--no-checkout", repoUrl, temp], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
+  const clone = spawnSync("git", ["-c", "core.longpaths=true", "clone", "--filter=blob:none", "--no-checkout", repoUrl, temp], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
   if (clone.status !== 0) throw Object.assign(new Error(`pinned Remotion source clone failed for ${source.id}`), {code: "REMOTION_SOURCE_FETCH_FAILED"});
-  const fetch = spawnSync("git", ["-C", temp, "fetch", "--depth=1", "origin", ref], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
+  const fetch = spawnSync("git", ["-c", "core.longpaths=true", "-C", temp, "fetch", "--depth=1", "origin", ref], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
   if (fetch.status !== 0) {
     fs.rmSync(temp, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
     throw Object.assign(new Error(`pinned Remotion ref fetch failed for ${source.id}`), {code: "REMOTION_SOURCE_REF_UNAVAILABLE"});
   }
-  const checkout = spawnSync("git", ["-C", temp, "checkout", "--detach", "FETCH_HEAD"], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
+  const checkout = spawnSync("git", ["-c", "core.longpaths=true", "-C", temp, "checkout", "--detach", "FETCH_HEAD"], {encoding: "utf8", windowsHide: true, shell: false, timeout: 600000});
   if (checkout.status !== 0) {
     fs.rmSync(temp, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
     throw Object.assign(new Error(`pinned Remotion source checkout failed for ${source.id}`), {code: "REMOTION_SOURCE_CHECKOUT_FAILED"});
@@ -710,7 +710,8 @@ export async function intakeRemotionLibrary({
         sourceFiles = walkSourceFiles(sourceRoot);
       } else ({sourceRoot, files: sourceFiles} = officialSourceFiles(root, source));
     } else if (source.kind === "git-repository") {
-      sourceRoot = gitSourceRoot({root, source, cacheRoot, offlineFixture: fixtureMode, fixtureRoot});
+      try { sourceRoot = gitSourceRoot({root, source, cacheRoot, offlineFixture: fixtureMode, fixtureRoot}); }
+      catch (error) { excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: `${error.code || "source-fetch-failed"}: ${error.message}`, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null}); continue; }
       if (!sourceRoot) {
         excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: "offline-fixture-source-missing", license: source.declaredLicense || "NONE"});
         continue;
@@ -728,7 +729,9 @@ export async function intakeRemotionLibrary({
       continue;
     }
     const observed = source.kind === "official-package" ? source.declaredLicense : observedLicense(sourceRoot);
-    const compositions = source.kind === "official-package" || !Array.isArray(source.compositions) ? sourceManifest(sourceRoot, source) : source.compositions;
+    let compositions;
+    try { compositions = source.kind === "official-package" || !Array.isArray(source.compositions) ? sourceManifest(sourceRoot, source) : source.compositions; }
+    catch (error) { excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: `${error.code || "composition-extraction-failed"}: ${error.message}`, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null}); continue; }
     if (!compositions.length) {
       excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: "no-composition-with-extractable-id-props-schema-and-defaults", license: observed || source.declaredLicense || "NONE"});
       continue;
