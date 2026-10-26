@@ -733,3 +733,20 @@ maintenance order for the director; stale source -> pulse fault), and P12 emits 
 position, inauthentic/templating distance, AI disclosure, advertiser-friendly checks, Content ID risk, credits completeness) that
 must PASS before P13. Any new content kind must add its compliance row in the same change. The validation draft must show the
 readiness report PASS. Policy numbers and the protected lock are unchanged.
+
+## 2026-10-26 Channels are recognizable, never templated; YouTube's official policies drive the engine (user, W767)
+
+User 2026-10-26 (verbatim): "it's important that a channel isn't locked to specific things like we had said titanic works should be
+each episode having to be "authentic content" but still recognizable with the audience and channel and niche and brand but making our
+content not repetitive etc so always keeping things fresh in what we use what would a professional do?"; "YouTube's own current
+guidelines and policies are number 1 to be followed and drive how this engine works"; "But not just titanic works, how we design our
+channels and their profiles and how the system adopts and adapts to these rules and policies as is needed".
+Decision (engine-wide, every channel): channel profiles become three layers - fixed identity anchors (look, sound identity, voice,
+editorial standards, channel promise), a format MENU (structure archetypes, hooks, chapter openers, treatment families, thumbnail
+classes, title formulas; competitor observations become weighted menu entries, never per-trigger minCount mandates) and recorded
+per-episode choices with an angle statement. A per-channel freshness ledger plus cooldowns/caps (build/config/channel_freshness_policy.json)
+gates repetition across every dimension at channel scope; the protected platform_compliance lock is unchanged. Official YouTube pages
+(YPP inauthentic/reused content 2025-07-15, advertiser-friendly guidelines, altered/synthetic disclosure) are the rule source; the
+W766 policy watch turns any page change into a maintenance order and channel sync re-validates every profile against the current
+policy set. Third-party commentary (e.g. @julianfaceless) is inspiration only; account-linkage evasion (proxies/fingerprint isolation)
+is enforcement circumvention and is never built. Design plan/orders/W767/W767.opus.md; dispatch after W766.

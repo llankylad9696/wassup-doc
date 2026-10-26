@@ -8225,3 +8225,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   start; live tick 107 ms. config-policy-engine-pulse-policy registered HARDCODED.
 - Affected suite running (task b4cr6qkw3, out $TEMP/batch_affected.out). On PASS: commit, COLLECTED markers, lane_close W762/W764/W765.
 - Still running lanes: W751a, W755a, W760. Queue: W763 + W766 (after W755a+W751a), W761 (after W760+W751a).
+
+## UPDATE 628 (2026-10-26 ~02:40 SAST) W762/W764/W765/W751a collected; W760b + W755b waiting on Codex reset; W767 freshness design
+- Collected in b140531bb + 7ab9951aa (catalog selector: unverifiable qualifier impl offers no rows, warns). lane.sh: Luna/Sol wait
+  for the earliest Codex reset (Agent.Space opt-in only, LANE_AGENT_SPACE=1) - a5e0145e3, b26a4f5b8.
+- Running: W760b (worktree .worktrees/W760, task b1b1th23n) and W755b (worktree .worktrees/W755a, task b1536ykhj), both waiting
+  for the Codex b/c reset 02:46/02:47; monitor bec9vz7mo tails their lane.log. Collect each with collect_lane.sh --merge.
+- Retire with lane_close --superseded-by <collect commit>: W762, W765, W751a (director-modified files differ from the worktree).
+- Known affected failures pending: test_hyperframes_catalog + test_maintenance (W760b owns), treatment requalification
+  (test_qualification_identity, test_w358, test_w698b) after W760b -> W751d.
+- NEW W767 (user 2026-10-26, freshness + policy primacy, ALL channels): DECISIONS row "Channels are recognizable, never templated";
+  design plan/orders/W767/W767.opus.md (root cause: channel_profile_builder turns competitor observations into per-trigger
+  minCount mandates = template). Dispatch after W766.
+- Queue: W763 + W766 after W755b; W751d + W761 after W760b; W767 after W766. Then ONE ship, then draft P04->P13 with scorecard.
