@@ -8402,3 +8402,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - RUNNING: lanes W769, W771; pulse (restart: node plan/tools/work_pulse.mjs --watch). Storage: build/runtime/catalog-fixtures 2.8 GB
   of render roots to prune after W771.
 - NEXT: collect W769 (contract review) -> W761b; collect W771 -> live requalify -> commit index + records; ship #1.
+
+## UPDATE 643 (2026-10-26) - W769 collected; W769b + W761b + W771 running; 2.7 GB reclaimed
+
+- W769 collected (90e624773 code, fc2bc299c rows; registry/architecture/census/W769 tests PASS). Remotion contract review
+  (plan/orders/W769/remotion_contract_review.md) found: single hardcoded @remotion/shapes Circle adapter, selected metadata
+  overridden, concurrency 1, no determinism scan, hand-rolled props validation, no font/delayRender handling -> order W769b
+  (official Remotion docs copied into plan/orders/W769b/docs) DISPATCHED.
+- W761b dispatched (W769 dependency met). W771 running (~25 min).
+- Storage: 80 stale catalog render roots (2.7 GB, 1445 junctions into node_modules) removed with removeTempDirSafe (links unlinked,
+  never followed; node_modules verified intact); qualify_catalog_items now sweeps roots older than 6 h at startup (commit above).
+- Work pulse: lanes reported once each (b7da63897). Restart watch after any alert: node plan/tools/work_pulse.mjs --watch.
+- NEXT: collect W771 -> live requalify in main -> commit index + records; collect W769b (Remotion contract) and W761b; ship #1.
