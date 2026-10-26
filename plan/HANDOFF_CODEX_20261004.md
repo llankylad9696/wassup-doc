@@ -8521,3 +8521,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   feeds W772-E1. W778 (edc3a2bf5) dispatched: canary = production data adapter profile query. 5 others (agent-space, twelve-labs,
   noaa-photo, usgs, assemblyai) ledgered as MAINT-PCD-5 for a live re-probe in main after W778.
 - W771b and W769c have reports; both finishing their affected suites. Lanes: W771b, W769c, W774, W775, W777, W778.
+
+## UPDATE 653 (2026-10-27 00:15) - W769c, W774, W775 collected; maintenance dry run
+- W769c collected (64a981420): Remotion intake from the evaluated registration, offline 108 indexed / 27 typed exclusions.
+- W774 collected (d3f0b3948, b2fd63ff0): auto-adopt base from the commit; class-2 auto-adopt findings; catalog identity binds
+  executed package lock entries (all 448 records now stale by design -> one requalification). W751b fixture got a minimal lock.
+- W775 collected (1662f0ed9, 9e70c35b8) with a director fix: npx is not a local bin; `npx hyperframes` now runs the pinned
+  node_modules/.bin/hyperframes via localBinCommand (real-bin regression). Rule process-tree-kill; tier + affected rows.
+- Fixed in main: test_audio_source_classes pinned the V2 profile hash (V3 migration changed it; audio binding identical);
+  channel_profiles.json now maps to the 9 tests that read it (c48a30a56).
+- Running: W771b, W777, W778 lanes; `node build/tools/maintenance_daily.mjs --auto-adopt-dry-run` (output .tmp/maint/dryrun_20261027.json).
+- Next: read the dry run; run the real daily (gated auto-adopt to hyperframes 0.8.206 on auto/adopt-20261027) once it shows the
+  expected plan; collect W771b; collect the auto-adopt branch; one full catalog requalification; ship #1.
