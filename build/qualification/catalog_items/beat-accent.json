@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "beat-accent",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 3250,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "03a05181e4c40b9a9185f03d71e8041d5f60c06382845127d2526cca5436ece2",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:22:26.495Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/beat-accent.jpg",
+  "contactSheetBytes": 988,
+  "contactSheetSha256": "50ef7a698cae3bdc802900238f2542b59723c2c0bf01190767b574cc2c5643e6",
+  "id": "beat-accent"
+}

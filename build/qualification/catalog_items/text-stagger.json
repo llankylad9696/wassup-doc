@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "text-stagger",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 4,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "catalog-slot-contract-failed"
+    }
+  },
+  "reasons": [
+    "catalog-slot-contract-failed"
+  ],
+  "itemHash": "68349cbc7f3f26ef0fd85b1954ddc2d31b067d73347ebe84067f0fd9804e9080",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:10:20.065Z",
+  "contactSheet": null,
+  "id": "text-stagger"
+}

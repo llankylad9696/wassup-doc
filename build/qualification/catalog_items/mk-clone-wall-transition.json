@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "mk-clone-wall-transition",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 53540,
+      "samples": [
+        {
+          "timestampSec": 0.24,
+          "sha256": "8e7e7d45c67bab45780ffdf1527fa9c70bb5b283f7f506d1860994ff4da65351",
+          "nonBlank": true,
+          "stdev": 13.737
+        },
+        {
+          "timestampSec": 1.2,
+          "sha256": "5648b60ff4b30ce7b74bcb78dcca18c3fc687f86304ade89ced2faba4539a5ea",
+          "nonBlank": true,
+          "stdev": 62.027
+        },
+        {
+          "timestampSec": 2.16,
+          "sha256": "399d2b46d50d4564fd9dbf1630ca85742d0ecc781f519969604fa08c592f9dac",
+          "nonBlank": true,
+          "stdev": 9.257
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.24,
+          "sha256": "8e7e7d45c67bab45780ffdf1527fa9c70bb5b283f7f506d1860994ff4da65351"
+        },
+        {
+          "timestampSec": 1.2,
+          "sha256": "5648b60ff4b30ce7b74bcb78dcca18c3fc687f86304ade89ced2faba4539a5ea"
+        },
+        {
+          "timestampSec": 2.16,
+          "sha256": "399d2b46d50d4564fd9dbf1630ca85742d0ecc781f519969604fa08c592f9dac"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.24,
+          "sha256": "8e7e7d45c67bab45780ffdf1527fa9c70bb5b283f7f506d1860994ff4da65351"
+        },
+        {
+          "timestampSec": 1.2,
+          "sha256": "5648b60ff4b30ce7b74bcb78dcca18c3fc687f86304ade89ced2faba4539a5ea"
+        },
+        {
+          "timestampSec": 2.16,
+          "sha256": "399d2b46d50d4564fd9dbf1630ca85742d0ecc781f519969604fa08c592f9dac"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "f4147dc0dd7d2f14405453770d071c7a5c6cb1713e0732c453d840b418d6818f",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:14:15.871Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/mk-clone-wall-transition.jpg",
+  "contactSheetBytes": 3008,
+  "contactSheetSha256": "706aa9fb1dffc2585fd04bfdb8a78b2b84c4a327ac94309dd1671795f31c266d",
+  "id": "mk-clone-wall-transition"
+}

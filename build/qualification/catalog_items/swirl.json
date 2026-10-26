@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "swirl",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "webgpu-unavailable"
+    }
+  },
+  "reasons": [
+    "webgpu-unavailable"
+  ],
+  "itemHash": "60c5b29c9b171921668d1243b7e3dd2086dce9bf59fbb65f4728ed51353d2418",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:07:28.050Z",
+  "contactSheet": null,
+  "id": "swirl"
+}

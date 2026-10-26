@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "wireframe-portal-title",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 0,
+        "data": 7
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3806,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09",
+          "nonBlank": true,
+          "stdev": 2.726
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09",
+          "nonBlank": true,
+          "stdev": 2.726
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09",
+          "nonBlank": true,
+          "stdev": 2.726
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "c99e8f33d670a7ec7017807db3b431e2ee5542f8f8b9ffd89935ff8cb6f15f09"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "1d5f9ba3a7f1263c3c05eef4c6717a9ea42c1311157c049413e1e6d331419677",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:43:02.938Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/wireframe-portal-title.jpg",
+  "contactSheetBytes": 1270,
+  "contactSheetSha256": "884d0318298610d1e8c0309ff4b841745491f71e1147176cd9dbeef3b9569f03",
+  "id": "wireframe-portal-title"
+}

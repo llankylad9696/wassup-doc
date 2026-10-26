@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "camera-dolly-zoom",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 8610,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "58926600dbd58f19c5fecf944db5e04cd41aeceb29c28f4998b188d699431db7",
+          "nonBlank": true,
+          "stdev": 68.617
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "cdf2876ab44871be9e6afc3cafffec921bc1697e0504db12b915b91499ca397d",
+          "nonBlank": true,
+          "stdev": 67.905
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "fe5724ee53e3abffe6bd4ea8c1e48c5f36e114dc3a685e799008f35d8c528cf1",
+          "nonBlank": true,
+          "stdev": 67.456
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "58926600dbd58f19c5fecf944db5e04cd41aeceb29c28f4998b188d699431db7"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "cdf2876ab44871be9e6afc3cafffec921bc1697e0504db12b915b91499ca397d"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "fe5724ee53e3abffe6bd4ea8c1e48c5f36e114dc3a685e799008f35d8c528cf1"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "76cfa47bb55c62c9992066a3553a0e1a37839e74cadc32d7c951150e813172e3"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "e13d43da47bb5b5c1015d1b4adf3e9aa10aea061deef6b5f8c7a761f95387d09"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "0714b924e66aeccc5583a0b10314f083775dd97b4fc29d969f49f0db87822950"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.4,
+          "first": "58926600dbd58f19c5fecf944db5e04cd41aeceb29c28f4998b188d699431db7",
+          "second": "76cfa47bb55c62c9992066a3553a0e1a37839e74cadc32d7c951150e813172e3"
+        },
+        {
+          "timestampSec": 2,
+          "first": "cdf2876ab44871be9e6afc3cafffec921bc1697e0504db12b915b91499ca397d",
+          "second": "e13d43da47bb5b5c1015d1b4adf3e9aa10aea061deef6b5f8c7a761f95387d09"
+        },
+        {
+          "timestampSec": 3.6,
+          "first": "fe5724ee53e3abffe6bd4ea8c1e48c5f36e114dc3a685e799008f35d8c528cf1",
+          "second": "0714b924e66aeccc5583a0b10314f083775dd97b4fc29d969f49f0db87822950"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "f53151f7e3c7333c69d8887bd1eabd884d0135f77d49036782b087b8020c2203",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:28:37.281Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/camera-dolly-zoom.jpg",
+  "contactSheetBytes": 2751,
+  "contactSheetSha256": "cf7b286079ee5dd9578f4dc8f9fa2f0b075c2fa5132ac926a23f937712125b2e",
+  "id": "camera-dolly-zoom"
+}

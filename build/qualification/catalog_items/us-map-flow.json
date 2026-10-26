@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "name": "us-map-flow",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4522,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 1.2,
+          "first": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "second": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 6,
+          "first": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "second": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 10.8,
+          "first": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "second": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "1b514263f8c2f7ab7c9e8d8d520ccfdbc784c19800c4c85b763ad1540a3fde1c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:29:42.169Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/us-map-flow.jpg",
+  "contactSheetBytes": 1678,
+  "contactSheetSha256": "311bf51430caeea908cad5860e23b79c5d69c811027378e7d148e681fee7bbfe",
+  "id": "us-map-flow"
+}

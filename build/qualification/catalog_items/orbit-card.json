@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "orbit-card",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4109,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e",
+          "nonBlank": true,
+          "stdev": 67.831
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e",
+          "nonBlank": true,
+          "stdev": 67.831
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e",
+          "nonBlank": true,
+          "stdev": 67.831
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0482b730c2df6b80a77cb5bfafe440ea508ebc9927130806b2b50eaff125c49e"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2d28f0e3c9001521567cf2a1b7fe7b97aca499c161f96318fae557fc2e83490f",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:32:43.614Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/orbit-card.jpg",
+  "contactSheetBytes": 1557,
+  "contactSheetSha256": "4a75189a6f1c3f622e7b711ab17c002a177645173f89f5db58cc7f155c2191aa",
+  "id": "orbit-card"
+}

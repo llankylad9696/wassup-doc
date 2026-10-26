@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "matrix-decode",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 11,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "catalog-slot-contract-failed"
+    }
+  },
+  "reasons": [
+    "catalog-slot-contract-failed"
+  ],
+  "itemHash": "355ae35905f09aa76f68bfe39dab461df8bc2bfc3d22e919426a760fc54ef902",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:11:03.989Z",
+  "contactSheet": null,
+  "id": "matrix-decode"
+}

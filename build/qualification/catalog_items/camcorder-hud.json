@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "camcorder-hud",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3998,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "dca9405be3be5befdef70e5cb974826dc0b80e681b2f05fba17e0fbb42019024",
+          "nonBlank": true,
+          "stdev": 1.896
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "d562cbca8a4b84c53d1b0b6848bbd337c274f381a7610dae6c0df15e29fa620c",
+          "nonBlank": true,
+          "stdev": 1.754
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "e22cc96d09da4c666c4b7a67fe25e11b7a06fc336c9e54b5d3b33ccfa6b13976",
+          "nonBlank": true,
+          "stdev": 1.892
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "dca9405be3be5befdef70e5cb974826dc0b80e681b2f05fba17e0fbb42019024"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "d562cbca8a4b84c53d1b0b6848bbd337c274f381a7610dae6c0df15e29fa620c"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "e22cc96d09da4c666c4b7a67fe25e11b7a06fc336c9e54b5d3b33ccfa6b13976"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "dca9405be3be5befdef70e5cb974826dc0b80e681b2f05fba17e0fbb42019024"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "d562cbca8a4b84c53d1b0b6848bbd337c274f381a7610dae6c0df15e29fa620c"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "e22cc96d09da4c666c4b7a67fe25e11b7a06fc336c9e54b5d3b33ccfa6b13976"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "ea95bf08b5983efa89a0f6f6bfca7f14081a8be60332f2335f8011a20ab609ee",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:27:02.927Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/camcorder-hud.jpg",
+  "contactSheetBytes": 1074,
+  "contactSheetSha256": "40ce62079458bea9a37be2bb1dc72ce32f56c945a0b3d601e88e55d1c510ca48",
+  "id": "camcorder-hud"
+}

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-liquid-glass",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 10,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 2884121,
+      "samples": [
+        {
+          "timestampSec": 2,
+          "sha256": "cf43e09f23068828e4773f486f6002f71d4b495e134421cb0c72d7bb801f0d03",
+          "nonBlank": true,
+          "stdev": 48.297
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "384687f76c861ea506b9ab608eb58d583665530dc0871323caeb54221644082b",
+          "nonBlank": true,
+          "stdev": 48.86
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "688f3c4f36caea8d61ff65277404a95540ab47f2b9f85596d9a249355b1e5b1c",
+          "nonBlank": true,
+          "stdev": 48.377
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2,
+          "sha256": "cf43e09f23068828e4773f486f6002f71d4b495e134421cb0c72d7bb801f0d03"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "384687f76c861ea506b9ab608eb58d583665530dc0871323caeb54221644082b"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "688f3c4f36caea8d61ff65277404a95540ab47f2b9f85596d9a249355b1e5b1c"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2,
+          "sha256": "cf43e09f23068828e4773f486f6002f71d4b495e134421cb0c72d7bb801f0d03"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "384687f76c861ea506b9ab608eb58d583665530dc0871323caeb54221644082b"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "688f3c4f36caea8d61ff65277404a95540ab47f2b9f85596d9a249355b1e5b1c"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "6b4d410a3cc8aec2f8ac37e3713d623f175c09380f798505bcd13f8777faec5b",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:35:15.481Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-liquid-glass.jpg",
+  "contactSheetBytes": 20909,
+  "contactSheetSha256": "d325c4693bbc2f666c3ba632162db443acc8e70249e2d4e25bb496aa0f064819",
+  "id": "vfx-liquid-glass"
+}

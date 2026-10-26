@@ -1,0 +1,1825 @@
+{
+  "schemaVersion": 1,
+  "status": "clear",
+  "updatedAt": "2026-10-25T23:53:27.763Z",
+  "items": [
+    {
+      "name": "agent-cursor",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "b1765a5fa45727c2e5a7bf9d1b5eee33b775ebea96c5ebe9984a610c2f2a73c0",
+      "implementationHash": "7893ac29396b7ef24031380d4c3a03c94ce8a4ba8ec04d4082b5942f990b5b82",
+      "qualifiedAt": "2026-10-25T16:34:57.680Z"
+    },
+    {
+      "name": "ai-answer-rank",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "22080c46edbc7f0cb0925f445654da8a0dbb8d085f83a99f463eb25b75c69432",
+      "implementationHash": "7893ac29396b7ef24031380d4c3a03c94ce8a4ba8ec04d4082b5942f990b5b82",
+      "qualifiedAt": "2026-10-25T16:33:59.322Z"
+    },
+    {
+      "name": "ai-chat-reveal",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "bae379f0be87e8ee74c408c639f1a9f692d08d25aa90107997dfa7cceb5238b4",
+      "implementationHash": "7893ac29396b7ef24031380d4c3a03c94ce8a4ba8ec04d4082b5942f990b5b82",
+      "qualifiedAt": "2026-10-25T16:34:00.026Z"
+    },
+    {
+      "name": "animated-bar-chart",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "ef26217981d06b704097b7d0b83376d37943531543b573f64af58ab94e9a2ad4",
+      "implementationHash": "7893ac29396b7ef24031380d4c3a03c94ce8a4ba8ec04d4082b5942f990b5b82",
+      "qualifiedAt": "2026-10-25T16:33:59.473Z"
+    },
+    {
+      "name": "multiplayer-cursors",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f092bc28e0eaec998a16c1113a61173a7111f4db98452985aa0bb4ababb45f71",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:24:56.649Z"
+    },
+    {
+      "name": "native-notification-pop",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "5bd335375b6dee18ce1bf09bc952a01500fc8122d966fa6826075f1fdc895828",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:24:56.734Z"
+    },
+    {
+      "name": "nebula",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8bc087d6a5efc9b7eddae9514d4053fd64537cc99542e9eddb90b9e82cdec308",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:23:33.444Z"
+    },
+    {
+      "name": "news-ticker",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "894b69db8dce2edd17aa818c0ef5519c4c3a78e89f2a3376c874fdfc4b2b5ee9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:24:57.591Z"
+    },
+    {
+      "name": "north-korea-locked-down",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "b7d97ef2f30aaed007ef29391cc36b79ec9ceeb982a86f368c2e4359149c8dd8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:25:34.553Z"
+    },
+    {
+      "name": "notes-reveal",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "2bc1aa44d7da265bcf0f959b72eabf20f33c3389c35aa0070ef299217a94e12d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:26:59.046Z"
+    },
+    {
+      "name": "notes-typing",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "7ce71f369579bb7ee1570aa7647792c6e5a72b997275aebce95597a3955d8409",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:27:16.372Z"
+    },
+    {
+      "name": "notification-cascade",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "c4d1835d1b89e5c10bb4b24cee0ddc867c2b6996e2efd8d9652f1805c10ad13e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:27:30.318Z"
+    },
+    {
+      "name": "notification-pileup",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a898ad677c5bd18fed92b629df2877f4dbfad37d38464056c998cbca5e397653",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:27:37.501Z"
+    },
+    {
+      "name": "notification-stack",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8280225ec88adba5df1fac053662d75ebbbec6750743dd22d0c0ec489094ec38",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:29:31.829Z"
+    },
+    {
+      "name": "number-pop-in",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "1dd6c6a736e111a71991e1cf903226c1d8e64ef60ace231dbf42d63feacdea38",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:28:24.162Z"
+    },
+    {
+      "name": "number-wheel",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ffa65adba44b635f5693c1c79287d26921752db565ee0ac80d2dcc47296ad92c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:28:24.257Z"
+    },
+    {
+      "name": "nyc-paris-flight",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "62dd3c4d5b8a2e67dec5218d42f8516982e1837c8fd61a19b73c5c67562aa930",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:29:48.237Z"
+    },
+    {
+      "name": "obsidian",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4321fac4e29df7f57b10781e8a44b102aa7beaf82e64e324bba0b37324ec9699",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:28:25.027Z"
+    },
+    {
+      "name": "offset-path-traveler",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4022b673ade37a47b6e9ebf8c209b8f5ec2992e46431a496e6eac9467b9f5a4d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:30:07.585Z"
+    },
+    {
+      "name": "onboarding-stepper-flow",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "2f8611c6e40a1a33561991c050d3e4ed281b7e1d06202011f46d6675c8e8d816",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:30:26.868Z"
+    },
+    {
+      "name": "orbit-card",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "2d28f0e3c9001521567cf2a1b7fe7b97aca499c161f96318fae557fc2e83490f",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:32:43.614Z"
+    },
+    {
+      "name": "ordered-dither-pass",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "53490f7ed8c696a72f4c918f1a9e1e944baec9a7028df02be765fde2ed2de984",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:31:06.819Z"
+    },
+    {
+      "name": "organic-light-leak-overlay",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "faec81d2236e71bbc762508b6ab152447fe6f848a99fe88a6bdb87f6374201a5",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:31:55.971Z"
+    },
+    {
+      "name": "oscilloscope-trace",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "44bdb47f37859228f63280d82ac106df8290a274b67eb94351594d92645a7699",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:32:34.651Z"
+    },
+    {
+      "name": "outline-draw",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "0968d82113d23e14b64fe87d5be9ad2737f8dba81b391a4dde1798044255d79d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:31:53.722Z"
+    },
+    {
+      "name": "oversized-cursor",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "63ce80e1db9967d1440cd9e8de4d4b4ec6a59ec61fdff7feec5d42291bd9148a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:33:54.082Z"
+    },
+    {
+      "name": "overwhelm-surround",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "184aa1bb5ee5d60a5867d737ccb0ae8dd754668488108d8dd48ae31dd4ee58f8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:34:54.735Z"
+    },
+    {
+      "name": "page-slide",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e230193a7c368de090bfd3dd166c1cc98bcddda2b74b1fe5261cc0928deea869",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:34:04.643Z"
+    },
+    {
+      "name": "pan-stations",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "53b645ba5bab3660323ee9d26eabb40a8cd5218f3f4c90b2475ad44efdca5ebb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:35:29.745Z"
+    },
+    {
+      "name": "panel-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "2aa8d6ca1e0f5f717cdcc9e57a17ac46133a0ccf85c42dd59d122aa3197bcb4d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:35:29.175Z"
+    },
+    {
+      "name": "paper-collage-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f7292db15aa267dcdf04011b07c3591912442e3015c012f4fb3f807a7eaf71a2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:47.082Z"
+    },
+    {
+      "name": "parallax-device-dive",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e047d2d50e187bfd820f54f1dd661f76c5a6dd41d37f51ca3d22383557dc55ba",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:37:07.142Z"
+    },
+    {
+      "name": "parallax-unzoom",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9c0193f18f4afeaf91a2823106471a73d2ceea46e669719ddf154537f08a0737",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:01.970Z"
+    },
+    {
+      "name": "parallax-zoom",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e981c3bedbf468e684efe10b388b3e2c14c2f61b7abcbdd51495df0738b5ff3d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:02.448Z"
+    },
+    {
+      "name": "particle-image-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "b0ca611c0b321dfbde7f36cffe530c1f1cf392f2d54504a85aeb2e6961ee6cd5",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:02.841Z"
+    },
+    {
+      "name": "particle-text-dissolve",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "aa2b467d3671d6902d8add3b276fcef8db9521b1b4d3df0cb8fb65b5ea8e2130",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:37:20.072Z"
+    },
+    {
+      "name": "pendulum-swing",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "0dd483c69863a601407a00c221995e78e69f8be1ea92c60b956199ef0014410f",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:03.896Z"
+    },
+    {
+      "name": "per-word-crossfade",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8ceef26c19fb2ae7185358e76955448abb1ebef513536bb8c05dedb30e7bd16b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:36:04.293Z"
+    },
+    {
+      "name": "per-word-rise",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "2ef20592695c3420333a4db702674372a76bdecb85e619ccf1dcd1d1ebdb9195",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:37:20.663Z"
+    },
+    {
+      "name": "perspective-marquee",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f012ba8bd995f524d2b8f07838558dbf74616e88668d9edc18d8e25e3a94c195",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:38:08.016Z"
+    },
+    {
+      "name": "physical-exit",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ff2dd18db3ac50abab9394f6ef59ad0fd47cffec0116d77c2cb98fd9743c6159",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:39:23.082Z"
+    },
+    {
+      "name": "plasma",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ae2b51a43d7cd387d5bd32e66feed1849372b99f5337188e000d0395df2cc75b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:38:24.502Z"
+    },
+    {
+      "name": "plastic",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ce1355d8bbd228bf2ce9ec7a93da655d10d14dd3bf58a64886888567c43d8e9c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:38:42.450Z"
+    },
+    {
+      "name": "press-ripple",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "0e90578054b8d6243e72731017bc4f70b036f234167e59e68bcdcb488f3a55f9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:40:21.982Z"
+    },
+    {
+      "name": "prism",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "2e5cfe93fe40d7779a38bd3e0e9a218ce8d5393e93466de033c34eec4ce2a4d9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:39:42.173Z"
+    },
+    {
+      "name": "product-turntable",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "02f8712713287577da72cda739682c4a9a56f134923fdc8e8d86083e80828d9d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:41:36.373Z"
+    },
+    {
+      "name": "pull-back-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f046dce52d970fb4c7de98d84017ab080f4b975bd51b8a78d70df8a624ac581b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:42:28.679Z"
+    },
+    {
+      "name": "pull-to-refresh",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "fcf7f08667509d1c0cbcbfe4b6c663a7ba131a1d74b3cbf004e48b1917b913ea",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:41:57.145Z"
+    },
+    {
+      "name": "push-in",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "fefa8ee3fc20b19c13a118d700662fafb46cbebd18abe6fb8c2f9f5075bfa50c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:43:57.426Z"
+    },
+    {
+      "name": "rack-focus",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "2f74106fabddc4069e0f598865a2da15772e9cccbb8e82db68e9096c97004409",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:43:15.888Z"
+    },
+    {
+      "name": "radial-surround",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8668ccf7acab8c06c009056d6a786a24ff91f09df424399d0ed4bff5bfa98d48",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:45:02.728Z"
+    },
+    {
+      "name": "reddit-post",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ea1ba418cb13b8c0d116d15509f3311a42a1120d4d820506f8fba2e65a20050a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:44:38.283Z"
+    },
+    {
+      "name": "rgb-glitch-text",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c23c828ae9dd424e52f14a365e1d6d1837ff1bac48baf5239b632e32e0facab4",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:44:30.616Z"
+    },
+    {
+      "name": "ridged-burn",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4224d029fe08c0345a38c133163329948dc130f5436b03ce70c313858c8b2bf0",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:46:15.536Z"
+    },
+    {
+      "name": "ripple-waves",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "152a1b8553c54e31c58c379b4aa3a63a71867d7d588780ab2f243030c51c9693",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:47:49.099Z"
+    },
+    {
+      "name": "ripples",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "1e750164d723a9129dd371da16eb0998bba73ce0b3884123fb693db8c9c46909",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:46:28.579Z"
+    },
+    {
+      "name": "rubber-band-bumper",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a686193d0427b6712178e1774aed9d91e8ab4e8a8ab98eafd29bda6dfc1e0dff",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:50:08.790Z"
+    },
+    {
+      "name": "scan-band",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a364cbe237f19f315c3e5656d6dd625ad0c256973ea8f265e11952961c73c0dd",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:49:57.429Z"
+    },
+    {
+      "name": "scramble-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4ff464e3f647e4edfdd1cc9b3d15f4adba16c7e3b4ad3329e19323697aab8887",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:50:13.064Z"
+    },
+    {
+      "name": "screen-flow-carousel",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "78096a7656ac09516766a2daeabc5fd077f73a4b998f68ad6eaead03696a7417",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:51:35.225Z"
+    },
+    {
+      "name": "scroll-camera-story",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e8ce9a58e230a1cc287be2ac1d72103f24a0795e90b3c926b9657ba56790b4eb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:54:38.594Z"
+    },
+    {
+      "name": "scroll-feed",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "b4fec106f74412a66905a111e4364acd5986188f4492cb5827bddacf2158c50d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:54:44.181Z"
+    },
+    {
+      "name": "sdf-iris",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a608d334ce9476ae7d9720a8e81b1a5a7452a3235ce36be7913e881568f630eb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:54:21.360Z"
+    },
+    {
+      "name": "segmentation-flood",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "937c8b3f3c7797d548d772f7787392241d8370f85e36ccd9115ef6ca2d319031",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:56:17.610Z"
+    },
+    {
+      "name": "separator",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "331c6b26266a237795a7ca9c1f30955c42c8d1ee3fd6574f4cbf60e21a89f006",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:55:47.117Z"
+    },
+    {
+      "name": "settings-toggle-flow",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "522aa490af52a64a71788485cc15f8e7a466baace12ce14b31edb36835785ade",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:56:54.026Z"
+    },
+    {
+      "name": "share-sheet-carousel",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "fb37da090dfe3bfd7e84685b898a9968946df339df684e1017f724fdfc8226ad",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:57:19.650Z"
+    },
+    {
+      "name": "shared-axis-y",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "7f162c897b472688f93bda1f462a629ef5249423dd281f9b6a4ea6a86ebf5f0d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:56:46.727Z"
+    },
+    {
+      "name": "shared-axis-z",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "068129d738f4a62a12fe0fd12e4f0063ef125b866b6f44448c5e36ea211ab9a2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:56:47.621Z"
+    },
+    {
+      "name": "sheet-spring-up",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "879e7e02108a5f51c885dd9f2ea146077734f8c6b528f21858837064e257397b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:56:47.984Z"
+    },
+    {
+      "name": "shimmer-sweep",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9e28404194a9e9d456671b01c125beb3b8eb7cd3f7020b6a669aa3ab2982d410",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:57:20.629Z"
+    },
+    {
+      "name": "shutter-slam",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "566e748af46b201d6317faec22260e5e97d96f91cd0b0d29dec873d93f12ea1a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:58:58.430Z"
+    },
+    {
+      "name": "signup-flow",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "b91e5d283e2c568cc38adc08b32bf2cbfd5b3202180cea72801ca855ba8963c9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:58:59.686Z"
+    },
+    {
+      "name": "sine-wave",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c49487e2221dc891407795d2408997333042fcbf0c02b70ec905d65724ab050e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:58:11.965Z"
+    },
+    {
+      "name": "skeleton-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ec7e9ab9b2f006183c86a0ac30e9d130b28d28ebcb90f8d2355f17fbbe20f734",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:58:12.705Z"
+    },
+    {
+      "name": "slack-notification-ad",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "5983426bf7b02357808deedbea94d1c4dbd126047fae9bea59d25c36c8d3bf39",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:08.800Z"
+    },
+    {
+      "name": "slit-scan-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "56b126aacfbf48fca3445f0a3f49250c328eeb63bbe7d899a7af1e393f34b4fc",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:35.931Z"
+    },
+    {
+      "name": "slot-machine-roll",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "3b73a304dd5b3fc2de9fa641dfc33adc526c58c4efa5019aa7faf251934ba40b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:36.330Z"
+    },
+    {
+      "name": "snow",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "56b1bf9b11de9f569e03dc2877078b54329e9162652468ff77497cc9fa1ed9f2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:36.914Z"
+    },
+    {
+      "name": "social-proof-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "54d2972676d4b364804ea5cbae87e64e31c59afb535f15fc84fb4862b1bdc3f6",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:01:08.514Z"
+    },
+    {
+      "name": "soft-blob-touch",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "351613409f7bb0771a6ebc6f25dd1dc69ad0c9ef49e3dfcc2ad43a43bbcbc75d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:38.569Z"
+    },
+    {
+      "name": "soft-blur-in",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "985e79ad2ebd81030da8204eca2faf94022c6c5ea701c461c75ed7a6caf02cf9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:39.988Z"
+    },
+    {
+      "name": "spain-map",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e0b73cc160cf771ee993645b57e795d97565c00cec2b046398fddc411561375b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:01:18.074Z"
+    },
+    {
+      "name": "spiral",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "870b26fa4850ed2dbbf5c67046f39ed628d06c96768b9cb598b5f96ac0c3ced7",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T22:59:54.123Z"
+    },
+    {
+      "name": "spiral-galaxy",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "563b045410c0d0b2dbb88db8212048dba0152e342a2054e266785bcf8ee69d80",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:00:16.846Z"
+    },
+    {
+      "name": "split-flap-board",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "eef2c47a85cd10d2aa62802e1dc36e5827d77537f043677eba4f6e49c4fa20e1",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:00:17.308Z"
+    },
+    {
+      "name": "split-tilt-cards",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c76904db9ff362a7da3978dedde97bbaa1a90bdd20899661d4dfacd70817ad53",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:01:32.991Z"
+    },
+    {
+      "name": "spotify-card",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "53f740a657cb7b8d83e86c726a071b86bdf27796e521b3ed15b7b31fe711a22e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:01:57.502Z"
+    },
+    {
+      "name": "spotlight-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "c7c441960f4efbcc730aa5c86ac6a91ccd174f96e1290b54bb3c17598f7d3c81",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:22.523Z"
+    },
+    {
+      "name": "spring-pop",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "97f47710a1175fc346ee4a289630b6704595a9f841717f5452deebb20835e52c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:24.633Z"
+    },
+    {
+      "name": "spring-stack-shuffle",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9d7c0214b9d80d1a753f5ab8c1ed4a226423a8f1c787fcc87a23d4a666afb7b2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:04:17.306Z"
+    },
+    {
+      "name": "stagger-cascade",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a38aa0aad46a0643e8e184d5a849a46a4fc9a2a38f5109082440792cbbbae31e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:02.304Z"
+    },
+    {
+      "name": "stagger-lattice",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "c1bc8dcbf76651e6da42c5e9099feda3b9cab817c1f6ff94b1e97d17e83840b9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:32.648Z"
+    },
+    {
+      "name": "staggered-fade-up",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c2ada94a4977516aea8485abc82fd85c78432c50bb00e32166fae8d9a4f0129e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:52.731Z"
+    },
+    {
+      "name": "star-rating-fill",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "32d53dae905946cdec57f1e05af618fedbe6648dc05f830c4aa7d3807e69fc55",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:04:18.382Z"
+    },
+    {
+      "name": "starfield",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c6facbf0e5d9976a158aeb006a6844a62351e145c14bef302be17f4ccbe6ebb0",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:03:54.780Z"
+    },
+    {
+      "name": "state-chip-rail",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e4273190061edb96f1867a9f1206ba1c027fce7f5ea689aeae2a0b0d0bbba083",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:05:03.578Z"
+    },
+    {
+      "name": "sticky-mock-swap",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "85ccd7d731f75a5b1d92760e59996f835ce6a4afe3ceeb32277ccf8bf4128f34",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:05:11.216Z"
+    },
+    {
+      "name": "stitched-text-draw",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f9391271dd7f96d4c1626abfbc041ca1ac31c8e184ae024f7cce7be69e109c83",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:05:43.189Z"
+    },
+    {
+      "name": "stop-motion-cadence",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "c66bc80d4e0873c7e5545d7114d4c5738e179467772511e11fa1574b0c35c388",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:05:27.315Z"
+    },
+    {
+      "name": "store-badge-lockup",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "872a3d9debda3241af83e924757063dff7a31cd5b398d561ecb83b74adc0a0f8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:05:45.408Z"
+    },
+    {
+      "name": "strands",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e9f16fb7d1be701134ba00cf72344c78e75ce77a12dd019b9e320a82e2144543",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:10.884Z"
+    },
+    {
+      "name": "streaming-text",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "1ce4d9441554ac160605505a21d06dc7c221bcdddd9024732e8ad36caf11b180",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:11.072Z"
+    },
+    {
+      "name": "strikethrough-replace",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "6188da5c37a2fbb6d11aec8859b6841a4c33890a450b95437f06761260745f87",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:11.331Z"
+    },
+    {
+      "name": "stripes",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "73eead7fa981b23d9fc00005381811f1da3ee3942b2a10c6ca3d44d72ba85e96",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:11.656Z"
+    },
+    {
+      "name": "success-check",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "07fb17b9763eb193361df573d946665c30594cbe3a5a2cfd7dff966d0da96ebc",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:19.958Z"
+    },
+    {
+      "name": "sun-burst",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a7efd0b5099e5dd2fb47a2eec1641c681d934612dab9bfb17b353101bbdde503",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:06:20.302Z"
+    },
+    {
+      "name": "svg-line-draw-loader",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "0de9854373e749fb8cdb1aa7d713a425bf587b88e17c20746e50f683904c2c96",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:07:05.792Z"
+    },
+    {
+      "name": "svg-mask-reveal",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "3f0a32eb4bf555cf84e5b260f13d150303a626dfe81bc26bb10494a58ff78175",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:07:36.665Z"
+    },
+    {
+      "name": "svg-stroke-trace",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a795a9c66a270358a27cd6709767a2f089e5791efee63dfa770d69da45c0eaf1",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:08:21.748Z"
+    },
+    {
+      "name": "swipe-rail",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "75481d2f316089e2d418c0a1bdc4b356a394bfc3d1998334bba8f71a7b5df17e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:08:33.020Z"
+    },
+    {
+      "name": "swirl",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "60c5b29c9b171921668d1243b7e3dd2086dce9bf59fbb65f4728ed51353d2418",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:07:28.050Z"
+    },
+    {
+      "name": "swirl-vortex",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "68d1ecaf0435cdb34869069449003602e0893264b7ce6e4bed13a297b422da15",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:07:56.202Z"
+    },
+    {
+      "name": "tabs-slide-indicator",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9a1b49365f17459f62cb347226e09a3bc7628e3a636fa300e37ac6efc8dccadb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:08:10.143Z"
+    },
+    {
+      "name": "telemetry-hud",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9191f6917a9e45a1ee1411a62b9f2fcce1390d9af8e0e2b1dc2fa29cfa379815",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:09:08.911Z"
+    },
+    {
+      "name": "terminal-simulator",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "011b315999d2d0512ba7fefe627a37597ef0d386a700b4dd9e74c2db8f491bad",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:08:51.411Z"
+    },
+    {
+      "name": "testimonial-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "36e18ee744270e0ea19c05e616faf3214fdd6b7b29fa6bafffb75efacdffc1d0",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:09:41.928Z"
+    },
+    {
+      "name": "testimonial-proof-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "229753dac3f55c88aef9ec9f646f208070ab4e757ef7556085737ee33705a806",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:10:39.901Z"
+    },
+    {
+      "name": "text-match-cut",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9966a03553cb8562bc176ff562ad2ca3ea058501002b3dd1dcb1b21b8ffae4fd",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:10:49.806Z"
+    },
+    {
+      "name": "text-shimmer",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "0ae14a3b064f0819515d3b91511c231334cb2ed2b4572531d404e668e7aa9b90",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:11:15.563Z"
+    },
+    {
+      "name": "text-stagger",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "68349cbc7f3f26ef0fd85b1954ddc2d31b067d73347ebe84067f0fd9804e9080",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:10:20.065Z"
+    },
+    {
+      "name": "text-state-swap",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e2c1226673bebd3b3a6820c50bbc700e620a1ecc36fd3275964e00f5bf49701e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:10:20.370Z"
+    },
+    {
+      "name": "texture-mask-text",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "1c6ed7766fa65251c7300a77721be1f0551b7faf2e91f30536b04bec2d489a8d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:10:43.581Z"
+    },
+    {
+      "name": "thermal-distortion",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "be4f15af2c76c4a777d04b7600050cbbbaf61b9cfa38674bab912b8ee96da8a3",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:11:42.834Z"
+    },
+    {
+      "name": "thin-film",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "212f1f3088fd802818dc01604c50d7e72fb32d218e79af317665b71a2c91d891",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:11:54.096Z"
+    },
+    {
+      "name": "thread-message-stack",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "3770488f684901281989171dc7d1a4e4fef88d8f38e4b128634fde706b9aa18c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:12:46.072Z"
+    },
+    {
+      "name": "three-orbiting-cards",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "55c287ef76c4bc8c6549e27f1765febf59feb47a9e1dd3580d45cca6b2a6d54f",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:12:20.755Z"
+    },
+    {
+      "name": "ticker-takeover",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ee4800e2101890fc2ef588a072aea25b95f057520533cf203dc54b398f80c2a4",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:13:39.716Z"
+    },
+    {
+      "name": "tiktok-follow",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ec628e11ca4fb32f5fdb45842c81e14be2cbf8bef0dd382f86f2944141bbc831",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:13:13.758Z"
+    },
+    {
+      "name": "tilt-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f6aa7de236ea201d26acb1920224e2642c078cbbd66dd5d76f6fc980d843dcdd",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:13:05.320Z"
+    },
+    {
+      "name": "titlecard-calm",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "0b16482660163e57893adbedf35fbb4146c04bc2bed223e1a870fa59ef05db87",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:14:41.246Z"
+    },
+    {
+      "name": "titlecard-lockup",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "234bba0f29e7fa9c7ec4842ba45eab153f4ea58ee5ff9caa128d5317a343bc6c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:14:48.333Z"
+    },
+    {
+      "name": "toggle-flip",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "d06103b480e1ca66cf87d2897888080491a07fff3bdf97b469be3d4142781235",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:14:36.064Z"
+    },
+    {
+      "name": "top-down-letters",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "443f7dcd3a97214818df4430b0f065dce2ef3239bf02518533b94b9f595fb7f9",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:15:14.010Z"
+    },
+    {
+      "name": "torn-paper-rip",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a7a1922ebc375238ed110d3a81af1045f7cf4cab32051333b12c78796d5c8857",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:15:14.325Z"
+    },
+    {
+      "name": "touch-indicator",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a2aff80ece3ce322a25ef78479df081c4d9725c7469e8e46a6bdc9406e3e3722",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:15:14.621Z"
+    },
+    {
+      "name": "tracing-beam",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "5282ea02635b4c7ed0b1e65fd9e1dcb1047ef9764abfe5a6abb08f2290adc425",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:17:32.160Z"
+    },
+    {
+      "name": "tracking-in",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "83316f974faa7071ff41323558a8c7087c33c4a6a01f0c66f2fcf81e06614512",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:15:23.725Z"
+    },
+    {
+      "name": "transitions-3d",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "5e4ec3557f5ff05e6c606afe47ae5f4dbd9148fb1d50d61a0f219c6a3956f0b3",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:16:21.740Z"
+    },
+    {
+      "name": "transitions-blur",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "d52867be21f442862c72b1df498ca4a8cf2da62f9400bcbc284097cdbee3869d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:17:32.357Z"
+    },
+    {
+      "name": "transitions-cover",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "2c3eaad757e021b5bf6ec85630c64b85fca0c563763987a0a54dd738e62c241b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:17:38.781Z"
+    },
+    {
+      "name": "transitions-destruction",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "74f74b30d7e0abef7e9714efc2cb11abd587a243e20f3bf68bde4fd8ce29755c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:18:28.214Z"
+    },
+    {
+      "name": "transitions-dissolve",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "cd49f862814361355dd77af0f1d4a4e0194270a72ac24ee54cab4608fcfb1605",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:19:29.765Z"
+    },
+    {
+      "name": "transitions-distortion",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "99689eee73fcc8fcdde9e94ca31836e787285b2a91d6e6cea69d565db55f5f8d",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:19:48.546Z"
+    },
+    {
+      "name": "transitions-grid",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "f5121a0b18b39b8a7e6015bcc2629acb68a952d1fab716d5660f71e0a0075768",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:19:52.515Z"
+    },
+    {
+      "name": "transitions-light",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "183550370812cbcfde16a1de11eb0155f98a6f7de70ebb6a3f814fa402e89be8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:20:17.984Z"
+    },
+    {
+      "name": "transitions-mechanical",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "04a6a4b00a1744be8ebc2d9cade50e4eeb0b43eeb7fab20d98923ad701bfabc3",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:21:43.498Z"
+    },
+    {
+      "name": "transitions-other",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "9ec0d8a0d49c999c6993416f8e1571d8afa18c39344cff0066248699196d8ace",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:22:28.483Z"
+    },
+    {
+      "name": "transitions-push",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "5847eec59bb1b39f5317e56ada88daa4e811fc9258e4dfb9e5bf52055afc8b90",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:21:58.053Z"
+    },
+    {
+      "name": "transitions-radial",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "2841909c906e6f2e6cebcdee1b41ff487a21c4f87d305657ce16791053a761e2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:23:19.050Z"
+    },
+    {
+      "name": "transitions-scale",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "3ce0ec24197f18d0d86ab47ca3237a35b134807fd17c568fab242cb7bf8cc10e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:23:56.607Z"
+    },
+    {
+      "name": "trust-strip",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "dfd28f6d6e6dfdb7ec48a97b8297589467e650ef35c0d9be6573307e8ef8ecf7",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:25:52.367Z"
+    },
+    {
+      "name": "type-match-cut",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "dcf7f409bdd388d13f43f8880752a2b1ef51ccf30eda618f9001f94de0dd8cb8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:25:15.658Z"
+    },
+    {
+      "name": "typed-prompt",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "683dc74dbb5cb8576412598cdcf673f2ddbdb58b43bc7157b90051cc2d3b04d4",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:26:42.015Z"
+    },
+    {
+      "name": "typewriter",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "34b64f46dfe17760101a2e04fbfb3f3172bc09e32b071490f5db76108fff3b73",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:24:47.075Z"
+    },
+    {
+      "name": "typing-indicator",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "cd4e5134150232319dd66da5d429552e66d585b47514645c2c104da97dd99fc5",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:24:47.412Z"
+    },
+    {
+      "name": "ui-3d-reveal",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "abf4a3b79abc7c658afc1985fac56e1eff91266f1d6073921ed0391b1be8facf",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:26:35.467Z"
+    },
+    {
+      "name": "ui-focus-zoom",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "6158898ef797ba42b1ca5dc6131ec558fa25f029108758fa15fc0214730972a8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:28:56.755Z"
+    },
+    {
+      "name": "us-map",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a20c6c8e8f4c12f7495ffdc3fec9f5be8e609d2e6fbf39f42b9d217f37726452",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:29:42.706Z"
+    },
+    {
+      "name": "us-map-bubble",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "dd1f34c08868639fd930070c3dd66f7d488390ff64ab4e55e61ce09b80852b80",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:29:06.991Z"
+    },
+    {
+      "name": "us-map-flow",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "1b514263f8c2f7ab7c9e8d8d520ccfdbc784c19800c4c85b763ad1540a3fde1c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:29:42.169Z"
+    },
+    {
+      "name": "us-map-hex",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4bc5a068d6de4949d0dce00b7553cca621ac241731f0e107934ff81e03bffa8a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:31:07.960Z"
+    },
+    {
+      "name": "variable-axis-type",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "ed3adf7fa0c73fbdc4211f1db1c86cf869080221c1d02e72c8d7a2277f3c451c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:31:17.944Z"
+    },
+    {
+      "name": "variable-font-flex",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "fa628eb5e719dd3d7abdee4bfcea7d0ffd79863068ec09d5401defa45ce74eb7",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:32:20.332Z"
+    },
+    {
+      "name": "vector-editor-rig",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "36b5dead65352dc43bcfaf0ef50db552cd1774ed11d1354fcf7cc151ac55c958",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:31:46.613Z"
+    },
+    {
+      "name": "velocity-throw-snap",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e6a29922b5cf0103a641953bba9557d610f3f49ecb40ba024c16e926b3810981",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:33:14.423Z"
+    },
+    {
+      "name": "vfx-anamorphic-flare",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "035fd3a0df5f550a877b630e042e6a866dc862a693944664750771694e7d604a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:31:47.562Z"
+    },
+    {
+      "name": "vfx-iphone-device",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a7516dce6ff0a86ba1f06445c25577434587a2cd368f6d316ea54ac5f0be0022",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:33:41.704Z"
+    },
+    {
+      "name": "vfx-liquid-background",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "19fa256878d51351adc46fd58c913a4e3195f7eefa9bf66ebe0620fae1022724",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:33:15.268Z"
+    },
+    {
+      "name": "vfx-liquid-glass",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "6b4d410a3cc8aec2f8ac37e3713d623f175c09380f798505bcd13f8777faec5b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:35:15.481Z"
+    },
+    {
+      "name": "vfx-magnetic",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "d3855ceaebbc119a7bfb0abe36800aaa9eebfd88c723b6e903a12aa426fe393f",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:35:35.390Z"
+    },
+    {
+      "name": "vfx-portal",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "16d7022ba1d329709c79d44499da06fb96f14b5b3280a8451bcf84535600cbec",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:35:57.735Z"
+    },
+    {
+      "name": "vfx-shatter",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "7ca43c360a2309c4637d2aeb65c503e2b8ffb55cd51350e7fca111fe56c07eb8",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:36:54.034Z"
+    },
+    {
+      "name": "vfx-text-cursor",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "5593da9e67c7145fb6a52d2aedc97f9476cd84186df7745c8e26dbb499077336",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:37:47.429Z"
+    },
+    {
+      "name": "vignette",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "56af9bb45dabca4b3780acefe6532b5c0f846dfa052630b31ea7df00e192c60c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:37:28.179Z"
+    },
+    {
+      "name": "voronoi",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "01108aa507eb0dc50617cfc692db7a5d3c71e148003462e45399f280114eb82e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:37:24.237Z"
+    },
+    {
+      "name": "vox-annotate",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "26afdfbf05fa355d085a405dbdabd81c3a339b3b6b3ff0505f356e6db12e22ea",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:39:31.117Z"
+    },
+    {
+      "name": "vpn-youtube-spot",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "81a62d528320aaa2f849e0916fa8682f179498bf0141e46d8427b953e67746bb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:39:33.643Z"
+    },
+    {
+      "name": "water",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f46653788dcdfa2b3b0704db4e5c4188848dc74c327d24c76d7a47c44060faec",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:39:14.686Z"
+    },
+    {
+      "name": "waveform",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a66856f2b0d0f80b204dded95b4e78e6b4ca02fccc8016fb9267618504c0a1da",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:39:48.809Z"
+    },
+    {
+      "name": "week-in-merges",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "02a7edec7dd9fa2af52744b84a4ce4d5fc815ed1016c0e26a454bae2e2f7c391",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:40:21.429Z"
+    },
+    {
+      "name": "weight-wave",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4a80989277c6dac5f92c1f4d91c00fae3cb32d18431480ecd29ad1ec80484a5a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:40:21.824Z"
+    },
+    {
+      "name": "whip-pan",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4d6417808c58de0805b71660952f3dc97fad92f6b424a0cbbec6b320f11e2d4b",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:41:27.019Z"
+    },
+    {
+      "name": "whip-pan-cut",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "b749ea31a2936a3995b537e74f4cc18109ac41303477ae540b818035952ddb23",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:40:31.750Z"
+    },
+    {
+      "name": "whiteboard-ink",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "03df1becfa03ee5b11bf7b212ce0172363eed5e20492532afe45c8f5a6679c81",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:42:01.730Z"
+    },
+    {
+      "name": "wireframe-portal-title",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "1d5f9ba3a7f1263c3c05eef4c6717a9ea42c1311157c049413e1e6d331419677",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:43:02.938Z"
+    },
+    {
+      "name": "wordmark-tiles",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "f08b9ab163d2156e14dd3b43646ec50e631f8a2dc80071ffe5d96fdc3f58e11e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:42:30.066Z"
+    },
+    {
+      "name": "world-map",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8b3283caffee48cf0bc5db8bb766a757b19d8feac2af6ce203f42f9575b18456",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:44:24.604Z"
+    },
+    {
+      "name": "worley-noise",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "31ad8fd40a4a484cb2a36fe8f1f6049267126f6e9559528f29a541deb78364d2",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:43:11.424Z"
+    },
+    {
+      "name": "x-follow-card",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "PASS",
+      "itemHash": "1dd00fe07ec6c2ced6dd0e6f8ff328882eef18d9164b71a7d3f90570498e231c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:44:51.964Z"
+    },
+    {
+      "name": "x-post",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "9ccf5a4fa7773cdfb75887e817a813a2d5577993fa9a62683d08266c6515410e",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:46:11.589Z"
+    },
+    {
+      "name": "yt-camera-move",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "6eeac4489176755badfdcfc4878bebcf318253be4720c7d9da4863db7304cd15",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:46:08.272Z"
+    },
+    {
+      "name": "yt-circle-pointer",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "5138974e47a36ffb3b5636ee3b01e77bc6f549f04d82bbb4faa0c5de038901f3",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:46:19.503Z"
+    },
+    {
+      "name": "yt-comment-card",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "8f07d22d02f74e3700f0ba95fb0f49b98bde867e8e8ee7f19c5f5a1d3c01b3f7",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:46:55.033Z"
+    },
+    {
+      "name": "yt-feather-highlight",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "6ad2f3c882c982d3d894bd4007295c3880ee4942ab161c6e72573d17df23a9d5",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:47:39.159Z"
+    },
+    {
+      "name": "yt-lcd-background",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "4e7dfb5dae708dc70f21fb90d955c0747368cae5fb3fb78429e46f74413a4f17",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:47:44.270Z"
+    },
+    {
+      "name": "yt-logo-intro",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "a22f1e61c78059e63a0601c01a525514b6da5659f29eb10eed733265868c3eef",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:48:38.850Z"
+    },
+    {
+      "name": "yt-lower-third",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "3d7830cb522acad47ebb2e2d75338cae35dd55bfa939847d435d0d63e2fa51bb",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:48:30.603Z"
+    },
+    {
+      "name": "yt-prism-title",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e52c38aac104e41c7b634c2524d275b00e5d99b44884d954cd851c6de085b46c",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:49:51.706Z"
+    },
+    {
+      "name": "yt-screen-warp",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "78e5206e105142ba4f203905ee2af97b8701003a836067715421fc10c66845c7",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:49:40.033Z"
+    },
+    {
+      "name": "yt-vertical-fill",
+      "type": "block",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "e02852620d37b80abb144f563de84ba3040d771c62e6fe7ed5a838ad0787213a",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:50:23.389Z"
+    },
+    {
+      "name": "zoom-through-transition",
+      "type": "component",
+      "status": "qualified",
+      "qualificationStatus": "FAIL",
+      "itemHash": "dcea7c86cf07e24b8b6534c446ff4fba31e1e584236e21bb06504317ad07b938",
+      "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+      "qualifiedAt": "2026-10-25T23:51:35.947Z"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "carousel-orbit-2",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "catalog-slot-contract-failed"
+    }
+  },
+  "reasons": [
+    "catalog-slot-contract-failed"
+  ],
+  "itemHash": "71737b3295fbf0417a1f8a4c0a6160cff7680c098e45483cbbbc621f20ad0836",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:42:25.354Z",
+  "contactSheet": null,
+  "id": "carousel-orbit-2"
+}

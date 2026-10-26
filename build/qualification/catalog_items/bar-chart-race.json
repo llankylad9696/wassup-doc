@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "bar-chart-race",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7060,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a",
+          "nonBlank": true,
+          "stdev": 11.564
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a",
+          "nonBlank": true,
+          "stdev": 11.564
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a",
+          "nonBlank": true,
+          "stdev": 11.564
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "12892b457ac693040de692826ac9380c72a60333df8b99d291437487cf3a953a"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2bc830c843a11799851bf0811e9dc92e3175fb0aee33ffd128d9cadaaef765b4",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:22:02.903Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/bar-chart-race.jpg",
+  "contactSheetBytes": 2374,
+  "contactSheetSha256": "026e2492f3dd1d7343c48a68e67773065c96275e6b4a4d1a5baf713b206688d7",
+  "id": "bar-chart-race"
+}

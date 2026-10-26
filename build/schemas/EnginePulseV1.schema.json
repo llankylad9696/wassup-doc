@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "EnginePulseV1.schema.json",
+  "title": "EnginePulseV1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schemaVersion", "evaluatedAt", "episode", "stage", "runId", "faults", "warnings", "tickDurationMs", "tickBudgetMs"],
+  "properties": {
+    "schemaVersion": {"const": "EnginePulseV1"},
+    "evaluatedAt": {"type": "string", "format": "date-time"},
+    "episode": {"type": ["string", "null"], "pattern": "^EP[0-9]{3,4}$"},
+    "stage": {"type": ["string", "null"], "pattern": "^(P(0[0-9]|1[0-3])|A0[1-6])$"},
+    "runId": {"type": ["string", "null"]},
+    "elapsedMs": {"type": "number", "minimum": 0},
+    "tasks": {"type": "object"},
+    "units": {"type": ["object", "null"]},
+    "bridgeWaitMs": {"type": "number", "minimum": 0},
+    "faults": {"type": "array", "items": {"$ref": "#/$defs/fault"}},
+    "warnings": {"type": "array", "items": {"$ref": "#/$defs/fault"}},
+    "tickDurationMs": {"type": "number", "minimum": 0},
+    "tickBudgetMs": {"type": "integer", "minimum": 1},
+    "profileSource": {"type": "string", "enum": ["default", "explicit"]},
+    "profileStage": {"type": "object"},
+    "profileLine": {"type": ["string", "null"]},
+    "budgetMs": {"type": ["integer", "null"], "minimum": 1}
+  },
+  "$defs": {
+    "fault": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "scope", "evidencePath", "observed", "threshold", "minutesLost", "severity", "key", "message"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,80}$"},
+        "scope": {"type": "string", "enum": ["engine", "P00", "P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08", "P09", "P10", "P11", "P12", "P13", "A01", "A02", "A03", "A04", "A05", "A06"]},
+        "evidencePath": {"type": "string", "minLength": 1},
+        "observed": {},
+        "threshold": {},
+        "minutesLost": {"type": ["number", "null"], "minimum": 0},
+        "severity": {"type": "string", "enum": ["ALERT", "WARN"]},
+        "key": {"type": "string", "minLength": 1},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

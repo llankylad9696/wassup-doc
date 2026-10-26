@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "logo-wall",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "catalog-slot-contract-failed"
+    }
+  },
+  "reasons": [
+    "catalog-slot-contract-failed"
+  ],
+  "itemHash": "cfc9896c75648c8e5e38ea4cee0284ab70670f316d5e09218b4ba852d6bf7228",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:03:01.562Z",
+  "contactSheet": null,
+  "id": "logo-wall"
+}

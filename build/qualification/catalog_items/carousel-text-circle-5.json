@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "carousel-text-circle-5",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 9759,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "ac6c06efd1b8cd46949dc3e92d00e9c6f0096d57940d4df418bf7e281e16a616",
+          "nonBlank": true,
+          "stdev": 6.227
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3e5e55d7447c1c21653f2770dd897e210e048725572188bf4af3249ad5c95182",
+          "nonBlank": true,
+          "stdev": 5.452
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1b5b153c7325158def18b02aa9c6c9e96c44d8af6c457be2796b3a8fe08f199b",
+          "nonBlank": true,
+          "stdev": 1.561
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "ac6c06efd1b8cd46949dc3e92d00e9c6f0096d57940d4df418bf7e281e16a616"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3e5e55d7447c1c21653f2770dd897e210e048725572188bf4af3249ad5c95182"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1b5b153c7325158def18b02aa9c6c9e96c44d8af6c457be2796b3a8fe08f199b"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "ac6c06efd1b8cd46949dc3e92d00e9c6f0096d57940d4df418bf7e281e16a616"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3e5e55d7447c1c21653f2770dd897e210e048725572188bf4af3249ad5c95182"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1b5b153c7325158def18b02aa9c6c9e96c44d8af6c457be2796b3a8fe08f199b"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "3331fe7cbbdedfbb3613b3a5c8f6c9e000d1340d9198fd0996c4924c7d08e32a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:47:20.784Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/carousel-text-circle-5.jpg",
+  "contactSheetBytes": 1197,
+  "contactSheetSha256": "3643b92986157a47c9c33cc01d72984a9070fd56df90370fbe6944b48e0a2233",
+  "id": "carousel-text-circle-5"
+}

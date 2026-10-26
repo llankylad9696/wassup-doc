@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-3d-extrude",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 17170,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "f76014a1def61039e0dc194bb747d8e49993894f3ed93f7ebd38cf4c3a40268d",
+          "nonBlank": true,
+          "stdev": 73.096
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "990bc3b2fc6572d6b287977cb93f153fdb7dfb102b64526a1998b624ce5e8c00",
+          "nonBlank": true,
+          "stdev": 72.714
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "ac3460a7801f06822adebf0d807d7d0cf81a3dddfed9ac71ddf7d404d8e827db",
+          "nonBlank": true,
+          "stdev": 72.539
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "f76014a1def61039e0dc194bb747d8e49993894f3ed93f7ebd38cf4c3a40268d"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "990bc3b2fc6572d6b287977cb93f153fdb7dfb102b64526a1998b624ce5e8c00"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "ac3460a7801f06822adebf0d807d7d0cf81a3dddfed9ac71ddf7d404d8e827db"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "f76014a1def61039e0dc194bb747d8e49993894f3ed93f7ebd38cf4c3a40268d"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "990bc3b2fc6572d6b287977cb93f153fdb7dfb102b64526a1998b624ce5e8c00"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "ac3460a7801f06822adebf0d807d7d0cf81a3dddfed9ac71ddf7d404d8e827db"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c1bfd59e93405335272e47fad512139d1d48493cb05e3e3559c8c6dc7390aead",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:56:50.833Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-3d-extrude.jpg",
+  "contactSheetBytes": 1698,
+  "contactSheetSha256": "57b222d714bbd3e639353f574cbd7e77f7d00adc7e9c68e03fe545e05c7384d0",
+  "id": "code-3d-extrude"
+}

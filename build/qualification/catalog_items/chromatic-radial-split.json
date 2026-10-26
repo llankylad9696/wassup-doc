@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "chromatic-radial-split",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 50936,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "996e73f368793ab606c81d2680f863c0cf418be0dd231b5867481b1d501dbb1d",
+          "nonBlank": true,
+          "stdev": 62.673
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "4b9133093218bad418feb2dfd3a87fec4ccea09933b2cd11d60fcb97309062dc",
+          "nonBlank": true,
+          "stdev": 51.096
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "4c74e079e67159be50b4cf9f60a30775cb17c4699b975cf646bd77bb8c76511b",
+          "nonBlank": true,
+          "stdev": 41.243
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "996e73f368793ab606c81d2680f863c0cf418be0dd231b5867481b1d501dbb1d"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "4b9133093218bad418feb2dfd3a87fec4ccea09933b2cd11d60fcb97309062dc"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "4c74e079e67159be50b4cf9f60a30775cb17c4699b975cf646bd77bb8c76511b"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "996e73f368793ab606c81d2680f863c0cf418be0dd231b5867481b1d501dbb1d"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "4b9133093218bad418feb2dfd3a87fec4ccea09933b2cd11d60fcb97309062dc"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "4c74e079e67159be50b4cf9f60a30775cb17c4699b975cf646bd77bb8c76511b"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "d734fb0a2bce42092142193c56bf0b3ac3f5ed8299f04da495a9ac5e0322da5f",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:52:58.174Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/chromatic-radial-split.jpg",
+  "contactSheetBytes": 2925,
+  "contactSheetSha256": "669123206432a097e45dece255671a2a79d8ccb38520c4a40641dddc72e4ddfe",
+  "id": "chromatic-radial-split"
+}

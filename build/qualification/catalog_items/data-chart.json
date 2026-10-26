@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "data-chart",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 8531,
+      "samples": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "7895772f9cf1066808e62faaeaba0ba0e1991b8759f9a5690783800833710b15",
+          "nonBlank": true,
+          "stdev": 9.679
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26",
+          "nonBlank": true,
+          "stdev": 9.678
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26",
+          "nonBlank": true,
+          "stdev": 9.678
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "7895772f9cf1066808e62faaeaba0ba0e1991b8759f9a5690783800833710b15"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "7895772f9cf1066808e62faaeaba0ba0e1991b8759f9a5690783800833710b15"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "e67da884ad3f83310b900a2e4a51948dede33d7a52d00c7ee34261e8d498de26"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "3d1523f37841e4547bbbfd3034b37cf7b86e5adcb356abc355232ee97a7919f0",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:21:15.470Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/data-chart.jpg",
+  "contactSheetBytes": 2225,
+  "contactSheetSha256": "1c9aa03e3b8e0899011d89671b15f9e9de4510c75c6886616f905b414a822e44",
+  "id": "data-chart"
+}

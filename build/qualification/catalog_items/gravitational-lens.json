@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "gravitational-lens",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 44129,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "017698470720678e11512d8ceca616a06d43f7cd6cf30b3548000e4abb7e7b5b",
+          "nonBlank": true,
+          "stdev": 72.892
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "b98c863031e1f1027da227fe2f562c0b686e44409a21e8d845d1de8150b5a722",
+          "nonBlank": true,
+          "stdev": 71.381
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7da388e99a75957758bbc421b014b6763886bfc076e0a56f243ab35d100a7699",
+          "nonBlank": true,
+          "stdev": 65.671
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "017698470720678e11512d8ceca616a06d43f7cd6cf30b3548000e4abb7e7b5b"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "b98c863031e1f1027da227fe2f562c0b686e44409a21e8d845d1de8150b5a722"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7da388e99a75957758bbc421b014b6763886bfc076e0a56f243ab35d100a7699"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "017698470720678e11512d8ceca616a06d43f7cd6cf30b3548000e4abb7e7b5b"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "b98c863031e1f1027da227fe2f562c0b686e44409a21e8d845d1de8150b5a722"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7da388e99a75957758bbc421b014b6763886bfc076e0a56f243ab35d100a7699"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "c591c03dbb3c92f4e0c30f8ffe726c09034fba2e3470ed2f0cfdf398f53216c9",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:40:23.556Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/gravitational-lens.jpg",
+  "contactSheetBytes": 2976,
+  "contactSheetSha256": "4328a44e1d93a73a3df230bd53e43f256be911ed0ae4d55690b49f21c10c4804",
+  "id": "gravitational-lens"
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "whip-pan-cut",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "catalog-slot-contract-failed"
+    }
+  },
+  "reasons": [
+    "catalog-slot-contract-failed"
+  ],
+  "itemHash": "b749ea31a2936a3995b537e74f4cc18109ac41303477ae540b818035952ddb23",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:40:31.750Z",
+  "contactSheet": null,
+  "id": "whip-pan-cut"
+}

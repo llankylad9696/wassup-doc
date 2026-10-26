@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "settings-toggle-flow",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 6,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 6,
+      "boundSlotNodes": 6,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5696,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3aaee70a317703ad24b0c3f4a4d3e461d117181d681b0e6c9f1ee940d06bb1d7",
+          "nonBlank": true,
+          "stdev": 8.534
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54",
+          "nonBlank": true,
+          "stdev": 8.524
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54",
+          "nonBlank": true,
+          "stdev": 8.524
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3aaee70a317703ad24b0c3f4a4d3e461d117181d681b0e6c9f1ee940d06bb1d7"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3aaee70a317703ad24b0c3f4a4d3e461d117181d681b0e6c9f1ee940d06bb1d7"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "7aff590a564c252ec8e52087321d03b3eb1bda3556b37a9f6ec39ea0ec5f0d54"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "522aa490af52a64a71788485cc15f8e7a466baace12ce14b31edb36835785ade",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:56:54.026Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/settings-toggle-flow.jpg",
+  "contactSheetBytes": 2076,
+  "contactSheetSha256": "ab95b7fd6928ad1096061123f0caff868c0faade4eaa62d505f63ace937a4be6",
+  "id": "settings-toggle-flow"
+}

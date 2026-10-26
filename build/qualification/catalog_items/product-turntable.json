@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "product-turntable",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5041,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758",
+          "nonBlank": true,
+          "stdev": 4.148
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758",
+          "nonBlank": true,
+          "stdev": 4.148
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758",
+          "nonBlank": true,
+          "stdev": 4.148
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "550f0d317db64a6f94ec2708bde1ae9a46962518eb881d7977dab22129bf1758"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "02f8712713287577da72cda739682c4a9a56f134923fdc8e8d86083e80828d9d",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:41:36.373Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/product-turntable.jpg",
+  "contactSheetBytes": 1121,
+  "contactSheetSha256": "b6d8fa77124a639bdd1af5c7e70ee6876e9d4a1daa05b42993e1751596c140cc",
+  "id": "product-turntable"
+}

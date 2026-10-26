@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "logo-outro",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3830,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "d17cc1a784d6d4a9362525c77dceb5d4d40fd6cb40a6c6757eaf499ac39e69e2",
+          "nonBlank": true,
+          "stdev": 71.624
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "20d6ecde96c8695535df12be9e4486611711b583fa5400046752b7a6edfec067",
+          "nonBlank": true,
+          "stdev": 71.701
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "3a4705e64718f8f657527ad8340809bf1906d25a65e5a8394b651c66a6d9753d",
+          "nonBlank": true,
+          "stdev": 71.635
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "d17cc1a784d6d4a9362525c77dceb5d4d40fd6cb40a6c6757eaf499ac39e69e2"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "20d6ecde96c8695535df12be9e4486611711b583fa5400046752b7a6edfec067"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "3a4705e64718f8f657527ad8340809bf1906d25a65e5a8394b651c66a6d9753d"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "c19f67de701df2b0ab80b9230a6ddf0fb95c301977a6cd448b134a6ff60b834f"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "b498ddc5e1471ea47dc7cfcfd9c6289a0b6f12bc2c30a75a80280360111f75a1"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "630270bb39e2c0514b367ee09cbd7598dea2507f8f23ed5a0b49fa9bb74dbc18"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.6,
+          "first": "d17cc1a784d6d4a9362525c77dceb5d4d40fd6cb40a6c6757eaf499ac39e69e2",
+          "second": "c19f67de701df2b0ab80b9230a6ddf0fb95c301977a6cd448b134a6ff60b834f"
+        },
+        {
+          "timestampSec": 3,
+          "first": "20d6ecde96c8695535df12be9e4486611711b583fa5400046752b7a6edfec067",
+          "second": "b498ddc5e1471ea47dc7cfcfd9c6289a0b6f12bc2c30a75a80280360111f75a1"
+        },
+        {
+          "timestampSec": 5.4,
+          "first": "3a4705e64718f8f657527ad8340809bf1906d25a65e5a8394b651c66a6d9753d",
+          "second": "630270bb39e2c0514b367ee09cbd7598dea2507f8f23ed5a0b49fa9bb74dbc18"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "1978308cf099fa3f08db2307aab9f9b8b9c39ec03aae097dc2cd428bf8fd65f4",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:02:29.633Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/logo-outro.jpg",
+  "contactSheetBytes": 1536,
+  "contactSheetSha256": "ce82a85e2c5ff9c12969f8602c7edc28eecabf7b7131935667e8fee04c750bdf",
+  "id": "logo-outro"
+}

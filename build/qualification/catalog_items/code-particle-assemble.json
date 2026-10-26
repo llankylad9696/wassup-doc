@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "code-particle-assemble",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 75872,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "cdf4391d5e12b7c43c6259cbb8f3bd7f0210b998eb559da94068f73db60e0f2a",
+          "nonBlank": true,
+          "stdev": 72.51
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c2fc52a3cf64278070ee32f8820978cc2600909cb4f5346c0ab5066909dd1304",
+          "nonBlank": true,
+          "stdev": 72.716
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "5289f182fbd0abcac92e507b778eaa1076c9993b54a1f80b3829b4f00a9d967f",
+          "nonBlank": true,
+          "stdev": 72.716
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "cdf4391d5e12b7c43c6259cbb8f3bd7f0210b998eb559da94068f73db60e0f2a"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c2fc52a3cf64278070ee32f8820978cc2600909cb4f5346c0ab5066909dd1304"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "5289f182fbd0abcac92e507b778eaa1076c9993b54a1f80b3829b4f00a9d967f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "cdf4391d5e12b7c43c6259cbb8f3bd7f0210b998eb559da94068f73db60e0f2a"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "c2fc52a3cf64278070ee32f8820978cc2600909cb4f5346c0ab5066909dd1304"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "5289f182fbd0abcac92e507b778eaa1076c9993b54a1f80b3829b4f00a9d967f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "7ef1b600c855dceed6e6026a00a4ffa1088a5a66c5b4dabec52d9c66a97776ae",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:01:43.330Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-particle-assemble.jpg",
+  "contactSheetBytes": 2144,
+  "contactSheetSha256": "b7d826c6c170dc4a799f2d5026b9de88a38182b96d3ac1f8e4fc609a565fb944",
+  "id": "code-particle-assemble"
+}

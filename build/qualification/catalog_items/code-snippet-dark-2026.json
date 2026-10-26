@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-snippet-dark-2026",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 60620,
+      "samples": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "cb05579efd80f5b84a1f2aaf80da37510049f0cd87df8fb4dc1caccad5fcdb79",
+          "nonBlank": true,
+          "stdev": 68.949
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "3bebf9a1f404398434597d187b47b79c1912b475c57f376e41e9df1ea1fdbee4",
+          "nonBlank": true,
+          "stdev": 68.911
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "a4a4bf07ced34fa97a7467bc90c66cedd04285bd17e72f5d680537045713dc43",
+          "nonBlank": true,
+          "stdev": 70.183
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "cb05579efd80f5b84a1f2aaf80da37510049f0cd87df8fb4dc1caccad5fcdb79"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "3bebf9a1f404398434597d187b47b79c1912b475c57f376e41e9df1ea1fdbee4"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "a4a4bf07ced34fa97a7467bc90c66cedd04285bd17e72f5d680537045713dc43"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "cb05579efd80f5b84a1f2aaf80da37510049f0cd87df8fb4dc1caccad5fcdb79"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "3bebf9a1f404398434597d187b47b79c1912b475c57f376e41e9df1ea1fdbee4"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "a4a4bf07ced34fa97a7467bc90c66cedd04285bd17e72f5d680537045713dc43"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2b48d12c4b733d35e6db9520e8a65b565cff0a366faae96bb56d0cae0efaf6d8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:05:00.594Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-snippet-dark-2026.jpg",
+  "contactSheetBytes": 3131,
+  "contactSheetSha256": "edc12e14a16509f19efe7d1d5a42ce88f92da3fb7d88eb57844f38ee05093232",
+  "id": "code-snippet-dark-2026"
+}

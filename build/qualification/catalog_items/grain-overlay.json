@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "grain-overlay",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 0,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 33920,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "a1dcb02918d8a78c91f84261a2524dce09b5c794c86d29ff78176cc40ec1295e",
+          "nonBlank": false,
+          "stdev": 1.028
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "645e86d6ac32e2e387b011d6d65b52dee98a44e4a423696513c3785eb2e6f764",
+          "nonBlank": false,
+          "stdev": 1.027
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "566cb86911307bb363a25fba9177bf2a4f92f6774a163e0b53d55eac2db7430f",
+          "nonBlank": false,
+          "stdev": 1.028
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "a1dcb02918d8a78c91f84261a2524dce09b5c794c86d29ff78176cc40ec1295e"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "645e86d6ac32e2e387b011d6d65b52dee98a44e4a423696513c3785eb2e6f764"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "566cb86911307bb363a25fba9177bf2a4f92f6774a163e0b53d55eac2db7430f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "a1dcb02918d8a78c91f84261a2524dce09b5c794c86d29ff78176cc40ec1295e"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "645e86d6ac32e2e387b011d6d65b52dee98a44e4a423696513c3785eb2e6f764"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "566cb86911307bb363a25fba9177bf2a4f92f6774a163e0b53d55eac2db7430f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "render-failed-or-blank"
+  ],
+  "itemHash": "888721191cbc992c57b183a2350e724ad1a7a86a1a6ef935b5432d7dde67355c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:40:36.976Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/grain-overlay.jpg",
+  "contactSheetBytes": 1042,
+  "contactSheetSha256": "a7f9cd4c1ab40f0234506058b01d71f771552c9618949d1ba8f6258205d60390",
+  "id": "grain-overlay"
+}

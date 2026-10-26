@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "light-leak",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 46176,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "97029112c3682031e1309925a9908e4e43b1a3c7d7d3a9acf2b42b171db81f73",
+          "nonBlank": true,
+          "stdev": 71.433
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "ad3a6c33b16464e7531da5e72873000e084ca62b379e336ac254d4a0bd13ba04",
+          "nonBlank": true,
+          "stdev": 41.238
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "cfc24520bd6565227f909d19d6cfc817bbecb35b3c1bb6e2b1aa7118cb496512",
+          "nonBlank": true,
+          "stdev": 63.739
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "97029112c3682031e1309925a9908e4e43b1a3c7d7d3a9acf2b42b171db81f73"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "ad3a6c33b16464e7531da5e72873000e084ca62b379e336ac254d4a0bd13ba04"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "cfc24520bd6565227f909d19d6cfc817bbecb35b3c1bb6e2b1aa7118cb496512"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "97029112c3682031e1309925a9908e4e43b1a3c7d7d3a9acf2b42b171db81f73"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "ad3a6c33b16464e7531da5e72873000e084ca62b379e336ac254d4a0bd13ba04"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "cfc24520bd6565227f909d19d6cfc817bbecb35b3c1bb6e2b1aa7118cb496512"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "db2cc68b8c5830c07326768150ce16e10dc62391d7cb5125a06ad26e6ef89a77",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:58:15.056Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/light-leak.jpg",
+  "contactSheetBytes": 3654,
+  "contactSheetSha256": "3584af18f8450b2d2a18f1c6e8439549f3d17bc8b518f4df63a68951716afc11",
+  "id": "light-leak"
+}

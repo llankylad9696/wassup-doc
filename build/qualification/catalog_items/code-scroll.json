@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-scroll",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 39538,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "cd8fd795aaba736a1b369a054d98fed9bf4016c883b8aa413ce4b6b1dd956be6",
+          "nonBlank": true,
+          "stdev": 71.351
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "249f3dddff970b027bce2894aa46f86084ba531f7cac240d01c0fae2c64ca281",
+          "nonBlank": true,
+          "stdev": 71.306
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "93f69d4a23efa2a2614c3d4b9b20e4d84db2d0ea77e62654b64c46bbb6837b62",
+          "nonBlank": true,
+          "stdev": 71.325
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "cd8fd795aaba736a1b369a054d98fed9bf4016c883b8aa413ce4b6b1dd956be6"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "249f3dddff970b027bce2894aa46f86084ba531f7cac240d01c0fae2c64ca281"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "93f69d4a23efa2a2614c3d4b9b20e4d84db2d0ea77e62654b64c46bbb6837b62"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "cd8fd795aaba736a1b369a054d98fed9bf4016c883b8aa413ce4b6b1dd956be6"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "249f3dddff970b027bce2894aa46f86084ba531f7cac240d01c0fae2c64ca281"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "93f69d4a23efa2a2614c3d4b9b20e4d84db2d0ea77e62654b64c46bbb6837b62"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "6b2718faccb57bfc726d2ea33ce8642d7f47ef86fd7dfa091de1df94575f3a53",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:02:21.233Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-scroll.jpg",
+  "contactSheetBytes": 2598,
+  "contactSheetSha256": "a21f7966201e08885c54b876b59195b008b4cf591252e3581dac1a1300a4e3de",
+  "id": "code-scroll"
+}

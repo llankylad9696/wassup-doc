@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "confetti",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 2,
+      "boundSlotNodes": 2,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6513,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3a1afd19f471950f00ecd443a9e8524517aba58b64e8ae1289225c581599d2f7",
+          "nonBlank": true,
+          "stdev": 43.843
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae",
+          "nonBlank": true,
+          "stdev": 43.845
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae",
+          "nonBlank": true,
+          "stdev": 43.845
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3a1afd19f471950f00ecd443a9e8524517aba58b64e8ae1289225c581599d2f7"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3a1afd19f471950f00ecd443a9e8524517aba58b64e8ae1289225c581599d2f7"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "138775a027ac1d745a7d53a5a4267c8f4f5269cf4762ef6c84184381a980a9ae"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "892d1324eca71bb9ef21699cea6cd557d5919ec83306f8e387f95e503657424a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:09:26.029Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/confetti.jpg",
+  "contactSheetBytes": 2864,
+  "contactSheetSha256": "cc9831dc65be5e9b0b2c42cba19112acf195ce173b8f071c4b20cec6b8adb501",
+  "id": "confetti"
+}

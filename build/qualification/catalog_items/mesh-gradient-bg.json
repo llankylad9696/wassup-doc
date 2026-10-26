@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "mesh-gradient-bg",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 2,
+      "boundSlotNodes": 2,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7093,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "0878c49a7c74a0306adc8f8cd2bdbe3c887040efe3945c58859612e955b1133c",
+          "nonBlank": true,
+          "stdev": 45.288
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc",
+          "nonBlank": true,
+          "stdev": 45.287
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc",
+          "nonBlank": true,
+          "stdev": 45.287
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "0878c49a7c74a0306adc8f8cd2bdbe3c887040efe3945c58859612e955b1133c"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "0878c49a7c74a0306adc8f8cd2bdbe3c887040efe3945c58859612e955b1133c"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "4ec1c160e295799cbd5021f6377ad0d992523dc491e68dd2db4d41a7a707eadc"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "ad5d396df34c267790cfd557840aaa8c17b5041fee6eda0c441a21deb52c5ce3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:12:31.672Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/mesh-gradient-bg.jpg",
+  "contactSheetBytes": 3064,
+  "contactSheetSha256": "4e3bbb3a066f666af472b51560e2aa066549c4d64f10dc9df13975f9f0c34cb1",
+  "id": "mesh-gradient-bg"
+}

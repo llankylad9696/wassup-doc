@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {catalogItemPolicyStatus} from "./hyperframes_catalog.mjs";
+import {catalogQualificationIsCurrent, catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
 
 export const HYPERFRAMES_CATALOG_INDEX_REL = "build/config/hyperframes_catalog_index.json";
 export const CATALOG_QUALIFICATION_DIR_REL = "build/qualification/catalog_items";
@@ -20,12 +21,6 @@ function canonicalFileHashRows(fileHashes) {
   return rows.filter(([file, hash]) => file && hash).sort(([left], [right]) => left.localeCompare(right));
 }
 
-/** Stable identity for the indexed implementation files used by a catalog qualification. */
-export function catalogImplementationHash(item) {
-  const files = canonicalFileHashRows(item?.fileHashes);
-  if (!files.length) return null;
-  return sha256(JSON.stringify(files));
-}
 
 function familySlug(value) {
   return normalize(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -160,7 +155,7 @@ function treatmentRow(item, pin) {
 }
 
 /** Read the catalog index and current PASS qualification rows once for registry and P07/P08 consumers. */
-export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = []} = {}) {
+export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = [], qualifierImplementationHash = null} = {}) {
   const indexPath = path.join(root, ...HYPERFRAMES_CATALOG_INDEX_REL.split("/"));
   if (!fs.existsSync(indexPath)) {
     console.warn(`catalog_treatments: ${HYPERFRAMES_CATALOG_INDEX_REL} is absent; using engine treatments only`);
@@ -181,6 +176,7 @@ export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = 
     }
   }
   const seenItems = new Set();
+  let currentImplementation = null;
   for (const item of index.items) {
     if (!object(item) || !text(item.id) || seenItems.has(normalize(item.id))) throw new Error("catalog_treatments: index items require unique non-empty ids");
     seenItems.add(normalize(item.id));
@@ -188,8 +184,9 @@ export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = 
     const record = qualifications.get(`${item.id}.json`);
     if (!record) continue;
     if (record.status !== "PASS") continue;
-    const implementationHash = catalogImplementationHash(item);
-    if (!implementationHash || record.itemHash !== item.itemHash || record.implementationHash !== implementationHash) continue;
+    // Fail closed: a root holding PASS records must carry the qualifier implementation it can verify them against.
+    currentImplementation ??= qualifierImplementationHash || catalogQualifierImplementationHash(root);
+    if (!catalogQualificationIsCurrent(record, item, currentImplementation)) continue;
     const baseId = normalize(item.id);
     if (engineIds.has(baseId) || engineIds.has(`catalog:${baseId}`)) continue;
     rows.push(treatmentRow(item, text(index.pinnedHyperFramesVersion || index.hyperframesVersion) || null));
@@ -197,8 +194,8 @@ export function readCatalogTreatmentInputs(root = process.cwd(), {existingIds = 
   return {rows, index, indexBytes, passRecords: passRecords.sort((a, b) => a.name.localeCompare(b.name))};
 }
 
-export function catalogTreatmentRows({root = process.cwd(), existingIds = []} = {}) {
-  return readCatalogTreatmentInputs(root, {existingIds}).rows;
+export function catalogTreatmentRows({root = process.cwd(), existingIds = [], qualifierImplementationHash = null} = {}) {
+  return readCatalogTreatmentInputs(root, {existingIds, qualifierImplementationHash}).rows;
 }
 
 function styleProfileId(channelProfile) {

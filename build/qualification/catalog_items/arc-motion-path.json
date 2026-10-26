@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "arc-motion-path",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 3,
+      "boundSlotNodes": 3,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6509,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "7b0cbf593b7eb30dee3963279907cb5a986982ac4878aec02d09aabe8d9ed7d9",
+          "nonBlank": true,
+          "stdev": 25.881
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7",
+          "nonBlank": true,
+          "stdev": 25.881
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7",
+          "nonBlank": true,
+          "stdev": 25.881
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "7b0cbf593b7eb30dee3963279907cb5a986982ac4878aec02d09aabe8d9ed7d9"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "7b0cbf593b7eb30dee3963279907cb5a986982ac4878aec02d09aabe8d9ed7d9"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d508bf7d1fbaf195fcbb58fcc7ce0c5a3bea90cd3b2e69acbdd941c7599bbac7"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "31e30c6fd9c0f17371543ad2c71e0ff812164e6295bdcf233c27277ca6d7c261",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:19:48.128Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/arc-motion-path.jpg",
+  "contactSheetBytes": 2258,
+  "contactSheetSha256": "ee4aff31ce734880668f0fac65254f16beca952713236ece6880d202b831e2a4",
+  "id": "arc-motion-path"
+}

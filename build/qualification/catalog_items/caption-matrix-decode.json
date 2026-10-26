@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "name": "caption-matrix-decode",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap",
+          "directive": "style-src-elem"
+        },
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4510,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "a5671acbbb6c5cb61cc7215be627637b42706fcb92ef50ec28db8c62f0303e9b",
+          "nonBlank": true,
+          "stdev": 6.631
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "a5671acbbb6c5cb61cc7215be627637b42706fcb92ef50ec28db8c62f0303e9b"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "a5671acbbb6c5cb61cc7215be627637b42706fcb92ef50ec28db8c62f0303e9b"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "network-isolation-failed",
+    "external-fonts-present"
+  ],
+  "itemHash": "b38af0c6e03d8710bf3c667d2bbcdc749d5a89d3b39cd3c7afc9719d19d5c8d8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:37:30.064Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/caption-matrix-decode.jpg",
+  "contactSheetBytes": 1090,
+  "contactSheetSha256": "bb5393c908247947a21fff9086a49efd9b49007f3d6e7726a59949e999603782",
+  "id": "caption-matrix-decode"
+}

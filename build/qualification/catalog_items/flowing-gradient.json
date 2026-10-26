@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "flowing-gradient",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "webgpu-unavailable"
+    }
+  },
+  "reasons": [
+    "webgpu-unavailable"
+  ],
+  "itemHash": "0a4e266ed0d1fce14222913d3cdb8393174122a227c53a798154f221c3e50659",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:29:15.642Z",
+  "contactSheet": null,
+  "id": "flowing-gradient"
+}

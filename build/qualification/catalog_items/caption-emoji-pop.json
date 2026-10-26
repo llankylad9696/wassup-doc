@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "name": "caption-emoji-pop",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://fonts.googleapis.com/css2?family=Gabarito:wght@900&display=swap",
+          "directive": "style-src-elem"
+        },
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": false,
+      "visibleNodes": 35,
+      "boundSlotNodes": 0,
+      "leftovers": [
+        "📹",
+        "EVERY",
+        "GREAT",
+        "VIDEO",
+        "STARTS",
+        "WITH",
+        "A",
+        "🖼️",
+        "SINGLE",
+        "FRAME.",
+        "🎬",
+        "HYPERFRAMES",
+        "LETS",
+        "YOU",
+        "💻",
+        "WRITE",
+        "HTML",
+        "AND",
+        "✨",
+        "RENDER",
+        "PROFESSIONAL",
+        "VIDEO.",
+        "NO",
+        "TIMELINE.",
+        "NO",
+        "DRAG",
+        "AND",
+        "DROP.",
+        "⌨️",
+        "JUST",
+        "CODE",
+        "THAT",
+        "🎥",
+        "BECOMES",
+        "CINEMA."
+      ],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3302,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": false,
+      "reason": "lint-process-failed",
+      "errors": 0,
+      "warnings": 0,
+      "detail": "{\n  \"ok\": false,\n  \"errorCount\": 1,\n  \"warningCount\": 2,\n  \"infoCount\": 0,\n  \"findings\": [\n    {\n      \"code\": \"root_dimensions_mismatch\",\n      \"severity\": \"warning\",\n      \"message\": \"Root composition declares data-width=\\\"640\\\" data-height=\\\"360\\\", but html/body CSS is 1920x1080 and the viewport meta is 1920x1080. The scaffolded body clips the composition at its old size.\",\n      \"fixHint\": \"update html/body CSS and the meta viewport to match, or scaffold with `hyperframes init --resolution portrait`\",\n      \"snippet\": \"<main class=\\\"brand-fixture\\\" style=\\\"--brand-accent:#666666;--brand-primary:#555555;--brand-background:#eeeeec;--brand-foreground:#171717;--brand-ink:#171717;--brand-font-family:Arial, sans-serif\\\" data-composition-id=\\\"c...\",\n      \"file\": \"C:\\\\Users\\\\munya\\\\Desktop\\\\TQP hyper\\\\Wassup Doc\\\\.worktrees\\\\W751a\\\\build\\\\runtime\\\\catalog-fixtures\\\\projects\\\\caption-emoji-pop-ca18225db8cfc362\\\\index.html\",\n      \"line\": 1,\n      \"column\": 957\n    },\n    {\n      \"code\": \"composition_file_too_large\",\n      \"severity\": \"warning\",\n      \"message\": \"This HTML composition file has 373 lines. Smaller sub-compositions are easier to read, iterate on, and diff.\",\n      \"fixHint\": \"Split coherent scenes or layers into separate .html files under compositions/, then mount them from the parent with data-composition-src so each file stays small enough to inspect, revise, and validate independently.\",\n      \"file\": \"C:\\\\Users\\\\munya\\\\Desktop\\\\TQP hyper\\\\Wassup Doc\\\\.worktrees\\\\W751a\\\\build\\\\runtime\\\\catalog-fixtures\\\\projects\\\\caption-emoji-pop-ca18225db8cfc362\\\\index.html\"\n "
+    }
+  },
+  "reasons": [
+    "network-isolation-failed",
+    "external-fonts-present",
+    "residual-placeholder-text",
+    "lint-process-failed"
+  ],
+  "itemHash": "77b6624cff89089baa9d8ff3d2ffaa16c9f26cc47cca23798734f96b577932b6",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:34:51.175Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/caption-emoji-pop.jpg",
+  "contactSheetBytes": 1090,
+  "contactSheetSha256": "0703fb7154ac58bdf1d7c77218b1402ed169bb2f1a4f02c81688b34c1e5c622e",
+  "id": "caption-emoji-pop"
+}

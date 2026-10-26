@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "share-sheet-carousel",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 6,
+        "image": 9,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5013,
+      "samples": [
+        {
+          "timestampSec": 0.723,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "nonBlank": true,
+          "stdev": 41.893
+        },
+        {
+          "timestampSec": 3.617,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "nonBlank": true,
+          "stdev": 41.893
+        },
+        {
+          "timestampSec": 6.51,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "nonBlank": true,
+          "stdev": 41.893
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.723,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c"
+        },
+        {
+          "timestampSec": 3.617,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c"
+        },
+        {
+          "timestampSec": 6.51,
+          "sha256": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.723,
+          "sha256": "9717b7b3a5a155fd82bd7a86588fe26a8ec98d53973dd99c7c2ea8551b265520"
+        },
+        {
+          "timestampSec": 3.617,
+          "sha256": "e090a478817c174b31050044858683d37f13e0873f0d5c49c7f47667474da242"
+        },
+        {
+          "timestampSec": 6.51,
+          "sha256": "e090a478817c174b31050044858683d37f13e0873f0d5c49c7f47667474da242"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.723,
+          "first": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "second": "9717b7b3a5a155fd82bd7a86588fe26a8ec98d53973dd99c7c2ea8551b265520"
+        },
+        {
+          "timestampSec": 3.617,
+          "first": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "second": "e090a478817c174b31050044858683d37f13e0873f0d5c49c7f47667474da242"
+        },
+        {
+          "timestampSec": 6.51,
+          "first": "c7db937008cee03bd61d368215e6524ae2bd7e8d74c1b54d0d83584163102d3c",
+          "second": "e090a478817c174b31050044858683d37f13e0873f0d5c49c7f47667474da242"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "fb37da090dfe3bfd7e84685b898a9968946df339df684e1017f724fdfc8226ad",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:57:19.650Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/share-sheet-carousel.jpg",
+  "contactSheetBytes": 1414,
+  "contactSheetSha256": "23e27b6a12cbc6ec46cab374e5915fc0641f302bf237813db2eb920fa0e142ef",
+  "id": "share-sheet-carousel"
+}

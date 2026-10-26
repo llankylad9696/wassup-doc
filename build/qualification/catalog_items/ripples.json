@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "ripples",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "webgpu-unavailable"
+    }
+  },
+  "reasons": [
+    "webgpu-unavailable"
+  ],
+  "itemHash": "1e750164d723a9129dd371da16eb0998bba73ce0b3884123fb693db8c9c46909",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:46:28.579Z",
+  "contactSheet": null,
+  "id": "ripples"
+}

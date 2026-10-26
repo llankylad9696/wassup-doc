@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-distortion",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 16,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 16399,
+      "samples": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "169cf3528ba096cf09d8b2a05b2d0df7ce828aec37e0d88f0812cdb37119709f",
+          "nonBlank": true,
+          "stdev": 70.707
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "12384f44e5afb60eacdec4f9fff4741d5b72d71e645ca40ed909b79126a456a8",
+          "nonBlank": true,
+          "stdev": 45.112
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "928f9c51280c17b257d63aba1729a1915b84f1bde8ada52a1ae3494d326bb464",
+          "nonBlank": true,
+          "stdev": 70.753
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "169cf3528ba096cf09d8b2a05b2d0df7ce828aec37e0d88f0812cdb37119709f"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "12384f44e5afb60eacdec4f9fff4741d5b72d71e645ca40ed909b79126a456a8"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "928f9c51280c17b257d63aba1729a1915b84f1bde8ada52a1ae3494d326bb464"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "169cf3528ba096cf09d8b2a05b2d0df7ce828aec37e0d88f0812cdb37119709f"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "12384f44e5afb60eacdec4f9fff4741d5b72d71e645ca40ed909b79126a456a8"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "928f9c51280c17b257d63aba1729a1915b84f1bde8ada52a1ae3494d326bb464"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "99689eee73fcc8fcdde9e94ca31836e787285b2a91d6e6cea69d565db55f5f8d",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:19:48.546Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-distortion.jpg",
+  "contactSheetBytes": 1761,
+  "contactSheetSha256": "f1570abb58a8b5d1bd6b13f7140ed341294ef11b609e6929037b10b219363183",
+  "id": "transitions-distortion"
+}

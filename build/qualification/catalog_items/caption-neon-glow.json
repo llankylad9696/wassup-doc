@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "name": "caption-neon-glow",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://fonts.googleapis.com/css2?family=Outfit:wght@900&display=swap",
+          "directive": "style-src-elem"
+        },
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3642,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4",
+          "nonBlank": true,
+          "stdev": 6.614
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "external-fonts-present"
+  ],
+  "itemHash": "2402977b0583811952e2d0cb5e6d2e9f4e8b7901ef052506399ea362f4749be3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:38:28.280Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/caption-neon-glow.jpg",
+  "contactSheetBytes": 1090,
+  "contactSheetSha256": "0703fb7154ac58bdf1d7c77218b1402ed169bb2f1a4f02c81688b34c1e5c622e",
+  "id": "caption-neon-glow"
+}

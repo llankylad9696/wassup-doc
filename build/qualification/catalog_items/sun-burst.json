@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "sun-burst",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "webgpu-unavailable"
+    }
+  },
+  "reasons": [
+    "webgpu-unavailable"
+  ],
+  "itemHash": "a7efd0b5099e5dd2fb47a2eec1641c681d934612dab9bfb17b353101bbdde503",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:06:20.302Z",
+  "contactSheet": null,
+  "id": "sun-burst"
+}

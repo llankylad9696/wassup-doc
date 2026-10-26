@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "keyframe-scrub-stack",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 0,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4682,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50",
+          "nonBlank": true,
+          "stdev": 4.351
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50",
+          "nonBlank": true,
+          "stdev": 4.351
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50",
+          "nonBlank": true,
+          "stdev": 4.351
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9f39c98669a664dff1007e21181397336533bea707619ef6f671c5ad4445fd50"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "6839ca1e3bd7b71909a0e4db254e9d8a94ad0aaed07a13cd51045840c9969366",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:54:25.160Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/keyframe-scrub-stack.jpg",
+  "contactSheetBytes": 1316,
+  "contactSheetSha256": "cd8d8d92ceed5f704b17e6daac5e118ec20fbf43a95270dcf6365530d8eb786e",
+  "id": "keyframe-scrub-stack"
+}

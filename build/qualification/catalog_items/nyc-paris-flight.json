@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "nyc-paris-flight",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 4,
+      "counts": {
+        "text": 11,
+        "image": 1,
+        "video": 1,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 11944,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "dde606a431db8c568c1531a25b20f95461fa3c0123b0bd96776eee9e3e2e1e10",
+          "nonBlank": true,
+          "stdev": 36.504
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "b0ac9e5d8b977373d82789bb59a46369c3acd48ec67af94967a725d39ca1fda8",
+          "nonBlank": true,
+          "stdev": 37.367
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "37604fa2959c69243e599e4ab2bbb7a0dadd1df39f8b96bec145c6bcbaa2e216",
+          "nonBlank": true,
+          "stdev": 37.367
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "dde606a431db8c568c1531a25b20f95461fa3c0123b0bd96776eee9e3e2e1e10"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "b0ac9e5d8b977373d82789bb59a46369c3acd48ec67af94967a725d39ca1fda8"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "37604fa2959c69243e599e4ab2bbb7a0dadd1df39f8b96bec145c6bcbaa2e216"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "dde606a431db8c568c1531a25b20f95461fa3c0123b0bd96776eee9e3e2e1e10"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "b0ac9e5d8b977373d82789bb59a46369c3acd48ec67af94967a725d39ca1fda8"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "37604fa2959c69243e599e4ab2bbb7a0dadd1df39f8b96bec145c6bcbaa2e216"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "62dd3c4d5b8a2e67dec5218d42f8516982e1837c8fd61a19b73c5c67562aa930",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:29:48.237Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/nyc-paris-flight.jpg",
+  "contactSheetBytes": 1404,
+  "contactSheetSha256": "b90438db5be52faf38547166811c4a8c0e3e3362bd2f7832181ed50fc160f800",
+  "id": "nyc-paris-flight"
+}

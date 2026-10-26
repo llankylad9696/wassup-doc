@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-screen-warp",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 1,
+      "boundSlotNodes": 1,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 4000,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "de08cae7b0443f9fcbdb55fa38aba530f6c798da663bea62530c1286b9024ae8",
+          "nonBlank": false,
+          "stdev": 0.444
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "e11fcd7895a36d93c01e53b0878826e4698de8ec7b106d5d25ad99caaeaf8bf7",
+          "nonBlank": true,
+          "stdev": 4.109
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "fd187a16c2217ef45a23cb95f4d4ff194459a9053fb5de06fa5ee15066752f1f",
+          "nonBlank": false,
+          "stdev": 0.079
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "de08cae7b0443f9fcbdb55fa38aba530f6c798da663bea62530c1286b9024ae8"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "e11fcd7895a36d93c01e53b0878826e4698de8ec7b106d5d25ad99caaeaf8bf7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "fd187a16c2217ef45a23cb95f4d4ff194459a9053fb5de06fa5ee15066752f1f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "0876ac8d9567058d5d7f5824d36f1f6cb4d5d2d2dad3e2cb56e48272c0fae4de"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "98099f689ec642c35c43e7fafe929de9022df9ca2a3f57dff109d8cae86b4ba8"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.5,
+          "first": "de08cae7b0443f9fcbdb55fa38aba530f6c798da663bea62530c1286b9024ae8",
+          "second": "0876ac8d9567058d5d7f5824d36f1f6cb4d5d2d2dad3e2cb56e48272c0fae4de"
+        },
+        {
+          "timestampSec": 2.5,
+          "first": "e11fcd7895a36d93c01e53b0878826e4698de8ec7b106d5d25ad99caaeaf8bf7",
+          "second": "98099f689ec642c35c43e7fafe929de9022df9ca2a3f57dff109d8cae86b4ba8"
+        },
+        {
+          "timestampSec": 4.5,
+          "first": "fd187a16c2217ef45a23cb95f4d4ff194459a9053fb5de06fa5ee15066752f1f",
+          "second": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "render-failed-or-blank",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "78e5206e105142ba4f203905ee2af97b8701003a836067715421fc10c66845c7",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:49:40.033Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-screen-warp.jpg",
+  "contactSheetBytes": 1146,
+  "contactSheetSha256": "23ad17979f66916e9225376cfa9887db77800bf4e804fc7d286e34ba92f70c1a",
+  "id": "yt-screen-warp"
+}

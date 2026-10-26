@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "glass-shard-title",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 3
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4435,
+      "samples": [
+        {
+          "timestampSec": 1.216,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5",
+          "nonBlank": true,
+          "stdev": 71.599
+        },
+        {
+          "timestampSec": 6.08,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5",
+          "nonBlank": true,
+          "stdev": 71.599
+        },
+        {
+          "timestampSec": 10.944,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5",
+          "nonBlank": true,
+          "stdev": 71.599
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.216,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        },
+        {
+          "timestampSec": 6.08,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        },
+        {
+          "timestampSec": 10.944,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.216,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        },
+        {
+          "timestampSec": 6.08,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        },
+        {
+          "timestampSec": 10.944,
+          "sha256": "d5f67999bb44a5769fd8873d065edb5a02b436b6c0b0679619bebf68cec339e5"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "f2529f3f0e4388e80c0c78758cb76704fa6adbc2dea6b44fc863e44a00758613",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:35:20.911Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/glass-shard-title.jpg",
+  "contactSheetBytes": 1518,
+  "contactSheetSha256": "b93c2293b6506f2264251d2993b62388ecb60ee37e97ca53ef42bfeb8a5b38a3",
+  "id": "glass-shard-title"
+}

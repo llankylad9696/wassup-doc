@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-magnetic",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 19,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 25505,
+      "samples": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "72304a9a50961e6b69e3dacb84e120fcc0602fe97701b70252e6adc273d5be86",
+          "nonBlank": true,
+          "stdev": 7.145
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "1d53fc7dbe108647586bb82adad13efdb71444c11cccefa8f15a764ffef8f8db",
+          "nonBlank": true,
+          "stdev": 2.143
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "3f03ff917a689d7a48e560fa38450e74a5cf1a230e84dc77037621f29162e988",
+          "nonBlank": true,
+          "stdev": 2.165
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "72304a9a50961e6b69e3dacb84e120fcc0602fe97701b70252e6adc273d5be86"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "1d53fc7dbe108647586bb82adad13efdb71444c11cccefa8f15a764ffef8f8db"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "3f03ff917a689d7a48e560fa38450e74a5cf1a230e84dc77037621f29162e988"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "72304a9a50961e6b69e3dacb84e120fcc0602fe97701b70252e6adc273d5be86"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "1d53fc7dbe108647586bb82adad13efdb71444c11cccefa8f15a764ffef8f8db"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "3f03ff917a689d7a48e560fa38450e74a5cf1a230e84dc77037621f29162e988"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "d3855ceaebbc119a7bfb0abe36800aaa9eebfd88c723b6e903a12aa426fe393f",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:35:35.390Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-magnetic.jpg",
+  "contactSheetBytes": 1193,
+  "contactSheetSha256": "b46181bcbbe8b1162bc60eef0ad56cb51a8d40d501d1e96e2800b996ebda088c",
+  "id": "vfx-magnetic"
+}

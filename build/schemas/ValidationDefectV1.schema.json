@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ValidationDefectV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "rowId", "stageId", "passId", "kind", "summary", "rootCause", "fixCommit", "intervention", "createdAt", "updatedAt"],
+  "properties": {
+    "schemaVersion": {"const": "ValidationDefectV1"},
+    "rowId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+    "stageId": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"},
+    "passId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"},
+    "kind": {"enum": ["crash", "wrong-output", "slow", "gate-false-block", "gate-false-pass", "intervention"]},
+    "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+    "rootCause": {"type": ["string", "null"], "maxLength": 500},
+    "fixCommit": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{7,64}$"},
+    "intervention": {"type": "boolean"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "updatedAt": {"type": "string", "format": "date-time"}
+  }
+}

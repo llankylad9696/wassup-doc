@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-slice-hero",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5222,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7b2ef31b1a097994d19d3c836b67900e7ad1e547a4de6f32d2650d7e4c1fe52c",
+          "nonBlank": true,
+          "stdev": 6.544
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104",
+          "nonBlank": true,
+          "stdev": 6.544
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104",
+          "nonBlank": true,
+          "stdev": 6.544
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7b2ef31b1a097994d19d3c836b67900e7ad1e547a4de6f32d2650d7e4c1fe52c"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7b2ef31b1a097994d19d3c836b67900e7ad1e547a4de6f32d2650d7e4c1fe52c"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "62a13e0fa42179e44ca8968ed67d9fbd38eb282379e7cf1040658692d493f104"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "0c1378efbc7a056e346c03fce1977cdb9aeb9078768d86ec53585fe99537f97b",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:04:35.164Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-slice-hero.jpg",
+  "contactSheetBytes": 1187,
+  "contactSheetSha256": "2c56d1a253248fc5b8179bd32bee13078e69f9533b51aed29238a666232a0d5c",
+  "id": "code-slice-hero"
+}

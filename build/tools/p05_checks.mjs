@@ -22,6 +22,8 @@ import {contentClassFor} from "./lib/sourcing_query_planner.mjs";
 import {p03PlannerFields} from "./lib/p_provider_requests.mjs";
 import {anchorOverlap,nextSearchSteps,orderOpenBeats,orderP05StarvedRequirements,orderP05WavePairs,measuredAcceptRate,providerCoverage,coverageLine} from "./lib/p05_replenish.mjs";
 import {runP05CandidatePrefiltered,validateP05PrefilterConfig} from "./lib/p05_candidate_prefilter.mjs";
+import {advanceP05CascadeWindow,createP05EmbeddingCache,createP05EmbeddingRuntime,expandP05CascadeWave,orderP05PairsByEmbedding,rankP05Pairs} from "./lib/p05_embed_rank.mjs";
+import {createP05WarmIndex} from "./lib/p05_warm_index.mjs";
 export {checkpointPair,TRANSPORT_FAILURE,ROUTE_DRIFT} from "./lib/p05_pair.mjs";
 import {stagePauseRequested,stagePauseError} from "./lib/autopilot_drain.mjs";
 import {P05_ASSET_LOG_TASK,P05_PLACEMENT_TASK,P05_ASSET_LOG_SCHEMA,P05_PLACEMENT_SCHEMA,createAssetLogStore,assetLogKey,buildPoolIndex,rankPool,candidateText,buildAssetLogRequest,parseAssetLogAnswer,logFromJudgeCaption,buildPlacementRequest,parsePlacementAnswer,createSemaphore,imageMimeOf} from "./lib/p05_pool.mjs";
@@ -47,6 +49,7 @@ function mergeLedgerRows(target,incoming,keyOf,label){
   for(const row of incoming||[]){const key=keyOf(row),prior=indexed.get(key);if(prior){if(sameBytes(prior,row))continue;if(prior.status!=="completed"){target[target.indexOf(prior)]=row;indexed.set(key,row);continue;}if(row.status!=="completed")continue;throw Object.assign(new Error(`${label} ${key} conflicts with its checkpointed bytes`),{code:"STALE_CHECKPOINT"});}indexed.set(key,row);target.push(row);}
 }
 function queueOrder(rows,options){const ordered=orderP05Options(rows,options);return [...ordered.filter(row=>row.shared),...ordered.filter(row=>!row.shared)];}
+function embeddingQueueOrder(rows){return orderP05PairsByEmbedding(rows).sort((a,b)=>Number(isFallbackRightsBasis(a.candidate?.rights?.license))-Number(isFallbackRightsBasis(b.candidate?.rights?.license)));}
 function candidateFitsRequirement(candidate,requirement,queryMediaType){
   // Match p04_discovery.mjs discoverMotionOptions: model3d candidates require an entity match.
   if(queryMediaType==="model3d"||candidate?.mediaType==="model3d")return p04Model3dCandidateMatchesEntity(requirement,candidate);
@@ -155,6 +158,27 @@ export async function produceP05(context){
   const hostLimit=createP05Limiter(config,{mode:"materialize"}),routeLimit=createP05Limiter(config,{mode:"judge"}),groupLimit=createP05Limiter(config,{mode:"groups"});
   const judgementCache=createP05JudgementCache({root:context.root,episode:context.episode}),batchJudge=createP05ClaudeBatchJudge({context,cache:judgementCache,haikuConcurrency:config.modelRouteConcurrency["p05-claude-judge"]});
   const candidateGate=createP05CandidateGate();
+  const cascade=config.cascade||{enabled:false},cascadeWindows=new Map();
+  let embeddingCache=null;
+  let embeddingRuntimePromise=null;
+  const getEmbeddingRuntime=async()=>{
+    if(context.services?.p05EmbeddingRuntime)return context.services.p05EmbeddingRuntime;
+    if(!embeddingRuntimePromise)embeddingRuntimePromise=createP05EmbeddingRuntime({root:context.root,modelId:cascade.modelId,revision:cascade.modelRevision,device:"auto",dtype:cascade.dtype||"q8"}).catch(error=>{error.code=error.code||"P05_EMBEDDING_UNAVAILABLE";throw error;});
+    return embeddingRuntimePromise;
+  };
+  const rankAvailablePairs=async()=>{
+    if(!cascade.enabled)return;
+    const unranked=[...pairs.values()].filter(pair=>!pair.dispatched&&!pair.p05EmbeddingReady&&!pair.p05WarmVerdict);
+    if(!unranked.length)return;
+    const runtime=await getEmbeddingRuntime();
+    if(!embeddingCache)embeddingCache=createP05EmbeddingCache({root:context.root,modelId:cascade.modelId,revision:cascade.modelRevision,dtype:runtime.dtype||cascade.dtype||"auto"});
+    try{await rankP05Pairs(unranked,{root:context.root,runtime,cache:embeddingCache,previewResolver:context.services?.p05PreviewResolver,imageBatchSize:cascade.imageBatchSize||8,textBatchSize:cascade.textBatchSize||32});}
+    catch(error){error.code=error.code||"P05_EMBEDDING_FAILED";throw error;}
+    for(const pair of unranked)pair.p05EmbeddingReady=true;
+  };
+  const warmIndex=config.warmIndex?.enabled?createP05WarmIndex({root:context.root,judgePolicy:config.warmIndex.judgePolicy}):null;
+  if(warmIndex)warmIndex.load();
+  const refreshWarmMatches=()=>{if(!warmIndex)return;for(const pair of pairs.values())if(!pair.p05WarmChecked){pair.p05WarmChecked=true;pair.p05WarmVerdict=warmIndex.lookup(pair.candidate,pair.requirement);}};
   for(const pair of pairs.values())if(!pair.candidate||!pair.requirement)throw Object.assign(new Error("P04 option references a missing candidate or P03 requirement"),{code:"STALE_CHECKPOINT"});
   const queues=new Map(requirements.map(row=>[row.opportunityId,[]]));
   for(const pair of pairs.values())queues.get(pair.requirement.opportunityId).push(pair);
@@ -243,7 +267,14 @@ export async function produceP05(context){
       if(!replay&&budget.expired()){for(const pair of rows)pair.dispatched=false;return;}
       // One Haiku call judges the requirement's wave (cheap-band split inside the batch judge); identical sheets+shots are cached.
       const coordinator=createP05RelevanceCoordinator(rows,{config,judge:items=>batchJudge(items),dispatch:run=>routeLimit(null,run)});
-      const pairContext={...context,services:{...context.services,p05ClaudeVisualDispatch:args=>coordinator.judge(args),p05ClaudeRelease:pair=>coordinator.complete(pair),p05JudgementCache:judgementCache,p05RecordEvidence:recordEvidence,p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
+      const dispatchVisual=async args=>{
+        const pair=rows.find(row=>row.candidate.candidateId===args.candidate?.candidateId),cached=pair?.p05WarmVerdict;
+        if(!cached)return coordinator.judge(args);
+        const verdict=cached.verdict,grade=verdict.grade;
+        if(!["IDEAL","SUBSTITUTE","GENERIC","REJECT"].includes(grade)||!Number.isFinite(verdict.score)||!Array.isArray(verdict.flags))return coordinator.judge(args);
+        return {schemaVersion:"VisualAssessmentV1",verdict:grade==="IDEAL"?"MATCH":grade==="REJECT"?"MISMATCH":"PARTIAL",score:verdict.score,caption:String(verdict.caption||"").slice(0,160),shotScale:null,violated:grade==="REJECT"?[...verdict.flags,String(verdict.caption||"prior verified rejection")]:[],imageSha256:args.sheet.sha256,model:verdict.model,requestId:null,grade,flags:[...verdict.flags],judgementKey:args.judgementKey,...(verdict.protectedContextAssessment?{protectedContextAssessment:verdict.protectedContextAssessment}:{})};
+      };
+      const pairContext={...context,services:{...context.services,p05ClaudeVisualDispatch:dispatchVisual,p05ClaudeRelease:pair=>coordinator.complete(pair),p05JudgementCache:judgementCache,p05RecordEvidence:recordEvidence,p05MaterializationGate:(candidate,run)=>candidateGate(candidate,()=>hostLimit(candidate,run))}};
       const pairResults=await Promise.allSettled(rows.map(async pair=>{
         if(pausePending()){pair.dispatched=false;coordinator.complete(pair);return;}
         if(!replay&&budget.expired()){pair.dispatched=false;coordinator.complete(pair);return;}
@@ -286,7 +317,7 @@ export async function produceP05(context){
     }
     const states=p05CoverageStates(requirements,finished,config,coverage);
     const acceptedFrontier=frontierForAccepted(),mix=projectP04VisualMix(requirements,acceptedFrontier,targets);
-    const openStates=states.filter(state=>!excludeRequirementIds.has(state.requirementId)&&(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
+    const openStates=states.filter(state=>!excludeRequirementIds.has(state.requirementId)&&!state.closed&&!cascadeWindows.get(state.requirementId)?.blocked&&(!state.met||mixPriority(reqById.get(state.requirementId),state,mix)>0)&&(!starvedOnly||starved(state.requirementId)));
     if(!openStates.length)return false;
     const attemptedCount=new Map();for(const key of attempted){const id=key.split("\0",1)[0];attemptedCount.set(id,(attemptedCount.get(id)||0)+1);}
     const order=orderOpenBeats({states:openStates,requirementsById:reqById,mix,attemptedCount,finished});
@@ -404,7 +435,7 @@ export async function produceP05(context){
     if(!poolEnabled||!p05DispatchAllowed(context.root,budget)||budget.expired())return false;
     const states=p05CoverageStates(requirements,finished,config,coverage),mix=projectP04VisualMix(requirements,frontierForAccepted(),targets);
     const bin=candidateRecords.filter(poolEligible),binSize=bin.length,byId=new Map(bin.map(candidate=>[candidate.candidateId,candidate]));
-    const open=states.filter(state=>{if(excludeRequirementIds.has(state.requirementId))return false;if(state.met&&!(mixPriority(reqById.get(state.requirementId),state,mix)>0))return false;if(starvedOnly&&!starved(state.requirementId))return false;const prior=placedAt.get(state.requirementId);return !prior||prior.binSize!==binSize&&prior.rounds<poolConfig.maxPlacementsPerBeat;});
+    const open=states.filter(state=>{if(excludeRequirementIds.has(state.requirementId)||state.closed||cascadeWindows.get(state.requirementId)?.blocked)return false;if(state.met&&!(mixPriority(reqById.get(state.requirementId),state,mix)>0))return false;if(starvedOnly&&!starved(state.requirementId))return false;const prior=placedAt.get(state.requirementId);return !prior||prior.binSize!==binSize&&prior.rounds<poolConfig.maxPlacementsPerBeat;});
     if(!open.length)return false;
     const index=buildPoolIndex(bin.map(candidate=>({candidateId:candidate.candidateId,mediaType:candidate.mediaType,text:candidateText(candidate,{evidence:recordEvidence.get(candidate.candidateId),log:logByCandidate.get(candidate.candidateId)})})));
     const pairedFor=new Map();for(const pair of pairs.values()){const id=requirementId(pair.requirement);if(!pairedFor.has(id))pairedFor.set(id,new Set());pairedFor.get(id).add(pair.candidate.candidateId);}
@@ -456,6 +487,11 @@ export async function produceP05(context){
   if(cachedOpen.length)await runWave(cachedOpen.map(pair=>(pair.dispatched=true,pair)),{replay:true});
   const cachedFallback=[...pairs.values()].filter(pair=>{if(!isFallbackRightsBasis(pair.candidate.rights?.license))return false;const fairUse=buildFairUseAdmission({root:context.root,candidate:pair.candidate,requirement:pair.requirement,openEligibleCandidateIds:openEligibleCandidateIds({checks,candidatesById:candidateById,requirementId:pair.requirement.opportunityId})});return fairUse.admitted&&Boolean(priorUnits[`${context.episode}:P05:pair:${pairIdentity(context,pair,fairUse)}`]);});
   if(cachedFallback.length)await runWave(cachedFallback.map(pair=>(pair.dispatched=true,pair)),{replay:true});
+  refreshWarmMatches();
+  if(warmIndex){
+    const warmPairs=[...pairs.values()].filter(pair=>!pair.dispatched&&["IDEAL","SUBSTITUTE"].includes(pair.p05WarmVerdict?.verdict?.grade));
+    if(warmPairs.length)await runWave(warmPairs.map(pair=>(pair.dispatched=true,pair)),{replay:true});
+  }
   // W742: the editor pass runs over every open beat before the first new wave, so placed bin assets (queued first) are judged before
   // a beat spends judge calls on its own weaker search options.
   await placeFromPool();
@@ -474,13 +510,29 @@ export async function produceP05(context){
     stopState=stopState||stopTracker.checkTime();
     if(stopState){logStop(stopState);break;}
     if(!p05DispatchAllowed(context.root,budget)||budget.expired())break;
-    for(const [id,rows] of queues)queues.set(id,queueOrder(rows,orderOptions()));
-    const selectionRequirements=orderP05StarvedRequirements(requirements,finished);
-    const wave=orderP05WavePairs(selectP05Wave({requirements:selectionRequirements,queues,finished,config,allowFallback:fallback||!fallbackOnly,coverage}),selectionRequirements,finished);
+    refreshWarmMatches();
+    await rankAvailablePairs();
+    const selectionQueues=new Map(),allowFallback=fallback||!fallbackOnly;
+    for(const [id,rows] of queues){
+      const ordered=queueOrder(rows,orderOptions());
+      if(!cascade.enabled){selectionQueues.set(id,ordered);continue;}
+      const rankable=ordered.filter(pair=>allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license)),ranked=embeddingQueueOrder(rankable),ranks=new Map();
+      for(const pair of ranked){pair.embeddingRank=pair.p05WarmVerdict?-1:(ranks.get(id)||0);if(!pair.p05WarmVerdict)ranks.set(id,pair.embeddingRank+1);}
+      const window=cascadeWindows.get(id)||{k:cascade.initialK,blocked:false};
+      selectionQueues.set(id,ranked.filter(pair=>pair.dispatched||!window.blocked&&(pair.p05WarmVerdict||pair.embeddingRank<window.k)));
+    }
+    const selectionRequirements=orderP05StarvedRequirements(requirements,finished),selectionConfig=cascade.enabled?{...config,maxWaveOptionsPerRequirement:1}:config;
+    let wave=orderP05WavePairs(selectP05Wave({requirements:selectionRequirements,queues:selectionQueues,finished,config:selectionConfig,allowFallback,coverage}),selectionRequirements,finished);
+    if(cascade.enabled)wave=expandP05CascadeWave(wave,{queues,windowByRequirement:cascadeWindows,initialK:cascade.initialK,eligible:pair=>allowFallback||!isFallbackRightsBasis(pair.candidate.rights?.license),orderPairs:embeddingQueueOrder});
     if(!wave.length){const waiting=[...pairs.values()].filter(pair=>!pair.dispatched&&Number(pair.notBefore)>Date.now());if(waiting.length&&!budget.expired()){const minNotBefore=Math.min(...waiting.map(pair=>Number(pair.notBefore)));await (context.services?.p05Sleep||(ms=>new Promise(r=>setTimeout(r,ms))))(Math.min(60000,Math.max(1000,minNotBefore-Date.now())));continue;}if(!fallback){if(await placeFromPool())continue;if(await replenish())continue;fallback=true;continue;}break;}
     const roundsForWave=roundsAwaitingJudgement;roundsAwaitingJudgement=0;
     searchAheadAllowed=!fallback;
     await searchAhead.runWave(wave,runWave);
+    if(cascade.enabled){
+      const outcomes=wave.map(pair=>[...(finished.get(requirementId(pair.requirement))||[])].reverse().find(entry=>entry.pair===pair)?.unit||null);
+      const updates=advanceP05CascadeWindow(cascadeWindows,wave,outcomes,{initialK:cascade.initialK,widenTo:cascade.widenTo});
+      for(const update of updates)console.log(`P05_CASCADE requirement=${update.requirementId} k=${update.k} widened=${Boolean(update.widened)} blocked=${Boolean(update.blocked)}`);
+    }
     stopState=roundsForWave?stopTracker.record(metCount(),roundsForWave):stopTracker.checkTime();
   }
   budget.save();
@@ -509,6 +561,7 @@ export async function produceP05(context){
   const borrow=applySectionBorrows({checks,requirements,coverage}),finalChecks=borrow.checks;
   console.log(`P05_SECTION_BORROW pairs=${borrow.borrowed.length} beats=${new Set(borrow.borrowed.map(row=>row.requirementId)).size} refused=${Object.entries(borrow.refused).map(([reason,count])=>`${reason}:${count}`).sort().join(",")||"none"}`);
   console.log(poolEnabled?`P05_POOL bin=${candidateRecords.filter(poolEligible).length} logs=${logByCandidate.size} cachedLogs=${poolStats.cachedLogs} seeded=${poolStats.seeded} logged=${poolStats.logged} logCalls=${poolStats.logCalls} logFailures=${poolStats.logFailures} placementCalls=${poolStats.placementCalls} placementFailures=${poolStats.placementFailures} proposed=${poolStats.proposed} placedPairs=${poolStats.placedPairs} pooledSteps=${poolStats.pooledSteps}`:"P05_POOL disabled");
+  if(warmIndex)warmIndex.append([...finished.values()].flat());
   const candidateHash=sha(candidateRecords),requirementHash=sha(requirements),generatedAt=new Date().toISOString();
   const rejections=buildRejectionLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});
   const uncertainties=buildUncertaintyLedger({checks:finalChecks,candidateHash,requirementHash,generatedAt});

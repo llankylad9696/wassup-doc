@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "apple-money-count",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 1,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 16856,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396",
+          "nonBlank": true,
+          "stdev": 5.954
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396",
+          "nonBlank": true,
+          "stdev": 5.954
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "04a8a5952caeb2b99322b43331d8ed22458ab800acebafd43aa2cf0a93c53e9f",
+          "nonBlank": true,
+          "stdev": 10.421
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "04a8a5952caeb2b99322b43331d8ed22458ab800acebafd43aa2cf0a93c53e9f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d49fed9717a44b3aaffc26963d49c5515a2d009bda140123c3a9e391e8dbc396"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "04a8a5952caeb2b99322b43331d8ed22458ab800acebafd43aa2cf0a93c53e9f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "78322e83c298ce69d1b85c2835b39162c3586c359201aea42cec876e814e3b74",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:19:28.254Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/apple-money-count.jpg",
+  "contactSheetBytes": 1412,
+  "contactSheetSha256": "40ed3308dace2f837c624663b86afe963742b0509451d4836e21fca8bf6f41ca",
+  "id": "apple-money-count"
+}

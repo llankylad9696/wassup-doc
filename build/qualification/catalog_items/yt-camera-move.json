@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-camera-move",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 1,
+      "boundSlotNodes": 1,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 106818,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f8d534452b4d293c4068569c24a94e66354b7783397547d9b153675f17a22c45",
+          "nonBlank": true,
+          "stdev": 52.862
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f7dd823366efc524a041918fa6f0af78e970ce422f3d5d058ec31fa8b5326dcb",
+          "nonBlank": true,
+          "stdev": 51.769
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "3716f0a059bcb6bb96390e7fb6335993a7e8ce0d1ffddd2b4236a5cd22ebe0bb",
+          "nonBlank": false,
+          "stdev": 0.002
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f8d534452b4d293c4068569c24a94e66354b7783397547d9b153675f17a22c45"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f7dd823366efc524a041918fa6f0af78e970ce422f3d5d058ec31fa8b5326dcb"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "3716f0a059bcb6bb96390e7fb6335993a7e8ce0d1ffddd2b4236a5cd22ebe0bb"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f8d534452b4d293c4068569c24a94e66354b7783397547d9b153675f17a22c45"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f7dd823366efc524a041918fa6f0af78e970ce422f3d5d058ec31fa8b5326dcb"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "3716f0a059bcb6bb96390e7fb6335993a7e8ce0d1ffddd2b4236a5cd22ebe0bb"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "6eeac4489176755badfdcfc4878bebcf318253be4720c7d9da4863db7304cd15",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:46:08.272Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-camera-move.jpg",
+  "contactSheetBytes": 3757,
+  "contactSheetSha256": "20819b289b7ded8e527971b7caad99fb6f01e8aa85a84ea3ac5640400ed98fa8",
+  "id": "yt-camera-move"
+}

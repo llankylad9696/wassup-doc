@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-other",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 18,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 15667,
+      "samples": [
+        {
+          "timestampSec": 2,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09",
+          "nonBlank": true,
+          "stdev": 71.022
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "1447dea4f03c18d22554f822f8a9d4416f673af8c2c363b90345ef25a2b5764f",
+          "nonBlank": true,
+          "stdev": 45.03
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "d0b6199c377cae612a0c39573efa19d887d6250b3fa71d939fe6232d992dd43f",
+          "nonBlank": true,
+          "stdev": 71.012
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "1447dea4f03c18d22554f822f8a9d4416f673af8c2c363b90345ef25a2b5764f"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "d0b6199c377cae612a0c39573efa19d887d6250b3fa71d939fe6232d992dd43f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "1447dea4f03c18d22554f822f8a9d4416f673af8c2c363b90345ef25a2b5764f"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "d0b6199c377cae612a0c39573efa19d887d6250b3fa71d939fe6232d992dd43f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "9ec0d8a0d49c999c6993416f8e1571d8afa18c39344cff0066248699196d8ace",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:22:28.483Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-other.jpg",
+  "contactSheetBytes": 1742,
+  "contactSheetSha256": "8bb52d8ac4a4c925bf7e2d233fecd9e201b8b9acc94a512c5c7962974102cc5e",
+  "id": "transitions-other"
+}

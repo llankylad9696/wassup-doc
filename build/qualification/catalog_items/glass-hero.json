@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "glass-hero",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3335,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05",
+          "nonBlank": true,
+          "stdev": 71.292
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05",
+          "nonBlank": true,
+          "stdev": 71.292
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05",
+          "nonBlank": true,
+          "stdev": 71.292
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5f4f7cf493141d1733201fa423893a26e18da5cbf04821d058cc26034b815f05"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "bebfa9943e8880749083ad488a7cd68074a73c0fd1c4841cd86f5b96bf5804f8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:34:42.615Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/glass-hero.jpg",
+  "contactSheetBytes": 1485,
+  "contactSheetSha256": "5075e0a31ff34ec21cd0359bcbf875ffa0108b2a96d13c8f102bab5604d72ff5",
+  "id": "glass-hero"
+}

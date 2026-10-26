@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "name": "caption-parallax-layers",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap",
+          "directive": "style-src-elem"
+        },
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": false,
+      "visibleNodes": 28,
+      "boundSlotNodes": 0,
+      "leftovers": [
+        "starts",
+        "single",
+        "HyperFrames",
+        "HTML",
+        "professional",
+        "code",
+        "cinema.",
+        "Every",
+        "great",
+        "video",
+        "with",
+        "a",
+        "frame.",
+        "lets",
+        "you",
+        "write",
+        "and",
+        "render",
+        "video.",
+        "No",
+        "timeline.",
+        "No",
+        "drag",
+        "and",
+        "drop.",
+        "Just",
+        "that",
+        "becomes"
+      ],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 26821,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7bd71da63194fe8c60143ac9097a7a58113a9ea217ae842681a0774975712b0d",
+          "nonBlank": true,
+          "stdev": 38.396
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "86e7e2d2d82551adc53a341d6291b0679c30fd45731fd52541a256ccd23e39fd",
+          "nonBlank": true,
+          "stdev": 35.857
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7bd71da63194fe8c60143ac9097a7a58113a9ea217ae842681a0774975712b0d"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "86e7e2d2d82551adc53a341d6291b0679c30fd45731fd52541a256ccd23e39fd"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2f85b7e42cd9b234525103c5d6959f4f8daff38109407f9acc880e8fe8856ea5"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "7bd71da63194fe8c60143ac9097a7a58113a9ea217ae842681a0774975712b0d"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "86e7e2d2d82551adc53a341d6291b0679c30fd45731fd52541a256ccd23e39fd"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "external-fonts-present",
+    "residual-placeholder-text"
+  ],
+  "itemHash": "1f19e84ff4565df9f658bc536f63370c377a42b305269c76221dce20bebc170f",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:39:47.539Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/caption-parallax-layers.jpg",
+  "contactSheetBytes": 2990,
+  "contactSheetSha256": "3395e2f425c1e2e2e5a0d57a758306cb686f1b60e0e29c60747e935a866e4bde",
+  "id": "caption-parallax-layers"
+}

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {catalogImplementationHash,classifyCatalogFixtureText,deriveCatalogItemFields,prepareCatalogFixtureSources,sha256} from "./lib/catalog_item_qualification.mjs";
+import {qualifyCatalogItems} from "./qualify_catalog_items.mjs";
+import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
+import {catalogTreatmentRows} from "./lib/catalog_treatments.mjs";
+
+const projectRoot=process.cwd();
+const tempRootSetting=path.join(projectRoot,"build/runtime/test-temp");
+process.env.TQP_TEST_TEMP_ROOT=tempRootSetting;
+const temp=makeTestTempDir("w751a-catalog-qual-");
+const write=(file,value)=>{const full=path.join(temp,file);fs.mkdirSync(path.dirname(full),{recursive:true});fs.writeFileSync(full,typeof value==="string"?value:JSON.stringify(value,null,2));return full;};
+
+try{
+  const itemRoot="source";
+  const html='<html><head><title>Fixture</title></head><body><h1>Registry placeholder</h1><p>Count 123</p><img src="https://example.test/a.jpg"><script>const rows = [{label:"Label",value:123}];</script></body></html>';
+  const htmlPath=write(`${itemRoot}/compositions/fixture-item.html`,html);
+  const registryItem={name:"fixture-item",type:"hyperframes:block",variables:[{id:"headline",type:"string",role:"content",default:"Placeholder"}],files:[{path:"fixture-item.html",target:"compositions/fixture-item.html",type:"hyperframes:composition"}]};
+  write(`${itemRoot}/registry-item.json`,registryItem);
+  const derived=deriveCatalogItemFields({row:{name:"fixture-item",type:"block",tags:["chart"],duration:4},registryItem,files:[{path:`${itemRoot}/compositions/fixture-item.html`,text:html,sha256:sha256(html)}]});
+  const fixture=prepareCatalogFixtureSources({root:temp,item:{id:"fixture-item",type:"block",durationSec:4,slots:derived.slots,factualSafetyNotes:[]},registryItem,installedFiles:[{path:`${itemRoot}/compositions/fixture-item.html`},{path:`${itemRoot}/registry-item.json`}],sourceDirectory:path.join(temp,"build/runtime/catalog-fixtures/sources/fixture-item")});
+  const fixtureHtml=fs.readFileSync(fixture.htmlFile,"utf8");
+  assert(fixtureHtml.includes("data-hf-slot=\"text:text-001\""));
+  assert(fixtureHtml.includes("data-hf-slot=\"text:variable-headline\""),"declared content variables receive generic fixture bindings");
+  assert(!fixtureHtml.includes("catalog-fixture-runtime"),"runtime text is never rewritten to hide unbound placeholders");
+  assert(fixtureHtml.includes('label:"FIXTURE-data-row",value:1'),"inline script data receives the synthetic fixture values");
+  assert.equal(fixture.dataBinding.failures.length,0,"inline script data binding must be verified");
+  assert(fixture.dataBinding.valuesReplaced>=2,"inline string and numeric literals are both replaced");
+  assert(fixture.slots.text["text-001"].startsWith("FIXTURE-"));
+  assert(fixture.slots.image["image-001"]);
+  assert(fixture.slots.data.rows.length===1);
+  const textAudit=classifyCatalogFixtureText(["FIXTURE-title","FIXTURE-unbound","decorative stamp"],["FIXTURE-title"],["decorative stamp"]);
+  assert.deepEqual(textAudit.leftovers,["FIXTURE-unbound"],"only exact bound slots and declared decorative constants pass visible-text audit");
+
+  const impl="implementation-test-hash";
+  const entries=[];
+  for(const id of ["fixture-one","fixture-two"]){
+    const hash=crypto.createHash("sha256").update(id).digest("hex");
+    const relative=`build/runtime/catalog-cache/${id}@${hash}/fixture.html`;
+    const bytes=`<html>${id}</html>`;
+    write(relative,bytes);
+    const metadata=`build/runtime/catalog-cache/${id}@${hash}/registry-item.json`;
+    write(metadata,{name:id,type:"hyperframes:block",files:[]});
+    entries.push({id,name:id,type:"block",itemHash:hash,registryItemPath:metadata,fileHashes:[{path:"fixture.html",cachePath:relative,sha256:sha256(bytes)}]});
+  }
+  write("build/config/hyperframes_catalog_index.json",{kind:"hyperframes-catalog-index",counts:{registryItems:2},items:entries});
+  const fakeQualify=async({item,implementationHash})=>({status:"PASS",checks:{fixture:{pass:true}},reasons:[],itemHash:item.itemHash,implementationHash,renderedAt:"2026-10-25T00:00:00.000Z",contactSheet:null});
+  const first=await qualifyCatalogItems({root:temp,max:2,qualify:fakeQualify,implementationHashOverride:impl});
+  assert.equal(first.pass,2);assert.equal(first.fail,0);assert.equal(first.skipped,0);
+  const second=await qualifyCatalogItems({root:temp,max:2,qualify:fakeQualify,implementationHashOverride:impl});
+  assert.equal(second.pass,0);assert.equal(second.fail,0);assert.equal(second.skipped,2,"matching item and implementation hashes are reused");
+  assert.equal(second.records.length,2);
+  assert(catalogImplementationHash(projectRoot).length===64);
+  const fullIndex=JSON.parse(fs.readFileSync(path.join(projectRoot,"build/config/hyperframes_catalog_index.json"),"utf8"));
+  const fullImplementationHash=catalogImplementationHash(projectRoot);
+  const fullRoot=path.join(projectRoot,"build/qualification/catalog_items");
+  const fullItems=fullIndex.items.filter(item=>item.type!=="example-port");
+  assert.equal(fullItems.length,448,"the qualification output covers every pinned CLI item");
+  const fullStatuses={PASS:0,FAIL:0},fullStale=[];
+  for(const item of fullItems){
+    const record=JSON.parse(fs.readFileSync(path.join(fullRoot,`${item.id}.json`),"utf8"));
+    assert.equal(record.name,item.id);
+    assert.equal(record.itemHash,item.itemHash,`${item.id} record must bind the indexed item hash`);
+    if(record.implementationHash!==fullImplementationHash)fullStale.push(item.id);
+    assert(["PASS","FAIL"].includes(record.status),`${item.id} must have a terminal qualification status`);
+    fullStatuses[record.status]++;
+    if(record.contactSheet){
+      const sheet=path.join(projectRoot,record.contactSheet);
+      assert(fs.existsSync(sheet),`${item.id} contact sheet must exist when recorded`);
+      assert(fs.statSync(sheet).size<=60*1024,`${item.id} contact sheet must remain within the small-asset limit`);
+    }
+  }
+  assert.equal(fullStatuses.PASS+fullStatuses.FAIL,448,"every CLI item has a recorded qualification verdict");
+  // A record qualified under an older qualifier implementation is stale: the P07/P08 selector must never offer it (W751a collection).
+  const selectable=new Set(catalogTreatmentRows({root:projectRoot}).map(row=>String(row.id||"").replace(/^catalog:/,"")));
+  for(const id of fullStale)assert(!selectable.has(id),`${id} is stale and must not be selectable`);
+  console.log(`W751A_QUALIFICATION_CURRENCY current=${448-fullStale.length} stale=${fullStale.length} selectable=${selectable.size}`);
+  console.log("test_w751a_catalog_qualification: PASS (synthetic slots, resumable hash-bound qualification records)");
+}finally{
+  try{removeTempDirSafe(temp,{allowedRoot:tempRootSetting});}catch(error){if(!/TEMP_CLEANUP_DEFERRED/.test(error.message))throw error;}
+}

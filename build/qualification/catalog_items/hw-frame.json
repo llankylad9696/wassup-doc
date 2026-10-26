@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "hw-frame",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 38545,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "65fe40015ff428f399c8782b772fb37c0b5c1ba0082635130fb5be7b83222991",
+          "nonBlank": true,
+          "stdev": 65.624
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "a07858a7a73614ed89eb07ca3a1523f7d2b6b426bc4b19a6f7a70410c34acd59",
+          "nonBlank": true,
+          "stdev": 65.13
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "d587b355a3949084ea1290636593f3640e5541da309aa91714ebc8007f9ab806",
+          "nonBlank": true,
+          "stdev": 65.11
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "65fe40015ff428f399c8782b772fb37c0b5c1ba0082635130fb5be7b83222991"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "a07858a7a73614ed89eb07ca3a1523f7d2b6b426bc4b19a6f7a70410c34acd59"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "d587b355a3949084ea1290636593f3640e5541da309aa91714ebc8007f9ab806"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "65fe40015ff428f399c8782b772fb37c0b5c1ba0082635130fb5be7b83222991"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "a07858a7a73614ed89eb07ca3a1523f7d2b6b426bc4b19a6f7a70410c34acd59"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "d587b355a3949084ea1290636593f3640e5541da309aa91714ebc8007f9ab806"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "e9806ee23c8a6762f5187803231da6f0f99abb6621d312fc279f005c92c89742",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:47:58.698Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/hw-frame.jpg",
+  "contactSheetBytes": 1971,
+  "contactSheetSha256": "25a4d57b8b0bf2acecd4fc8596b4787379b6ccc4e975b48f14731ed6decfddf5",
+  "id": "hw-frame"
+}

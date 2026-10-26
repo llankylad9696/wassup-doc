@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "slack-notification-ad",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 75656,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4618b863c939ef3b597573e01ae121034c586761623fb200a7f7b8e663960dfd",
+          "nonBlank": true,
+          "stdev": 61.705
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "e2fb4e582bf763eaa603cee4a6b47016f048bf38e117e4ccee4ee1abafe48892",
+          "nonBlank": true,
+          "stdev": 61.621
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "7d9e970675992a4715876f2dbb0481f17f0f5e651774e9715f00ca4f9e20dc96",
+          "nonBlank": true,
+          "stdev": 61.534
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4618b863c939ef3b597573e01ae121034c586761623fb200a7f7b8e663960dfd"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "e2fb4e582bf763eaa603cee4a6b47016f048bf38e117e4ccee4ee1abafe48892"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "7d9e970675992a4715876f2dbb0481f17f0f5e651774e9715f00ca4f9e20dc96"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4618b863c939ef3b597573e01ae121034c586761623fb200a7f7b8e663960dfd"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "e2fb4e582bf763eaa603cee4a6b47016f048bf38e117e4ccee4ee1abafe48892"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "7d9e970675992a4715876f2dbb0481f17f0f5e651774e9715f00ca4f9e20dc96"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "5983426bf7b02357808deedbea94d1c4dbd126047fae9bea59d25c36c8d3bf39",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:59:08.800Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/slack-notification-ad.jpg",
+  "contactSheetBytes": 3370,
+  "contactSheetSha256": "52a734a43d214db7cbbea64133eada2168a233940b31d7d00eb78e7c8753c9fa",
+  "id": "slack-notification-ad"
+}

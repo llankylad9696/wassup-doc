@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-shatter",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 34,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 279921,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "6fdd44fc2a68d93b42efa0c54ee59e4a0a8cde73c0f13e7117caf85462af2342",
+          "nonBlank": true,
+          "stdev": 46.886
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "91aaaa1ab7e0305987b27782cf8fc92717b47de01ff4b7debb395cf86bcd1a7a",
+          "nonBlank": true,
+          "stdev": 33.693
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d0f958ec403f1bdf49d562bc2cde7b56f3b89071abc543dddd6b11e932f7971b",
+          "nonBlank": true,
+          "stdev": 32.875
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "6fdd44fc2a68d93b42efa0c54ee59e4a0a8cde73c0f13e7117caf85462af2342"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "91aaaa1ab7e0305987b27782cf8fc92717b47de01ff4b7debb395cf86bcd1a7a"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d0f958ec403f1bdf49d562bc2cde7b56f3b89071abc543dddd6b11e932f7971b"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "6fdd44fc2a68d93b42efa0c54ee59e4a0a8cde73c0f13e7117caf85462af2342"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "91aaaa1ab7e0305987b27782cf8fc92717b47de01ff4b7debb395cf86bcd1a7a"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d0f958ec403f1bdf49d562bc2cde7b56f3b89071abc543dddd6b11e932f7971b"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "7ca43c360a2309c4637d2aeb65c503e2b8ffb55cd51350e7fca111fe56c07eb8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:36:54.034Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-shatter.jpg",
+  "contactSheetBytes": 7958,
+  "contactSheetSha256": "3a5eb69bc259a9fce18c45613429f5f0ed0a0905e4b42bea6f9876b59c3297c1",
+  "id": "vfx-shatter"
+}

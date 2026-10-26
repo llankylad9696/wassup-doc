@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "vignette",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 0,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4343,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "4531c44242fc80118ef72f3552d6a162f485d812c7b2854a560407fd2bbab623",
+          "nonBlank": true,
+          "stdev": 19.046
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7",
+          "nonBlank": true,
+          "stdev": 19.046
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7",
+          "nonBlank": true,
+          "stdev": 19.046
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "4531c44242fc80118ef72f3552d6a162f485d812c7b2854a560407fd2bbab623"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "4531c44242fc80118ef72f3552d6a162f485d812c7b2854a560407fd2bbab623"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "2266bec5103975641ead4acb3b9377f6b4985c2967b6e080994638ed3489ebb7"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "56af9bb45dabca4b3780acefe6532b5c0f846dfa052630b31ea7df00e192c60c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:37:28.179Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vignette.jpg",
+  "contactSheetBytes": 2039,
+  "contactSheetSha256": "b4e8d2bfe8f12d56cefed017e96d46de6f448013baad8abaa9f91d547ece3d41",
+  "id": "vignette"
+}

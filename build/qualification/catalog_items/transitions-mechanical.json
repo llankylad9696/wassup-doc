@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-mechanical",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 15,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 14498,
+      "samples": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09",
+          "nonBlank": true,
+          "stdev": 71.022
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "3fe1b594b403e715e4f2ee5f84270041b8e2a9ff87826f27d2dce428ce30cf62",
+          "nonBlank": true,
+          "stdev": 66.278
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "35be0b702045142994d7a4766a25a55c24f668debc8fb9d330ee345f30d58a70",
+          "nonBlank": true,
+          "stdev": 71.01
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "3fe1b594b403e715e4f2ee5f84270041b8e2a9ff87826f27d2dce428ce30cf62"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "35be0b702045142994d7a4766a25a55c24f668debc8fb9d330ee345f30d58a70"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "c5a4adf671d19a7c3c848b3c35e7732848b1c278f1fd2486b01b29c0e9a8f035"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "c89cdab67054d611242fa0acefeb2354029a793fc4d912c411080d9d5c2c7085"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 7.5,
+          "first": "3fe1b594b403e715e4f2ee5f84270041b8e2a9ff87826f27d2dce428ce30cf62",
+          "second": "ffc93b59e25e320e2179534749e7606fb82e2fcf2f47217025c6973424922c09"
+        },
+        {
+          "timestampSec": 13.5,
+          "first": "35be0b702045142994d7a4766a25a55c24f668debc8fb9d330ee345f30d58a70",
+          "second": "c5a4adf671d19a7c3c848b3c35e7732848b1c278f1fd2486b01b29c0e9a8f035"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "04a6a4b00a1744be8ebc2d9cade50e4eeb0b43eeb7fab20d98923ad701bfabc3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:21:43.498Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-mechanical.jpg",
+  "contactSheetBytes": 1614,
+  "contactSheetSha256": "33d484246419ce585e5803aa190c0350d80621fd1d3167b1941353084d6da901",
+  "id": "transitions-mechanical"
+}

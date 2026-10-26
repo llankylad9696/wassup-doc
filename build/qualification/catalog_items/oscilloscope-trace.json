@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "oscilloscope-trace",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 11,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 53555,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "2ebb0f0f1444c238278d2688139452e86bb7d1b2aaea703b61d4ffc159b4dbec",
+          "nonBlank": true,
+          "stdev": 72.775
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "be33b1b23b893100f740496957eada0120fef92835786c29f095d81bf7ea94ed",
+          "nonBlank": true,
+          "stdev": 72.824
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "0cd38850db51edf0bd7f1a5b685a0558128c386cb288e72f48348c1bef73e8bf",
+          "nonBlank": true,
+          "stdev": 72.811
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "2ebb0f0f1444c238278d2688139452e86bb7d1b2aaea703b61d4ffc159b4dbec"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "be33b1b23b893100f740496957eada0120fef92835786c29f095d81bf7ea94ed"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "0cd38850db51edf0bd7f1a5b685a0558128c386cb288e72f48348c1bef73e8bf"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "2ebb0f0f1444c238278d2688139452e86bb7d1b2aaea703b61d4ffc159b4dbec"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "be33b1b23b893100f740496957eada0120fef92835786c29f095d81bf7ea94ed"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "0cd38850db51edf0bd7f1a5b685a0558128c386cb288e72f48348c1bef73e8bf"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "44bdb47f37859228f63280d82ac106df8290a274b67eb94351594d92645a7699",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:32:34.651Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/oscilloscope-trace.jpg",
+  "contactSheetBytes": 2010,
+  "contactSheetSha256": "fb07c7edcaf6ed2f49b19ba5c5a07f1c38da923d4c3f43665bc53886a30e4047",
+  "id": "oscilloscope-trace"
+}

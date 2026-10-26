@@ -28,6 +28,7 @@ import {isPipelineMap,pipelineAuthoredIntake,pipelineStartup,resolvePipelineBoun
 import {loadExecutionMap} from "./execution_map.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mjs";
 import {bindPAudioRevision} from "./lib/p_input_revision.mjs";
+import {runEnginePulseTick} from "./lib/engine_pulse.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
   const episode=job.episode;
@@ -332,6 +333,29 @@ export function recordWatcherResumeAudit(root, {audit = buildResumeAudit, log = 
   return report;
 }
 
+// W765 collection: stages run under spawnSync, so the watch loop is blocked for a whole stage; the pulse ticks in its own sidecar
+// process (one per channel, exits with this watcher) and the per-pass tick below stays as the between-stage check.
+export function startEnginePulseSidecar(root, {spawnChild = spawn} = {}) {
+  const unavailable = error => console.warn(`ENGINE_PULSE sidecar unavailable: ${redactSecretText(String(error?.message || error), {root})}`);
+  try {
+    const child = spawnChild(process.execPath, [path.join(root, "build", "tools", "engine_pulse_sidecar.mjs"), "--root", root, "--parent-pid", String(process.pid)], {cwd: root, stdio: "ignore", windowsHide: true, shell: false});
+    child?.on?.("error", unavailable);
+    child?.unref?.();
+    return child;
+  } catch (error) { unavailable(error); return null; }
+}
+
+function recordEnginePulseTick(root) {
+  try {
+    const result = runEnginePulseTick({root});
+    if (result.transitions.length) console.log(`ENGINE_PULSE transitions=${result.transitions.length} tick=${result.snapshot.tickDurationMs}ms`);
+    return result;
+  } catch (error) {
+    console.warn(`ENGINE_PULSE unavailable: ${redactSecretText(String(error?.message || error), {root})}`);
+    return null;
+  }
+}
+
 // A validated adoption wakes a sleeping watcher; normal claim/lease and repair gates still
 // determine eligibility. The marker itself never authorizes a retry.
 export function createAdoptionWakeup({root, wake, watchFile = fs.watchFile, unwatchFile = fs.unwatchFile} = {}) {
@@ -452,6 +476,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   if(watch){registerAutopilotWatcher(root);process.on("exit",()=>removeAutopilotWatcher(root));}
+  if(watch&&!dryRun)startEnginePulseSidecar(root);
   let drainPollTimer=null,scheduleTimer=null,stopAdoptionWakeup=null;
   const finishIfDrained=()=>{
     const status=acknowledgeAutopilotDrain(root);
@@ -469,15 +494,16 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(watch)markStartup("bootstrap",startupStarted);
   if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);const phaseStart=Date.now();try{const quick=runStaleStateSweep({root,deep:false,pruneOwnedStores:true,phase:"autopilot-watcher-start-quick"});if(!quick.ok)throw new Error("stale-state quick sweep could not complete safely");const sweep=runStaleStateSweep({root,deep:true,pruneOwnedStores:true,timingPhase:"autopilot-watcher-start",phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}finally{markStartup("stale-state-sweep",phaseStart);}}
   if(watch){const phaseStart=Date.now();try{recordWatcherResumeAudit(root);}finally{markStartup("resume-audit",phaseStart);}}
-  if(!initialResult) do { try{const phaseStart=Date.now();initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor,onPhase:markStartup}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});if(watch)markStartup("first-supervisor-pass",phaseStart);}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(!initialResult) do { try{const phaseStart=Date.now();initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor,onPhase:markStartup}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});if(watch)markStartup("first-supervisor-pass",phaseStart);}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} if(watch)recordEnginePulseTick(root); console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
   if(watch)try{recordWatcherStartupTiming({root,supervisor,startedMs:startupStarted,phases:startupPhases});}catch(error){console.warn(`watcher startup timing unavailable: ${redactSecretText(String(error?.message||error),{root})}`);}  if(watch&&initialResult?.status==="paused-p-stage"&&resumeAfterStagePause(root))initialResult={status:"ship-adoption-pause-released"};
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
     const schedule=(delay=15000)=>{
       if(scheduleTimer)clearTimeout(scheduleTimer);
       scheduleTimer=setTimeout(async()=>{
         let result;
-        try {maybeRunDailyMaintenance(root);result=await runOmniRouteReadyWatcherPass({root,supervisor});console.log(JSON.stringify(result));}
+        try {maybeRunDailyMaintenance(root);result=await runOmniRouteReadyWatcherPass({root,supervisor});}
         catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}
+        recordEnginePulseTick(root);console.log(JSON.stringify(result));
         if(finishIfDrained())return;
         // W720: a ship pause only brings the stage to a boundary for its adoption; release it and continue (pending adoption runs first).
         if(result?.status==="paused-p-stage"&&resumeAfterStagePause(root)){initialResult=result;schedule(0);return;}

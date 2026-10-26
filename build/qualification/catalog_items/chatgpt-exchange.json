@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "chatgpt-exchange",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6771,
+      "samples": [
+        {
+          "timestampSec": 1.49,
+          "sha256": "631789f7421912cd3e5d650c6e9028d0e61ec9bd34f9627cbfa3de5fab50e30c",
+          "nonBlank": true,
+          "stdev": 74.202
+        },
+        {
+          "timestampSec": 7.45,
+          "sha256": "6f7ef16afced16a5fa055d1dd42b7043eb661e0b4d20559a963bcb17735d9442",
+          "nonBlank": true,
+          "stdev": 74.202
+        },
+        {
+          "timestampSec": 13.41,
+          "sha256": "d7330535e1bf261d091521c6ec300b2bb759a2c39e878a91ffa01ed6628fe779",
+          "nonBlank": true,
+          "stdev": 74.02
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.49,
+          "sha256": "631789f7421912cd3e5d650c6e9028d0e61ec9bd34f9627cbfa3de5fab50e30c"
+        },
+        {
+          "timestampSec": 7.45,
+          "sha256": "6f7ef16afced16a5fa055d1dd42b7043eb661e0b4d20559a963bcb17735d9442"
+        },
+        {
+          "timestampSec": 13.41,
+          "sha256": "d7330535e1bf261d091521c6ec300b2bb759a2c39e878a91ffa01ed6628fe779"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.49,
+          "sha256": "631789f7421912cd3e5d650c6e9028d0e61ec9bd34f9627cbfa3de5fab50e30c"
+        },
+        {
+          "timestampSec": 7.45,
+          "sha256": "6f7ef16afced16a5fa055d1dd42b7043eb661e0b4d20559a963bcb17735d9442"
+        },
+        {
+          "timestampSec": 13.41,
+          "sha256": "d7330535e1bf261d091521c6ec300b2bb759a2c39e878a91ffa01ed6628fe779"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "136ef94c4300a8be678138e79be0072e7b186e38e3339ae4936bf01dfc2d0635",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:52:33.364Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/chatgpt-exchange.jpg",
+  "contactSheetBytes": 1723,
+  "contactSheetSha256": "a9d8a309d823edaab7aac05caefb05c54ae1eacb0cd9483a2eff27c7ed321b43",
+  "id": "chatgpt-exchange"
+}

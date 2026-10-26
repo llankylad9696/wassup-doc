@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "spotlight-card",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 2,
+      "boundSlotNodes": 2,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5769,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "72eaadbbd10c7b3b264758d03736df2da2f02ba9c4abf7ab66158bd84d116429",
+          "nonBlank": true,
+          "stdev": 51.652
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a",
+          "nonBlank": true,
+          "stdev": 51.651
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a",
+          "nonBlank": true,
+          "stdev": 51.651
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "72eaadbbd10c7b3b264758d03736df2da2f02ba9c4abf7ab66158bd84d116429"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "72eaadbbd10c7b3b264758d03736df2da2f02ba9c4abf7ab66158bd84d116429"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "559987c5a2a04617804375988e43d9ae205ade03eb79e9cb6bf046287fcc6f5a"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c7c441960f4efbcc730aa5c86ac6a91ccd174f96e1290b54bb3c17598f7d3c81",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:03:22.523Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/spotlight-card.jpg",
+  "contactSheetBytes": 2796,
+  "contactSheetSha256": "96f2e951b3d5d468b34499585e6ffcb3ab0ae0048c8c3c00402635a9a98e8f0c",
+  "id": "spotlight-card"
+}

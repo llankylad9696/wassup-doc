@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "north-korea-locked-down",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 3,
+      "counts": {
+        "text": 3,
+        "image": 1,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 25989,
+      "samples": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "b8656855aff713ac815abdc60998536733b11f065a9060357aba16dce254ea9a",
+          "nonBlank": true,
+          "stdev": 35.267
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "44b045aa3687c2ff16cf21b0fb8cb6b161d124a1fa3173c24e483ad2cffd90e2",
+          "nonBlank": true,
+          "stdev": 38.831
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad764617032ab7096872cf93d11b2f9cdc06672f82653f5c2068a37fbfbaeb",
+          "nonBlank": true,
+          "stdev": 46.116
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "b8656855aff713ac815abdc60998536733b11f065a9060357aba16dce254ea9a"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "44b045aa3687c2ff16cf21b0fb8cb6b161d124a1fa3173c24e483ad2cffd90e2"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad764617032ab7096872cf93d11b2f9cdc06672f82653f5c2068a37fbfbaeb"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "b8656855aff713ac815abdc60998536733b11f065a9060357aba16dce254ea9a"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "44b045aa3687c2ff16cf21b0fb8cb6b161d124a1fa3173c24e483ad2cffd90e2"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad764617032ab7096872cf93d11b2f9cdc06672f82653f5c2068a37fbfbaeb"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "b7d97ef2f30aaed007ef29391cc36b79ec9ceeb982a86f368c2e4359149c8dd8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:25:34.553Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/north-korea-locked-down.jpg",
+  "contactSheetBytes": 1767,
+  "contactSheetSha256": "37e8cfcd237082bdbd54d4c263bf6c53455b8d661f288fe3dd8d0cf1df883eb2",
+  "id": "north-korea-locked-down"
+}

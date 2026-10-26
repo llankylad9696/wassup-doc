@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-diff",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 22778,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "e7cd755d9ed2ce71a4102cbb6101320511369a419653a0d0731e63060c74a4aa",
+          "nonBlank": true,
+          "stdev": 70.826
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e",
+          "nonBlank": true,
+          "stdev": 70.823
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e",
+          "nonBlank": true,
+          "stdev": 70.823
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "e7cd755d9ed2ce71a4102cbb6101320511369a419653a0d0731e63060c74a4aa"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "e7cd755d9ed2ce71a4102cbb6101320511369a419653a0d0731e63060c74a4aa"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "5696ceaac0bafa7bdb42a290b8ca4a173f627dd4fe109f4f2095de7973b4dd7e"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c57980a2402998efb2abeae9bc312e1aae86def2da987c1968a76491208af803",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:59:03.697Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-diff.jpg",
+  "contactSheetBytes": 2779,
+  "contactSheetSha256": "16ed18395b9128b64b7843a267d5f18ccda50717bfbb78f7e8fecc70a44d1e62",
+  "id": "code-diff"
+}

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "flash-through-white",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 49395,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "919fa42c2f4d79e7de0925b7fb9a40860925e88907be03ce6eee1b09ab228002",
+          "nonBlank": true,
+          "stdev": 71.348
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "19efbad1c1e0705688d598eafb9646c0eb7a7826c18a4a280cbf2bab3b8630b5",
+          "nonBlank": true,
+          "stdev": 6.559
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "dbe330e19fbdf22e238c81fc836bb86b3a34a8d85618c28856962789e78ea71f",
+          "nonBlank": true,
+          "stdev": 72.249
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "919fa42c2f4d79e7de0925b7fb9a40860925e88907be03ce6eee1b09ab228002"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "19efbad1c1e0705688d598eafb9646c0eb7a7826c18a4a280cbf2bab3b8630b5"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "dbe330e19fbdf22e238c81fc836bb86b3a34a8d85618c28856962789e78ea71f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "919fa42c2f4d79e7de0925b7fb9a40860925e88907be03ce6eee1b09ab228002"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "19efbad1c1e0705688d598eafb9646c0eb7a7826c18a4a280cbf2bab3b8630b5"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "dbe330e19fbdf22e238c81fc836bb86b3a34a8d85618c28856962789e78ea71f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "574842088d9d8e072bf04d7d2146e2d1a748c7d12f63e2c869bcfc4a2865fd91",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:29:25.444Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/flash-through-white.jpg",
+  "contactSheetBytes": 3017,
+  "contactSheetSha256": "0da1dae13ddc4dcce0c5868178387d9bfc8f3164ca59e4a5834f3b2ca0084286",
+  "id": "flash-through-white"
+}

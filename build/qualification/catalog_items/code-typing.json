@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-typing",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 17026,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8d4ccd2a105d7f8ebcbac4eab01b8765a0d557cc0a53611453138b2de6cb0b61",
+          "nonBlank": true,
+          "stdev": 71.751
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f626fd8abc58d6e6a83a1dd4d27fdc42d1d522e8029a2b4e5742b3b14de5b2e1",
+          "nonBlank": true,
+          "stdev": 71.184
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "f9ca4c78fcfcfa6ebd8c9e81791939364b1de617f9a2b61bc1bf71182a3942c9",
+          "nonBlank": true,
+          "stdev": 70.989
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8d4ccd2a105d7f8ebcbac4eab01b8765a0d557cc0a53611453138b2de6cb0b61"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f626fd8abc58d6e6a83a1dd4d27fdc42d1d522e8029a2b4e5742b3b14de5b2e1"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "f9ca4c78fcfcfa6ebd8c9e81791939364b1de617f9a2b61bc1bf71182a3942c9"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8d4ccd2a105d7f8ebcbac4eab01b8765a0d557cc0a53611453138b2de6cb0b61"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "f626fd8abc58d6e6a83a1dd4d27fdc42d1d522e8029a2b4e5742b3b14de5b2e1"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "f9ca4c78fcfcfa6ebd8c9e81791939364b1de617f9a2b61bc1bf71182a3942c9"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "d441cd2acfe92ea6c31ef4249414f1c2443ad5b13ee90eef56b57a7d5d9005fb",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:06:32.220Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-typing.jpg",
+  "contactSheetBytes": 2678,
+  "contactSheetSha256": "64621fc9b0df2c754c93a2a350ad1439f093e086244d31a118835153f7d97306",
+  "id": "code-typing"
+}

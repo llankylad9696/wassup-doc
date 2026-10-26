@@ -125,6 +125,30 @@
       "budgetMs": 60000,
       "basis": "Provisional W198 allocation; no Video 1 stage timing available"
     },
+    "A01": {
+      "budgetMs": 1200000,
+      "basis": "topic selection with compliance + candidate scoring; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
+    "A02": {
+      "budgetMs": 1800000,
+      "basis": "research retrieval and evidence ledger; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
+    "A03": {
+      "budgetMs": 1800000,
+      "basis": "archive pull probe + shot bank; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
+    "A04": {
+      "budgetMs": 3600000,
+      "basis": "Opus script authoring with 3+ revisions; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
+    "A05": {
+      "budgetMs": 1200000,
+      "basis": "AI33 narration TTS; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
+    "A06": {
+      "budgetMs": 300000,
+      "basis": "inbox publish; provisional (W764 2026-10-26): no fresh measured run exists (EP001 authoring_run attempt 16 reused every stage, wallClockMs 0); tighten from validation pass 1 authoring_run wallClockMs"
+    },
     "P00": {
       "budgetMs": 300000,
       "basis": "provisional: bind/qualify is local validation; old S01 budget 10 min; tighten from the EP001 timing ledger (W455)"

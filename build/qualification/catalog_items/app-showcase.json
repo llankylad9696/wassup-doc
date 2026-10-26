@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "app-showcase",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 38,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 24098,
+      "samples": [
+        {
+          "timestampSec": 0.55,
+          "sha256": "4f7d203586bf88fdd59315715afe098597d61aac92b41a4f2a0f3c29c0074c4d",
+          "nonBlank": true,
+          "stdev": 11.915
+        },
+        {
+          "timestampSec": 2.75,
+          "sha256": "451db06aeeb5568670c6971118037285245276130299ad68dc7c8f6a65f3bb2f",
+          "nonBlank": true,
+          "stdev": 12.456
+        },
+        {
+          "timestampSec": 4.95,
+          "sha256": "e48cc3a6d89e7e310e2a57efb7bada505e6efa77d0190d14e5ba0a267e0d8176",
+          "nonBlank": true,
+          "stdev": 12.781
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.55,
+          "sha256": "4f7d203586bf88fdd59315715afe098597d61aac92b41a4f2a0f3c29c0074c4d"
+        },
+        {
+          "timestampSec": 2.75,
+          "sha256": "451db06aeeb5568670c6971118037285245276130299ad68dc7c8f6a65f3bb2f"
+        },
+        {
+          "timestampSec": 4.95,
+          "sha256": "e48cc3a6d89e7e310e2a57efb7bada505e6efa77d0190d14e5ba0a267e0d8176"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.55,
+          "sha256": "4f7d203586bf88fdd59315715afe098597d61aac92b41a4f2a0f3c29c0074c4d"
+        },
+        {
+          "timestampSec": 2.75,
+          "sha256": "451db06aeeb5568670c6971118037285245276130299ad68dc7c8f6a65f3bb2f"
+        },
+        {
+          "timestampSec": 4.95,
+          "sha256": "e48cc3a6d89e7e310e2a57efb7bada505e6efa77d0190d14e5ba0a267e0d8176"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "6cfe274e0cb1aae0f23ce0b2ef1339f5d16a530ba4aecaf4e44e1d08296f0f6a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:18:58.582Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/app-showcase.jpg",
+  "contactSheetBytes": 1774,
+  "contactSheetSha256": "002d192770f66f5b109c22d785df42fb83879bd1fa04d4aa5b70c48a98bc9c18",
+  "id": "app-showcase"
+}

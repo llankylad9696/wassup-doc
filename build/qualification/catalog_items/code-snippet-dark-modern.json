@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-snippet-dark-modern",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 59895,
+      "samples": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "dc78b923f773f878d86334c4c4375448c34ffd714f6782f68268964530a9d240",
+          "nonBlank": true,
+          "stdev": 68.152
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "b7ee49342727a7a3c382cb91122d2d69c720776b0395faaea7d5ea7265e8297e",
+          "nonBlank": true,
+          "stdev": 68.063
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "abdae805a640aaa760790b0a6a9c4bf93ff8f062a0409db708547bd6a23d707f",
+          "nonBlank": true,
+          "stdev": 69.545
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "dc78b923f773f878d86334c4c4375448c34ffd714f6782f68268964530a9d240"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "b7ee49342727a7a3c382cb91122d2d69c720776b0395faaea7d5ea7265e8297e"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "abdae805a640aaa760790b0a6a9c4bf93ff8f062a0409db708547bd6a23d707f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "dc78b923f773f878d86334c4c4375448c34ffd714f6782f68268964530a9d240"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "b7ee49342727a7a3c382cb91122d2d69c720776b0395faaea7d5ea7265e8297e"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "abdae805a640aaa760790b0a6a9c4bf93ff8f062a0409db708547bd6a23d707f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "cffc8eac6530f2cc2c6329b7ab91e45d666965686cbac4e262208086884d7e0c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:06:45.882Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-snippet-dark-modern.jpg",
+  "contactSheetBytes": 3121,
+  "contactSheetSha256": "0f7817e127110c1613c3f25c56b0328220b782b2d5ed1b47f1b35dd3403774eb",
+  "id": "code-snippet-dark-modern"
+}

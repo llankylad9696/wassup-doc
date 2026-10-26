@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "code-shader-dissolve",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 44689,
+      "samples": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "ec4cb45190835bd96fcdc9f922623c40743c239d948264db5ece32df664b941d",
+          "nonBlank": true,
+          "stdev": 73.157
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e",
+          "nonBlank": true,
+          "stdev": 71.462
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e",
+          "nonBlank": true,
+          "stdev": 71.462
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "ec4cb45190835bd96fcdc9f922623c40743c239d948264db5ece32df664b941d"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "ec4cb45190835bd96fcdc9f922623c40743c239d948264db5ece32df664b941d"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "08ad14afe7310c5e8b689210cce6e11ef938bbe9c4ea0d23b4d5e84e2d3bc07e"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "c8db91ac7bf436a155902f7bfb725bec58e0c2facf11a0afd018e8456e0f6d32",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:03:49.917Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-shader-dissolve.jpg",
+  "contactSheetBytes": 2018,
+  "contactSheetSha256": "3eca4c806485cf27dedfcab138328f9254fae2ada34fed455e0de64d68f6f64f",
+  "id": "code-shader-dissolve"
+}

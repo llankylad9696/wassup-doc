@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "code-snippet-apple-terminal-pro",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 10,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5971,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "ebe1f03bb6ee4b433e68d708676607dae52912e3b9ee1668d826ee2d98a1e1e5",
+          "nonBlank": true,
+          "stdev": 73.682
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2",
+          "nonBlank": true,
+          "stdev": 73.225
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2",
+          "nonBlank": true,
+          "stdev": 73.225
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "ebe1f03bb6ee4b433e68d708676607dae52912e3b9ee1668d826ee2d98a1e1e5"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "ebe1f03bb6ee4b433e68d708676607dae52912e3b9ee1668d826ee2d98a1e1e5"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "acfd2f064cb768324df9428ef68b28b172d4e6cdf871adbfec78edf8bcefc9c2"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "f481cdf6fd5c7bb3473c3c70f4294ae50499a9d079f27b9e15720431dabc6f27",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:04:14.174Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-snippet-apple-terminal-pro.jpg",
+  "contactSheetBytes": 1977,
+  "contactSheetSha256": "39b1c289885b268fdc975846871c4444441cce6b1b5170bb75de836b246e649b",
+  "id": "code-snippet-apple-terminal-pro"
+}

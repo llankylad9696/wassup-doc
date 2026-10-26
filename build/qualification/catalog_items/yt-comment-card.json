@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-comment-card",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 3709,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.8,
+          "first": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "second": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 4,
+          "first": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "second": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 7.2,
+          "first": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "second": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "render-failed-or-blank",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "8f07d22d02f74e3700f0ba95fb0f49b98bde867e8e8ee7f19c5f5a1d3c01b3f7",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:46:55.033Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-comment-card.jpg",
+  "contactSheetBytes": 990,
+  "contactSheetSha256": "b73fd4aac13e4571141b5ee058756b5971070badab50f42a7550154efcd076e1",
+  "id": "yt-comment-card"
+}

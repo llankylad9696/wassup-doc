@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-liquid-background",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 49,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 320947,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "e4c99a1ca8c695920ab5454815a6d70d8f638d2e5ff9442f4cd080b15ffe10d0",
+          "nonBlank": true,
+          "stdev": 69.861
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "1310f34ceb8b8ff84499b8b48d8797118a85da932d5d485352db2fd2a818bfca",
+          "nonBlank": true,
+          "stdev": 69.838
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "2cff04310e52b12aea58fa7282bab4d516e1e5df3961a6e3174f10e86abdd9d4",
+          "nonBlank": true,
+          "stdev": 69.932
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "e4c99a1ca8c695920ab5454815a6d70d8f638d2e5ff9442f4cd080b15ffe10d0"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "1310f34ceb8b8ff84499b8b48d8797118a85da932d5d485352db2fd2a818bfca"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "2cff04310e52b12aea58fa7282bab4d516e1e5df3961a6e3174f10e86abdd9d4"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "e4c99a1ca8c695920ab5454815a6d70d8f638d2e5ff9442f4cd080b15ffe10d0"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "1310f34ceb8b8ff84499b8b48d8797118a85da932d5d485352db2fd2a818bfca"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "2cff04310e52b12aea58fa7282bab4d516e1e5df3961a6e3174f10e86abdd9d4"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "19fa256878d51351adc46fd58c913a4e3195f7eefa9bf66ebe0620fae1022724",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:33:15.268Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-liquid-background.jpg",
+  "contactSheetBytes": 3098,
+  "contactSheetSha256": "65ba1efbdb415eff03fcb8a2f1a3cda1f9dc40c5ab1a57bd655f020c6b81117d",
+  "id": "vfx-liquid-background"
+}

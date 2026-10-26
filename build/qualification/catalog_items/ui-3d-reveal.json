@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "ui-3d-reveal",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 136,
+        "image": 1,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 45736,
+      "samples": [
+        {
+          "timestampSec": 1.3,
+          "sha256": "707df7e13b3f674dd2a2d8ca99b2400996966aa03a13d83702563762f1c397b0",
+          "nonBlank": true,
+          "stdev": 69.206
+        },
+        {
+          "timestampSec": 6.5,
+          "sha256": "b3987436fc8de68b4243f051260f091ae1dcd0b39eb876392eb148fdb9ef7fba",
+          "nonBlank": true,
+          "stdev": 68.105
+        },
+        {
+          "timestampSec": 11.7,
+          "sha256": "e4782ae9c3be9f0c3556a0b1a49f93800023467761c3c5c484bda293c8200b66",
+          "nonBlank": true,
+          "stdev": 69.213
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.3,
+          "sha256": "707df7e13b3f674dd2a2d8ca99b2400996966aa03a13d83702563762f1c397b0"
+        },
+        {
+          "timestampSec": 6.5,
+          "sha256": "b3987436fc8de68b4243f051260f091ae1dcd0b39eb876392eb148fdb9ef7fba"
+        },
+        {
+          "timestampSec": 11.7,
+          "sha256": "e4782ae9c3be9f0c3556a0b1a49f93800023467761c3c5c484bda293c8200b66"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.3,
+          "sha256": "707df7e13b3f674dd2a2d8ca99b2400996966aa03a13d83702563762f1c397b0"
+        },
+        {
+          "timestampSec": 6.5,
+          "sha256": "b3987436fc8de68b4243f051260f091ae1dcd0b39eb876392eb148fdb9ef7fba"
+        },
+        {
+          "timestampSec": 11.7,
+          "sha256": "e4782ae9c3be9f0c3556a0b1a49f93800023467761c3c5c484bda293c8200b66"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "abf4a3b79abc7c658afc1985fac56e1eff91266f1d6073921ed0391b1be8facf",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:26:35.467Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/ui-3d-reveal.jpg",
+  "contactSheetBytes": 1647,
+  "contactSheetSha256": "3eee732dcaee363829979256ace80fc44dfc71b69f95178dc77a44c3e02e639d",
+  "id": "ui-3d-reveal"
+}

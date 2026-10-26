@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "x-follow-card",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 3,
+      "boundSlotNodes": 3,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 8989,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "be1c7feb2d0bc8947bed05e5fff63ef712f33e87bf265cdcdc1f2b07cf8dc179",
+          "nonBlank": true,
+          "stdev": 61.237
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2",
+          "nonBlank": true,
+          "stdev": 61.249
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2",
+          "nonBlank": true,
+          "stdev": 61.249
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "be1c7feb2d0bc8947bed05e5fff63ef712f33e87bf265cdcdc1f2b07cf8dc179"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "be1c7feb2d0bc8947bed05e5fff63ef712f33e87bf265cdcdc1f2b07cf8dc179"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "56875046e31ef441467869b587940d4c8d4cd5768221456493dac08179f964a2"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "1dd00fe07ec6c2ced6dd0e6f8ff328882eef18d9164b71a7d3f90570498e231c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:44:51.964Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/x-follow-card.jpg",
+  "contactSheetBytes": 4115,
+  "contactSheetSha256": "bf5ad6513eb77be315cdbb18efc97891b554c0ce63446d1e2dc87bc317feca74",
+  "id": "x-follow-card"
+}

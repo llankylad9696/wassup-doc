@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "us-map-bubble",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5036,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "nonBlank": true,
+          "stdev": 69.522
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "nonBlank": true,
+          "stdev": 69.522
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "nonBlank": true,
+          "stdev": 69.522
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 1.2,
+          "first": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "second": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 6,
+          "first": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "second": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 10.8,
+          "first": "b3cdfa893ae1068f341c869ca8cc7925cb8603ea59c55a0f70d24a1d026c23c3",
+          "second": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "dd1f34c08868639fd930070c3dd66f7d488390ff64ab4e55e61ce09b80852b80",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:29:06.991Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/us-map-bubble.jpg",
+  "contactSheetBytes": 1665,
+  "contactSheetSha256": "e7101fa79fca971c6fee99256c1c49746b2a182895bbf048eba796c0ec59a72f",
+  "id": "us-map-bubble"
+}

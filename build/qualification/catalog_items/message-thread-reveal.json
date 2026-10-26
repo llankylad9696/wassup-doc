@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "message-thread-reveal",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 129,
+        "image": 2,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 33198,
+      "samples": [
+        {
+          "timestampSec": 2.577,
+          "sha256": "a14d76cbd66e8be19b6e10239792de1b609cd7e15a1ed18e0e66f0636c5d01a8",
+          "nonBlank": true,
+          "stdev": 66.804
+        },
+        {
+          "timestampSec": 12.883,
+          "sha256": "a0fc82db4e09fdfa7a06c07e3a7f791c8201af1dc4d08942c00f57a7dfcd362c",
+          "nonBlank": true,
+          "stdev": 66.784
+        },
+        {
+          "timestampSec": 23.19,
+          "sha256": "bf115252fda671cf5f08b4505414d9c41531785e25d93cedd6cfb962b33a7c78",
+          "nonBlank": true,
+          "stdev": 66.427
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2.577,
+          "sha256": "a14d76cbd66e8be19b6e10239792de1b609cd7e15a1ed18e0e66f0636c5d01a8"
+        },
+        {
+          "timestampSec": 12.883,
+          "sha256": "a0fc82db4e09fdfa7a06c07e3a7f791c8201af1dc4d08942c00f57a7dfcd362c"
+        },
+        {
+          "timestampSec": 23.19,
+          "sha256": "bf115252fda671cf5f08b4505414d9c41531785e25d93cedd6cfb962b33a7c78"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.577,
+          "sha256": "a14d76cbd66e8be19b6e10239792de1b609cd7e15a1ed18e0e66f0636c5d01a8"
+        },
+        {
+          "timestampSec": 12.883,
+          "sha256": "a0fc82db4e09fdfa7a06c07e3a7f791c8201af1dc4d08942c00f57a7dfcd362c"
+        },
+        {
+          "timestampSec": 23.19,
+          "sha256": "bf115252fda671cf5f08b4505414d9c41531785e25d93cedd6cfb962b33a7c78"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c6fb53921f2997e7530921a00e7845b0a428bb36384884e530602285cbaa1076",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:13:10.560Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/message-thread-reveal.jpg",
+  "contactSheetBytes": 3243,
+  "contactSheetSha256": "23801b8448217becbe3d0ba749d3c9b5a146db8b863a5bd0479aac3236984845",
+  "id": "message-thread-reveal"
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "cinemagraph",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5921,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f",
+          "nonBlank": true,
+          "stdev": 68.061
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f",
+          "nonBlank": true,
+          "stdev": 68.061
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f",
+          "nonBlank": true,
+          "stdev": 68.061
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "5fe5bc37e5d359a08c5d71d12872dd428ce2404a3ab8c9ddec14f2885eb2776f"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "3f6a078a99c8ba03efafa33a12ce6bc0563217ac169ed0755f29ff53ddee47f7",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:55:21.830Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/cinemagraph.jpg",
+  "contactSheetBytes": 1538,
+  "contactSheetSha256": "7a4bcbb6fcffcd878a596e5fc116c8a90397b3e709dc6dfb29fc8fe80ded6d3b",
+  "id": "cinemagraph"
+}

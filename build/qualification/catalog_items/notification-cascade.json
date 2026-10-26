@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "notification-cascade",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 20,
+        "image": 2,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 16169,
+      "samples": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "e1e09d9fa1f7b24eecaad727ba2e28c019a45e1282d91702fd38bf9522141a1d",
+          "nonBlank": true,
+          "stdev": 37.447
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "90a1a1f559cae77fb144924449dc083361928d9859ce9a32ea3c2cc2db6db991",
+          "nonBlank": true,
+          "stdev": 37.444
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "12c1b8899068f833bc7968d66a8300c96321dabc012bd4dd28f80bc7631131ed",
+          "nonBlank": true,
+          "stdev": 70.122
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "e1e09d9fa1f7b24eecaad727ba2e28c019a45e1282d91702fd38bf9522141a1d"
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "90a1a1f559cae77fb144924449dc083361928d9859ce9a32ea3c2cc2db6db991"
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "12c1b8899068f833bc7968d66a8300c96321dabc012bd4dd28f80bc7631131ed"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "e1e09d9fa1f7b24eecaad727ba2e28c019a45e1282d91702fd38bf9522141a1d"
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "90a1a1f559cae77fb144924449dc083361928d9859ce9a32ea3c2cc2db6db991"
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "12c1b8899068f833bc7968d66a8300c96321dabc012bd4dd28f80bc7631131ed"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c4d1835d1b89e5c10bb4b24cee0ddc867c2b6996e2efd8d9652f1805c10ad13e",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:27:30.318Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/notification-cascade.jpg",
+  "contactSheetBytes": 1526,
+  "contactSheetSha256": "da26d98d348db6a2739c1be3dc71efb6f3c9566dce99c7fc421db8ee94fa4a18",
+  "id": "notification-cascade"
+}

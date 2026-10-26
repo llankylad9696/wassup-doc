@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "extruded-logo",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3760,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6",
+          "nonBlank": true,
+          "stdev": 71.13
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6",
+          "nonBlank": true,
+          "stdev": 71.13
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6",
+          "nonBlank": true,
+          "stdev": 71.13
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "5a5b5e5f4c0ae756c045ccc972b697aeee23ce46e05dfce32a1f9d4a6d06c4b6"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "7e1e6436efc49c89f6d36f29dc4854c4451bdcec1dc9b402232b32e10cbc1fcf",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:26:41.392Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/extruded-logo.jpg",
+  "contactSheetBytes": 1532,
+  "contactSheetSha256": "6e91ddbfbaee750a57ec7a536ff4e40356cac3773d316efa306b566709de0dac",
+  "id": "extruded-logo"
+}

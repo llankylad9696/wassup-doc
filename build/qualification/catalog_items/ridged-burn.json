@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "ridged-burn",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 51341,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "cddc44618c1d7b19d0484e69bc4c5e925cbd387c93efa49b31c0084e23d5e325",
+          "nonBlank": true,
+          "stdev": 70.517
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "76da6cfa11d8a778d00f1b5dba79f41c75cfdc569b3d84fdf9a9d27898be8013",
+          "nonBlank": true,
+          "stdev": 53.307
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "1908c695f63a4190b1b78646e5d77fe7e07a4a564c4c4fb0e8c0249666c5e70c",
+          "nonBlank": true,
+          "stdev": 57.509
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "cddc44618c1d7b19d0484e69bc4c5e925cbd387c93efa49b31c0084e23d5e325"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "76da6cfa11d8a778d00f1b5dba79f41c75cfdc569b3d84fdf9a9d27898be8013"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "1908c695f63a4190b1b78646e5d77fe7e07a4a564c4c4fb0e8c0249666c5e70c"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "0796cd5cfaa31e5ecc31e82c5e289a676fdb2f52452bada7fb23d655aed9141e"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "8c23019e5bc126a23b0d61d8d3c0e34d8c6efe16a619a770b0fc4d0aecba2193"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "3c421ff64c8f630d985ff16857b87c86023d2f6bfc40b7948159d5bdfb8a7477"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.4,
+          "first": "cddc44618c1d7b19d0484e69bc4c5e925cbd387c93efa49b31c0084e23d5e325",
+          "second": "0796cd5cfaa31e5ecc31e82c5e289a676fdb2f52452bada7fb23d655aed9141e"
+        },
+        {
+          "timestampSec": 2,
+          "first": "76da6cfa11d8a778d00f1b5dba79f41c75cfdc569b3d84fdf9a9d27898be8013",
+          "second": "8c23019e5bc126a23b0d61d8d3c0e34d8c6efe16a619a770b0fc4d0aecba2193"
+        },
+        {
+          "timestampSec": 3.6,
+          "first": "1908c695f63a4190b1b78646e5d77fe7e07a4a564c4c4fb0e8c0249666c5e70c",
+          "second": "3c421ff64c8f630d985ff16857b87c86023d2f6bfc40b7948159d5bdfb8a7477"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "4224d029fe08c0345a38c133163329948dc130f5436b03ce70c313858c8b2bf0",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:46:15.536Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/ridged-burn.jpg",
+  "contactSheetBytes": 3770,
+  "contactSheetSha256": "76b71c98f3f321edcc2fba04d1a979a2112de811ab79d15deaabbf2010662c79",
+  "id": "ridged-burn"
+}

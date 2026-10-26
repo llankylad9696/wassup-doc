@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "animated-bar-chart",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 3,
+      "boundSlotNodes": 3,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7360,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2936f3d5b90a19bd3b6da4a09f283a57d0dbd741e416edd6d7d706c5bfa47ceb",
+          "nonBlank": true,
+          "stdev": 31.364
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5",
+          "nonBlank": true,
+          "stdev": 31.41
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5",
+          "nonBlank": true,
+          "stdev": 31.41
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2936f3d5b90a19bd3b6da4a09f283a57d0dbd741e416edd6d7d706c5bfa47ceb"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "2936f3d5b90a19bd3b6da4a09f283a57d0dbd741e416edd6d7d706c5bfa47ceb"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "780ce54219f7151fa3a527fa729daa599269c4c1e712b040fa44f370b7a09aa5"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "ef26217981d06b704097b7d0b83376d37943531543b573f64af58ab94e9a2ad4",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:17:11.537Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/animated-bar-chart.jpg",
+  "contactSheetBytes": 3546,
+  "contactSheetSha256": "97b75ff7c71b66dd8da3c7d1bc60766b1deb98b55a08a1ac0f2384041e1c878e",
+  "id": "animated-bar-chart"
+}

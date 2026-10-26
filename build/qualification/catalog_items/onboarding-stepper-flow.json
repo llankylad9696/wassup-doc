@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "onboarding-stepper-flow",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 7,
+      "boundSlotNodes": 7,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6379,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37bd99773689c014820be42d7eb6da34e356b8f2120a49576350729c9e6ca6fa",
+          "nonBlank": true,
+          "stdev": 14.241
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc",
+          "nonBlank": true,
+          "stdev": 14.244
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc",
+          "nonBlank": true,
+          "stdev": 14.244
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37bd99773689c014820be42d7eb6da34e356b8f2120a49576350729c9e6ca6fa"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37bd99773689c014820be42d7eb6da34e356b8f2120a49576350729c9e6ca6fa"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9a724ca2f2300ff559f9d8466bd77a8357e94ad61ed8913f87348a5971eb0edc"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2f8611c6e40a1a33561991c050d3e4ed281b7e1d06202011f46d6675c8e8d816",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:30:26.868Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/onboarding-stepper-flow.jpg",
+  "contactSheetBytes": 2354,
+  "contactSheetSha256": "c9cfdbc13110ecc950ad9bdda8b9dcaecf630714a0d1e87cdc6fb832f5ee2154",
+  "id": "onboarding-stepper-flow"
+}

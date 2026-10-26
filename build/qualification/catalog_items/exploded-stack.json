@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "exploded-stack",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3319,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d",
+          "nonBlank": true,
+          "stdev": 3.123
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d",
+          "nonBlank": true,
+          "stdev": 3.123
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d",
+          "nonBlank": true,
+          "stdev": 3.123
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "b60a155f19e3a65e7933130d11dc01ac4f15d7ef39587da1e58517115d37717d"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "ee1402fc4a345dfcd32b5857c1a1f7c8d51df0c203e375b33600362c999eab12",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:26:13.530Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/exploded-stack.jpg",
+  "contactSheetBytes": 1061,
+  "contactSheetSha256": "479af40725938a2947c49841912ceb22cd4ed9eca3501801afaaca7cb591b00e",
+  "id": "exploded-stack"
+}

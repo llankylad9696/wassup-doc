@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "lens-flare",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "webgpu-unavailable"
+    }
+  },
+  "reasons": [
+    "webgpu-unavailable"
+  ],
+  "itemHash": "cc2eb06e81ec13738bccb14400f40c29628054060432f9ae20cebf97ed866b6d",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:55:35.122Z",
+  "contactSheet": null,
+  "id": "lens-flare"
+}

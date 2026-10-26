@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "name": "swipe-rail",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 3250,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.5,
+          "first": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "second": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 2.5,
+          "first": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "second": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 4.5,
+          "first": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "second": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "render-failed-or-blank",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "75481d2f316089e2d418c0a1bdc4b356a394bfc3d1998334bba8f71a7b5df17e",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:08:33.020Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/swipe-rail.jpg",
+  "contactSheetBytes": 988,
+  "contactSheetSha256": "50ef7a698cae3bdc802900238f2542b59723c2c0bf01190767b574cc2c5643e6",
+  "id": "swipe-rail"
+}

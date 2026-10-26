@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CanaryFixtureV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "fixtureId", "passId", "episodeId", "createdAt", "artifacts", "media"],
+  "properties": {
+    "schemaVersion": {"const": "CanaryFixtureV1"},
+    "fixtureId": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "passId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "artifacts": {"type": "array", "items": {"$ref": "#/$defs/artifact"}},
+    "media": {"type": "array", "items": {"$ref": "#/$defs/media"}}
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourcePath", "fixturePath", "sha256", "bytes", "kind"],
+      "properties": {
+        "sourcePath": {"type": "string", "minLength": 1},
+        "fixturePath": {"type": "string", "pattern": "^objects/[a-f0-9]{64}\\.bin$"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "kind": {"enum": ["text", "json", "narration-audio"]}
+      }
+    },
+    "media": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourcePath", "sha256", "provider", "id", "recipe"],
+      "properties": {
+        "sourcePath": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "provider": {"type": "string", "minLength": 1},
+        "id": {"type": "string", "minLength": 1},
+        "recipe": {"type": "object"}
+      }
+    }
+  }
+}

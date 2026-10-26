@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-light",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 8,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 23083,
+      "samples": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7",
+          "nonBlank": true,
+          "stdev": 70.508
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "978b551463f6893db11a921ad1ed0d9849a79739b1462e37f2f93fb4af98ba9e",
+          "nonBlank": true,
+          "stdev": 14.313
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "f4a823774859344f0e5711396465f50174b50377560f1a4cb03c6245ea8b4443",
+          "nonBlank": true,
+          "stdev": 70.557
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "978b551463f6893db11a921ad1ed0d9849a79739b1462e37f2f93fb4af98ba9e"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "f4a823774859344f0e5711396465f50174b50377560f1a4cb03c6245ea8b4443"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "61e1080146661450efe2978591f78361621705cbe5761a56334d9c9de763807a"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "f4a823774859344f0e5711396465f50174b50377560f1a4cb03c6245ea8b4443"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 10.5,
+          "first": "978b551463f6893db11a921ad1ed0d9849a79739b1462e37f2f93fb4af98ba9e",
+          "second": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "183550370812cbcfde16a1de11eb0155f98a6f7de70ebb6a3f814fa402e89be8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:20:17.984Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-light.jpg",
+  "contactSheetBytes": 1682,
+  "contactSheetSha256": "78e034687848be9a8defe01ed3a14b6ce65a4b6386646a535a724f92c31845af",
+  "id": "transitions-light"
+}

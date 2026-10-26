@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "liquid-glass-notification",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 3,
+      "counts": {
+        "text": 9,
+        "image": 1,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 83970,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7da022d4e4ce54c3b20c1490cf299d7cf7f27ba46c28a820801c544c90643c2f",
+          "nonBlank": true,
+          "stdev": 54.275
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "bc1430559bba85b61405be3acf0120ac0acde527d601abec46a000c2cb483b38",
+          "nonBlank": true,
+          "stdev": 44.986
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "51ed0da7548889382401be91404ffee819d2cd141ea97842245d7960e831c354",
+          "nonBlank": true,
+          "stdev": 50.572
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7da022d4e4ce54c3b20c1490cf299d7cf7f27ba46c28a820801c544c90643c2f"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "bc1430559bba85b61405be3acf0120ac0acde527d601abec46a000c2cb483b38"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "51ed0da7548889382401be91404ffee819d2cd141ea97842245d7960e831c354"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "7da022d4e4ce54c3b20c1490cf299d7cf7f27ba46c28a820801c544c90643c2f"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "bc1430559bba85b61405be3acf0120ac0acde527d601abec46a000c2cb483b38"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "51ed0da7548889382401be91404ffee819d2cd141ea97842245d7960e831c354"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "cee8e23fa859412b43aa974be44b2ead0dc5dbb05e2c922111826455ef26cbf5",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:59:56.134Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/liquid-glass-notification.jpg",
+  "contactSheetBytes": 3242,
+  "contactSheetSha256": "da088a2a665edbf9966e0a51c2b279340897e4e91b31a40825beb7e9520d4f61",
+  "id": "liquid-glass-notification"
+}

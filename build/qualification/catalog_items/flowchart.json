@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "flowchart",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 11,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6252,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300",
+          "nonBlank": true,
+          "stdev": 6.164
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300",
+          "nonBlank": true,
+          "stdev": 6.164
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300",
+          "nonBlank": true,
+          "stdev": 6.164
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "f367f95d9f064a66c3d97b58a3f057253b6367ed96f2da1c2831776360f6e300"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "a5ac9ece6acecc02c388dd91fa2ab56530615256348a99ac4261e575afe6e8d5",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:30:41.919Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/flowchart.jpg",
+  "contactSheetBytes": 1113,
+  "contactSheetSha256": "3a73fc57f596a40eb6fff2f82bd14ffea3e6b56aa9a61eca1a8195597169ad8b",
+  "id": "flowchart"
+}

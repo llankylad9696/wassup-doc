@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "mk-placeholder-grid",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 13986,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "80398053cf6b21c5a8a74579fe902ddc7f918592c295662e7a42c6a6303f5fa0",
+          "nonBlank": true,
+          "stdev": 19.371
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "5ef6eb08433de4063d99a31dfa72131cfde8dda1f9b7e18d767f15ecfd5aed0f",
+          "nonBlank": true,
+          "stdev": 19.63
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "f01cec6700c4793183500c5b514f3d0e5583dd0a2b4a9588ec3590611b83763a",
+          "nonBlank": true,
+          "stdev": 19.695
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "80398053cf6b21c5a8a74579fe902ddc7f918592c295662e7a42c6a6303f5fa0"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "5ef6eb08433de4063d99a31dfa72131cfde8dda1f9b7e18d767f15ecfd5aed0f"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "f01cec6700c4793183500c5b514f3d0e5583dd0a2b4a9588ec3590611b83763a"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "80398053cf6b21c5a8a74579fe902ddc7f918592c295662e7a42c6a6303f5fa0"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "474c5f4d20d4bc23fe3bce74d370221837dc1ba91e8598d9e16453bce2af6421"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "2d246d40067a91672b70b023770f7975d4e6d962ca793ed9b4ba23550279c731"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 4,
+          "first": "5ef6eb08433de4063d99a31dfa72131cfde8dda1f9b7e18d767f15ecfd5aed0f",
+          "second": "80398053cf6b21c5a8a74579fe902ddc7f918592c295662e7a42c6a6303f5fa0"
+        },
+        {
+          "timestampSec": 7.2,
+          "first": "f01cec6700c4793183500c5b514f3d0e5583dd0a2b4a9588ec3590611b83763a",
+          "second": "474c5f4d20d4bc23fe3bce74d370221837dc1ba91e8598d9e16453bce2af6421"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "0da8f183976f2408c5066a7629f98e0b01e1bee0d0e9068d9974d2b1f65e4d5a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:15:43.265Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/mk-placeholder-grid.jpg",
+  "contactSheetBytes": 1842,
+  "contactSheetSha256": "2d0932046294842777fb8ec049cb40fd1fd3e87b32a97662696bd209bd7dc371",
+  "id": "mk-placeholder-grid"
+}

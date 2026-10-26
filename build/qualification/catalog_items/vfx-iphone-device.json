@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-iphone-device",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 15,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 4750,
+      "samples": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "nonBlank": false,
+          "stdev": 0
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 1.5,
+          "first": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "second": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        },
+        {
+          "timestampSec": 7.5,
+          "first": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "second": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        },
+        {
+          "timestampSec": 13.5,
+          "first": "563acc8606d84f126b0017c5c6cb593be2ff299e0fd454af839e19e0d2578709",
+          "second": "191c300efb0d63508f277a5f7b9075fd80d661922a56df8b377dfb1b173ce645"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "render-failed-or-blank",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "a7516dce6ff0a86ba1f06445c25577434587a2cd368f6d316ea54ac5f0be0022",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:33:41.704Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-iphone-device.jpg",
+  "contactSheetBytes": 988,
+  "contactSheetSha256": "d3798e3815839226cdb08528fb84b40d3f32f7f858f749bdc119300c10f3425e",
+  "id": "vfx-iphone-device"
+}

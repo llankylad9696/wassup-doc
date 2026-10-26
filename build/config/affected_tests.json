@@ -1362,6 +1362,8 @@
       "path": "build/tools/autopilot.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_w765_engine_pulse.mjs",
+        "build/tools/test_w765_pulse_sidecar.mjs",
         "build/tools/test_p_supervisor.mjs",
         "build/tools/test_job_revision.mjs",
         "build/tools/test_agent_space_route.mjs"
@@ -3122,7 +3124,8 @@
     {
       "path": "build/config/duration_budgets.json",
       "tests": [
-        "build/tools/test_stage_timing.mjs"
+        "build/tools/test_stage_timing.mjs",
+        "build/tools/test_w764_validation_scorecard.mjs"
       ]
     },
     {
@@ -3586,7 +3589,7 @@
     },
     {
       "path": "build/config/p05_demand.json",
-      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs", "build/tools/test_w754_p05_search_ahead.mjs"]
+      "tests": ["build/tools/test_p05_ladder_retry.mjs", "build/tools/test_wikimedia_media_policy.mjs", "build/tools/test_w754_p05_search_ahead.mjs", "build/tools/test_w762_p05_cascade.mjs"]
     },
     {
       "path": "build/tools/lib/p05_replenish.mjs",
@@ -3595,6 +3598,114 @@
     {
       "path": "build/tools/lib/p05_candidate_prefilter.mjs",
       "tests": ["build/tools/test_w754_p05_search_ahead.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_embed_rank.mjs",
+      "tests": ["build/tools/test_w762_p05_cascade.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p05_warm_index.mjs",
+      "tests": ["build/tools/test_w762_p05_cascade.mjs"]
+    },
+    {
+      "path": "build/tools/p05_embed_bakeoff.mjs",
+      "tests": ["build/tools/test_w762_p05_cascade.mjs"]
+    },
+    {
+      "path": "build/tools/test_w762_p05_cascade.mjs",
+      "tests": ["build/tools/test_w762_p05_cascade.mjs"]
+    },
+    {
+      "path": "build/tools/lib/validation_scorecard.mjs",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/tools/validation_scorecard.mjs",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/tools/canary_capture.mjs",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/schemas/ValidationScorecardV1.schema.json",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/schemas/ValidationDefectV1.schema.json",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/schemas/CanaryFixtureV1.schema.json",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/tools/test_w764_validation_scorecard.mjs",
+      "tests": ["build/tools/test_w764_validation_scorecard.mjs"]
+    },
+    {
+      "path": "build/tools/lib/engine_pulse.mjs",
+      "tests": ["build/tools/test_w765_engine_pulse.mjs", "build/tools/test_w765_pulse_sidecar.mjs", "plan/tools/test_stage_pulse.mjs", "plan/tools/test_director_watch.mjs"]
+    },
+    {
+      "path": "build/tools/engine_pulse_sidecar.mjs",
+      "tests": ["build/tools/test_w765_pulse_sidecar.mjs"]
+    },
+    {
+      "path": "build/config/engine_pulse_policy.json",
+      "tests": ["build/tools/test_w765_engine_pulse.mjs", "build/tools/test_w765_pulse_sidecar.mjs", "plan/tools/test_stage_pulse.mjs"]
+    },
+    {
+      "path": "build/schemas/EnginePulseV1.schema.json",
+      "tests": ["build/tools/test_w765_engine_pulse.mjs"]
+    },
+    {
+      "path": "build/schemas/EnginePulseAlertV1.schema.json",
+      "tests": ["build/tools/test_w765_engine_pulse.mjs"]
+    },
+    {
+      "path": "build/tools/test_w765_engine_pulse.mjs",
+      "tests": ["build/tools/test_w765_engine_pulse.mjs"]
+    },
+    {
+      "path": "build/tools/test_w765_pulse_sidecar.mjs",
+      "tests": ["build/tools/test_w765_pulse_sidecar.mjs"]
+    },
+    {
+      "path": "plan/tools/stage_pulse.mjs",
+      "tests": ["plan/tools/test_stage_pulse.mjs", "plan/tools/test_director_watch.mjs"]
+    },
+    {
+      "path": "build/tools/build_catalog_index.mjs",
+      "tests": ["build/tools/test_w751a_catalog_index.mjs"]
+    },
+    {
+      "path": "build/tools/lib/catalog_item_qualification.mjs",
+      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w751a_catalog_qualification.mjs"]
+    },
+    {
+      "path": "build/tools/qualify_catalog_items.mjs",
+      "tests": ["build/tools/test_w751a_catalog_qualification.mjs"]
+    },
+    {
+      "path": "build/config/hyperframes_catalog_index.json",
+      "tests": ["build/tools/test_w751a_catalog_index.mjs"]
+    },
+    {
+      "path": "build/qualification/catalog_items/**",
+      "tests": ["build/tools/test_w751a_catalog_qualification.mjs"]
+    },
+    {
+      "path": "build/tools/test_w751a_catalog_index.mjs",
+      "tests": ["build/tools/test_w751a_catalog_index.mjs"]
+    },
+    {
+      "path": "build/tools/test_w751a_catalog_qualification.mjs",
+      "tests": ["build/tools/test_w751a_catalog_qualification.mjs"]
+    },
+    {
+      "path": "build/tools/test_hyperframes_registry_watch.mjs",
+      "tests": ["build/tools/test_hyperframes_registry_watch.mjs"]
     },
     {
       "path": "build/tools/ecosystem_census.mjs",

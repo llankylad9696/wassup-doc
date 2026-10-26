@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ValidationScorecardV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "passId", "episodeId", "generatedAt", "status", "stages", "blockers", "evidence"],
+  "properties": {
+    "schemaVersion": {"const": "ValidationScorecardV1"},
+    "passId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "status": {"enum": ["CLEAN", "BLOCKED"]},
+    "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}},
+    "blockers": {"type": "array", "items": {"$ref": "#/$defs/blocker"}},
+    "evidence": {"$ref": "#/$defs/evidence"}
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["episodeAuthority", "authoringMap", "executionMap", "budgetConfig", "defectLedger"],
+      "properties": {
+        "episodeAuthority": {"type": "string", "minLength": 1},
+        "authoringMap": {"type": "string", "minLength": 1},
+        "executionMap": {"type": "string", "minLength": 1},
+        "budgetConfig": {"type": "string", "minLength": 1},
+        "defectLedger": {"type": "string", "minLength": 1}
+      }
+    },
+    "stageEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["map", "receipt", "completion", "wallClock", "reuse", "budget", "defects"],
+      "properties": {
+        "map": {"type": "string", "minLength": 1},
+        "receipt": {"type": "string", "minLength": 1},
+        "completion": {"type": "string", "minLength": 1},
+        "wallClock": {"type": "string", "minLength": 1},
+        "reuse": {"type": "string", "minLength": 1},
+        "budget": {"type": "string", "minLength": 1},
+        "defects": {"type": "string", "minLength": 1}
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "family", "status", "reasons", "wallClockMs", "budgetMs", "reuse", "gateStatus", "defectRowIds", "evidence"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"},
+        "family": {"enum": ["authoring", "production"]},
+        "status": {"enum": ["PASS", "FAIL"]},
+        "reasons": {"type": "array", "items": {"enum": ["missing-evidence", "invalid-evidence", "identity-mismatch", "gate-not-pass", "output-missing", "output-hash-mismatch", "wallclock-missing", "wallclock-identity-mismatch", "budget-missing", "over-budget", "reuse-evidence-missing", "reuse-defect"]}},
+        "wallClockMs": {"type": ["number", "null"], "minimum": 0},
+        "budgetMs": {"type": ["integer", "null"], "minimum": 1},
+        "reuse": {"enum": ["fresh", "identity-reuse", "unknown"]},
+        "gateStatus": {"enum": ["PASS", "FAIL", "unknown"]},
+        "defectRowIds": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"}},
+        "evidence": {"$ref": "#/$defs/stageEvidence"}
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stageId", "reason", "evidencePath"],
+      "properties": {
+        "stageId": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"},
+        "reason": {"enum": ["missing-evidence", "invalid-evidence", "identity-mismatch", "gate-not-pass", "output-missing", "output-hash-mismatch", "wallclock-missing", "wallclock-identity-mismatch", "budget-missing", "over-budget", "reuse-evidence-missing", "reuse-defect", "intervention-recorded"]},
+        "evidencePath": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

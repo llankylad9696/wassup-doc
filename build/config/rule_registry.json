@@ -137,6 +137,14 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/engine_pulse_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/hyperframes_catalog_index.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/domain_strategies.json",
       "tier": "AUTO"
     },
@@ -2736,6 +2744,81 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "validation-scorecard-clean-pass",
+      "statement": "Every mapped authoring and production stage must have current PASS evidence and be within its configured budget for a CLEAN validation pass; any intervention blocks CLEAN. Canary capture requires CLEAN, copies only text/JSON and narration audio, and records footage/stills as hashes with provider/id re-fetch recipes.",
+      "source": "plan/orders/W764/W764.opus.md, decisions 1–4",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/validation_scorecard.mjs",
+          "symbol": "computeValidationScorecard"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/canary_capture.mjs",
+          "symbol": "captureCanary"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/canary_capture.mjs",
+          "symbol": "verifyCanary"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w764_validation_scorecard.mjs",
+          "symbol": "W764 validation scorecard and canary fixtures PASS",
+          "assertion": "assert.equal(clean.status, \"CLEAN\", JSON.stringify(clean.blockers));"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-engine-pulse-policy",
+      "statement": "build/config/engine_pulse_policy.json is the engine pulse policy (per-stage outcome profiles, engine probe thresholds, tick budget and interval; W765); it is HARDCODED and its registration is regression-tested.",
+      "source": "build/config/engine_pulse_policy.json (engine pulse thresholds); plan/orders/W765/W765.opus.md; DECISIONS 2026-10-26 Engine pulse inside the agent",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/engine_pulse.mjs",
+          "symbol": "loadEnginePulsePolicy"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-hyperframes-catalog-index",
+      "statement": "build/config/hyperframes_catalog_index.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/hyperframes_catalog_index.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
     },
     {
       "id": "config-governance-domain-strategies",

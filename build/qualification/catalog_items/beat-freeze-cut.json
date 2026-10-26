@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "beat-freeze-cut",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 15,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 52262,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "0922a002a95f2d5e4f89bee2f86e4199522e33f3317b65b950f896262042a4bd",
+          "nonBlank": true,
+          "stdev": 71.939
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "8eb8234910a79b37c4788d0c193c966719dc9a8fc03ba7aed3e04d00d4a10c73",
+          "nonBlank": true,
+          "stdev": 71.977
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "9744f3392f39c4ae2277212d849d0aeff6b938da9c41c3ad8fa58daf86b0a302",
+          "nonBlank": true,
+          "stdev": 68.192
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "0922a002a95f2d5e4f89bee2f86e4199522e33f3317b65b950f896262042a4bd"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "8eb8234910a79b37c4788d0c193c966719dc9a8fc03ba7aed3e04d00d4a10c73"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "9744f3392f39c4ae2277212d849d0aeff6b938da9c41c3ad8fa58daf86b0a302"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "0922a002a95f2d5e4f89bee2f86e4199522e33f3317b65b950f896262042a4bd"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "8eb8234910a79b37c4788d0c193c966719dc9a8fc03ba7aed3e04d00d4a10c73"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "9744f3392f39c4ae2277212d849d0aeff6b938da9c41c3ad8fa58daf86b0a302"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "6557156dd6ec58d93817631e535658d6bb5dc0895e715bef5e6f099a209d80d2",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:24:06.099Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/beat-freeze-cut.jpg",
+  "contactSheetBytes": 2379,
+  "contactSheetSha256": "f123af8d4ef1fca618766baa44194af60186d5645414a8849da0dc592ef36f37",
+  "id": "beat-freeze-cut"
+}

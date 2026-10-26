@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "signup-flow",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 6,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 6,
+      "boundSlotNodes": 6,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6331,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f77c85b76be79ad047117d8ea71af0b44ae911d27e182439e1290d06d1a7c9db",
+          "nonBlank": true,
+          "stdev": 22.42
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa",
+          "nonBlank": true,
+          "stdev": 22.42
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa",
+          "nonBlank": true,
+          "stdev": 22.42
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f77c85b76be79ad047117d8ea71af0b44ae911d27e182439e1290d06d1a7c9db"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f77c85b76be79ad047117d8ea71af0b44ae911d27e182439e1290d06d1a7c9db"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0a2528a73bb8bd8f57f1e22a729a20e0211c702d37b356b4469d42f5783d24aa"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "b91e5d283e2c568cc38adc08b32bf2cbfd5b3202180cea72801ca855ba8963c9",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:58:59.686Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/signup-flow.jpg",
+  "contactSheetBytes": 2755,
+  "contactSheetSha256": "ed26df6dc2427b8dda7add4d96eec222882331a40942b425b0f16b5f26b194a6",
+  "id": "signup-flow"
+}

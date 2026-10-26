@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "camera-rig-depth-stack",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 2,
+      "boundSlotNodes": 2,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 6420,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "27d464cf97ad07c8e46e364a9385174b69cce5e89b2a155f7f6a3209dddccf31",
+          "nonBlank": true,
+          "stdev": 42.636
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059",
+          "nonBlank": true,
+          "stdev": 42.634
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059",
+          "nonBlank": true,
+          "stdev": 42.634
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "27d464cf97ad07c8e46e364a9385174b69cce5e89b2a155f7f6a3209dddccf31"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "27d464cf97ad07c8e46e364a9385174b69cce5e89b2a155f7f6a3209dddccf31"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "30aa13a8e3cac6904f1442f4476b5715f7eb5f24c89f0504568ea37301809059"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "69ca2c0de69d88f8297d31f8508302221c65783c3adafe7f56ad9dc4185e5df2",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:29:56.340Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/camera-rig-depth-stack.jpg",
+  "contactSheetBytes": 3102,
+  "contactSheetSha256": "77e48fcb3d911e7326965aee64be7c5dceea3c97f8fdabd42455e42a6bfa4b08",
+  "id": "camera-rig-depth-stack"
+}

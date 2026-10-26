@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "telemetry-hud",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 2809,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877",
+          "nonBlank": false,
+          "stdev": 0.033
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "8bce3064c280d28d1c4e5612c21ba8e13497c48627d53f4178ad347f80cb4877"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "9191f6917a9e45a1ee1411a62b9f2fcce1390d9af8e0e2b1dc2fa29cfa379815",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:09:08.911Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/telemetry-hud.jpg",
+  "contactSheetBytes": 990,
+  "contactSheetSha256": "b73fd4aac13e4571141b5ee058756b5971070badab50f42a7550154efcd076e1",
+  "id": "telemetry-hud"
+}

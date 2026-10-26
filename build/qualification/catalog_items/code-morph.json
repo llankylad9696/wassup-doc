@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "code-morph",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 43864,
+      "samples": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "e6f1708f758d81d14a1e95dedd145ec0cb84fa05fe964165d23e25cfd6478134",
+          "nonBlank": true,
+          "stdev": 70.707
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "14abf943442069df369aec37ce526effd0af576bcb134a689cae0e8722c03820",
+          "nonBlank": true,
+          "stdev": 71.012
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "e81972f8b7ad297d05448fc61c1bada5e57ba0a330cd1c06e648efd9dc87b0f8",
+          "nonBlank": true,
+          "stdev": 71.244
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "e6f1708f758d81d14a1e95dedd145ec0cb84fa05fe964165d23e25cfd6478134"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "14abf943442069df369aec37ce526effd0af576bcb134a689cae0e8722c03820"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "e81972f8b7ad297d05448fc61c1bada5e57ba0a330cd1c06e648efd9dc87b0f8"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "34ff24f7a5bc6a3603e7e9e7466db93315c8148b56238c89e3d7c911b2dff467"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "45bf8ef1ab9e34314fc9f9e5b6783142a817fa08628cbebd16ca98258565a717"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "230f95d4b54e8b51e0f406bf2a715fc1109584962a0bac270df594b7d665bccb"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.7,
+          "first": "e6f1708f758d81d14a1e95dedd145ec0cb84fa05fe964165d23e25cfd6478134",
+          "second": "34ff24f7a5bc6a3603e7e9e7466db93315c8148b56238c89e3d7c911b2dff467"
+        },
+        {
+          "timestampSec": 3.5,
+          "first": "14abf943442069df369aec37ce526effd0af576bcb134a689cae0e8722c03820",
+          "second": "45bf8ef1ab9e34314fc9f9e5b6783142a817fa08628cbebd16ca98258565a717"
+        },
+        {
+          "timestampSec": 6.3,
+          "first": "e81972f8b7ad297d05448fc61c1bada5e57ba0a330cd1c06e648efd9dc87b0f8",
+          "second": "230f95d4b54e8b51e0f406bf2a715fc1109584962a0bac270df594b7d665bccb"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "90691d6915f9ab4e78960e8f52709e20cb93116ae077a886944a65f70f25ec51",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:01:00.953Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-morph.jpg",
+  "contactSheetBytes": 2846,
+  "contactSheetSha256": "8c933c94373fbae23ca02f73612ca9cf849cef27c603638dd7312bf9b58eb0d1",
+  "id": "code-morph"
+}

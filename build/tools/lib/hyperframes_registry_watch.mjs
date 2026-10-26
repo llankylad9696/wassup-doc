@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { buildHyperFramesCatalogIndex } from "./hyperframes_catalog.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 
@@ -10,7 +9,8 @@ const PIN = "0.8.67";
 const json = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const atomic = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" }); renameWithRetry(tmp, file, {removeSourceOnFailure: true}); };
-const identity = item => `${String(item.type || item.sourceRecordType || "").toLowerCase()}:${String(item.name || "").toLowerCase()}`;
+const identity = item => `${String(item.type || item.sourceRecordType || "").replace(/^hyperframes:/,"" ).toLowerCase()}:${String(item.name || "").toLowerCase()}`;
+const catalogIdentityHash = item => digest(JSON.stringify({name:String(item.name||""),type:String(item.type||item.sourceRecordType||"").replace(/^hyperframes:/,"" ).toLowerCase(),title:String(item.title||item.name||""),description:String(item.description||""),tags:Array.isArray(item.tags)?item.tags.map(String):[],dimensions:item.dimensions||null,duration:item.duration??item.durationSeconds??null}));
 
 function pinnedHyperFrames(root) {
   const pkg = json(path.join(root, "package.json"), {}), installed = json(path.join(root, "node_modules", "hyperframes", "package.json"), {});
@@ -50,15 +50,18 @@ export function inspectHyperFramesRegistryWatch({ root = process.cwd(), now = ne
   const fresh = Number.isFinite(nextTime) && nextTime > now.getTime()
     ? true
     : Number.isFinite(age) && now.getTime() - age <= Number(settings.maxAgeSeconds || 86400) * 1000;
-  const review = json(path.join(root, settings.reviewFile), {});
-  const indexRelative = settings.indexFile || "build/runtime/maintenance/hyperframes_catalog_index.json";
+  const intake = json(path.join(root, settings.intakeFile || "build/qualification/catalog_items/intake.json"), {});
+  const indexRelative = settings.indexFile || "build/config/hyperframes_catalog_index.json";
   const index = json(path.join(root, indexRelative), {});
-  const indexFresh = index?.kind === "hyperframes-catalog-index" && index.generatedAt === inventory?.checkedAt && index.counts?.registryItems === inventory?.itemCount && index.counts?.total === index.items?.length && index.items?.every(row => row.compatibility?.pinnedHyperFrames === inventory?.pinnedVersion)
+  const indexItems=Array.isArray(index?.items)?index.items:[];
+  const indexFresh = index?.kind === "hyperframes-catalog-index" && index.counts?.registryItems === inventory?.itemCount && index.counts?.total === indexItems.length && indexItems.filter(row=>row.type!=="example-port").length===inventory?.itemCount && Array.isArray(inventory?.items) && inventory.items.every(row=>indexItems.some(item=>item.id===row.name&&item.registryIdentityHash===catalogIdentityHash(row)))
+    && indexItems.every(row => row.compatibility?.pinnedHyperFrames === inventory?.pinnedVersion)
     && index.counts?.integratedRegistryItems + index.counts?.genericCatalogItems === index.counts?.registryItems
-    && index.items.filter(row => row.tier === "integrated" && row.type !== "example-port").length === index.counts?.integratedRegistryItems
-    && index.items.filter(row => row.tier === "catalog").length === index.counts?.genericCatalogItems
-    && index.items.filter(row => row.type === "example-port").length === index.counts?.integratedExamplePorts;
-  return { fresh: fresh && indexFresh, lastCheckedAt, status: inventory?.status || "missing", indexFresh, indexCount: index?.counts?.total || 0, pendingReviewCount: Array.isArray(review.items) ? review.items.filter(row => row.status === "review-required").length : 0 };
+    && indexItems.filter(row => row.tier === "integrated" && row.type !== "example-port").length === index.counts?.integratedRegistryItems
+    && indexItems.filter(row => row.tier === "catalog").length === index.counts?.genericCatalogItems
+    && indexItems.filter(row => row.type === "example-port").length === index.counts?.integratedExamplePorts;
+  const pendingIntakeCount=Array.isArray(intake.items)?intake.items.filter(row=>row.status==="pending").length:0;
+  return { fresh: fresh && indexFresh, lastCheckedAt, status: inventory?.status || "missing", indexFresh, indexCount: index?.counts?.total || 0, pendingIntakeCount, pendingReviewCount:pendingIntakeCount };
 }
 
 /** Daily, read-only registry inventory comparison. It never installs or enables catalog items. */
@@ -81,13 +84,27 @@ export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(
     atomic(path.join(root, settings.inventoryFile), { ...existing, ...failure, ...(existing.checkedAt ? { checkedAt: existing.checkedAt } : {}) });
     return { ...failure, discovered: 0 };
   }
-  const priorIds = new Set(prior.items.map(identity));
+  const priorMap = new Map(prior.items.map(row=>[identity(row),row]));
   const liveIds = new Set(live.map(identity));
-  const pending = json(path.join(root, settings.reviewFile), {});
-  const reviewMap = new Map((Array.isArray(pending.items) ? pending.items : []).filter(row => row?.name).map(row => [identity(row), row]));
-  const discovered = live.filter(item => !priorIds.has(identity(item))).map(item => ({ ...item, reviewId: `registry:${item.type}:${item.name}`, status: "review-required", firstSeenAt: now.toISOString(), sourceInventory: prior.source, pinnedVersion: installed.version, autoAdopted: false }));
-  for (const row of discovered) if (!reviewMap.has(identity(row))) reviewMap.set(identity(row), row);
-  const reviewItems = [...reviewMap.values()].map(row => ({ ...row, presentInCurrentRegistry: liveIds.has(identity(row)), autoAdopted: false })).sort((a, b) => identity(a).localeCompare(identity(b)));
+  const intakeFile=settings.intakeFile||"build/qualification/catalog_items/intake.json";
+  const existingIntake=json(path.join(root,intakeFile),{});
+  const intakeMap=new Map((Array.isArray(existingIntake.items)?existingIntake.items:[]).filter(row=>row?.name).map(row=>[identity(row),row]));
+  const discovered=live.filter(item=>!priorMap.has(identity(item))||catalogIdentityHash(priorMap.get(identity(item)))!==catalogIdentityHash(item)).map(item=>{
+    const previous=priorMap.get(identity(item));
+    return{...item,intakeId:`registry:${item.type}:${item.name}`,status:"pending",changeKind:previous?"changed":"new",firstSeenAt:intakeMap.get(identity(item))?.firstSeenAt||now.toISOString(),sourceInventory:prior.source,pinnedVersion:installed.version,registryIdentityHash:catalogIdentityHash(item)};
+  });
+  for(const row of discovered)intakeMap.set(identity(row),{...intakeMap.get(identity(row)),...row,status:"pending",autoAdoption:false});
+  const removed=prior.items.filter(row=>!liveIds.has(identity(row)));
+  for(const row of removed){
+    const recordFile=path.join(root,"build/qualification/catalog_items",`${row.name}.json`);
+    const record=json(recordFile);
+    if(record){
+      const stale={...record,status:"STALE",staleAt:now.toISOString(),staleReason:"registry-item-removed",previousStatus:record.status};
+      atomic(recordFile,stale);
+    }
+    const entry=intakeMap.get(identity(row));if(entry)intakeMap.set(identity(row),{...entry,status:"stale",staleAt:now.toISOString(),staleReason:"registry-item-removed"});
+  }
+  const intakeItems=[...intakeMap.values()].sort((a,b)=>identity(a).localeCompare(identity(b)));
   const inventory = {
     schemaVersion: 1,
     status: "current",
@@ -99,16 +116,11 @@ export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(
     itemCount: live.length,
     items: live,
     priorInventory: prior.source,
-    addedSincePrior: discovered.map(row => row.reviewId),
-    removedSincePrior: prior.items.filter(row => !liveIds.has(identity(row))).map(row => identity(row)).sort(),
+    addedSincePrior: discovered.filter(row=>row.changeKind==="new").map(row => row.intakeId),
+    changedSincePrior: discovered.filter(row=>row.changeKind==="changed").map(row=>row.intakeId),
+    removedSincePrior: removed.map(row => identity(row)).sort(),
   };
-  const baseline = json(path.join(root, settings.baselineInventoryFile), {});
-  const adopted = json(path.join(root, settings.adoptedTreatmentsFile || "build/config/hyperframes_catalog_adopted.json"), {});
-  const authoritativeRecords=[...baseline.records,...live.map(row=>{const source=baseline.records.find(item=>item?.name?.toLowerCase()===row.name.toLowerCase()&&item.sourceCollection==="HeyGen HyperFrames registry / CLI catalog")||{};return{...source,inventoryId:`registry:${row.name}`,sourceCollection:"HeyGen HyperFrames registry / CLI catalog",sourceRecordType:row.type,name:row.name,title:row.title,description:row.description,tags:row.tags||[],dimensions:row.dimensions||source.dimensions,durationSeconds:row.duration??source.durationSeconds,license:source.license||"Apache-2.0 (repository default; item metadata has no override; review bundled third-party assets separately)",licenseEvidence:source.licenseEvidence||"HyperFrames package declares Apache-2.0; no per-item license field",versionCompatibility:{pinnedHyperFrames:installed.version,...source.versionCompatibility,minimumCliVersion:source.versionCompatibility?.minimumCliVersion||"not declared in item metadata",compatibilityOn0_8_67:source.versionCompatibility?.compatibilityOn0_8_67||"not individually verified",compatibilityNote:source.versionCompatibility?.compatibilityNote||"Registry metadata does not prove compatibility; verify in an isolated fixture render."}}})];
-  const index = buildHyperFramesCatalogIndex({registryItems:live,inventoryRecords:authoritativeRecords,pinnedVersion:installed.version,adopted,now});
-  if (index.counts.registryItems !== inventory.itemCount || index.counts.integratedRegistryItems + index.counts.genericCatalogItems !== inventory.itemCount || index.counts.total !== index.items.length) throw new Error("hyperframes-catalog-index-invalid: index does not account for every pinned registry item and integrated port");
   atomic(path.join(root, settings.inventoryFile), inventory);
-  atomic(path.join(root, settings.reviewFile), { schemaVersion: 1, status: reviewItems.some(row => row.status === "review-required") ? "review-required" : "clear", updatedAt: now.toISOString(), autoAdoption: false, items: reviewItems });
-  atomic(path.join(root, settings.indexFile || "build/runtime/maintenance/hyperframes_catalog_index.json"), index);
-  return { status: "current", checkedAt: inventory.checkedAt, discovered: discovered.length, removed: inventory.removedSincePrior.length, reviewFile: settings.reviewFile, inventoryFile: settings.inventoryFile, indexFile: settings.indexFile || "build/runtime/maintenance/hyperframes_catalog_index.json", indexCount:index.counts.total, itemCount: live.length };
+  atomic(path.join(root,intakeFile),{schemaVersion:1,status:intakeItems.some(row=>row.status==="pending")?"pending":"clear",updatedAt:now.toISOString(),source:"pinned hyperframes catalog",autoAdoption:false,items:intakeItems});
+  return { status: "current", checkedAt: inventory.checkedAt, discovered: discovered.filter(row=>row.changeKind==="new").length, changed:discovered.filter(row=>row.changeKind==="changed").length, removed: inventory.removedSincePrior.length, intakeFile, inventoryFile: settings.inventoryFile, indexFile: settings.indexFile || "build/config/hyperframes_catalog_index.json", indexCount:live.length, itemCount: live.length };
 }

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "name": "whip-pan",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 42691,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "0e5e5e939dd49f711d80d97e24fb4aacbfc32daaaf05f37896cbdd525d1be60a",
+          "nonBlank": true,
+          "stdev": 70.483
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "7e179df0abb56cca4caf49db429dc15519570485950e7e966a503df47a4b8a98",
+          "nonBlank": true,
+          "stdev": 64.355
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "a69d64d7c41af29f46f63c12c310009a9f4aef8fe35faff9f7f66ddbb60cdc60",
+          "nonBlank": true,
+          "stdev": 56.43
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "0e5e5e939dd49f711d80d97e24fb4aacbfc32daaaf05f37896cbdd525d1be60a"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "7e179df0abb56cca4caf49db429dc15519570485950e7e966a503df47a4b8a98"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "a69d64d7c41af29f46f63c12c310009a9f4aef8fe35faff9f7f66ddbb60cdc60"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "87a52359b687de4936849b3b9ff36e3dec4f61ab49a02f3224a284414eb1146f"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "d2cc91391dfceaf9cafb23a10cb646135367b60fb7de228d94d9fb6f43b48621"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "ea997fccacc30468ffc200174dc392e84fdbbecdd315510eee5c1e5a7621747b"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.4,
+          "first": "0e5e5e939dd49f711d80d97e24fb4aacbfc32daaaf05f37896cbdd525d1be60a",
+          "second": "87a52359b687de4936849b3b9ff36e3dec4f61ab49a02f3224a284414eb1146f"
+        },
+        {
+          "timestampSec": 2,
+          "first": "7e179df0abb56cca4caf49db429dc15519570485950e7e966a503df47a4b8a98",
+          "second": "d2cc91391dfceaf9cafb23a10cb646135367b60fb7de228d94d9fb6f43b48621"
+        },
+        {
+          "timestampSec": 3.6,
+          "first": "a69d64d7c41af29f46f63c12c310009a9f4aef8fe35faff9f7f66ddbb60cdc60",
+          "second": "ea997fccacc30468ffc200174dc392e84fdbbecdd315510eee5c1e5a7621747b"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "4d6417808c58de0805b71660952f3dc97fad92f6b424a0cbbec6b320f11e2d4b",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:41:27.019Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/whip-pan.jpg",
+  "contactSheetBytes": 3301,
+  "contactSheetSha256": "49f75cf7091684fc7840fd67352ead636bee2d00ca96e755088fc98f09c1d078",
+  "id": "whip-pan"
+}

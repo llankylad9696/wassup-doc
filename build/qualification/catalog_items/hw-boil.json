@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "name": "hw-boil",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 4,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": [
+        {
+          "family": "Caveat",
+          "status": "error"
+        }
+      ]
+    },
+    "domText": {
+      "pass": false,
+      "visibleNodes": 4,
+      "boundSlotNodes": 3,
+      "leftovers": [
+        "BOIL \"CALM\" · STROKE \"PLAIN\""
+      ],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 3624,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af",
+          "nonBlank": true,
+          "stdev": 67.53
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af",
+          "nonBlank": true,
+          "stdev": 67.53
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "37073f0b461869ef09c7c031b356607bcf2db9a45911dcaf1860dc7bce0fb1af"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "residual-placeholder-text",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "aca4aef20f980846d36d5e6920e5fde8eb98be77bcadec778514a0a6f2941ecc",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:46:43.799Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/hw-boil.jpg",
+  "contactSheetBytes": 1369,
+  "contactSheetSha256": "c2b003104b0f8b6c2a5105fa6e0c18895da03b5a1f11cdc45c47ab008262eedf",
+  "id": "hw-boil"
+}

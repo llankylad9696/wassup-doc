@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "name": "caption-gradient-fill",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://fonts.googleapis.com/css2?family=Montserrat:wght@900&display=swap",
+          "directive": "style-src-elem"
+        },
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7580,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4",
+          "nonBlank": true,
+          "stdev": 6.614
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d64ae5a90fc9d2f4c7e03e805c2a58ae8d412656e50393e02a54977ee9e4bfbb",
+          "nonBlank": true,
+          "stdev": 6.618
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0edcf6cf78ced0c84b4f5dbbcea996591ed1223ece292447fb07b5a31aa450ef",
+          "nonBlank": true,
+          "stdev": 6.657
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d64ae5a90fc9d2f4c7e03e805c2a58ae8d412656e50393e02a54977ee9e4bfbb"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0edcf6cf78ced0c84b4f5dbbcea996591ed1223ece292447fb07b5a31aa450ef"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "398bcd5c088aac96d1a51e059f06167708c536d3cc70766cd32648cc19d6c7d4"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "d64ae5a90fc9d2f4c7e03e805c2a58ae8d412656e50393e02a54977ee9e4bfbb"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "0edcf6cf78ced0c84b4f5dbbcea996591ed1223ece292447fb07b5a31aa450ef"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "network-isolation-failed",
+    "external-fonts-present"
+  ],
+  "itemHash": "c546015d672d509c6237bab52458012a8a15907b673b1dba1b8034716c1bb5ca",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:35:18.272Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/caption-gradient-fill.jpg",
+  "contactSheetBytes": 1124,
+  "contactSheetSha256": "cee936b2cabc4ef9485a0a26c66e1ea48594b697ae1d2b10c11f31ffecbee182",
+  "id": "caption-gradient-fill"
+}

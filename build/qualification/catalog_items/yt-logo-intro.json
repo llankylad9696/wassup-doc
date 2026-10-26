@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-logo-intro",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 18961,
+      "samples": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "b74ebfbe530dfde3aa17b27c25a0a3d41e785f58b212f6fec0c8e4d769e3bbcc",
+          "nonBlank": true,
+          "stdev": 2.438
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "0cd4060b64c9b504bd8319b100204c63106935c470f83bbf0157fdd3aaff657a",
+          "nonBlank": true,
+          "stdev": 2.452
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "53db1b020387da4270fff13108042d3e67cfb3eb3d785259e7deefc5491efb0f",
+          "nonBlank": true,
+          "stdev": 2.444
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "b74ebfbe530dfde3aa17b27c25a0a3d41e785f58b212f6fec0c8e4d769e3bbcc"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "0cd4060b64c9b504bd8319b100204c63106935c470f83bbf0157fdd3aaff657a"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "53db1b020387da4270fff13108042d3e67cfb3eb3d785259e7deefc5491efb0f"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.6,
+          "sha256": "1d411f57ce277b4638472e943dc5cbb1f3730491518f745a40e028dab8341525"
+        },
+        {
+          "timestampSec": 3,
+          "sha256": "4641065edb5cde1a584725b3ee43ec70ea5394c2672cbdc3e0a3d354c55de8de"
+        },
+        {
+          "timestampSec": 5.4,
+          "sha256": "cc9b605a21c83c5a018128265bd2409e996faa183ed9d1b0ba4f47c5f0b54423"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.6,
+          "first": "b74ebfbe530dfde3aa17b27c25a0a3d41e785f58b212f6fec0c8e4d769e3bbcc",
+          "second": "1d411f57ce277b4638472e943dc5cbb1f3730491518f745a40e028dab8341525"
+        },
+        {
+          "timestampSec": 3,
+          "first": "0cd4060b64c9b504bd8319b100204c63106935c470f83bbf0157fdd3aaff657a",
+          "second": "4641065edb5cde1a584725b3ee43ec70ea5394c2672cbdc3e0a3d354c55de8de"
+        },
+        {
+          "timestampSec": 5.4,
+          "first": "53db1b020387da4270fff13108042d3e67cfb3eb3d785259e7deefc5491efb0f",
+          "second": "cc9b605a21c83c5a018128265bd2409e996faa183ed9d1b0ba4f47c5f0b54423"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "a22f1e61c78059e63a0601c01a525514b6da5659f29eb10eed733265868c3eef",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:48:38.850Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-logo-intro.jpg",
+  "contactSheetBytes": 1208,
+  "contactSheetSha256": "9c8c35a9639fc673e891b2559b583855f3ee994bf32f200535e1c388a351c5ec",
+  "id": "yt-logo-intro"
+}

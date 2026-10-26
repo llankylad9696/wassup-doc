@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "stagger-lattice",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 0,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 8411,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "e872b269cbe5756416e92d40bc65059bdbba49c9a2d77eb981b5196cd634e21c",
+          "nonBlank": true,
+          "stdev": 27.669
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7",
+          "nonBlank": true,
+          "stdev": 27.705
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7",
+          "nonBlank": true,
+          "stdev": 27.705
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "e872b269cbe5756416e92d40bc65059bdbba49c9a2d77eb981b5196cd634e21c"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "e872b269cbe5756416e92d40bc65059bdbba49c9a2d77eb981b5196cd634e21c"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "cd9b056e1e0ed80d44e14717196de1a88c448a6ebbaa65718c872262db8e56c7"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "c1bc8dcbf76651e6da42c5e9099feda3b9cab817c1f6ff94b1e97d17e83840b9",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:03:32.648Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/stagger-lattice.jpg",
+  "contactSheetBytes": 3880,
+  "contactSheetSha256": "75775ffcf8eb4a8cf752778fae87e73048eb616dbf1c1188098dfaa8edcec0b5",
+  "id": "stagger-lattice"
+}

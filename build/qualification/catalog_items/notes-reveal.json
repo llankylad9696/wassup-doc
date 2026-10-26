@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "notes-reveal",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 47,
+        "image": 1,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 46595,
+      "samples": [
+        {
+          "timestampSec": 2.485,
+          "sha256": "21276a304ce4279cb3dc11f750a58b9be63e2166f278bcd4f71f396f1863f0dc",
+          "nonBlank": true,
+          "stdev": 13.332
+        },
+        {
+          "timestampSec": 12.425,
+          "sha256": "0c7e1429cc0fedbae154d023045a76ab177f337f5dd2fa9ca076db5ae4e0f51d",
+          "nonBlank": true,
+          "stdev": 14.244
+        },
+        {
+          "timestampSec": 22.365,
+          "sha256": "229df2e51845bc77e6de854540938702e8ebf44695391154bb1812a08f80c4fd",
+          "nonBlank": true,
+          "stdev": 10.399
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2.485,
+          "sha256": "21276a304ce4279cb3dc11f750a58b9be63e2166f278bcd4f71f396f1863f0dc"
+        },
+        {
+          "timestampSec": 12.425,
+          "sha256": "0c7e1429cc0fedbae154d023045a76ab177f337f5dd2fa9ca076db5ae4e0f51d"
+        },
+        {
+          "timestampSec": 22.365,
+          "sha256": "229df2e51845bc77e6de854540938702e8ebf44695391154bb1812a08f80c4fd"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.485,
+          "sha256": "21276a304ce4279cb3dc11f750a58b9be63e2166f278bcd4f71f396f1863f0dc"
+        },
+        {
+          "timestampSec": 12.425,
+          "sha256": "0c7e1429cc0fedbae154d023045a76ab177f337f5dd2fa9ca076db5ae4e0f51d"
+        },
+        {
+          "timestampSec": 22.365,
+          "sha256": "229df2e51845bc77e6de854540938702e8ebf44695391154bb1812a08f80c4fd"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2bc1aa44d7da265bcf0f959b72eabf20f33c3389c35aa0070ef299217a94e12d",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:26:59.046Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/notes-reveal.jpg",
+  "contactSheetBytes": 2523,
+  "contactSheetSha256": "d2f3854c859c248f488589cd104b163729649578f034dfe973cfb8f38d39d1e4",
+  "id": "notes-reveal"
+}

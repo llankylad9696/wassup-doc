@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "ripple-waves",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 68064,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "174cfac7f0b97f1b551b07fd935b792033875429013f66101622a0f9a49e8f54",
+          "nonBlank": true,
+          "stdev": 61.281
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "654391259ec77c79047a77bcb592d5cba8648493626f51841c6b518c0e3df6fc",
+          "nonBlank": true,
+          "stdev": 43.921
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7b2deb64ae45a9dbab6ea0708c22590eeadf733b47df04ea39ed7ef3369e0882",
+          "nonBlank": true,
+          "stdev": 42.8
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "174cfac7f0b97f1b551b07fd935b792033875429013f66101622a0f9a49e8f54"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "654391259ec77c79047a77bcb592d5cba8648493626f51841c6b518c0e3df6fc"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7b2deb64ae45a9dbab6ea0708c22590eeadf733b47df04ea39ed7ef3369e0882"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "174cfac7f0b97f1b551b07fd935b792033875429013f66101622a0f9a49e8f54"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "654391259ec77c79047a77bcb592d5cba8648493626f51841c6b518c0e3df6fc"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "7b2deb64ae45a9dbab6ea0708c22590eeadf733b47df04ea39ed7ef3369e0882"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "152a1b8553c54e31c58c379b4aa3a63a71867d7d588780ab2f243030c51c9693",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:47:49.099Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/ripple-waves.jpg",
+  "contactSheetBytes": 3513,
+  "contactSheetSha256": "216ea59111adeb4b016f2e208df22dec7fa826ede710026e0cbbe045e2ef8f1e",
+  "id": "ripple-waves"
+}

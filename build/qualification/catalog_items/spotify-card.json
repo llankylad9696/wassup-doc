@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "name": "spotify-card",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 11341,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "ca18f0367759f8a362a1df2b82a6c32b349bf6abdb1f5fb4a65bafdcd61fc837",
+          "nonBlank": true,
+          "stdev": 14.611
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "2763e2be44413439432f3c628705d91b07ca6dfc27305751984847ed226b4134",
+          "nonBlank": true,
+          "stdev": 16.514
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "4140b395ae98b496176401af94724272f1b6613b76001259194ab8ac991e562b",
+          "nonBlank": true,
+          "stdev": 11.682
+        }
+      ]
+    },
+    "execution": {
+      "pass": false,
+      "reason": "HyperFrames GPU render failed (exit=1)"
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "HyperFrames GPU render failed (exit=1)"
+  ],
+  "itemHash": "53f740a657cb7b8d83e86c726a071b86bdf27796e521b3ed15b7b31fe711a22e",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:01:57.502Z",
+  "contactSheet": null,
+  "id": "spotify-card"
+}

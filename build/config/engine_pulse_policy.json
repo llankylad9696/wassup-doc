@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "basis": "W727 (user 2026-10-24: 'a professional monitor that immediately picks up if things are moving correctly, not realizing after wasted wall clock'). Stage check-ins only prove liveness (CPU/output): EP001 P05 checked in PROGRESSING at 18:00 while p05-gemini-judge rows were rate-limit errors and units deferred claude-desktop-unavailable. The pulse reads the stage's own outcome signals over a sliding window and alerts within one poll after warm-up.",
+  "windowSeconds": 180,
+  "warmupSeconds": 180,
+  "spendTailMaxBytes": 67108864,
+  "default": {
+    "llmErrorShare": {
+      "minCalls": 20,
+      "max": 0.5
+    },
+    "bridgeWaitSeconds": 120,
+    "alertOverBudget": true
+  },
+  "stages": {
+    "P05": {
+      "taskPrefixes": [
+        "p05-"
+      ],
+      "unitsDir": "checks/units",
+      "warmupSeconds": 420,
+      "warmupBasis": "W733: P05 prepares ~5.5 min (pool load, pair planning, checkpoint replay) before its first judge call (EP001 2026-10-24 22:45-22:49); a 180 s warm-up raised a false throughput alert at t=3m every start",
+      "throughputFloors": {
+        "p05-luna-judge": {
+          "targetOkPerMinute": 8,
+          "alertBelowShare": 0.5,
+          "basis": "W748: 8 Codex calls in flight (B+C x 4) at ~57 s each = ~8.4 calls/min, 16 pairs per call (~135 pairs/min)",
+          "saturatedInFlight": 8
+        },
+        "p05-gemini-judge": {
+          "targetOkPerMinute": 150,
+          "alertBelowShare": 0.5,
+          "standbyWhileActive": "p05-luna-judge",
+          "basis": "W722 target: 19 keys at flash-lite, >= 150 judge calls/min; half the target is a fault, not noise",
+          "saturatedInFlight": 24,
+          "demandLimitedMaxErrorShare": 0.2,
+          "demandBasis": "W733: EP001 P05 01:13-01:21 on W735 ran 125/126 ok at avg 6.9 in flight (adaptive cap 64): fewer than 24 calls in flight with <= 20% errors means the judge waits for pairs, not a judge fault"
+        }
+      },
+      "deferredShare": {
+        "minUnits": 20,
+        "max": 0.3
+      },
+      "dominantCauseShare": 0.6,
+      "noUnitProgressSeconds": 240
+    }
+  },
+  "stageDefaults": {
+    "profile": {
+      "unitProgress": {
+        "source": "stage-output-mtime",
+        "quietSeconds": 900,
+        "basis": "W765: default stages get a progress signal from their declared output paths; fifteen minutes allows two five-minute check-in intervals plus startup work before declaring no progress."
+      },
+      "llmErrorShare": {
+        "minCalls": 20,
+        "max": 0.5,
+        "basis": "W727: require at least twenty calls and alert when more than half fail, avoiding a verdict from a small sample."
+      },
+      "bridgeWaitSeconds": 120,
+      "bridgeBasis": "W727: an unanswered desktop-session request older than two minutes is actionable; the caller itself can wait longer, so this detects degradation early.",
+      "durationBudget": {
+        "fallbackMs": 1800000,
+        "basis": "W765: authoring map stages have no duration_budgets.json row; use a provisional thirty-minute budget until stage-specific measured budgets exist."
+      },
+      "taskPrefixes": "stage-lowercase-hyphen"
+    }
+  },
+  "probes": {
+    "tick": {
+      "budgetMs": 1000,
+      "basis": "W765 decision one: keep each pulse tick bounded to at most one second; measured over-budget ticks are faults.",
+      "intervalSeconds": 60,
+      "intervalBasis": "W765 collection: the sidecar ticks every 60 s, the W727 stage_pulse --follow default, so a fault alerts within one minute of its window; a 1 s tick budget keeps the cost under 2%."
+    },
+    "providerRoute": {
+      "freshnessMaxAgeSeconds": 86400,
+      "basis": "The provider contract watch publishes a daily observation; a stage using a degraded or stale observed route needs a typed fault."
+    },
+    "bridge": {
+      "waitSeconds": 120,
+      "basis": "W727 bridge threshold: two minutes catches a lapsed answer path before the caller's twenty-minute timeout."
+    },
+    "disk": {
+      "marginBytes": 1073741824,
+      "basis": "W765: keep one additional GiB above disk_budget.hardFloorBytes while an active stage consumes temporary storage."
+    },
+    "lock": {
+      "staleAgeSeconds": 120,
+      "basis": "build/tools/lib/stage_journal.mjs uses a two-minute heartbeat stale boundary; only an older lock with a dead owner is stale."
+    },
+    "rateLimit": {
+      "windowSeconds": 180,
+      "minCalls": 20,
+      "maxShare": 0.25,
+      "basis": "W727's three-minute observation window; require twenty provider calls and alert when rate-limit events exceed one quarter across its key buckets."
+    },
+    "reuse": {
+      "basis": "build/tools/lib/reuse_audit.mjs classifies an unchanged-identity miss as UNDECLARED_PATH; that is evidence a last-PASS identity was rerun without a declared invalidation."
+    },
+    "stageBudget": {
+      "warnAtShare": 0.8,
+      "alertAtShare": 1,
+      "basis": "W528 wall-clock review: warn at eighty percent of the declared budget and alert once the full budget is consumed; report overrun minutes as minutes lost."
+    }
+  }
+}

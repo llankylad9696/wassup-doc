@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "domain-warp-dissolve",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 86357,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "1d30d1579c00478390bc012f62aedb35c7d53f643d976ada561883762c094463",
+          "nonBlank": true,
+          "stdev": 70.996
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "373155a9ce8a101a00bb9976a21cd30355776525be4c7118b000175cb236d9c2",
+          "nonBlank": true,
+          "stdev": 58.828
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "1ce6628386f9842260f0ef28efe6b92bdddb23fe372bbec1f7f06199cbfa7d4a",
+          "nonBlank": true,
+          "stdev": 74.022
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "1d30d1579c00478390bc012f62aedb35c7d53f643d976ada561883762c094463"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "373155a9ce8a101a00bb9976a21cd30355776525be4c7118b000175cb236d9c2"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "1ce6628386f9842260f0ef28efe6b92bdddb23fe372bbec1f7f06199cbfa7d4a"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "1d30d1579c00478390bc012f62aedb35c7d53f643d976ada561883762c094463"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "373155a9ce8a101a00bb9976a21cd30355776525be4c7118b000175cb236d9c2"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "1ce6628386f9842260f0ef28efe6b92bdddb23fe372bbec1f7f06199cbfa7d4a"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "f09a5455c201598875279d6598ea91117a9458ca9fdf73cb6cd75d9d1f82e2a0",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:23:08.634Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/domain-warp-dissolve.jpg",
+  "contactSheetBytes": 4549,
+  "contactSheetSha256": "b1e48c276aed2ff0c7785b82f518c3d50c7994ddc46155ec23bab432350c2ac4",
+  "id": "domain-warp-dissolve"
+}

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "terminal-simulator",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 1,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 5,
+      "boundSlotNodes": 5,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3873,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "nonBlank": true,
+          "stdev": 67.984
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "nonBlank": true,
+          "stdev": 67.984
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "nonBlank": true,
+          "stdev": 67.984
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "f2de4cecef1083924c0641306c57d726492d9adcdc6049b81867eaf33d30e773"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "eced8e391290bfcb0c65e3925745690adfb024049e83d7f0b847cbc0d3a4b961"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "eced8e391290bfcb0c65e3925745690adfb024049e83d7f0b847cbc0d3a4b961"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.5,
+          "first": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "second": "f2de4cecef1083924c0641306c57d726492d9adcdc6049b81867eaf33d30e773"
+        },
+        {
+          "timestampSec": 2.5,
+          "first": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "second": "eced8e391290bfcb0c65e3925745690adfb024049e83d7f0b847cbc0d3a4b961"
+        },
+        {
+          "timestampSec": 4.5,
+          "first": "1ef181e5d743b5913b6ce57ffc7078d3d8cabc6e43cc97e6d70edf6828c4a797",
+          "second": "eced8e391290bfcb0c65e3925745690adfb024049e83d7f0b847cbc0d3a4b961"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "011b315999d2d0512ba7fefe627a37597ef0d386a700b4dd9e74c2db8f491bad",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:08:51.411Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/terminal-simulator.jpg",
+  "contactSheetBytes": 2594,
+  "contactSheetSha256": "3ef2b1f2ae19dd2e12c4510ae0cb06386af7d067b26fc5538e513c98b25d3011",
+  "id": "terminal-simulator"
+}

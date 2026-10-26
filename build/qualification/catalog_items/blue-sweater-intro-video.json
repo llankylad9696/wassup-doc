@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "blue-sweater-intro-video",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 4,
+      "counts": {
+        "text": 30,
+        "image": 1,
+        "video": 1,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 12281,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "1ab4a36781eec26158715acf4934433858174e854c3e9ca3eda32f88aa654059",
+          "nonBlank": true,
+          "stdev": 3.444
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "5e119ab2a8e2f67888ecf5bf89ffad46f4f41408f0ed2fae812c9fa1e09b05e9",
+          "nonBlank": true,
+          "stdev": 3.538
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "de1f7c28f458caacb1a335194180327ec81622d57958eba52f3079d25ab0a1a3",
+          "nonBlank": true,
+          "stdev": 4.403
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "1ab4a36781eec26158715acf4934433858174e854c3e9ca3eda32f88aa654059"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "5e119ab2a8e2f67888ecf5bf89ffad46f4f41408f0ed2fae812c9fa1e09b05e9"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "de1f7c28f458caacb1a335194180327ec81622d57958eba52f3079d25ab0a1a3"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "1ab4a36781eec26158715acf4934433858174e854c3e9ca3eda32f88aa654059"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "fdd1382a95acff8677362c39c1dc34a03ee0829f95ae1090c6557e5dea933340"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "2f4af513c4ed60953668f159b9f6c086975d2002e73d9181251be0039982aedb"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 6,
+          "first": "5e119ab2a8e2f67888ecf5bf89ffad46f4f41408f0ed2fae812c9fa1e09b05e9",
+          "second": "1ab4a36781eec26158715acf4934433858174e854c3e9ca3eda32f88aa654059"
+        },
+        {
+          "timestampSec": 10.8,
+          "first": "de1f7c28f458caacb1a335194180327ec81622d57958eba52f3079d25ab0a1a3",
+          "second": "fdd1382a95acff8677362c39c1dc34a03ee0829f95ae1090c6557e5dea933340"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "939bc88bf7fd0a3dbdc2709cdb1117b71f5c09c888c6cc306fd63446b7c6395d",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:27:02.370Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/blue-sweater-intro-video.jpg",
+  "contactSheetBytes": 1220,
+  "contactSheetSha256": "24192ba8778f2db2562138e768140bbfebe85c8b5c41ce4a7dc7c2170756143b",
+  "id": "blue-sweater-intro-video"
+}

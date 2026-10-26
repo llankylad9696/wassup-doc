@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "hw-arrow",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 1,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": [
+        {
+          "family": "Caveat",
+          "status": "error"
+        }
+      ]
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 1,
+      "boundSlotNodes": 1,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 7253,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "eb5c92030eacac58f771d09d7cf74384ff8a8335f5ac112e16b560db374b5ac8",
+          "nonBlank": true,
+          "stdev": 64.268
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3d0a26c328dbeeac7c33ae1b3e2effd08993324aa6211ab5953832b1fe1ae270",
+          "nonBlank": true,
+          "stdev": 64.262
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "eb5c92030eacac58f771d09d7cf74384ff8a8335f5ac112e16b560db374b5ac8"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3d0a26c328dbeeac7c33ae1b3e2effd08993324aa6211ab5953832b1fe1ae270"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "eb5c92030eacac58f771d09d7cf74384ff8a8335f5ac112e16b560db374b5ac8"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "3d0a26c328dbeeac7c33ae1b3e2effd08993324aa6211ab5953832b1fe1ae270"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "8ef6d7cab13189ac8d8bb3e8d35709acd1f664847ccee740a0143f8fecd2b082",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:45:20.513Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/hw-arrow.jpg",
+  "contactSheetBytes": 2396,
+  "contactSheetSha256": "5394627229b53768f9427f1529aaaf3afec7910937a75e4e12fefd5dd30e6fa3",
+  "id": "hw-arrow"
+}

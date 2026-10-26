@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "claude-exchange",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7867,
+      "samples": [
+        {
+          "timestampSec": 2.14,
+          "sha256": "814d94987a30057d4b9af5a6dba9e094eb439c251043bcbc87506ce801df25a3",
+          "nonBlank": true,
+          "stdev": 64.588
+        },
+        {
+          "timestampSec": 10.7,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c",
+          "nonBlank": true,
+          "stdev": 64.585
+        },
+        {
+          "timestampSec": 19.26,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c",
+          "nonBlank": true,
+          "stdev": 64.585
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2.14,
+          "sha256": "814d94987a30057d4b9af5a6dba9e094eb439c251043bcbc87506ce801df25a3"
+        },
+        {
+          "timestampSec": 10.7,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c"
+        },
+        {
+          "timestampSec": 19.26,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.14,
+          "sha256": "814d94987a30057d4b9af5a6dba9e094eb439c251043bcbc87506ce801df25a3"
+        },
+        {
+          "timestampSec": 10.7,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c"
+        },
+        {
+          "timestampSec": 19.26,
+          "sha256": "a5b2e4e30d6b9a20fd821260f0dc4ea21a58eed0bffd755aa04712b08b22529c"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "e3a76cdab7d62ada65cf5bcd0ef0342e5f428066d3a3a7dafda64d664d2c06d7",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:57:13.466Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/claude-exchange.jpg",
+  "contactSheetBytes": 1626,
+  "contactSheetSha256": "51673954374686ce910401e29d1b2fd9e093c8328bad784b4e3e1a8741ebe5aa",
+  "id": "claude-exchange"
+}

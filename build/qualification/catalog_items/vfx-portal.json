@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-portal",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 45,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 229464,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "589c5e7d39d5749e480ec8ba581de7029763d5c9f4388129f7ca8d204848a005",
+          "nonBlank": true,
+          "stdev": 36.514
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "a4073275a344fedb28c6e70a7c3bc79ae2b400b32b31c9cad6e7264b527d0914",
+          "nonBlank": true,
+          "stdev": 78.222
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "642b1436872a2d4a292e1ed548bf8d8b17102ea8864f6984ff350f1aa00f89e0",
+          "nonBlank": true,
+          "stdev": 38.861
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "589c5e7d39d5749e480ec8ba581de7029763d5c9f4388129f7ca8d204848a005"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "a4073275a344fedb28c6e70a7c3bc79ae2b400b32b31c9cad6e7264b527d0914"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "642b1436872a2d4a292e1ed548bf8d8b17102ea8864f6984ff350f1aa00f89e0"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "589c5e7d39d5749e480ec8ba581de7029763d5c9f4388129f7ca8d204848a005"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "a4073275a344fedb28c6e70a7c3bc79ae2b400b32b31c9cad6e7264b527d0914"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "642b1436872a2d4a292e1ed548bf8d8b17102ea8864f6984ff350f1aa00f89e0"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "16d7022ba1d329709c79d44499da06fb96f14b5b3280a8451bcf84535600cbec",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:35:57.735Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-portal.jpg",
+  "contactSheetBytes": 7784,
+  "contactSheetSha256": "8ba48f9b74647ddd0e8100c8abaecdd53be1e0532209b1a989201178eb0866c6",
+  "id": "vfx-portal"
+}

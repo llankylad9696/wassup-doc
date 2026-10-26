@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "vfx-text-cursor",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 227420,
+      "samples": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "a3cac789353f52c3949e1e728ecedb036c9ddd496b5112fae1bbdf26d325647d",
+          "nonBlank": true,
+          "stdev": 71.268
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "d4909e87bcb285af6e8d471785b5e4c22dd265d2ab0501050ccfb7dba5c2cf6e",
+          "nonBlank": true,
+          "stdev": 70.127
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "b541b68a9d9acd0445ef8c48e1c6e1ca9a101bd879654ae597bc491661475277",
+          "nonBlank": true,
+          "stdev": 71.357
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "a3cac789353f52c3949e1e728ecedb036c9ddd496b5112fae1bbdf26d325647d"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "d4909e87bcb285af6e8d471785b5e4c22dd265d2ab0501050ccfb7dba5c2cf6e"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "b541b68a9d9acd0445ef8c48e1c6e1ca9a101bd879654ae597bc491661475277"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.8,
+          "sha256": "a3cac789353f52c3949e1e728ecedb036c9ddd496b5112fae1bbdf26d325647d"
+        },
+        {
+          "timestampSec": 4,
+          "sha256": "d4909e87bcb285af6e8d471785b5e4c22dd265d2ab0501050ccfb7dba5c2cf6e"
+        },
+        {
+          "timestampSec": 7.2,
+          "sha256": "b541b68a9d9acd0445ef8c48e1c6e1ca9a101bd879654ae597bc491661475277"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "5593da9e67c7145fb6a52d2aedc97f9476cd84186df7745c8e26dbb499077336",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:37:47.429Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vfx-text-cursor.jpg",
+  "contactSheetBytes": 1920,
+  "contactSheetSha256": "2f0fb649b9fba7636d8cd33e2b89073176dfe647828a3451ec77031f52c679b4",
+  "id": "vfx-text-cursor"
+}

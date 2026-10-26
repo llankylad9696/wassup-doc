@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "svg-line-draw-loader",
+  "type": "component",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 0,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 0
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5071,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94",
+          "nonBlank": true,
+          "stdev": 10.432
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94",
+          "nonBlank": true,
+          "stdev": 10.432
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94",
+          "nonBlank": true,
+          "stdev": 10.432
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "360fa6a204be1ef43503461f705af10cace6f7992af93f788312ff2872471f94"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "0de9854373e749fb8cdb1aa7d713a425bf587b88e17c20746e50f683904c2c96",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:07:05.792Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/svg-line-draw-loader.jpg",
+  "contactSheetBytes": 1977,
+  "contactSheetSha256": "0674812b6641843e63fbedc86a614c748a3f5bf1f1f7dd942a84741744c0ae8c",
+  "id": "svg-line-draw-loader"
+}

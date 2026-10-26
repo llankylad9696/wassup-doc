@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "name": "reddit-post",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 8,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": false,
+      "gpu": true,
+      "renderBytes": 4366,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "14f9cad5db1d1cb5b9bf443cc90227b7c51192fdb94a395e04e1258102dfa039",
+          "nonBlank": true,
+          "stdev": 5.706
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e87e9d2cce0bff39d7ed97bbeee70f488e89bc8d8b67c6add410cebdc29e2b6",
+          "nonBlank": true,
+          "stdev": 2.528
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458",
+          "nonBlank": false,
+          "stdev": 0
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "14f9cad5db1d1cb5b9bf443cc90227b7c51192fdb94a395e04e1258102dfa039"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e87e9d2cce0bff39d7ed97bbeee70f488e89bc8d8b67c6add410cebdc29e2b6"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "14f9cad5db1d1cb5b9bf443cc90227b7c51192fdb94a395e04e1258102dfa039"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e87e9d2cce0bff39d7ed97bbeee70f488e89bc8d8b67c6add410cebdc29e2b6"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "d4a43a3ca70cecfdd1862f958ee398936caaf92f64d43c2f877d9cc86f233458"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present",
+    "render-failed-or-blank"
+  ],
+  "itemHash": "ea1ba418cb13b8c0d116d15509f3311a42a1120d4d820506f8fba2e65a20050a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:44:38.283Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/reddit-post.jpg",
+  "contactSheetBytes": 1097,
+  "contactSheetSha256": "e5a9dd9a2ef74e9f19c8ed407d265b2ee68a1060b6160980f635ca304fbda7fe",
+  "id": "reddit-post"
+}

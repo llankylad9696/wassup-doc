@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "mk-background",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 36179,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "906f55365b022dbaf6bc37cd05767128c0f8bbe76b3c5dc0a3a1b978f619516d",
+          "nonBlank": true,
+          "stdev": 12.98
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "f491178c08cf9de8cadb8ded1035b35520f95afc69212a3dad4faa044f9c0fd2",
+          "nonBlank": true,
+          "stdev": 5.454
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "9c48a1755afe560662fff019079acfabd13e89ab04acf8ce156b4a4d643479f1",
+          "nonBlank": true,
+          "stdev": 12.994
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "906f55365b022dbaf6bc37cd05767128c0f8bbe76b3c5dc0a3a1b978f619516d"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "f491178c08cf9de8cadb8ded1035b35520f95afc69212a3dad4faa044f9c0fd2"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "9c48a1755afe560662fff019079acfabd13e89ab04acf8ce156b4a4d643479f1"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "aa89204451674d016dbd7ed60cc02a7df79f3dd9e385e4a547e96f76dcd98176"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "253049a27cfa81e27a40876ea12b86ee64f715a2ef0a4e3aa8c466be652bd16a"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "bea34db3894942737647b36fdd04b9fa37c0746cbd8321f42a00da2513c6fa02"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 1,
+          "first": "906f55365b022dbaf6bc37cd05767128c0f8bbe76b3c5dc0a3a1b978f619516d",
+          "second": "aa89204451674d016dbd7ed60cc02a7df79f3dd9e385e4a547e96f76dcd98176"
+        },
+        {
+          "timestampSec": 5,
+          "first": "f491178c08cf9de8cadb8ded1035b35520f95afc69212a3dad4faa044f9c0fd2",
+          "second": "253049a27cfa81e27a40876ea12b86ee64f715a2ef0a4e3aa8c466be652bd16a"
+        },
+        {
+          "timestampSec": 9,
+          "first": "9c48a1755afe560662fff019079acfabd13e89ab04acf8ce156b4a4d643479f1",
+          "second": "bea34db3894942737647b36fdd04b9fa37c0746cbd8321f42a00da2513c6fa02"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "889c1d7b3569e675d38fbab370b6adf7a3ad8a23f17cbb371be59a5802b21021",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:13:11.434Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/mk-background.jpg",
+  "contactSheetBytes": 1642,
+  "contactSheetSha256": "aa9789d0f2866809233c9bb07eb804f0b9c4a5aa2b74ed0939b2f52ae0434b8d",
+  "id": "mk-background"
+}

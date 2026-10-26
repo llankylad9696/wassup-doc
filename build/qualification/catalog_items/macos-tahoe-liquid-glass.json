@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "macos-tahoe-liquid-glass",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 75,
+        "image": 17,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 52404,
+      "samples": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "5f9d46ecb327ed2ca00e1b47df5172f13828bdf223c90a73a14c419a8858e311",
+          "nonBlank": true,
+          "stdev": 53.027
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e83e69a6854493ac7482437850f0d3519e695cd9dc1d59e0ca8d72161329691b",
+          "nonBlank": true,
+          "stdev": 51.445
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "2f6209c451390bc8f2e4220f2d06aff6fe4e086ab6fd7a3267345a7cf3599bcf",
+          "nonBlank": true,
+          "stdev": 47.694
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "5f9d46ecb327ed2ca00e1b47df5172f13828bdf223c90a73a14c419a8858e311"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e83e69a6854493ac7482437850f0d3519e695cd9dc1d59e0ca8d72161329691b"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "2f6209c451390bc8f2e4220f2d06aff6fe4e086ab6fd7a3267345a7cf3599bcf"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.5,
+          "sha256": "5f9d46ecb327ed2ca00e1b47df5172f13828bdf223c90a73a14c419a8858e311"
+        },
+        {
+          "timestampSec": 7.5,
+          "sha256": "e83e69a6854493ac7482437850f0d3519e695cd9dc1d59e0ca8d72161329691b"
+        },
+        {
+          "timestampSec": 13.5,
+          "sha256": "2f6209c451390bc8f2e4220f2d06aff6fe4e086ab6fd7a3267345a7cf3599bcf"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "89c30fc8bd4790303e749a7fe391167cb13e6e53141f74b40ecadc18a3e572a1",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:08:24.362Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/macos-tahoe-liquid-glass.jpg",
+  "contactSheetBytes": 2264,
+  "contactSheetSha256": "78641daa6bfab19b646dc88ed7881b5a15c99e15a2425aadeb3695cb29c95635",
+  "id": "macos-tahoe-liquid-glass"
+}

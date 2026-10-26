@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "canopy-part-title",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 5
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4414,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf",
+          "nonBlank": true,
+          "stdev": 74.413
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf",
+          "nonBlank": true,
+          "stdev": 74.413
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf",
+          "nonBlank": true,
+          "stdev": 74.413
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "d198888bd1804b48b1b158031f07c62147dff3418bee170be080ea23769344bf"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "b47bd9bf07c68d25c87bd2010c67c8487a00fb021647740f2fb56e4000b1c116",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:31:51.554Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/canopy-part-title.jpg",
+  "contactSheetBytes": 1504,
+  "contactSheetSha256": "f83213a4ddb71f79b2236ca8d414952a980bb15c50615f16e83a658317523a02",
+  "id": "canopy-part-title"
+}

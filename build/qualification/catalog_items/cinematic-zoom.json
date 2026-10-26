@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "cinematic-zoom",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 56132,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "ee4154bdf26358348350bc518537aa7c4fb24c7767b24fa1ab9f887c3b72d722",
+          "nonBlank": true,
+          "stdev": 54.556
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "1b73f9668e92ff62e50f8a32bdae81514bc5992e359bd5ff5c50184cff734b2f",
+          "nonBlank": true,
+          "stdev": 52.784
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "36b4b58f023a54d9441c9d5b563653ef1d6d3a28bd0b39f5c4243aaac2825d53",
+          "nonBlank": true,
+          "stdev": 71.127
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "ee4154bdf26358348350bc518537aa7c4fb24c7767b24fa1ab9f887c3b72d722"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "1b73f9668e92ff62e50f8a32bdae81514bc5992e359bd5ff5c50184cff734b2f"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "36b4b58f023a54d9441c9d5b563653ef1d6d3a28bd0b39f5c4243aaac2825d53"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "ee4154bdf26358348350bc518537aa7c4fb24c7767b24fa1ab9f887c3b72d722"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "1b73f9668e92ff62e50f8a32bdae81514bc5992e359bd5ff5c50184cff734b2f"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "36b4b58f023a54d9441c9d5b563653ef1d6d3a28bd0b39f5c4243aaac2825d53"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "fa49a47fe7fa8a3765125fddeb0e360b66be87dc529acb1b9e19d8ea3e695132",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:56:22.556Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/cinematic-zoom.jpg",
+  "contactSheetBytes": 3575,
+  "contactSheetSha256": "3d2d461feb6ed0725e4f25368c4e991304c049b77abed23a3a9b883273a52111",
+  "id": "cinematic-zoom"
+}

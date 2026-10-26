@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "cuboid-carousel",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3611,
+      "samples": [
+        {
+          "timestampSec": 0.667,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd",
+          "nonBlank": true,
+          "stdev": 71.303
+        },
+        {
+          "timestampSec": 3.335,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd",
+          "nonBlank": true,
+          "stdev": 71.303
+        },
+        {
+          "timestampSec": 6.003,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd",
+          "nonBlank": true,
+          "stdev": 71.303
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.667,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        },
+        {
+          "timestampSec": 3.335,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        },
+        {
+          "timestampSec": 6.003,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.667,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        },
+        {
+          "timestampSec": 3.335,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        },
+        {
+          "timestampSec": 6.003,
+          "sha256": "f768561104af461ecfe035113e9633ba6c8461c8df3ff7e3748e897dffbb01dd"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "9c5b19ca8203603d6c15e27b55a678ff146593119b029168c1c30444c45b47a8",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:14:56.163Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/cuboid-carousel.jpg",
+  "contactSheetBytes": 1543,
+  "contactSheetSha256": "bc07b73d40c32c5c647220567699ecf1d9538ebd6793c9f13204dadad29ff301",
+  "id": "cuboid-carousel"
+}

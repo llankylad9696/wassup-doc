@@ -4,7 +4,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
-import {catalogImplementationHash, catalogTreatmentRows, catalogPolicyForRoot} from "./lib/catalog_treatments.mjs";
+import {catalogTreatmentRows, catalogPolicyForRoot} from "./lib/catalog_treatments.mjs";
+import {CATALOG_QUALIFIER_IMPLEMENTATION_FILES, catalogQualifierImplementationHash} from "./lib/catalog_qualification_identity.mjs";
 import {loadTreatmentRegistry, resolveEnabledTreatments} from "./lib/treatment_registry.mjs";
 import {baseAllocationUnits, catalogHistoryCapReason, rankCatalogTreatmentsForBeat} from "./p07_base_allocation.mjs";
 
@@ -26,12 +27,17 @@ function catalogItem(id, {families = ["texture"], title = id, description = `Use
   item.itemHash = sha(JSON.stringify(item));
   return item;
 }
+let fixtureImplementationHash = null;
 function currentRecord(item, overrides = {}) {
-  return {status: "PASS", itemHash: item.itemHash, implementationHash: catalogImplementationHash(item), ...overrides};
+  return {status: "PASS", itemHash: item.itemHash, implementationHash: fixtureImplementationHash, ...overrides};
 }
 
 const root = makeTestTempDir("w751b-catalog-treatment-");
 try {
+  // The fixture root carries its own qualifier implementation files; records bind their shared identity hash (W751a collection).
+  for (const file of CATALOG_QUALIFIER_IMPLEMENTATION_FILES) { fs.mkdirSync(path.dirname(path.join(root, file)), {recursive: true}); fs.writeFileSync(path.join(root, file), `// fixture ${file}
+`); }
+  fixtureImplementationHash = catalogQualifierImplementationHash(root);
   const qualified = [
     catalogItem("grain-overlay", {families: ["texture", "overlay"]}),
     catalogItem("product-card", {category: "product / UI showcase", description: "A product panel for concise headline cards.", slots: [{name: "headline", type: "text", visible: true}]}),
@@ -42,7 +48,7 @@ try {
   writeJson(root, "build/config/treatment_registry.json", {schemaVersion: 1, treatments: [engineRow]});
   writeJson(root, "build/config/hyperframes_catalog_index.json", {schemaVersion: 1, pinnedHyperFramesVersion: "0.8.67", items: [...qualified, failed, stale]});
   for (const item of qualified) writeJson(root, `build/qualification/catalog_items/${item.id}.json`, currentRecord(item));
-  writeJson(root, `build/qualification/catalog_items/${failed.id}.json`, {status: "FAIL", itemHash: failed.itemHash, implementationHash: catalogImplementationHash(failed)});
+  writeJson(root, `build/qualification/catalog_items/${failed.id}.json`, {status: "FAIL", itemHash: failed.itemHash, implementationHash: fixtureImplementationHash});
   writeJson(root, `build/qualification/catalog_items/${stale.id}.json`, currentRecord(stale, {itemHash: sha("stale item hash")}));
   const documentary = {allowCategories: ["*"], avoidCategories: ["product / UI showcase", "video template"], avoidItems: ["caption-glitch-rgb"], preferItems: [], notes: "documentary fixture"};
   const wildcard = {allowCategories: ["*"], avoidCategories: [], avoidItems: [], preferItems: [], notes: "wildcard fixture"};

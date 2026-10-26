@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-cover",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 8,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 18989,
+      "samples": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7",
+          "nonBlank": true,
+          "stdev": 70.508
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "3bb514cef4e1e2b15e0e07516d4163aa14b32d81701ca0275e4f2e9498e20507",
+          "nonBlank": true,
+          "stdev": 55.337
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "a98824daea55847de0de41369cbed4018f806286e373166248f1cb963ba01eb4",
+          "nonBlank": true,
+          "stdev": 70.484
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "3bb514cef4e1e2b15e0e07516d4163aa14b32d81701ca0275e4f2e9498e20507"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "a98824daea55847de0de41369cbed4018f806286e373166248f1cb963ba01eb4"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2.1,
+          "sha256": "900b9174b969b65ecc91399878ba05d4ff241948b2b1da4f5250adc454332ed7"
+        },
+        {
+          "timestampSec": 10.5,
+          "sha256": "3bb514cef4e1e2b15e0e07516d4163aa14b32d81701ca0275e4f2e9498e20507"
+        },
+        {
+          "timestampSec": 18.9,
+          "sha256": "a98824daea55847de0de41369cbed4018f806286e373166248f1cb963ba01eb4"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "2c3eaad757e021b5bf6ec85630c64b85fca0c563763987a0a54dd738e62c241b",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:17:38.781Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-cover.jpg",
+  "contactSheetBytes": 1963,
+  "contactSheetSha256": "97d9f111d14cd63966db63626c2bea9ff9fd248c48acd638ab9e344e0cd464c2",
+  "id": "transitions-cover"
+}

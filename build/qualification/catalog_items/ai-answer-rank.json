@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "ai-answer-rank",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 13,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 7597,
+      "samples": [
+        {
+          "timestampSec": 0.9,
+          "sha256": "8102d9a2b51c65590ce8bcffabd7a0fec8242c3598b859e5107fb380ed3c7e56",
+          "nonBlank": true,
+          "stdev": 3.883
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453",
+          "nonBlank": true,
+          "stdev": 4.439
+        },
+        {
+          "timestampSec": 8.1,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453",
+          "nonBlank": true,
+          "stdev": 4.439
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.9,
+          "sha256": "8102d9a2b51c65590ce8bcffabd7a0fec8242c3598b859e5107fb380ed3c7e56"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453"
+        },
+        {
+          "timestampSec": 8.1,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.9,
+          "sha256": "8102d9a2b51c65590ce8bcffabd7a0fec8242c3598b859e5107fb380ed3c7e56"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453"
+        },
+        {
+          "timestampSec": 8.1,
+          "sha256": "1cb183dfaea59d40037143677b4563b47167144b71c64d547191eaab66dfd453"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "22080c46edbc7f0cb0925f445654da8a0dbb8d085f83a99f463eb25b75c69432",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:16:32.948Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/ai-answer-rank.jpg",
+  "contactSheetBytes": 1455,
+  "contactSheetSha256": "df96cc596f7ca4098e44c509cab540a1ae6473eefc8c9193f553bd2bd2180a2b",
+  "id": "ai-answer-rank"
+}

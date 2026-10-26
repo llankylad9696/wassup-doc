@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-circle-pointer",
+  "type": "component",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 3,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": false,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [
+        {
+          "blockedURI": "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js",
+          "directive": "script-src-elem"
+        }
+      ],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 3,
+      "boundSlotNodes": 3,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 16510,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3367a759c0426ff0628406322d0ec93681eb75d5e5075e1f18fdff261bea0e51",
+          "nonBlank": true,
+          "stdev": 60.026
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e396cf8ab4060227cab482d58a40a78313d3e76ddbb8ba1b66e22f129dc4b22",
+          "nonBlank": true,
+          "stdev": 60.612
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9b290ef01b028675c4c14dd2336ff01df795df384d527f77fda5fe2e216311a2",
+          "nonBlank": true,
+          "stdev": 60.717
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3367a759c0426ff0628406322d0ec93681eb75d5e5075e1f18fdff261bea0e51"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e396cf8ab4060227cab482d58a40a78313d3e76ddbb8ba1b66e22f129dc4b22"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9b290ef01b028675c4c14dd2336ff01df795df384d527f77fda5fe2e216311a2"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "3367a759c0426ff0628406322d0ec93681eb75d5e5075e1f18fdff261bea0e51"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "9e396cf8ab4060227cab482d58a40a78313d3e76ddbb8ba1b66e22f129dc4b22"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "9b290ef01b028675c4c14dd2336ff01df795df384d527f77fda5fe2e216311a2"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "network-isolation-failed"
+  ],
+  "itemHash": "5138974e47a36ffb3b5636ee3b01e77bc6f549f04d82bbb4faa0c5de038901f3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:46:19.503Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-circle-pointer.jpg",
+  "contactSheetBytes": 3376,
+  "contactSheetSha256": "30c3b7b09f4458c92544a02165fafe567f1c8bab9fa002403567091fac352c2a",
+  "id": "yt-circle-pointer"
+}

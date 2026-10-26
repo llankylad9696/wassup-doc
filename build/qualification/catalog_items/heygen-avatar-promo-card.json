@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "name": "heygen-avatar-promo-card",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 5,
+      "counts": {
+        "text": 10,
+        "image": 3,
+        "video": 6,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "execution": {
+      "pass": false,
+      "reason": "HyperFrames GPU render failed (exit=1)"
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "HyperFrames GPU render failed (exit=1)"
+  ],
+  "itemHash": "dcc36367e21894752ae16f7ead04e49fd7fd464468c4654a6d240d6e97c02cff",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:41:53.601Z",
+  "contactSheet": null,
+  "id": "heygen-avatar-promo-card"
+}

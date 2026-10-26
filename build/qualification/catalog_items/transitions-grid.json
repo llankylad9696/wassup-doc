@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-grid",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 10,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 10437,
+      "samples": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "3349c0b79e2c7ad2980882b34d2c4eea233ed121d64718e1961a644198958392",
+          "nonBlank": true,
+          "stdev": 70.758
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "7141e3f28c48a0dc5b4ce2accd571986e727321cc426428af628763b1b425c52",
+          "nonBlank": true,
+          "stdev": 45.017
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "808cca4966f4659105bee2f8b69ed16fc858efeb80ae0f151469a5fcbb868dde",
+          "nonBlank": true,
+          "stdev": 70.698
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "3349c0b79e2c7ad2980882b34d2c4eea233ed121d64718e1961a644198958392"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "7141e3f28c48a0dc5b4ce2accd571986e727321cc426428af628763b1b425c52"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "808cca4966f4659105bee2f8b69ed16fc858efeb80ae0f151469a5fcbb868dde"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.1,
+          "sha256": "3349c0b79e2c7ad2980882b34d2c4eea233ed121d64718e1961a644198958392"
+        },
+        {
+          "timestampSec": 5.5,
+          "sha256": "7141e3f28c48a0dc5b4ce2accd571986e727321cc426428af628763b1b425c52"
+        },
+        {
+          "timestampSec": 9.9,
+          "sha256": "808cca4966f4659105bee2f8b69ed16fc858efeb80ae0f151469a5fcbb868dde"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "f5121a0b18b39b8a7e6015bcc2629acb68a952d1fab716d5660f71e0a0075768",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:19:52.515Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-grid.jpg",
+  "contactSheetBytes": 1742,
+  "contactSheetSha256": "037c88bdddc64ba4d60741a7babd824e4a7cd3a42d37efaf516d372690c8019b",
+  "id": "transitions-grid"
+}

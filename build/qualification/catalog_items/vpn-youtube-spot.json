@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "vpn-youtube-spot",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 3,
+      "counts": {
+        "text": 50,
+        "image": 0,
+        "video": 1,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 33670,
+      "samples": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "f4b99b6ec2a958d3fc2a452561f517720c3235969703ba4153e5775c1cec721a",
+          "nonBlank": true,
+          "stdev": 31.832
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "c7426027386739bd4daf6ee11732228a14f80d18837e9bb11416ad3495fe4b87",
+          "nonBlank": true,
+          "stdev": 31.823
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "09baf750f29748ee1b9dc1c0aa1738d0a7d0f1ee7cee8f4cd8bb9c36f21b90d1",
+          "nonBlank": true,
+          "stdev": 6.556
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "f4b99b6ec2a958d3fc2a452561f517720c3235969703ba4153e5775c1cec721a"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "c7426027386739bd4daf6ee11732228a14f80d18837e9bb11416ad3495fe4b87"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "09baf750f29748ee1b9dc1c0aa1738d0a7d0f1ee7cee8f4cd8bb9c36f21b90d1"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.7,
+          "sha256": "f4b99b6ec2a958d3fc2a452561f517720c3235969703ba4153e5775c1cec721a"
+        },
+        {
+          "timestampSec": 3.5,
+          "sha256": "c7426027386739bd4daf6ee11732228a14f80d18837e9bb11416ad3495fe4b87"
+        },
+        {
+          "timestampSec": 6.3,
+          "sha256": "09baf750f29748ee1b9dc1c0aa1738d0a7d0f1ee7cee8f4cd8bb9c36f21b90d1"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "81a62d528320aaa2f849e0916fa8682f179498bf0141e46d8427b953e67746bb",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:39:33.643Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/vpn-youtube-spot.jpg",
+  "contactSheetBytes": 3131,
+  "contactSheetSha256": "ba8907488356f0629edcf305e5656baa23a04db803728eb78d44fca6fbbb3bf6",
+  "id": "vpn-youtube-spot"
+}

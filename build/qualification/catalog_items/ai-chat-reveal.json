@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "name": "ai-chat-reveal",
+  "type": "block",
+  "status": "PASS",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 3,
+      "counts": {
+        "text": 12,
+        "image": 1,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 27211,
+      "samples": [
+        {
+          "timestampSec": 1.933,
+          "sha256": "75a62a64930d57a7c4b5691ea60bab4b7d4cab81237bfd04f934088c27682321",
+          "nonBlank": true,
+          "stdev": 9.917
+        },
+        {
+          "timestampSec": 9.667,
+          "sha256": "270f5eadc263e8e208f47bbbbb838aa78e4ae09d697508b30ca87e29fcb1212c",
+          "nonBlank": true,
+          "stdev": 12.08
+        },
+        {
+          "timestampSec": 17.4,
+          "sha256": "a8419dfaec0e216d5e05e8d3dd2b9ab4441291ca21b4374cf4a7d4b3bc8bfb85",
+          "nonBlank": true,
+          "stdev": 67.738
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.933,
+          "sha256": "75a62a64930d57a7c4b5691ea60bab4b7d4cab81237bfd04f934088c27682321"
+        },
+        {
+          "timestampSec": 9.667,
+          "sha256": "270f5eadc263e8e208f47bbbbb838aa78e4ae09d697508b30ca87e29fcb1212c"
+        },
+        {
+          "timestampSec": 17.4,
+          "sha256": "a8419dfaec0e216d5e05e8d3dd2b9ab4441291ca21b4374cf4a7d4b3bc8bfb85"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.933,
+          "sha256": "75a62a64930d57a7c4b5691ea60bab4b7d4cab81237bfd04f934088c27682321"
+        },
+        {
+          "timestampSec": 9.667,
+          "sha256": "270f5eadc263e8e208f47bbbbb838aa78e4ae09d697508b30ca87e29fcb1212c"
+        },
+        {
+          "timestampSec": 17.4,
+          "sha256": "a8419dfaec0e216d5e05e8d3dd2b9ab4441291ca21b4374cf4a7d4b3bc8bfb85"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [],
+  "itemHash": "bae379f0be87e8ee74c408c639f1a9f692d08d25aa90107997dfa7cceb5238b4",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T20:17:11.470Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/ai-chat-reveal.jpg",
+  "contactSheetBytes": 2307,
+  "contactSheetSha256": "6b9df00cfc8c1431868e99a9ad52b6be30f35de5c803be0f9f871abc2f7dd563",
+  "id": "ai-chat-reveal"
+}

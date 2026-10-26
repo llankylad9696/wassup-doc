@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "code-highlight",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 4
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 17811,
+      "samples": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "e39b490dbfa6d003376c7905894e857af0ca33284e591fda5eb027eea4a4da2c",
+          "nonBlank": true,
+          "stdev": 71.556
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1",
+          "nonBlank": true,
+          "stdev": 71.12
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1",
+          "nonBlank": true,
+          "stdev": 71.12
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "e39b490dbfa6d003376c7905894e857af0ca33284e591fda5eb027eea4a4da2c"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.5,
+          "sha256": "0c32ce5427ada0821daa637936038144e25b48c2b0b088428b34c656dd7060a4"
+        },
+        {
+          "timestampSec": 2.5,
+          "sha256": "da4fb6b96b6f965e98560a79ba65eebc54824da5fffbde371a6f09f726693f59"
+        },
+        {
+          "timestampSec": 4.5,
+          "sha256": "da4fb6b96b6f965e98560a79ba65eebc54824da5fffbde371a6f09f726693f59"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.5,
+          "first": "e39b490dbfa6d003376c7905894e857af0ca33284e591fda5eb027eea4a4da2c",
+          "second": "0c32ce5427ada0821daa637936038144e25b48c2b0b088428b34c656dd7060a4"
+        },
+        {
+          "timestampSec": 2.5,
+          "first": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1",
+          "second": "da4fb6b96b6f965e98560a79ba65eebc54824da5fffbde371a6f09f726693f59"
+        },
+        {
+          "timestampSec": 4.5,
+          "first": "e665fcf2614554376f2edea969d5ab5a72637670112d83e9c1f6562d7533a3f1",
+          "second": "da4fb6b96b6f965e98560a79ba65eebc54824da5fffbde371a6f09f726693f59"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "2800369a8f8082de5e11263ba416449acc516a985c536968fa676c754c50cbc3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:00:56.829Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/code-highlight.jpg",
+  "contactSheetBytes": 2591,
+  "contactSheetSha256": "b39f920fe64c248ae1b4069eef2b732bb9ed1a6d7a819565774f7d2271111b2e",
+  "id": "code-highlight"
+}

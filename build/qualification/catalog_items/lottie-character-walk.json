@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "name": "lottie-character-walk",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 2,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 3600,
+      "samples": [
+        {
+          "timestampSec": 0.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "nonBlank": true,
+          "stdev": 5.259
+        },
+        {
+          "timestampSec": 3.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "nonBlank": true,
+          "stdev": 5.259
+        },
+        {
+          "timestampSec": 6.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "nonBlank": true,
+          "stdev": 5.259
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 0.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3"
+        },
+        {
+          "timestampSec": 3.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3"
+        },
+        {
+          "timestampSec": 6.75,
+          "sha256": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.75,
+          "sha256": "c327b05dc50034026a56f0a2940f62b5cd92f0e3e0fd4d944cb300f7adcf82f2"
+        },
+        {
+          "timestampSec": 3.75,
+          "sha256": "c327b05dc50034026a56f0a2940f62b5cd92f0e3e0fd4d944cb300f7adcf82f2"
+        },
+        {
+          "timestampSec": 6.75,
+          "sha256": "00170be75da6313d396a45b1a279d894af2650405da929d86c571632265891a5"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 0.75,
+          "first": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "second": "c327b05dc50034026a56f0a2940f62b5cd92f0e3e0fd4d944cb300f7adcf82f2"
+        },
+        {
+          "timestampSec": 3.75,
+          "first": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "second": "c327b05dc50034026a56f0a2940f62b5cd92f0e3e0fd4d944cb300f7adcf82f2"
+        },
+        {
+          "timestampSec": 6.75,
+          "first": "28322563b40b9868e4e4654ca1f89844152f233783f9238ceda23fe8f12e89f3",
+          "second": "00170be75da6313d396a45b1a279d894af2650405da929d86c571632265891a5"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "fb351a179f7db8d9dc2e0d829cc4d042b05a31e1f2238a04884eeb6af6e53a8c",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:03:23.333Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/lottie-character-walk.jpg",
+  "contactSheetBytes": 1128,
+  "contactSheetSha256": "32ba64417fec5c34d3d4df5d6e68a2947562d595dcc3cf451fda0570d2dd6f2b",
+  "id": "lottie-character-walk"
+}

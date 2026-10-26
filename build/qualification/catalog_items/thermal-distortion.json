@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "thermal-distortion",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 45825,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "d10e3d50d1d9999ec0b909f99e678dc20b43dddd1b6e66cd619e3bc988d4c5db",
+          "nonBlank": true,
+          "stdev": 53.95
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "92b7f34d739aa7fe92f9291657d60818f21f5bdcbf07e43b0e533449551b301d",
+          "nonBlank": true,
+          "stdev": 42.337
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "8702f8b1f6ef1635577d31e31eac5c7c1e8efa4a2c8a7c85fbfd6434d680074e",
+          "nonBlank": true,
+          "stdev": 45.195
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "d10e3d50d1d9999ec0b909f99e678dc20b43dddd1b6e66cd619e3bc988d4c5db"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "92b7f34d739aa7fe92f9291657d60818f21f5bdcbf07e43b0e533449551b301d"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "8702f8b1f6ef1635577d31e31eac5c7c1e8efa4a2c8a7c85fbfd6434d680074e"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "d10e3d50d1d9999ec0b909f99e678dc20b43dddd1b6e66cd619e3bc988d4c5db"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "92b7f34d739aa7fe92f9291657d60818f21f5bdcbf07e43b0e533449551b301d"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "8702f8b1f6ef1635577d31e31eac5c7c1e8efa4a2c8a7c85fbfd6434d680074e"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "be4f15af2c76c4a777d04b7600050cbbbaf61b9cfa38674bab912b8ee96da8a3",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:11:42.834Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/thermal-distortion.jpg",
+  "contactSheetBytes": 3024,
+  "contactSheetSha256": "630b746b5241a5b1af1337baa5e3b23d82e9695f09b5ab67d52a19c3ad49abbf",
+  "id": "thermal-distortion"
+}

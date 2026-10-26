@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "transitions-radial",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 8,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 19742,
+      "samples": [
+        {
+          "timestampSec": 2,
+          "sha256": "51f211a73c9dcec75ddb477b1a4c09ce4c8390644b575f0ea9ddd240f82ed31b",
+          "nonBlank": true,
+          "stdev": 70.991
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "b4ac2f1798c65e998f2658e280650b3e24f32faef5cf68f5985e428fca07aef2",
+          "nonBlank": true,
+          "stdev": 66.272
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "be874c7394e62ae32b7a7f1b1e4841bfbdc28ffe70971aab3d2ce06dab7a9ab2",
+          "nonBlank": true,
+          "stdev": 45
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 2,
+          "sha256": "51f211a73c9dcec75ddb477b1a4c09ce4c8390644b575f0ea9ddd240f82ed31b"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "b4ac2f1798c65e998f2658e280650b3e24f32faef5cf68f5985e428fca07aef2"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "be874c7394e62ae32b7a7f1b1e4841bfbdc28ffe70971aab3d2ce06dab7a9ab2"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 2,
+          "sha256": "36caa79b3e10819642fd2cdf6096b0dc59c63be743e3db4bcd33983d0cbb721d"
+        },
+        {
+          "timestampSec": 10,
+          "sha256": "b0bf155e35f196a1f8017d28aa8eaa3264426d75db5543f5cf92a9bf41cd2ad8"
+        },
+        {
+          "timestampSec": 18,
+          "sha256": "cdfa805e8ab743aa99464338aaa4fcf1fda790bbcc08a461b9269d99d25e74c2"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 2,
+          "first": "51f211a73c9dcec75ddb477b1a4c09ce4c8390644b575f0ea9ddd240f82ed31b",
+          "second": "36caa79b3e10819642fd2cdf6096b0dc59c63be743e3db4bcd33983d0cbb721d"
+        },
+        {
+          "timestampSec": 10,
+          "first": "b4ac2f1798c65e998f2658e280650b3e24f32faef5cf68f5985e428fca07aef2",
+          "second": "b0bf155e35f196a1f8017d28aa8eaa3264426d75db5543f5cf92a9bf41cd2ad8"
+        },
+        {
+          "timestampSec": 18,
+          "first": "be874c7394e62ae32b7a7f1b1e4841bfbdc28ffe70971aab3d2ce06dab7a9ab2",
+          "second": "cdfa805e8ab743aa99464338aaa4fcf1fda790bbcc08a461b9269d99d25e74c2"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "non-deterministic-frames"
+  ],
+  "itemHash": "2841909c906e6f2e6cebcdee1b41ff487a21c4f87d305657ce16791053a761e2",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:23:19.050Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/transitions-radial.jpg",
+  "contactSheetBytes": 1718,
+  "contactSheetSha256": "36dd719d6082f1bc4d5e01ea828aa2a245666cb174b84cb08f3d379e9ba3553b",
+  "id": "transitions-radial"
+}

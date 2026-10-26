@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "name": "world-map",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 5634,
+      "samples": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "nonBlank": true,
+          "stdev": 69.508
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "nonBlank": true,
+          "stdev": 69.508
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "nonBlank": true,
+          "stdev": 69.508
+        }
+      ]
+    },
+    "determinism": {
+      "pass": false,
+      "first": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5"
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5"
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.4,
+          "sha256": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        },
+        {
+          "timestampSec": 7,
+          "sha256": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        },
+        {
+          "timestampSec": 12.6,
+          "sha256": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        }
+      ],
+      "diffs": [
+        {
+          "timestampSec": 1.4,
+          "first": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "second": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        },
+        {
+          "timestampSec": 7,
+          "first": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "second": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        },
+        {
+          "timestampSec": 12.6,
+          "first": "883b9eae3541caedd1df57542030a57a85841e2a254202130c3f0a4412ca24e5",
+          "second": "a25d54d07709076d7f40263d49accaa7fde8ac52bc7cfcf1fc09298f94dfb631"
+        }
+      ]
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present",
+    "non-deterministic-frames"
+  ],
+  "itemHash": "8b3283caffee48cf0bc5db8bb766a757b19d8feac2af6ce203f42f9575b18456",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:44:24.604Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/world-map.jpg",
+  "contactSheetBytes": 1669,
+  "contactSheetSha256": "d5f1d67d22b5f98061d63e5218c6a59b7b47748991314e219895dd814d92075c",
+  "id": "world-map"
+}

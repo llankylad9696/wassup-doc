@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "glitch",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 67264,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "2cd002f2c975545e09d80239ab07c59fb48264bf2f274bada38dc5b0760d5f8c",
+          "nonBlank": true,
+          "stdev": 59.818
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "50653f99e035191939686570f1d46de160d529b4cdd7e8540a75020ddbe8046b",
+          "nonBlank": true,
+          "stdev": 53.829
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "2e14962fc61072e2b788ed8882787967aace22fedfe878860d740016e15a4793",
+          "nonBlank": true,
+          "stdev": 50.559
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "2cd002f2c975545e09d80239ab07c59fb48264bf2f274bada38dc5b0760d5f8c"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "50653f99e035191939686570f1d46de160d529b4cdd7e8540a75020ddbe8046b"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "2e14962fc61072e2b788ed8882787967aace22fedfe878860d740016e15a4793"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "2cd002f2c975545e09d80239ab07c59fb48264bf2f274bada38dc5b0760d5f8c"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "50653f99e035191939686570f1d46de160d529b4cdd7e8540a75020ddbe8046b"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "2e14962fc61072e2b788ed8882787967aace22fedfe878860d740016e15a4793"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "03f2ed163fdfc78666d51138dede6194a3ec32d20781272ca63e4882aa48b3ae",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T21:35:50.050Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/glitch.jpg",
+  "contactSheetBytes": 3484,
+  "contactSheetSha256": "68b4f1812cfd3a6fcb75359f07d98a84d4840743ebb499c5c4df58836987aa01",
+  "id": "glitch"
+}

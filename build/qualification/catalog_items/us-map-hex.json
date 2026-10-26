@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "us-map-hex",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 10726,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "1cbe41252481a12c84bcf498efe33da53822ea09062845392c3ec680e158d328",
+          "nonBlank": true,
+          "stdev": 68.106
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "3d3617131158d3087ab4e49cfa1b6a53213bab5f818d6abb0d8587d448cd1488",
+          "nonBlank": true,
+          "stdev": 66.759
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "43c9f6385687742a892c76506e7290682afd40f130b452370fdba648401d4547",
+          "nonBlank": true,
+          "stdev": 66.748
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "1cbe41252481a12c84bcf498efe33da53822ea09062845392c3ec680e158d328"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "3d3617131158d3087ab4e49cfa1b6a53213bab5f818d6abb0d8587d448cd1488"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "43c9f6385687742a892c76506e7290682afd40f130b452370fdba648401d4547"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "1cbe41252481a12c84bcf498efe33da53822ea09062845392c3ec680e158d328"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "3d3617131158d3087ab4e49cfa1b6a53213bab5f818d6abb0d8587d448cd1488"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "43c9f6385687742a892c76506e7290682afd40f130b452370fdba648401d4547"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "4bc5a068d6de4949d0dce00b7553cca621ac241731f0e107934ff81e03bffa8a",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:31:07.960Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/us-map-hex.jpg",
+  "contactSheetBytes": 3076,
+  "contactSheetSha256": "ffa399918749021c2d6b556fb22ae6044cea173ac8ad69ede22f9c48a0214a95",
+  "id": "us-map-hex"
+}

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "name": "spain-map",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": true,
+      "slotCount": 2,
+      "counts": {
+        "text": 5,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 4522,
+      "samples": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299",
+          "nonBlank": true,
+          "stdev": 69.514
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1.2,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 6,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        },
+        {
+          "timestampSec": 10.8,
+          "sha256": "4054a621019c8ee58d9e108380ed251224ae0aad2f9376d3555a19fdbf2ab299"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "external-fonts-present"
+  ],
+  "itemHash": "e0b73cc160cf771ee993645b57e795d97565c00cec2b046398fddc411561375b",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:01:18.074Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/spain-map.jpg",
+  "contactSheetBytes": 1678,
+  "contactSheetSha256": "311bf51430caeea908cad5860e23b79c5d69c811027378e7d148e681fee7bbfe",
+  "id": "spain-map"
+}

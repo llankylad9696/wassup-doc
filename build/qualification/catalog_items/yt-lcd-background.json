@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "name": "yt-lcd-background",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 0,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 28204,
+      "samples": [
+        {
+          "timestampSec": 1,
+          "sha256": "2f74b267cbcae854ef2fb69d47d38c9ad5b033874a39fdb3dba69a1c12519a10",
+          "nonBlank": true,
+          "stdev": 6.386
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "6c10e6c5283e22a76c293b4f95bfc780eacfe9d8b4d6f8f6c46ae72ff4caee77",
+          "nonBlank": true,
+          "stdev": 3.096
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0845901044e200fed883dc330ea86666c4b9fbb95656238bdd94c080b8039d84",
+          "nonBlank": true,
+          "stdev": 6.39
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 1,
+          "sha256": "2f74b267cbcae854ef2fb69d47d38c9ad5b033874a39fdb3dba69a1c12519a10"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "6c10e6c5283e22a76c293b4f95bfc780eacfe9d8b4d6f8f6c46ae72ff4caee77"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0845901044e200fed883dc330ea86666c4b9fbb95656238bdd94c080b8039d84"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 1,
+          "sha256": "2f74b267cbcae854ef2fb69d47d38c9ad5b033874a39fdb3dba69a1c12519a10"
+        },
+        {
+          "timestampSec": 5,
+          "sha256": "6c10e6c5283e22a76c293b4f95bfc780eacfe9d8b4d6f8f6c46ae72ff4caee77"
+        },
+        {
+          "timestampSec": 9,
+          "sha256": "0845901044e200fed883dc330ea86666c4b9fbb95656238bdd94c080b8039d84"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims"
+  ],
+  "itemHash": "4e7dfb5dae708dc70f21fb90d955c0747368cae5fb3fb78429e46f74413a4f17",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T23:47:44.270Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/yt-lcd-background.jpg",
+  "contactSheetBytes": 1502,
+  "contactSheetSha256": "dd3ad8baf60b96fa61abf535a5c313e3cd9aed2d146251b143d21fd473e393fc",
+  "id": "yt-lcd-background"
+}

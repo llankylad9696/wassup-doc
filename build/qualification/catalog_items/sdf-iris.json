@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "sdf-iris",
+  "type": "block",
+  "status": "FAIL",
+  "checks": {
+    "inlineData": {
+      "pass": true,
+      "valuesReplaced": 0,
+      "failures": []
+    },
+    "slots": {
+      "pass": false,
+      "slotCount": 2,
+      "counts": {
+        "text": 7,
+        "image": 0,
+        "video": 0,
+        "data": 2
+      },
+      "failures": [
+        "data: decorative-only catalog items cannot carry factual data or claims",
+        "data: decorative-only catalog items cannot carry factual claims"
+      ],
+      "syntheticMarker": "FIXTURE-<slot>"
+    },
+    "isolation": {
+      "pass": true,
+      "attemptedNetworkRequests": [],
+      "blockedRequests": [],
+      "cspViolations": [],
+      "fonts": []
+    },
+    "domText": {
+      "pass": true,
+      "visibleNodes": 0,
+      "boundSlotNodes": 0,
+      "leftovers": [],
+      "decorativeConstants": []
+    },
+    "render": {
+      "pass": true,
+      "gpu": true,
+      "renderBytes": 29169,
+      "samples": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "5ffc250d4aae51db0cac8f0d066683e07b08488d0974bc2e57943fff51a0bff4",
+          "nonBlank": true,
+          "stdev": 71.476
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "fdbca2af6773d41a68b4779839dab6f128731f31b3a7fc6e3291d93d9603be36",
+          "nonBlank": true,
+          "stdev": 63.54
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "9cc92f624a5325d9aa9be6c420ed230353e44f070755def05c4725d8638dbb18",
+          "nonBlank": true,
+          "stdev": 71.942
+        }
+      ]
+    },
+    "determinism": {
+      "pass": true,
+      "first": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "5ffc250d4aae51db0cac8f0d066683e07b08488d0974bc2e57943fff51a0bff4"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "fdbca2af6773d41a68b4779839dab6f128731f31b3a7fc6e3291d93d9603be36"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "9cc92f624a5325d9aa9be6c420ed230353e44f070755def05c4725d8638dbb18"
+        }
+      ],
+      "second": [
+        {
+          "timestampSec": 0.4,
+          "sha256": "5ffc250d4aae51db0cac8f0d066683e07b08488d0974bc2e57943fff51a0bff4"
+        },
+        {
+          "timestampSec": 2,
+          "sha256": "fdbca2af6773d41a68b4779839dab6f128731f31b3a7fc6e3291d93d9603be36"
+        },
+        {
+          "timestampSec": 3.6,
+          "sha256": "9cc92f624a5325d9aa9be6c420ed230353e44f070755def05c4725d8638dbb18"
+        }
+      ],
+      "diffs": []
+    },
+    "lint": {
+      "pass": true,
+      "reason": null,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "reasons": [
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual data or claims",
+    "slot-contract-failed: data: decorative-only catalog items cannot carry factual claims",
+    "external-fonts-present"
+  ],
+  "itemHash": "a608d334ce9476ae7d9720a8e81b1a5a7452a3235ce36be7913e881568f630eb",
+  "implementationHash": "ee11873eaa8a5d819803ec3200b90fe102c94c9111076b69d79c78c76613316b",
+  "renderedAt": "2026-10-25T22:54:21.360Z",
+  "contactSheet": "build/qualification/catalog_items/contact_sheets/sdf-iris.jpg",
+  "contactSheetBytes": 4096,
+  "contactSheetSha256": "ce960661dca5afba7d055883aa908b994ed4d07f3f6327dd9fd59c5d55b2fc92",
+  "id": "sdf-iris"
+}
