@@ -8512,3 +8512,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - W776 collected (4d356c690) with a director correction (static-hold exemptions ARE consistent P11->P12->final). Official
   *.motion.json route ordered as W777 (d6c8aa741), dispatched. Lanes: W771b, W769c, W773, W774, W775, W777.
 - Sequence unchanged (UPDATE 650).
+
+## UPDATE 652 (2026-10-26 23:45) - W773 collected; W778 dispatched (false provider degradation)
+- W773 collected (4c9713270 + a34e2a6d8): one validated post-dispatch walk; 720 -> 240 readCheckpoint on the scale fixture, -31%
+  wall; outputs equivalent (director diff review). Blocker W772-S1 now waits on the draft-run W528 wall-clock check.
+- Found: 7 data providers (eurostat, oecd-sdmx, world-bank-indicators, usgs-water-services, usbr-rise, geonames, nominatim) degraded
+  by the contract watch's own canary (defaultCanary strips {placeholders} and probes a malformed URL) -> preflight skips them; likely
+  feeds W772-E1. W778 (edc3a2bf5) dispatched: canary = production data adapter profile query. 5 others (agent-space, twelve-labs,
+  noaa-photo, usgs, assemblyai) ledgered as MAINT-PCD-5 for a live re-probe in main after W778.
+- W771b and W769c have reports; both finishing their affected suites. Lanes: W771b, W769c, W774, W775, W777, W778.
