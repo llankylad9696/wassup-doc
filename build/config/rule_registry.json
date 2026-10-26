@@ -45,6 +45,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/edit_rhythm_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/youtube_policy_snapshots.json",
       "tier": "AUTO"
     },
@@ -9143,6 +9147,50 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "p07-p10-edit-rhythm-density-and-p12-pacing",
+      "statement": "P07 allocates against an EditRhythmPlanV1 derived from channel standards, strategy and audience (cut/shot pacing, graphics budgets, rest windows, text density); a missing plan fails SCHEMA_MISMATCH, P10 re-checks timeline density against the same plan, and P12 routes a pacing defect to targeted repair (W763).",
+      "source": "plan/orders/W763/W763.opus.md decisions 1-4 (TV-quality pacing)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/edit_rhythm.mjs",
+          "symbol": "validateAllocationFitsRhythm"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w763_edit_rhythm.mjs",
+          "symbol": "different channel standards must produce different graphic budgets",
+          "assertion": "different channel standards must produce different graphic budgets"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-policy-edit-rhythm-policy",
+      "statement": "build/config/edit_rhythm_policy.json is the edit rhythm policy (pacing, graphics budgets, rest windows, reading speed; W763); it is HARDCODED and its registration is regression-tested.",
+      "source": "build/config/edit_rhythm_policy.json (edit rhythm policy); plan/orders/W763/W763.opus.md",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/edit_rhythm.mjs",
+          "symbol": "loadEditRhythmPolicy"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
     }
   ],
   "memoryCoverage": {

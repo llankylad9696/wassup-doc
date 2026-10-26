@@ -69,7 +69,7 @@
     {"path":"build/tools/lib/p_spatial_routing.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/p08_image_work_orders.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/test_w753a_wiring.mjs","tests":["build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
-    {"path":"build/tools/p10_lock_compile.mjs","tests":["build/tools/test_render_graph_compile.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
+    {"path":"build/tools/p10_lock_compile.mjs","tests":["build/tools/test_render_graph_compile.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs","build/tools/test_w763_edit_rhythm.mjs"]},
     {"path":"build/tools/p08_gap_resolution.mjs","tests":["build/tools/test_p08_gap_resolution.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs"]},
     {"path":"build/tools/lib/data_adapters/geonames.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
     {"path":"build/tools/lib/data_adapters/sketchfab.mjs","tests":["build/tools/test_w753d_keyed_adapters.mjs"]},
@@ -3794,6 +3794,46 @@
     {
       "path": "build/tools/test_w766_compliance_classes.mjs",
       "tests": ["build/tools/test_w766_compliance_classes.mjs"]
+    },
+    {
+      "path": "build/config/edit_rhythm_policy.json",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/schemas/EditRhythmPlanV1.schema.json",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/schemas/TimelineDensityReportV1.schema.json",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/lib/edit_rhythm.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/test_w763_edit_rhythm.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/p07_allocate.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/p07_base_allocation.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/p07_overlay_resolution.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p07_mix_repair.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
+    },
+    {
+      "path": "build/tools/lib/p12_critic_defect.mjs",
+      "tests": ["build/tools/test_w763_edit_rhythm.mjs"]
     }
   ],
   "excludedTests": []
