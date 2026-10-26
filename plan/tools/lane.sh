@@ -486,7 +486,9 @@ fi
 # Luna lanes default to the Codex subscription; Agent.Space carries other tiers and is the configured
 # quota fallback for Luna.
 # Sol joins Luna on the Codex subscription by default (user 2026-10-11; Agent.Space quota is scarce).
-if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*|*sol*) true ;; *) false ;; esac && any_codex_available; then
+# 2026-10-26: with every Codex account exhausted, Luna/Sol still take the Codex route (it waits for the reset); Agent.Space is
+# only an explicit opt-in (LANE_AGENT_SPACE=1) because it returns 403 without an active plan.
+if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*|*sol*) true ;; *) false ;; esac && { any_codex_available || [ "${LANE_AGENT_SPACE:-0}" != 1 ]; }; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
