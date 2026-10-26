@@ -7,7 +7,8 @@ import {chapterDurationMatches} from "./p_chapter_audit.mjs";
 import {readPArtifact} from "./p_stage_runtime.mjs";
 import {validatePackagingPatterns, packagingPatternsRelativePath, buildYouTubeMetadata, buildCaptionPackage} from "./youtube_packaging.mjs";
 import {buildCreditsDocument, writeCreditsDocuments} from "./clip_credits.mjs";
-import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview} from "./final_watchthrough.mjs";
+import {safeProjectFile, sha256File, atomicJson, FINAL_WATCHTHROUGH_PASS, FINAL_WATCHTHROUGH_REVIEW, finalWatchthroughSheetPath, validateFinalWatchthroughReview,
+  ADVERTISER_FRIENDLY_CATEGORIES, advertiserFriendlyOpeningSampleTimes, advertiserFriendlyReviewPrompt, validateAdvertiserFriendlyReview} from "./final_watchthrough.mjs";
 import {auditEpisodeStandards, resolveChannelStandardsPath} from "./channel_standards.mjs";
 import {validateClipUseDecision} from "./clip_use_decision.mjs";
 import {buildFairUseClipFields,loadFairUsePolicy,sourceCreditText,validateFairUseExcerptWindow} from "./fair_use_fallback.mjs";
@@ -501,14 +502,52 @@ export async function prepareP12FinalWatchthrough({context, assembly, scriptPack
     if (!fs.existsSync(audioFile) || !fs.lstatSync(audioFile).isFile() || !fs.statSync(audioFile).size) fail("RENDER_FAILURE", `P12 audio extraction produced no bytes for ${beat.beatId}`);
     const audio = {path: audioRelative, sha256: sha256File(audioFile), mediaType: "audio/wav"};
     const allocationRows = allocationByBeat.get(beat.beatId) || [];
-    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window, intent: {visual_intent: allocationRows.map(row => row.rationale || "").join(" | "), treatmentId: allocationRows.map(row => row.treatmentId || "").join(","), sourceCandidateId: allocationRows.map(row => row.candidateId || "").join(",")}, frames: sampleFrames, audio};
+    const semantic = {beat: beat.beatId, scriptBeatId: beat.beatId, chapterId: chapterForBeat.get(beat.beatId), narration: beat.narration, window,
+      intent: {visual_intent: allocationRows.map(row => row.rationale || "").join(" | "), treatmentId: allocationRows.map(row => row.treatmentId || "").join(","), sourceCandidateId: allocationRows.map(row => row.candidateId || "").join(","),
+        advertiserFriendlyCategories: ADVERTISER_FRIENDLY_CATEGORIES, advertiserFriendlyBeatMap: [{beatId: beat.beatId, startMs: joined.startMs, endMs: joined.endMs}]}, frames: sampleFrames, audio};
     reviewInputHashes[beat.beatId] = digest(JSON.stringify({frames: sampleFrames.map(row => row.sha256), audio: audio.sha256}));
     samples.push(semantic); packets.push({sampleId: beat.beatId, frames: sampleFrames.map(row => ({path: row.path, sha256: row.sha256, mediaType: "image/jpeg"})), audio});
   }
+  const wholeVideoSampleCount = samples.length;
+  const runtimeMs = Number(alignment?.audio?.durationMs ?? Math.max(...words.map(word => Number(word.endMs)).filter(Number.isFinite)));
+  let openingWindow;
+  try { openingWindow = advertiserFriendlyOpeningSampleTimes(runtimeMs); }
+  catch (error) { fail("MISSING_FIELD", error.message); }
+  const openingBeatMap = samples.map(sample => ({beatId: sample.beat, startMs: Math.round(sample.window[0] * 1000), endMs: Math.round(sample.window[1] * 1000)}));
+  const openingNarration = words.filter(word => Number(word.startMs) < openingWindow.endMs && Number(word.endMs) > 0)
+    .map(word => String(word.text ?? word.word ?? word.token ?? "").trim()).filter(Boolean).join(" ");
+  if (!openingNarration || !openingBeatMap.length) fail("MISSING_FIELD", "P12 advertiser-friendly opening review lacks retained narration or beat timing");
+  const openingBeatId = "__ADVERTISER_FRIENDLY_OPENING__";
+  if (beatIds.includes(openingBeatId)) fail("SCHEMA_MISMATCH", "P12 advertiser-friendly opening sample ID collides with a retained beat");
+  const openingTimes = openingWindow.times, openingFrames = [], openingFramePaths = openingTimes.map((_, index) => `${sampleRootRelative}/opening-${String(index + 1).padStart(3, "0")}.jpg`);
+  const openingAudioRelative = `${sampleRootRelative}/opening.wav`, openingAudioFile = safeProjectFile(context.root, openingAudioRelative, "P12 advertiser-friendly opening audio");
+  const injected = context.services?.p12?.extractFinalWatchthroughSamples;
+  if (typeof injected === "function") {
+    const supplied = await injected({context, beat: {beatId: openingBeatId, narration: openingNarration}, window: [0, openingWindow.endMs / 1000], times: openingTimes,
+      finalFile: finalPath, framePaths: openingFramePaths, audioPath: openingAudioRelative});
+    if (supplied?.audioPath !== openingAudioRelative || JSON.stringify(supplied?.framePaths || []) !== JSON.stringify(openingFramePaths)) fail("SCHEMA_MISMATCH", "P12 opening-review sample adapter returned a different media census");
+  }
+  for (let index = 0; index < openingTimes.length; index += 1) {
+    const relative = openingFramePaths[index], output = safeProjectFile(context.root, relative, "P12 advertiser-friendly opening frame");
+    if (typeof injected !== "function") runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", openingTimes[index].toFixed(3), "-i", finalPath, "-frames:v", "1", "-q:v", "2", output], "P12 advertiser-friendly opening frame extraction");
+    if (!fs.existsSync(output) || !fs.statSync(output).size) fail("RENDER_FAILURE", `P12 opening frame extraction produced no bytes at ${openingTimes[index]} seconds`);
+    const frame = {path: relative, sha256: sha256File(output), timestampSeconds: openingTimes[index]}; openingFrames.push(frame); frames.push(frame);
+  }
+  if (typeof injected !== "function") runMediaCommand(binaries.ffmpegPath, ["-hide_banner", "-loglevel", "error", "-y", "-ss", "0", "-i", finalPath, "-t", (openingWindow.endMs / 1000).toFixed(3), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", openingAudioFile], "P12 advertiser-friendly opening audio extraction");
+  if (!fs.existsSync(openingAudioFile) || !fs.lstatSync(openingAudioFile).isFile() || !fs.statSync(openingAudioFile).size) fail("RENDER_FAILURE", "P12 advertiser-friendly opening audio extraction produced no bytes");
+  const openingAudio = {path: openingAudioRelative, sha256: sha256File(openingAudioFile), mediaType: "audio/wav"};
+  const openingSample = {beat: openingBeatId, scriptBeatId: beats[0].beatId, chapterId: chapterForBeat.get(beats[0].beatId), narration: openingNarration,
+    window: [0, openingWindow.endMs / 1000], intent: {visual_intent: advertiserFriendlyReviewPrompt({endMs: openingWindow.endMs, beatMap: openingBeatMap}),
+      advertiserFriendlyCategories: ADVERTISER_FRIENDLY_CATEGORIES, advertiserFriendlyBeatMap: openingBeatMap}, frames: openingFrames, audio: openingAudio, scan: "contiguous-opening-1fps"};
+  reviewInputHashes[openingBeatId] = digest(JSON.stringify({frames: openingFrames.map(row => row.sha256), audio: openingAudio.sha256}));
+  samples.push(openingSample); packets.push({sampleId: openingBeatId, frames: openingFrames.map(row => ({path: row.path, sha256: row.sha256, mediaType: "image/jpeg"})), audio: openingAudio});
   const sheet = {schemaVersion: 1, episode: context.episode, generatedAt: new Date().toISOString(), producerRunId: context.stageRunId, final: finalRelative, finalSha256: before,
     sourceHashes, samples};
   const sheetRelative = finalWatchthroughSheetPath(context.episode); atomicJson(context.root, sheetRelative, sheet);
-  const observed = await callback({context, sheet, packets, exactMediaHashes: [...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)], reviewer});
+  const observed = await callback({context, sheet, packets, exactMediaHashes: [...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)], reviewer,
+    advertiserFriendlyReviewPrompt: openingSample.intent.visual_intent, advertiserFriendlyOpening: {sampleId: openingBeatId, startMs: 0, endMs: openingWindow.endMs,
+      frameTimestampsSeconds: openingTimes, openingFrameHashes: openingFrames.map(row => row.sha256), openingAudioSha256: openingAudio.sha256,
+      wholeVideoSampleCount, beatIds}});
   if (sha256File(finalPath) !== before || observed?.finalSha256 !== before || observed?.reviewSheetSha256 !== sha256File(safeProjectFile(context.root, sheetRelative, "P12 watch-through sheet"))) fail("STALE_CHECKPOINT", "P12 final or watch-through sheet changed during observer review");
   const review = observed.review, verdicts = review?.verdicts || [], sampleIds = samples.map(row => row.beat), verdictIds = verdicts.map(row => row.beat);
   if (!review || review.reviewerRunId === context.stageRunId || review.reviewerRunId === sheet.producerRunId || verdicts.length !== samples.length ||
@@ -516,6 +555,16 @@ export async function prepareP12FinalWatchthrough({context, assembly, scriptPack
       JSON.stringify((observed.observedMediaHashes || []).map(value => String(value).replace(/^sha256:/, "")).sort()) !== JSON.stringify([...frames.map(row => row.sha256), ...samples.map(row => row.audio.sha256)].sort()) ||
       verdicts.some(row => !["PASS", "FAIL"].includes(row.verdict) || typeof row.narrationVisualMatch !== "boolean" || typeof row.textOverflow !== "boolean" || String(row.note || "").trim().length < 40 || String(row.observedNarration || "").trim().length < 8 || !row.authoredBy?.model || row.reviewInputSha256 !== reviewInputHashes[row.beat] || !/^[a-f0-9]{64}$/i.test(String(row.reviewInputSha256 || ""))) ||
       JSON.stringify(review.inputHashes || {}) !== JSON.stringify(reviewInputHashes)) fail("QA_BLOCK", "P12 actual-media watch-through review lacks complete authenticated sample observations");
+  const advertiserFriendlyReview = observed.advertiserFriendlyReview || review.advertiserFriendlyReview;
+  if (!advertiserFriendlyReview) fail("MISSING_FIELD", "P12 independent watch-through reviewer did not return the required structured advertiser-friendly review");
+  const advertiserValidation = validateAdvertiserFriendlyReview(advertiserFriendlyReview, {finalSha256: before, runtimeMs, producerRunId: sheet.producerRunId,
+    reviewerRunId: review.reviewerRunId, openingFrames, openingAudioSha256: openingAudio.sha256, wholeVideoSampleCount, beatIds});
+  if (!advertiserValidation.ok) {
+    if (advertiserValidation.defect) throw Object.assign(new Error(`P12 advertiser-friendly review found a timestamped opening/sampled policy issue: ${advertiserValidation.defect.problem}`),
+      {code: "QA_BLOCK", errorClass: "QA_BLOCK", action: "BLOCK_RUN", defect: advertiserValidation.defect, advertiserFriendlyFindings: advertiserValidation.findings});
+    fail("QA_BLOCK", `P12 advertiser-friendly review is invalid: ${advertiserValidation.errors.join("; ")}`);
+  }
+  review.advertiserFriendlyReview = advertiserFriendlyReview;
   review.finalSha256 = before; review.episode = context.episode; review.schemaVersion = 1; review.reviewSheetSha256 = observed.reviewSheetSha256; review.sourceHashes = sourceHashes; review.inputHashes = reviewInputHashes;
   atomicJson(context.root, FINAL_WATCHTHROUGH_REVIEW, review);
   const validation = validateFinalWatchthroughReview({episode: context.episode, sheet, review, reviewerRunId: review.reviewerRunId, expectedSheetSha256: observed.reviewSheetSha256, sourceHashes});

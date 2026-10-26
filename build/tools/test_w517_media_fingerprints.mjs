@@ -9,10 +9,14 @@ import {fingerprintP05Frame,createProductionMediaServices} from "./lib/p_product
 import {fingerprintSelectedAssets} from "./lib/p_visual_integrity.mjs";
 import {recordChannelMemoryAtP13,readChannelMediaMemory,priorUseFlag} from "./lib/channel_media_memory.mjs";
 import {removeTempDirSafe} from "./lib/test_temp.mjs";
-import {allocateBaseAndSignature} from "./p07_base_allocation.mjs";
+import {allocateBaseAndSignature as allocateBaseAndSignatureWithRhythm} from "./p07_base_allocation.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 
 const hash=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+const loadedRhythmPolicy=loadEditRhythmPolicy(process.cwd()).policy,fixtureRhythmPolicy={...loadedRhythmPolicy,rest:{...loadedRhythmPolicy.rest,heavyIntensityThreshold:2},treatments:{...loadedRhythmPolicy.treatments,graphicCategories:[],heavyCategories:[],textTreatmentPatterns:[],animatedTreatmentPatterns:[]}};
+const fixtureRhythmPlan=args=>{const requirements=Array.isArray(args?.opportunities)?args.opportunities:args?.opportunities?.requirements||[],ids=[...new Set(requirements.map(row=>row.beatId).filter(Boolean))];return {schemaVersion:"EditRhythmPlanV1",heroBeatIds:ids,sections:[{sectionId:"fixture",startMs:0,endMs:1_000_000_000,heroBeatIds:ids,graphicsBudget:{overlaysPerMinute:1_000_000,signatureTreatmentsPerSection:1_000_000},intensityCurve:ids.map(beatId=>({beatId,intensity:0})),restWindows:[]}]};};
+const allocateBaseAndSignature=args=>allocateBaseAndSignatureWithRhythm({rhythmPlan:args.rhythmPlan||fixtureRhythmPlan(args),rhythmPolicy:args.rhythmPolicy||fixtureRhythmPolicy,...args});
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"w517-fingerprints-"));
 const episode="EP900",runId=`run-v1-${hash("w517")}`;
 test.after(()=>removeTempDirSafe(root));

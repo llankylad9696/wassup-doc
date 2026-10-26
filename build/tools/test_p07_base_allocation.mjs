@@ -5,16 +5,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {allocateBaseAndSignature, foldedRuleOutcomes, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
-import {allocateWithSeparateCheckpoints,buildP07GapSlots} from "./p07_allocate.mjs";
+import {allocateBaseAndSignature as allocateBaseAndSignatureWithRhythm, foldedRuleOutcomes, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
+import {allocateWithSeparateCheckpoints as allocateWithSeparateCheckpointsWithRhythm,buildP07GapSlots} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
 import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
 import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 import {canonicalJson} from "./lib/p00_context.mjs";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build allocation test fixtures");
+const loadedRhythmPolicy=loadEditRhythmPolicy(process.cwd()).policy;
+const fixtureRhythmPolicy={...loadedRhythmPolicy,rest:{...loadedRhythmPolicy.rest,heavyIntensityThreshold:2},treatments:{...loadedRhythmPolicy.treatments,graphicCategories:[],heavyCategories:[],textTreatmentPatterns:[],animatedTreatmentPatterns:[]}};
+const fixtureRhythmPlan = args => {const requirements=Array.isArray(args?.opportunities)?args.opportunities:args?.opportunities?.requirements||[],ids=[...new Set([...requirements.map(row=>row.beatId),...(args?.baseAllocation?.beats||[]).map(row=>row.beatId)].filter(Boolean))];return {schemaVersion:"EditRhythmPlanV1",heroBeatIds:ids,sections:[{sectionId:"fixture",startMs:0,endMs:1_000_000_000,heroBeatIds:ids,graphicsBudget:{overlaysPerMinute:1_000_000,signatureTreatmentsPerSection:1_000_000},intensityCurve:ids.map(beatId=>({beatId,intensity:0})),restWindows:[]}]};};
+const allocateBaseAndSignature = args => allocateBaseAndSignatureWithRhythm({rhythmPlan:args.rhythmPlan||fixtureRhythmPlan(args),rhythmPolicy:args.rhythmPolicy||fixtureRhythmPolicy,...args});
+const allocateWithSeparateCheckpoints = args => allocateWithSeparateCheckpointsWithRhythm({rhythmPlan:args.rhythmPlan||fixtureRhythmPlan(args),rhythmPolicy:args.rhythmPolicy||fixtureRhythmPolicy,...args});
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const opportunities = {episodeId, requirements: [
   {opportunityId: "op-base", beatId: "beat-base", kind: "base", requiredness: "MANDATORY", candidateTreatmentIds: ["push"], wordIds: ["w-000001"]},
@@ -203,7 +209,7 @@ try {
     const repairs=[];
     const mixBase=async request=>{const input=JSON.parse(request.userText);if(input.repair?.proposedSwaps){repairs.push(input.repair);const swaps=new Map(input.repair.proposedSwaps.map(row=>[row.beatId,row.to]));return clientFor({beats:input.repair.previousBeats.map(row=>({...row,...(swaps.get(row.beatId)?{candidateId:swaps.get(row.beatId).candidateId,treatmentId:swaps.get(row.beatId).treatmentId}:{}),fallbackChain:[],parameterOptions:[]}))})(request);}
       return clientFor(decision([{beatId:"beat-base",candidateId:"candidate-base",treatmentId:"push-in",opportunityIds:["op-base"]},{beatId:"beat-signature",candidateId:"candidate-signature",treatmentId:"map-choropleth",opportunityIds:["op-signature"]}]))(request);};
-    const args={root:mixRoot,episodeId,runId,stageRunId:"stage-attempt-1",inventory:mixInventory,opportunities:mixOps,wordAlignment:mixAlignment,candidates:[{candidateId:"candidate-base",mediaType:"video"},{candidateId:"candidate-signature",mediaType:"image"}],overlayClient:clientFor({selectedOptionIds:[]}),opusBudget:budget,context:mixContext,reviewAllocation:review,reviewOverlays:review};
+    const args={root:mixRoot,episodeId,runId,stageRunId:"stage-attempt-1",inventory:mixInventory,opportunities:mixOps,wordAlignment:mixAlignment,candidates:[{candidateId:"candidate-base",mediaType:"video"},{candidateId:"candidate-signature",mediaType:"image"}],overlayClient:clientFor({selectedOptionIds:[]}),opusBudget:budget,context:mixContext,reviewAllocation:review,reviewOverlays:review,rhythmPlan:fixtureRhythmPlan({opportunities:mixOps})};
     const repaired=await allocateWithSeparateCheckpoints({...args,baseClient:mixBase});
     assert.equal(repairs.length,1,"p07-mix-repair-round: one declared repair request reaches the editor");
     assert.deepEqual(repairs[0].proposedSwaps.map(row=>[row.beatId,row.from.treatmentId,row.to.treatmentId]),[["beat-signature","map-choropleth","push-in"]],"the planner proposes the single swap that meets the designed ceiling");

@@ -17,6 +17,7 @@ import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {refreshSkills} from "./lib/maintenance.mjs";
 import {writeMaintenanceDigest} from "./lib/maintenance_digest.mjs";
 import {runAutoAdopt} from "./lib/maintenance_auto_adopt.mjs";
+import {runYoutubePolicyWatch} from "./youtube_policy_watch.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -220,10 +221,17 @@ async function registryReachable(fetchImpl, timeoutMs = 6000) {
   catch { return false; }
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, autoAdoptDryRun = false, autoAdopter = runAutoAdopt, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills, onlineCheck = () => registryReachable(fetchImpl) } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, autoAdoptDryRun = false, autoAdopter = runAutoAdopt, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null, staleSweep = runStaleStateSweep, skillsRefresher = refreshSkills, youtubePolicyWatcher = runYoutubePolicyWatch, youtubePolicyFixturePages = null, onlineCheck = () => registryReachable(fetchImpl) } = {}) {
   const startedAt = Date.now();
-  if (!(await onlineCheck())) {
-    const deferred = {schemaVersion: 1, kind: "maintenance-offline-deferred", checkedAt: now.toISOString(), reason: "registry-unreachable", status: "DEFERRED-OFFLINE", findings: []};
+  const online = await onlineCheck();
+  let youtubePolicyWatch;
+  if (online || youtubePolicyFixturePages) {
+    try { youtubePolicyWatch = await youtubePolicyWatcher({root, now, fetchImpl, ...(youtubePolicyFixturePages ? {fixturePages: youtubePolicyFixturePages} : {})}); }
+    catch (error) { youtubePolicyWatch = {status: "failed", error: redact(error?.message || error, keySecrets(root)).slice(0, 600)}; }
+  } else youtubePolicyWatch = {status: "DEFERRED-OFFLINE", checkedAt: now.toISOString()};
+  if (!online) {
+    const findings = youtubePolicyWatch.status === "failed" ? [{type: "youtube-policy-watch-failed", severity: "high", message: "YouTube policy sources could not be checked; snapshot currency is unknown.", error: youtubePolicyWatch.error}] : [];
+    const deferred = {schemaVersion: 1, kind: "maintenance-offline-deferred", checkedAt: now.toISOString(), reason: "registry-unreachable", status: "DEFERRED-OFFLINE", youtubePolicyWatch, findings};
     writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "offline_deferred.json"), deferred);
     return deferred;
   }
@@ -231,7 +239,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   if (autoAdoptDryRun && channelProject) {
     const report = {
       schemaVersion: 1, kind: "daily-auto-adopt-dry-run", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-      status: "PASS", findings: [], autoAdopt: {schemaVersion: 1, status: "engine-owned", dryRun: true, packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}},
+      status: "PASS", findings: youtubePolicyWatch.status === "CHANGE_DETECTED" ? [{type: "youtube-policy-change", severity: "medium", message: "A YouTube policy source changed; the maintenance watcher opened a director review order."}] : [], youtubePolicyWatch, autoAdopt: {schemaVersion: 1, status: "engine-owned", dryRun: true, packages: [], registryItems: [], remotionItems: [], remotionIntake: {status: "not-run"}},
       policy: {autoAdoptOnly: true, noWorktreeCreated: true, noPackageInstall: true},
     };
     const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
@@ -257,7 +265,11 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     }
     const report = {
       schemaVersion: 1, kind: "daily-auto-adopt-dry-run", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-      status: autoAdopt.status === "failed" ? "FINDINGS" : "PASS", findings: autoAdopt.status === "failed" ? [{type: "auto-adopt-failed", severity: "high", message: autoAdopt.error || autoAdopt.failedGate}] : [],
+      status: autoAdopt.status === "failed" || youtubePolicyWatch.status === "CHANGE_DETECTED" || youtubePolicyWatch.status === "failed" ? "FINDINGS" : "PASS", findings: [
+        ...(autoAdopt.status === "failed" ? [{type: "auto-adopt-failed", severity: "high", message: autoAdopt.error || autoAdopt.failedGate}] : []),
+        ...(youtubePolicyWatch.status === "CHANGE_DETECTED" ? [{type: "youtube-policy-change", severity: "medium", message: "A YouTube policy source changed; the maintenance watcher opened a director review order."}] : []),
+        ...(youtubePolicyWatch.status === "failed" ? [{type: "youtube-policy-watch-failed", severity: "high", message: "YouTube policy sources could not be checked; snapshot currency is unknown.", error: youtubePolicyWatch.error}] : []),
+      ], youtubePolicyWatch,
       hyperframesRegistry, dependencies, autoAdopt, policy: {autoAdoptOnly: true, noWorktreeCreated: true, noPackageInstall: true},
     };
     const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
@@ -347,6 +359,8 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   try { const sweep = staleSweep({root, deep: true, pruneOwnedStores: false, phase: "maintenance-daily-full"}); staleStateFullSweep = {ok: sweep?.ok === true, inspected: sweep?.inspected ?? null, cleaned: sweep?.cleaned ?? null}; }
   catch (error) { staleStateFullSweep = {ok: false, error: redact(error?.message || error, secrets).slice(0, 300)}; }
   const findings = [
+    ...(youtubePolicyWatch.status === "CHANGE_DETECTED" ? [{type: "youtube-policy-change", severity: "medium", message: "A YouTube policy source changed; the maintenance watcher opened a director review order."}] : []),
+    ...(youtubePolicyWatch.status === "failed" ? [{type: "youtube-policy-watch-failed", severity: "high", message: "YouTube policy sources could not be checked; snapshot currency is unknown.", error: youtubePolicyWatch.error}] : []),
     ...(skipped ? [{ type: "active-render-skip", severity: "info", message: "Daily maintenance was deferred until no render or delivery stage is active." }] : []),
     ...(liveQualifications.status === "deferred" || liveQualifications.status === "config-invalid" ? [{type: "gemini-live-qualification", severity: "medium", message: "One or more configured Gemini Live models need a current fixture qualification before production can use that lane."}] : []),
     ...(hyperframesRegistry.status === "deferred" ? [{type: "hyperframes-registry-deferred", severity: "medium", message: "HyperFrames registry refresh was deferred; the last successful catalog index remains in use."}] : []),
@@ -362,7 +376,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), skillsRefresh, hyperframesRegistry, autoAdopt, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), skillsRefresh, hyperframesRegistry, autoAdopt, providerDocsWatch, youtubePolicyWatch, routeHealth, dependencies, rateLimits, liveQualifications, staleStateFullSweep, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, packageInstalls: "isolated-gated-worktree-only" },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

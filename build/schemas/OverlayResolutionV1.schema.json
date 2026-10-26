@@ -137,6 +137,18 @@
           "type": "string",
           "minLength": 1
         },
+        "sourceRef": {"type": "string", "minLength": 1},
+        "sourceContentSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "pairViewSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "rightsRef": {"type": "string", "minLength": 1},
+        "materializationRef": {"type": "string", "minLength": 1},
+        "checkRef": {"type": "string", "minLength": 1},
+        "textSourceRef": {"type": "string", "minLength": 1},
+        "dataSourceRef": {"type": "string", "minLength": 1},
+        "claimRef": {"type": "string", "minLength": 1},
+        "claimRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "dataValueBinding": {"type": "object", "minProperties": 1},
         "sourceMediaHash": {
           "type": [
             "string",

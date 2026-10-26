@@ -9,7 +9,7 @@ import {buildQueryVariant,loadProviderContract} from "./lib/provider_contracts.m
 import {recoverPInventory} from "./lib/p_gap_recovery.mjs";
 import {buildPRecoveryDecision,validatePRecoveryDecision} from "./lib/p_inventory_recovery.mjs";
 import {openCheckpointStore} from "./lib/checkpoint_store.mjs";
-import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
+import {allocateWithSeparateCheckpoints as allocateWithSeparateCheckpointsWithRhythm} from "./p07_allocate.mjs";
 import {createLunaTransportFixture} from "./fixtures/p_luna_transport_fixture.mjs";
 import {runLunaCompletion} from "./lib/p_luna_routes.mjs";
 import {buildPChapterInputIndex,chapterRenderDependencyHash,validatePChapterInputIndex} from "./lib/p_chapter_inputs.mjs";
@@ -20,12 +20,16 @@ import {reuseValueHash} from "./lib/reuse_identity.mjs";
 import {adaptIndependentDeliveryQa} from "./lib/p_delivery_adapters.mjs";
 import {validatePActualMediaReviewRecord} from "./lib/p_actual_media_review.mjs";
 import {assertFixtureEpisode,FIXTURE_RANGE_LABEL} from "./lib/fixture_episode.mjs";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 
 // Boundary fixtures only: no stage receipt is manufactured, no channel is copied,
 // and no subprocess/network transport is used. Real owners validate all outputs.
 const base=process.cwd(),tmp=path.join(base,".tmp","w473");fs.mkdirSync(tmp,{recursive:true});
 process.env.TEMP=tmp;process.env.TMP=tmp;process.env.TMPDIR=tmp;
 const episode=assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-")[0]);
+const loadedRhythmPolicy=loadEditRhythmPolicy(process.cwd()).policy,fixtureRhythmPolicy={...loadedRhythmPolicy,rest:{...loadedRhythmPolicy.rest,heavyIntensityThreshold:2},treatments:{...loadedRhythmPolicy.treatments,graphicCategories:[],heavyCategories:[],textTreatmentPatterns:[],animatedTreatmentPatterns:[]}};
+const fixtureRhythmPlan=args=>{const requirements=Array.isArray(args?.opportunities)?args.opportunities:args?.opportunities?.requirements||[],ids=[...new Set([...requirements.map(row=>row.beatId),...(args?.baseAllocation?.beats||[]).map(row=>row.beatId)].filter(Boolean))];return {schemaVersion:"EditRhythmPlanV1",heroBeatIds:ids,sections:[{sectionId:"fixture",startMs:0,endMs:1_000_000_000,heroBeatIds:ids,graphicsBudget:{overlaysPerMinute:1_000_000,signatureTreatmentsPerSection:1_000_000},intensityCurve:ids.map(beatId=>({beatId,intensity:0})),restWindows:[]}]};};
+const allocateWithSeparateCheckpoints=args=>allocateWithSeparateCheckpointsWithRhythm({rhythmPlan:args.rhythmPlan||fixtureRhythmPlan(args),rhythmPolicy:args.rhythmPolicy||fixtureRhythmPolicy,...args});
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex"),runId=`run-v1-${sha("W473")}`;
 const fresh=name=>fs.mkdtempSync(path.join(tmp,`${name}-`));
 const save=(root,file,bytes)=>{const target=path.join(root,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,bytes);return {path:file,sha256:sha(bytes)};};

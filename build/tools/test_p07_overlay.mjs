@@ -6,12 +6,24 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {trackOverlay} from "./tracking_worker.mjs";
-import {resolveOverlays, validateOverlayResolution, pendingShotRows, rebindOverlayResolution, bindMergedOverlayInputs, mergedOverlayResolutionId} from "./p07_overlay_resolution.mjs";
+import {resolveOverlays as resolveOverlaysWithRhythm, validateOverlayResolution, pendingShotRows, rebindOverlayResolution, bindMergedOverlayInputs, mergedOverlayResolutionId} from "./p07_overlay_resolution.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "build overlay test fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const loadedRhythmPolicy = loadEditRhythmPolicy(process.cwd()).policy;
+const fixtureRhythmPolicy = {...loadedRhythmPolicy, rest: {...loadedRhythmPolicy.rest, heavyIntensityThreshold: 2},
+  treatments: {...loadedRhythmPolicy.treatments, graphicCategories: [], heavyCategories: [], textTreatmentPatterns: [], animatedTreatmentPatterns: []}};
+const fixtureRhythmPlan = args => {
+  const ids = [...new Set([...(args.baseAllocation?.beats || []).map(row => row.beatId), ...(args.pendingShots || []).map(row => row.beatId)].filter(Boolean))];
+  const endMs = Math.max(1, ...(args.baseAllocation?.beats || []).map(row => row.wordEndMs), ...(args.pendingShots || []).map(row => row.wordEndMs));
+  return {schemaVersion: "EditRhythmPlanV1", heroBeatIds: ids, sections: [{sectionId: "fixture", startMs: 0, endMs,
+    heroBeatIds: ids, graphicsBudget: {overlaysPerMinute: 1000, signatureTreatmentsPerSection: 1000},
+    intensityCurve: ids.map(beatId => ({beatId, intensity: 0})), restWindows: []}]};
+};
+const resolveOverlays = args => resolveOverlaysWithRhythm({rhythmPlan: args.rhythmPlan || fixtureRhythmPlan(args), rhythmPolicy: args.rhythmPolicy || fixtureRhythmPolicy, ...args});
 const root = makeTestTempDir("p07-overlay-");
 const mediaPath = path.join(root, "reviewed-source.bin");
 fs.writeFileSync(mediaPath, "synthetic reviewed source for overlay tracking");
@@ -51,7 +63,9 @@ const trackingResult = trackOverlay({
 assert.deepEqual(trackingResult.keyframes[0], {t: 0, x: .125, y: .125, w: .25, h: .25, confidence: .9}, "tracking coordinates are mapped into render space");
 
 const trackedOption = {optionId: "option-tracked", beatId: "beat-1", selectedCandidateId: "candidate-1", treatmentId: "tracked-annotation", kind: "tracked-tag", requiresTracking: true, startWordId: "w-000001", endWordId: "w-000002", cooldownGroup: "focus", media: mediaPath, transform, anchor, trackingResult};
-const lowerThirdOption = {optionId: "option-lower-third", beatId: "beat-2", selectedCandidateId: "candidate-2", treatmentId: "lower-third", kind: "lower-third", requiresTracking: false, startWordId: "w-000003", endWordId: "w-000004", cooldownGroup: "identity", entityId: "entity-ada"};
+const lowerThirdOption = {optionId: "option-lower-third", requirementId: "op-lower-third", sourceRef: "source-v1-lower-third", sourceContentSha256: sha("lower-third-source"), pairViewSha256: sha("lower-third-preview"),
+  rightsRef: "rights-lower-third", materializationRef: "materialization-lower-third", checkRef: "check-lower-third", beatId: "beat-2", selectedCandidateId: "candidate-2", treatmentId: "lower-third", kind: "lower-third", requiresTracking: false,
+  startWordId: "w-000003", endWordId: "w-000004", cooldownGroup: "identity", entityId: "entity-ada"};
 const clientFor = (decision, onRequest = () => {}) => async request => { onRequest(request); return {text: JSON.stringify(decision), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
 let overlayRoute;
 const valid = await resolveOverlays({baseAllocation, options: [trackedOption, lowerThirdOption], wordAlignment, opusClient: clientFor({selectedOptionIds: ["option-lower-third", "option-tracked"]}, request => {overlayRoute=request;})});
@@ -59,6 +73,8 @@ assert.deepEqual([overlayRoute.task,overlayRoute.provider,overlayRoute.model,ove
 assert.equal(valid.episodeId, episodeId);
 assert.equal(valid.overlays.length, 2);
 assert.equal(valid.overlays[0].optionId, "option-lower-third", "output order is deterministic by option ID");
+assert.equal(valid.overlays[0].sourceRef, lowerThirdOption.sourceRef, "the selected overlay keeps its checked P06 source reference");
+assert.equal(valid.overlays[0].sourceContentSha256, lowerThirdOption.sourceContentSha256, "the selected overlay keeps its checked media hash");
 assert.equal(valid.overlays[1].sourceMediaHash, trackingResult.sourceMediaHash);
 assert.equal(valid.overlays[1].trackerVersion, trackingResult.trackerVersion);
 assert.equal(valid.overlays[1].density, 1);
@@ -105,7 +121,9 @@ assert.deepEqual(JSON.parse(pendingRequest.userText).pendingShots, pendingShots,
 assert.match(pendingRequest.systemText, /pendingShots/);
 assert.equal(validateOverlayResolution(onPending, {baseAllocation: pendingBase, options: [chartOption], wordAlignment, pendingShots}).valid, true);
 assert.equal(validateOverlayResolution(onPending, {baseAllocation: pendingBase, options: [chartOption], wordAlignment}).valid, false);
-await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [{...lowerThirdOption, optionId: "option-no-lineage"}], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /ladder-pending shot op-2 needs its own checked source/);
+const noLineageOption = {...lowerThirdOption, optionId: "option-no-lineage", requirementId: undefined, sourceRef: undefined, sourceContentSha256: undefined, pairViewSha256: undefined,
+  rightsRef: undefined, materializationRef: undefined, checkRef: undefined};
+await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [noLineageOption], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /ladder-pending shot op-2 needs its own checked source/);
 await assert.rejects(resolveOverlays({baseAllocation: pendingBase, options: [{...trackedOption, ...lineage, beatId: "beat-2", startWordId: "w-000003", endWordId: "w-000004"}], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /ladder-pending shot op-2 needs its own checked source and no base tracking/);
 await assert.rejects(resolveOverlays({baseAllocation, options: [chartOption], wordAlignment, pendingShots, opusClient: clientFor({selectedOptionIds: []})}), /overlaps an allocated base row/, "a pending row never shadows an allocated row");
 const filled = {...pendingBase, allocationId: "allocation-filled", beats: [...pendingBase.beats, {...structuredClone(baseAllocation.beats[1]), candidateId: "ladder-candidate"}]};

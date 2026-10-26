@@ -4,9 +4,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 import {readChannelMediaMemory, sourceTrust, priorMediaUse, priorUseFlag, recordRepairDecision, recordP05Decisions, recordP13Usage, recordChannelMemoryAtP13} from "./lib/channel_media_memory.mjs";
 
 const H = ch => ch.repeat(64);
+const loadedRhythmPolicy=loadEditRhythmPolicy(process.cwd()).policy;
+const fixtureRhythmPlan=args=>{const requirements=Array.isArray(args?.opportunities)?args.opportunities:args?.opportunities?.requirements||[],ids=[...new Set(requirements.map(row=>row.beatId).filter(Boolean))];return {schemaVersion:"EditRhythmPlanV1",heroBeatIds:ids,sections:[{sectionId:"fixture",startMs:0,endMs:1_000_000_000,heroBeatIds:ids,graphicsBudget:{overlaysPerMinute:1_000_000,signatureTreatmentsPerSection:1_000_000},intensityCurve:ids.map(beatId=>({beatId,intensity:0})),restWindows:[]}]};};
+const fixtureRhythmPolicy={...loadedRhythmPolicy,rest:{...loadedRhythmPolicy.rest,heavyIntensityThreshold:2},treatments:{...loadedRhythmPolicy.treatments,graphicCategories:[],heavyCategories:[],textTreatmentPatterns:[],animatedTreatmentPatterns:[]}};
 const mkRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), "w511-memory-"));
 const ledgerFile = (root, kind) => path.join(root, "research", "channel", "media_memory", `${kind}.jsonl`);
 const rm = root => { assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep)); fs.rmSync(root, {recursive: true, force: true}); };
@@ -206,7 +210,8 @@ test("P07 candidateSummary carries priorUse only for previously used media and t
     const catalogTreatmentChoices = {"op-base": [{treatmentId: "catalog:still-camera", catalogItemId: "still-camera-01", assetClasses: ["image"], rank: 1, whenToUse: "A restrained camera move over a reviewed still", slots: [], slotBindings: {}, slotBindingSources: {}}]};
     const client = async req => { request = req; return {text: JSON.stringify({beats: [{beatId: "beat-base", candidateId: "wikimedia:c", treatmentId: "catalog:still-camera", opportunityIds: ["op-base"], rationale: "fresh media", fallbackChain: [], parameterOptions: []}]}),
       authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: req.requestId}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}}; };
-    await allocateBaseAndSignature({inventory, opportunities, wordAlignment, candidates: annotated, checks: [], catalogTreatmentChoices, opusClient: client, opusBudget: {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-w511"}});
+    await allocateBaseAndSignature({inventory, opportunities, wordAlignment, candidates: annotated, checks: [], catalogTreatmentChoices, opusClient: client, opusBudget: {remainingUsd: 1, estimatedUsd: 0.2, reservationId: "budget-w511"},
+      rhythmPlan: fixtureRhythmPlan({opportunities}), rhythmPolicy: fixtureRhythmPolicy});
     const summaries = Object.fromEntries(JSON.parse(request.userText).options[0].options.map(option => [option.candidateId, option.candidateSummary]));
     assert.deepEqual(summaries["wikimedia:a"].priorUse, {used: true, nearDuplicate: false, episodes: ["EP001"]});
     assert.equal("priorUse" in summaries["wikimedia:c"], false, "fresh media keeps the unchanged summary shape");

@@ -32,18 +32,22 @@ const band={minMs:1000,targetMs:3000,maxMs:6000};
 {
   const candidate={candidateId:"archive-candidate",mediaType:"video",providerId:"archive",sourceItemKey:"archive-item",uploaderKey:"archive-uploader"};
   const candidates=[candidate],registry={treatments:[{id:"footage",category:"other"},{id:"annotation",category:"annotation"}]};
-  const allocation={beats:Array.from({length:5},(_,index)=>({beatId:`b${index}`,wordStartMs:index*9000,wordEndMs:(index+1)*9000,candidateId:candidate.candidateId,treatmentId:index===2?"annotation":"footage"}))};
+  const boundSources={caption:"claim-source-annotation"};
+  const allocation={beats:Array.from({length:5},(_,index)=>({beatId:`b${index}`,wordStartMs:index*9000,wordEndMs:(index+1)*9000,candidateId:candidate.candidateId,treatmentId:index===2?"annotation":"footage",
+    ...(index===2?{parameterOptions:[{name:"caption",value:"The source-bound detail"},{name:"catalogSlotBindingSources",value:boundSources}]}:{})}))};
   const alignment={audio:{durationMs:45000},words:[{startMs:0,endMs:45000}]};
   const policy={maxThirdPartyShotMs:10000,maxThirdPartyRunMs:40000,minOriginalElementShare:0.3,maxUnnarratedThirdPartyMs:4000,minNarrationCoverage:0.85,maxSourceItemShare:0.08,maxSourceUploaderShare:0.2,maxQuotedNarrationShare:0.15};
   const measure=value=>assessOriginality({segments:segmentsFromAllocation({allocation:value,candidates,registry}),narration:narrationSpans(alignment),runtimeMs:alignment.audio.durationMs,policy});
+  assert.equal(segmentsFromAllocation({allocation,candidates,registry}).find(row=>row.startMs===18000)?.hasOriginalElement,true,"P07 projects the selected catalog slot source refs onto its beat node");
   assert.equal(segmentsFromAllocation({allocation,candidates,registry}).filter(row=>row.origin==="third-party").reduce((sum,row)=>sum+row.endMs-row.startMs,0),45000);
   const unitOptions=new Map(allocation.beats.map(row=>[`${row.beatId}@${row.wordStartMs}`,[{candidateId:candidate.candidateId,treatmentId:row.treatmentId}]]));
-  unitOptions.get("b1@9000").push({candidateId:candidate.candidateId,treatmentId:"annotation"});
+  unitOptions.get("b1@9000").push({candidateId:candidate.candidateId,treatmentId:"annotation",parameterOptions:[{name:"catalogSlotBindingSources",value:{caption:"claim-source-repair"}}]});
   unitOptions.get("b2@18000").push({candidateId:candidate.candidateId,treatmentId:"footage"});
   const repair=planVisualMixRepair({allocation,unitOptions,candidates,registry,originalityViolations:value=>measure(value).violations.length,originalityViolationKeys:value=>measure(value).violations.map(({rule,actual,limit,atMs})=>({key:rule,actual,target:limit,atMs}))});
   assert.equal(repair.swaps.length,1);
   assert.equal(repair.swaps[0].beatId,"b1");
   assert.equal(repair.swaps[0].to.treatmentId,"annotation");
+  assert.equal(repair.swaps[0].to.parameterOptions[0].name,"catalogSlotBindingSources","the P07 annotation alternative carries its bound source IDs");
   assert(repair.before.some(row=>row.key==="minOriginalElementShare"));
   assert(!repair.after.some(row=>row.key==="maxThirdPartyRunMs"));
   const lengthened={...allocation,beats:allocation.beats.map(row=>row.beatId==="b2"?{...row,treatmentId:"footage"}:row)};

@@ -62,6 +62,13 @@
       "maxDeletesPerStartup": 100,
       "maxScansPerStartup": 1000
     },
+    "youtubePolicyWatch": {
+      "schedule": "daily",
+      "entrypoint": "build/tools/youtube_policy_watch.mjs",
+      "snapshotFile": "build/runtime/maintenance/youtube_policy_snapshots.json",
+      "ordersFile": "build/runtime/maintenance/youtube_policy_orders.json",
+      "freshnessMaxAgeSeconds": 1209600
+    },
     "mediaReviewCache": {
       "ttlSeconds": 86400,
       "maxDirsPerStartup": 1,

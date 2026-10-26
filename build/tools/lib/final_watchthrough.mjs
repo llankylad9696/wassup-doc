@@ -61,6 +61,72 @@ Check whether the actual visuals support the spoken sentence throughout this seg
 ${CRITIC_DEFECT_PROMPT}`;
 }
 
+export const ADVERTISER_FRIENDLY_CATEGORIES = Object.freeze(["graphicImagery", "sensitiveEvents", "shockingContent", "profanity"]);
+
+export function advertiserFriendlyOpeningSampleTimes(runtimeMs) {
+  const duration = Number(runtimeMs);
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error("advertiser-friendly opening review requires a positive measured runtime");
+  const endMs = Math.min(30_000, duration), endSec = endMs / 1000;
+  const times = [];
+  for (let second = 0; second < endSec; second += 1) times.push(second);
+  if (!times.length) times.push(0);
+  return {startMs: 0, endMs, times};
+}
+
+export function advertiserFriendlyReviewPrompt({endMs, beatMap = []} = {}) {
+  return `Review the exact assembled video for advertiser-friendly suitability. Inspect the supplied continuous opening pictures sampled at one frame per second from zero through ${Number(endMs) / 1000} seconds, listen to the complete opening audio, and use the supplied whole-video samples to scan the rest of the video. Check only these categories: graphic imagery, sensitive events, shocking content, and profanity. Do not infer anything absent from the supplied media. For every finding, name its category, timestamp in seconds, the P01 beatId from this map, and a concrete detail: ${JSON.stringify(beatMap)}. Return ONLY this JSON shape: {"status":"PASS"|"FAIL","graphicImagery":"none"|"finding"|"uncertain","sensitiveEvents":"none"|"finding"|"uncertain","shockingContent":"none"|"finding"|"uncertain","profanity":"none"|"finding"|"uncertain","findings":[{"category":"graphicImagery"|"sensitiveEvents"|"shockingContent"|"profanity","timestampSeconds":0,"beatId":"<mapped beatId>","detail":"<concrete observed detail>"}]}. PASS is allowed only when every category is none and findings is empty. Any finding or uncertainty is FAIL.`;
+}
+
+export function buildAdvertiserFriendlyReview({finalSha256, runtimeMs, producerRunId, reviewerRunId, openingFrames = [], openingAudioSha256, wholeVideoSampleCount, sampleReviews = []} = {}) {
+  const categories = Object.fromEntries(ADVERTISER_FRIENDLY_CATEGORIES.map(category => [category, "none"]));
+  const findings = [];
+  for (const sample of sampleReviews) {
+    for (const category of ADVERTISER_FRIENDLY_CATEGORIES) {
+      const value = sample?.categories?.[category];
+      if (!["none", "finding", "uncertain"].includes(value)) throw new TypeError(`advertiser-friendly sample ${sample?.beatId || "unknown"} has an invalid ${category} result`);
+      if (value === "finding" || value === "uncertain" && categories[category] === "none") categories[category] = value;
+    }
+    for (const finding of sample?.findings || []) findings.push(finding);
+  }
+  if (findings.length) for (const finding of findings) categories[finding.category] = "finding";
+  return {status: ADVERTISER_FRIENDLY_CATEGORIES.every(category => categories[category] === "none") && findings.length === 0 ? "PASS" : "FAIL",
+    finalSha256, startMs: 0, endMs: Math.min(30_000, Number(runtimeMs)), ...categories, producerRunId, reviewerRunId,
+    openingFrames: openingFrames.map(frame => ({timestampSeconds: frame.timestampSeconds, sha256: frame.sha256})), openingAudioSha256,
+    wholeVideoSampleCount, findings};
+}
+
+export function validateAdvertiserFriendlyReview(review, {finalSha256, runtimeMs, producerRunId, reviewerRunId, openingFrames = [], openingAudioSha256, wholeVideoSampleCount, beatIds = []} = {}) {
+  const errors = [], window = advertiserFriendlyOpeningSampleTimes(runtimeMs), expectedEnd = window.endMs;
+  if (!review || !["PASS", "FAIL"].includes(review.status)) errors.push("advertiser-friendly review status is missing or invalid");
+  if (review?.finalSha256 !== finalSha256 || !/^[a-f0-9]{64}$/i.test(String(finalSha256 || ""))) errors.push("advertiser-friendly review is not bound to the current final hash");
+  if (Number(review?.startMs) !== 0 || Number(review?.endMs) !== expectedEnd) errors.push("advertiser-friendly review does not cover the exact opening interval");
+  if (!producerRunId || review?.producerRunId !== producerRunId || !review?.reviewerRunId || review.reviewerRunId === producerRunId || reviewerRunId && review.reviewerRunId !== reviewerRunId)
+    errors.push("advertiser-friendly review producer and independent reviewer identities are invalid");
+  for (const category of ADVERTISER_FRIENDLY_CATEGORIES) if (!["none", "finding", "uncertain"].includes(review?.[category])) errors.push(`advertiser-friendly review ${category} is missing or invalid`);
+  const expectedTimes = window.times;
+  if (!Array.isArray(review?.openingFrames) || review.openingFrames.length !== openingFrames.length || openingFrames.length !== expectedTimes.length ||
+      openingFrames.some((frame, index) => frame.timestampSeconds !== expectedTimes[index] || review.openingFrames[index]?.timestampSeconds !== frame.timestampSeconds || review.openingFrames[index]?.sha256 !== frame.sha256))
+    errors.push("advertiser-friendly review does not bind contiguous one-frame-per-second opening coverage");
+  if (review?.openingAudioSha256 !== openingAudioSha256 || !/^[a-f0-9]{64}$/i.test(String(openingAudioSha256 || ""))) errors.push("advertiser-friendly review is not bound to the complete opening audio");
+  if (!Number.isInteger(wholeVideoSampleCount) || wholeVideoSampleCount < 1 || review?.wholeVideoSampleCount !== wholeVideoSampleCount) errors.push("advertiser-friendly review lacks current whole-video sampled-scan coverage");
+  const findings = Array.isArray(review?.findings) ? review.findings : [];
+  for (const finding of findings) {
+    const timestamp = Number(finding?.timestampSeconds);
+    if (!ADVERTISER_FRIENDLY_CATEGORIES.includes(finding?.category) || !Number.isFinite(timestamp) || timestamp < 0 || timestamp > Number(runtimeMs) / 1000 ||
+        typeof finding?.beatId !== "string" || !beatIds.includes(finding.beatId) || typeof finding?.detail !== "string" || finding.detail.trim().length < 8)
+      errors.push("advertiser-friendly finding lacks a timestamp, mapped beat, category, or observed detail");
+    else if (review[finding.category] === "none") errors.push(`advertiser-friendly finding contradicts the ${finding.category} category result`);
+  }
+  const hasFinding = ADVERTISER_FRIENDLY_CATEGORIES.some(category => review?.[category] !== "none") || findings.length > 0;
+  if (review?.status === "PASS" && hasFinding) errors.push("advertiser-friendly review cannot pass with a finding or uncertain category");
+  if (review?.status === "FAIL" && !findings.length) errors.push("failed advertiser-friendly review lacks a timestamped category finding");
+  const first = [...findings].sort((a, b) => Number(a.timestampSeconds) - Number(b.timestampSeconds))[0];
+  const defect = first ? {problem: `${first.category} finding at ${Number(first.timestampSeconds).toFixed(3)} seconds: ${String(first.detail).trim()}`.slice(0, 600),
+    modality: first.category === "profanity" ? "audio/wav" : "image/jpeg", severity: "major", timestamp: Number(first.timestampSeconds), beatId: first.beatId,
+    cause: "ambiguous", recommendedAction: "human-review"} : null;
+  return {ok: errors.length === 0 && review?.status === "PASS", errors, defect, findings};
+}
+
 export function buildFinalWatchthroughSampleTimes(window) {
   if (!Array.isArray(window) || window.length !== 2) throw new Error("final watch-through sample has no exact beat window");
   const start = Number(window[0]), end = Number(window[1]);

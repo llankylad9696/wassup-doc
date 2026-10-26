@@ -58,7 +58,7 @@ const MODEL = "claude-opus-5-5";
 const TASK = "p07-overlay-resolution";
 const OVERLAY_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/OverlayResolutionV1.schema.json", import.meta.url), "utf8"));
 const ALIGNMENT_SCHEMA = JSON.parse(fs.readFileSync(new URL("../schemas/NarrationAlignmentV1.schema.json", import.meta.url), "utf8"));
-const OPTION_KEYS = ["optionId", "requirementId", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];
+const OPTION_KEYS = ["optionId", "requirementId", "sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "evidenceRefs", "dataValueBinding", "beatId", "selectedCandidateId", "treatmentId", "kind", "requiresTracking", "startWordId", "endWordId", "cooldownGroup", "entityId", "media", "transform", "anchor", "trackingResult"];
 
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = value => typeof value === "string" && value.trim().length > 0;
@@ -155,6 +155,11 @@ function prepareOptionContext({baseAllocation, options, wordAlignment, pendingSh
       for (const key of ["requirementId","sourceRef","rightsRef","materializationRef","checkRef"]) if(!text(option[key]))throw new TypeError(`${label}.${key} is required checked-source lineage`);
       for (const key of ["sourceContentSha256","pairViewSha256"]) if(!/^[a-f0-9]{64}$/.test(option[key]||""))throw new TypeError(`${label}.${key} must be a content hash`);
     }
+    for (const key of ["textSourceRef", "dataSourceRef", "claimRef"]) if (option[key] !== undefined && !text(option[key])) throw new TypeError(`${label}.${key} must be a non-empty source reference`);
+    for (const key of ["claimRefs", "evidenceRefs"]) if (option[key] !== undefined && (!Array.isArray(option[key]) || !option[key].length || option[key].some(value => !text(value)))) throw new TypeError(`${label}.${key} must contain non-empty source references`);
+    if (option.dataValueBinding !== undefined && (!isObject(option.dataValueBinding) || !/^[a-f0-9]{64}$/i.test(option.dataValueBinding.dataValueSetHash || "") ||
+        !Array.isArray(option.dataValueBinding.valueIds) || !option.dataValueBinding.valueIds.length || option.dataValueBinding.valueIds.some(value => !text(value))))
+      throw new TypeError(`${label}.dataValueBinding must bind current data-value IDs to a data set hash`);
     if (seen.has(option.optionId)) throw new TypeError(`${label}.optionId is duplicated`);
     seen.add(option.optionId);
     if (!text(option.kind)) throw new TypeError(`${label}.kind is required`);
@@ -247,6 +252,8 @@ function buildOverlay(option, trackingResult, selectedRows) {
     startWordId: option.startWordId,
     endWordId: option.endWordId,
     ...(option.entityId ? {entityId: option.entityId} : {}),
+    ...Object.fromEntries(["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "evidenceRefs", "dataValueBinding"]
+      .filter(key => option[key] !== undefined).map(key => [key, structuredClone(option[key])])),
     sourceMediaHash: trackingResult?.sourceMediaHash ?? null,
     trackerVersion: trackingResult?.trackerVersion ?? null,
     trackingResult: trackingResult ?? null,
@@ -363,6 +370,8 @@ export function validateOverlayResolution(value, context = {}) {
       if (row[key] !== option[key]) errors.push(`${label}.${key} does not match its enumerated option and current alignment`);
     }
     if ((row.entityId ?? null) !== (option.entityId ?? null)) errors.push(`${label}.entityId does not match its enumerated option`);
+    for (const key of ["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "evidenceRefs", "dataValueBinding"])
+      if (!sameValue(row[key] ?? null, option[key] ?? null)) errors.push(`${label}.${key} does not match its checked option lineage`);
     if (option.requiresTracking) {
       const checked = validateTrackingResult(row.trackingResult, {sourceMediaHash: option.sourceMediaHash, ...TRACKING_THRESHOLDS});
       errors.push(...checked.errors.map(error => `${label}: ${error}`));

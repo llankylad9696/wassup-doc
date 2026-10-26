@@ -100,8 +100,17 @@ function hasBoundEvidenceSlots(values = []) {
   const hasBoundRow = value => Array.isArray(value) ? value.some(hasBoundRow) : isObject(value)
     ? ["evidenceRef", "sourceEvidence", "sourceEvidenceSha256", "sourceId", "claimRef", "claimId", "sourceRef", "bound"].some(key => Boolean(value[key]))
     : typeof value === "string" && value.trim().length > 0;
-  const keys = ["boundEvidenceSlots", "evidenceRefs", "claimRefs", "sourceEvidence", "boundEvidence", "dataValueBinding"];
-  return values.some(value => isObject(value) && keys.some(key => hasBoundRow(value[key])));
+  const hasSourceIds = value => Array.isArray(value) ? value.some(hasSourceIds) : isObject(value)
+    ? Object.values(value).some(hasSourceIds) : typeof value === "string" && value.trim().length > 0;
+  const hasDataValueBinding = value => isObject(value) && /^[a-f0-9]{64}$/i.test(String(value.dataValueSetHash || "")) &&
+    Array.isArray(value.valueIds) && value.valueIds.length > 0 && value.valueIds.every(id => typeof id === "string" && id.trim().length > 0);
+  const keys = ["boundEvidenceSlots", "evidenceRefs", "claimRefs", "claimRef", "textSourceRef", "dataSourceRef", "sourceEvidence", "boundEvidence", "dataValueBinding"];
+  const sourceKeys = ["catalogSlotBindingSources", "slotBindingSources"];
+  const hasBoundReferences = value => isObject(value) && keys.some(key => hasBoundRow(value[key]));
+  return values.some(value => isObject(value) && (hasBoundReferences(value) || hasDataValueBinding(value.dataValueBinding) ||
+    sourceKeys.some(key => hasSourceIds(value[key])) ||
+    isObject(value.complianceEvidence) && (hasBoundReferences(value.complianceEvidence) || hasDataValueBinding(value.complianceEvidence.dataValueBinding) || sourceKeys.some(key => hasSourceIds(value.complianceEvidence[key]))) ||
+    Array.isArray(value.parameterOptions) && value.parameterOptions.some(option => sourceKeys.includes(option?.name) && hasSourceIds(option?.value))));
 }
 
 function resolveContentClass({contentClasses, contentKind, node, asset, candidate, treatmentId, registry, candidateId} = {}) {
@@ -170,7 +179,7 @@ export function segmentsFromAllocation({allocation, candidates, overlays, regist
   for (const beat of allocation?.beats || []) {
     const candidate = byId.get(beat.candidateId) || (isDesignedCandidateId(beat.candidateId) ? {candidateId: beat.candidateId, mediaType: "designed"} : {});
     segments.push(makeSegment({startMs: beat.wordStartMs ?? beat.startMs, endMs: beat.wordEndMs ?? beat.endMs, candidateId: beat.candidateId, treatmentId: beat.treatmentId,
-      contentKind: beat.contentKind, candidate, registry, contentClasses}));
+      contentKind: beat.contentKind, node: beat, candidate, registry, contentClasses}));
   }
   for (const overlay of overlays?.overlays || []) {
     const candidateId = overlay.selectedCandidateId || overlay.candidateId;

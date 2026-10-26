@@ -692,7 +692,10 @@ export function createP12ProductionServices({context} = {}) {
         const defectErrors = validateCriticDefect(row.defect, {verdict: row.verdict, sample: (sheet.samples || []).find(item => item.beat === row.beat), beat: row.beat});
         if (defectErrors.length) throw Object.assign(new Error(`P12 critic defect object is malformed: ${defectErrors.join("; ")}`), {code: "QA_BLOCK"});
       }
+      if (!envelope.advertiserFriendlyReview || envelope.advertiserFriendlyReview.finalSha256 !== sheet.finalSha256 || envelope.advertiserFriendlyReview.producerRunId !== sheet.producerRunId || envelope.advertiserFriendlyReview.reviewerRunId !== envelope.reviewerId)
+        throw Object.assign(new Error("P12 independent watch-through observer did not return final-bound advertiser-friendly evidence"), {code: "QA_BLOCK"});
       return {finalSha256: sheet.finalSha256, reviewSheetSha256: fileHash(safeFile(root, finalWatchthroughSheetPath(episode))), observedMediaHashes: observed,
+        advertiserFriendlyReview: envelope.advertiserFriendlyReview,
         review: {...review, reviewerRunId: envelope.reviewerId}};
     },
     collectDeliveryPackageInputs: input => collectP12DeliveryPackageInputs(input),

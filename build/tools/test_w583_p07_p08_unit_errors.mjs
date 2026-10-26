@@ -6,18 +6,25 @@ import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
-import {allocateBaseAndSignature, VALIDATION_REPAIR_TEXT, REVIEW_REPAIR_TEXT} from "./p07_base_allocation.mjs";
-import {resolveOverlays} from "./p07_overlay_resolution.mjs";
-import {allocateWithSeparateCheckpoints} from "./p07_allocate.mjs";
+import {allocateBaseAndSignature as allocateBaseAndSignatureWithRhythm, VALIDATION_REPAIR_TEXT, REVIEW_REPAIR_TEXT} from "./p07_base_allocation.mjs";
+import {resolveOverlays as resolveOverlaysWithRhythm} from "./p07_overlay_resolution.mjs";
+import {allocateWithSeparateCheckpoints as allocateWithSeparateCheckpointsWithRhythm} from "./p07_allocate.mjs";
 import {resolveGaps, ladderPickEvidence, closeDroppedPicks, reviewP08WidenedPicks, reviewWidenedPicksDroppingFailures} from "./p08_gap_resolution.mjs";
 import {loadFallbackLadderPolicy, checkOneCandidate} from "./lib/fallback_ladder.mjs";
 import {finalizeVisualPlan} from "./lib/p03_visual_plan.mjs";
 import {classifyPFailure} from "./lib/p_stage_runtime.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {createLunaTransportFixture, makeLunaReceipt} from "./fixtures/p_luna_transport_fixture.mjs";
+import {loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
 
 const episodeId = assertFixtureEpisode(FIXTURE_RANGE_LABEL.split("-").at(-1), "W583 unit error fixtures");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const loadedRhythmPolicy=loadEditRhythmPolicy(process.cwd()).policy,fixtureRhythmPolicy={...loadedRhythmPolicy,rest:{...loadedRhythmPolicy.rest,heavyIntensityThreshold:2},treatments:{...loadedRhythmPolicy.treatments,graphicCategories:[],heavyCategories:[],textTreatmentPatterns:[],animatedTreatmentPatterns:[]}};
+const fixtureRhythmPlan=args=>{const requirements=Array.isArray(args?.opportunities)?args.opportunities:args?.opportunities?.requirements||[],ids=[...new Set([...requirements.map(row=>row.beatId),...(args?.baseAllocation?.beats||[]).map(row=>row.beatId)].filter(Boolean))];return {schemaVersion:"EditRhythmPlanV1",heroBeatIds:ids,sections:[{sectionId:"fixture",startMs:0,endMs:1_000_000_000,heroBeatIds:ids,graphicsBudget:{overlaysPerMinute:1_000_000,signatureTreatmentsPerSection:1_000_000},intensityCurve:ids.map(beatId=>({beatId,intensity:0})),restWindows:[]}]};};
+const withRhythm=args=>({rhythmPlan:args.rhythmPlan||fixtureRhythmPlan(args),rhythmPolicy:args.rhythmPolicy||fixtureRhythmPolicy,...args});
+const allocateBaseAndSignature=args=>allocateBaseAndSignatureWithRhythm(withRhythm(args));
+const allocateWithSeparateCheckpoints=args=>allocateWithSeparateCheckpointsWithRhythm(withRhythm(args));
+const resolveOverlays=args=>resolveOverlaysWithRhythm(withRhythm(args));
 const answer = (text, request, extra = {}) => ({text: typeof text === "string" ? text : JSON.stringify(text), authoredBy: {provider: "claude-local", model: "claude-opus-5-5", requestId: request.requestId}, ...extra});
 
 // ---- P07 base allocation fixture --------------------------------------------------------------------------------------

@@ -77,6 +77,11 @@
       "freshnessMaxAgeSeconds": 86400,
       "basis": "The provider contract watch publishes a daily observation; a stage using a degraded or stale observed route needs a typed fault."
     },
+    "youtubePolicySnapshots": {
+      "freshnessMaxAgeSeconds": 1209600,
+      "snapshotFile": "build/runtime/maintenance/youtube_policy_snapshots.json",
+      "basis": "W766b P12 refuses a YouTube compliance snapshot older than fourteen days; the daily maintenance watcher refreshes normalized source hashes."
+    },
     "bridge": {
       "waitSeconds": 120,
       "basis": "W727 bridge threshold: two minutes catches a lapsed answer path before the caller's twenty-minute timeout."

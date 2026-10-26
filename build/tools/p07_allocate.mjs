@@ -357,7 +357,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const afterOriginality=assessOriginalityFor(next,finalOverlays);
     const mixRepair={swaps:plan.swaps.map(({unitKey,from,to})=>({unitKey,from,to})),overlaySwaps,repairedParts:[...swapsByPart.keys()],before:combinedBefore,after:[...after.violations.map(({key,actual,target})=>({key,actual,target})),...afterOriginality.violations.map(({rule,actual,limit,atMs})=>({key:rule,actual,target:limit,atMs}))],fromAllocationId:allocation.allocationId};
     const nextBase={allocation:next,reviews:newParts,mixRepair};atomicJson(baseFile,{schemaVersion:1,kind:"P07_BASE",episodeId,runId,stageRunId,inputHash:baseInputHash,payload:nextBase,payloadHash:renderGraphHash(nextBase)});
-    const nextOverlayHash=renderGraphHash({base:next,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})});
+    const nextOverlayHash=renderGraphHash({base:next,options:overlayOptions,alignment:wordAlignment,policy,rhythmPlan,...(pendingShots.length?{pendingShots}:{})});
     const nextOverlay={...overlayCheckpoint,overlays:finalOverlays,reviews:overlayParts,reboundFromBase:allocation.allocationId};atomicJson(overlayFile,{schemaVersion:1,kind:"P07_OVERLAYS",episodeId,runId,stageRunId,inputHash:nextOverlayHash,payload:nextOverlay,payloadHash:renderGraphHash(nextOverlay)});
     return {allocation:next,overlays:finalOverlays,allocationCheckpoint:nextBase,overlayCheckpoint:nextOverlay};
   }
@@ -365,7 +365,7 @@ export async function allocateWithSeparateCheckpoints({root,episodeId,runId,stag
     const repaired=await mixRepairRound();
     if(repaired){allocation=repaired.allocation;overlays=repaired.overlays;allocationCheckpoint=repaired.allocationCheckpoint;overlayCheckpoint=repaired.overlayCheckpoint;}
   }
-  return {allocation,overlays,allocationCheckpoint,overlayCheckpoint,baseInputHash,overlayInputHash:renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment,policy,...(pendingShots.length?{pendingShots}:{})}),baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
+  return {allocation,overlays,allocationCheckpoint,overlayCheckpoint,baseInputHash,overlayInputHash:renderGraphHash({base:allocation,options:overlayOptions,alignment:wordAlignment,policy,rhythmPlan,...(pendingShots.length?{pendingShots}:{})}),baseCheckpointPath:path.relative(root,baseFile).replaceAll("\\","/"),overlayCheckpointPath:path.relative(root,overlayFile).replaceAll("\\","/")};
 }
 
 const digest=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");

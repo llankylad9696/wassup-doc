@@ -340,6 +340,19 @@ function validateContext(value, context) {
       if (JSON.stringify(row.fallbackChain) !== JSON.stringify(engineFallbackChain({ranking, opportunityIds: row.opportunityIds, options, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}))) errors.push(`${label}.fallbackChain differs from the engine ranking`);
     }
     if (!Array.isArray(row.parameterOptions) || row.parameterOptions.some(item => !exactKeys(item, ["name", "value"]) || !text(item.name))) errors.push(`${label}.parameterOptions must be an array of named values`);
+    const params = Object.fromEntries((row.parameterOptions || []).filter(item => isObject(item) && text(item.name)).map(item => [item.name, item.value]));
+    if (isCatalogTreatmentId(row.treatmentId)) {
+      const sources = params.catalogSlotBindingSources;
+      if (sources !== undefined && (!isObject(sources) || !Object.keys(sources).length || Object.entries(sources).some(([slot, sourceId]) => !text(sourceId) || !Object.hasOwn(params, slot) || slot === "catalogSlotBindingSources")))
+        errors.push(`${label}.parameterOptions catalog source IDs must bind non-empty selected slot values`);
+      else if (sources !== undefined) {
+        const matching = (row.opportunityIds || []).map(id => catalogChoiceRows(context.catalogTreatmentChoices, id).some(choice =>
+          choice.treatmentId === row.treatmentId && JSON.stringify(choice.slotBindingSources || {}) === JSON.stringify(sources) &&
+          Object.entries(choice.slotBindings || {}).every(([name, value]) => JSON.stringify(params[name]) === JSON.stringify(value)) &&
+          Object.keys(choice.slotBindings || {}).every(name => Object.hasOwn(params, name))));
+        if (matching.some(ok => !ok)) errors.push(`${label} catalog slot bindings differ from the selected checked source option`);
+      }
+    } else if (Object.hasOwn(params, "catalogSlotBindingSources")) errors.push(`${label} carries catalog source bindings for a non-catalog treatment`);
   }
   const rowsByBeat = new Map();
   for (const row of rows) if (isObject(row) && text(row.beatId) && Number.isInteger(row.wordStartMs) && Number.isInteger(row.wordEndMs)) { if (!rowsByBeat.has(row.beatId)) rowsByBeat.set(row.beatId, []); rowsByBeat.get(row.beatId).push(row); }
@@ -559,8 +572,10 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
       if (!selectedOption?.catalogItemId) throw modelOutputFault(`Opus selected a catalog treatment outside this beat's qualified, slot-bound options: ${row.treatmentId}`);
       const boundSlots = selectedOption.catalogSlotBindings || {};
       const boundNames = new Set(Object.keys(boundSlots));
-      parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => !boundNames.has(option?.name)));
+      parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => !boundNames.has(option?.name) && option?.name !== "catalogSlotBindingSources"));
       for (const [name, value] of Object.entries(boundSlots)) parameterOptions.push({name, value});
+      if (Object.keys(selectedOption.catalogSlotBindingSources || {}).length)
+        parameterOptions.push({name: "catalogSlotBindingSources", value: structuredClone(selectedOption.catalogSlotBindingSources)});
     }
     if (row.treatmentId === "camera-dolly-zoom") {
       parameterOptions.splice(0, parameterOptions.length, ...parameterOptions.filter(option => option?.name !== "target"));
@@ -573,7 +588,8 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     const beatReceipt = {provider, model, requestId: responseRequestId,
       budgetReservationId: response?.budgetReservationId||budgetReceipt.reservationId, ...(response?.routeEvidence?{routeEvidence:response.routeEvidence}:{}), decisionHash: hash(JSON.stringify(row))};
     return {beatId: row.beatId, wordStartMs: group.wordStartMs, wordEndMs: group.wordEndMs, candidateId: row.candidateId,
-      treatmentId: row.treatmentId, opportunityIds: group.unitKey?group.opportunityIds:row.opportunityIds, rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions, opusDecisionReceipt: beatReceipt};
+      treatmentId: row.treatmentId, opportunityIds: group.unitKey?group.opportunityIds:row.opportunityIds, rationale, fallbackChain: treatmentRanking ? engineFallbackChain({ranking: treatmentRanking, opportunityIds: group.opportunityIds, options: fullGroups[compactOptions.indexOf(group)].allOptions, selected: {treatmentId: row.treatmentId, candidateId: row.candidateId}}) : (row.fallbackChain || []), parameterOptions,
+      opusDecisionReceipt: beatReceipt};
   });
   const outcomes = foldedRuleOutcomes({beats, requirements: ops, options: compactOptions});
   const allocation = {schemaVersion: "StoryboardAllocationV1", episodeId: episodeId || opportunities?.episodeId || inventory.episodeId || wordAlignment.episodeId,

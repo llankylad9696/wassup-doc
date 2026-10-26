@@ -279,6 +279,36 @@ export async function produceP10(context,{generation=null}={}){
   const lookLayer=applyLookLayerToBeats({context,allocation:boundAllocation,chapters:alignment.chapters,channelIdentity:context.profile});
   const lookBound=applyLookLayerToRenderGraph({renderGraph:compiled.renderGraph,lookLayer,assetManifest:finalAssets});
   compiled.renderGraph=lookBound.renderGraph;compiled.assetClosure=lookBound.assetClosure;
+  // Preserve P07's checked content provenance in the closed graph. Keep it under treatmentParameters,
+  // whose schema permits structured values, so the graph hash and node parameter hash cover the evidence.
+  for (const node of compiled.renderGraph.nodes || []) {
+    if (node.kind !== "visual") continue;
+    const beat = boundAllocation.beats.find(row => row.beatId === node.beatId && row.treatmentId === node.treatmentId &&
+      row.wordStartMs === node.wordStartMs && row.wordEndMs === node.wordEndMs);
+    const overlay = (overlays?.overlays || []).find(row => row.beatId === node.beatId && row.treatmentId === node.treatmentId &&
+      row.wordStartMs === node.wordStartMs && row.wordEndMs === node.wordEndMs);
+    const beatParameters = Object.fromEntries((beat?.parameterOptions || []).map(option => [option.name, option.value]));
+    const catalogSlotBindingSources = beatParameters.catalogSlotBindingSources;
+    const catalogSlotBindings = catalogSlotBindingSources && Object.fromEntries(Object.keys(catalogSlotBindingSources).map(name => [name, beatParameters[name]]));
+    const evidence = {
+      ...(catalogSlotBindings && Object.keys(catalogSlotBindings).length ? {catalogSlotBindings} : {}),
+      ...(catalogSlotBindingSources ? {catalogSlotBindingSources} : {}),
+      ...(overlay?.sourceRef ? {sourceRef: overlay.sourceRef} : {}),
+      ...(overlay?.claimRef ? {claimRef: overlay.claimRef} : {}),
+      ...(overlay?.dataValueBinding ? {dataValueBinding: overlay.dataValueBinding} : {}),
+      ...(overlay?.evidenceRefs ? {evidenceRefs: overlay.evidenceRefs} : {}),
+      ...(overlay?.claimRefs ? {claimRefs: overlay.claimRefs} : {}),
+    };
+    if (!Object.keys(evidence).length) continue;
+    // The source map is compile-time evidence, not a renderer parameter. Keep it in the graph's
+    // compliance envelope and remove it from the renderer-facing parameter set.
+    const treatmentParameters = {...(node.treatmentParameters || {})};
+    delete treatmentParameters.catalogSlotBindingSources;
+    node.treatmentParameters = {...treatmentParameters, complianceEvidence: evidence};
+    node.treatmentParametersHash = renderGraphHash(node.treatmentParameters);
+  }
+  compiled.renderGraph.graphHash = renderGraphHash(compiled.renderGraph);
+  compiled.assetClosure = buildAssetClosure(compiled.renderGraph);
   const numberAudit=validateOnScreenNumbers({renderGraph:compiled.renderGraph,claims:scriptPackage});
   if(!numberAudit.ok){const findings=numberAudit.findings.slice(0,20);throw Object.assign(new Error(`P10 on-screen numbers lack claim support: ${JSON.stringify(findings)}`),{code:"QA_BLOCK",findings});}
   const stillRows=[...new Set([...derivationByCandidate.keys(),...targetByCandidate.keys()])].map(candidateId=>{
