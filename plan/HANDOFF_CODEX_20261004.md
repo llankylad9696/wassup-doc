@@ -8462,3 +8462,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - User reported black console windows flashing: work pulse / storage guard / director+session guard hooks spawned git/ps without
   windowsHide; fixed 9a512eea6; pulse restarted.
 - NEXT: collect W771b -> full 448 requalify -> commit index + records -> Remotion live intake -> ship #1.
+
+## UPDATE 648 (2026-10-26) - full safe parallelism: 3 lanes + Remotion qualify; rule official-contract-first
+
+- User asked whether we work as a top professional and use all safe parallelism; answer was no on both (docs read late; one lane).
+  Now: lanes W771b (catalog harness gaps), W769c (Remotion extraction per registration: defaultProps, optional schema, multi
+  registerRoot), W772 (facts: draft P04->P13 readiness, every blocker by stage) all running; main runs qualify_remotion_items.
+- Remotion live intake works (4bb90141d: git long paths; per-source exclusion isolation): indexed 4, excluded 92 (W769c).
+- Rule official-contract-first: lane.sh exit 71 for ecosystem-integration orders without official docs (e74c66e49); DECISIONS row.
+- Worktrees W751d, W771 retired (retire_worktrees.sh); W768b refused (589 MB untracked: decide manually).
+- NEXT: collect W771b -> full 448 requalify; collect W769c -> Remotion re-intake + qualify; W772 facts -> blocker orders; ship #1.
