@@ -132,10 +132,24 @@ function seedLineage(channelRoot,release,tagCommit,target,processTemp){
   return {identity,acceptedDigest};
 }
 
+// A killed test run never reaches cleanup(); its 1-4 GB container stayed in .tmp (2026-10-26: 4.9 GB from 10-22). Containers
+// older than any test run are removed under the same scope checks as cleanup(): direct child of .tmp, not a link, own prefix.
+const STALE_CONTAINER_MS=12*60*60*1000;
+function sweepStaleContainers(tmpRoot){
+  for(const name of fs.readdirSync(tmpRoot)){
+    if(!name.startsWith("w358-adopted-"))continue;
+    const candidate=path.join(tmpRoot,name),stat=fs.lstatSync(candidate);
+    if(stat.isSymbolicLink()||!stat.isDirectory()||performance.timeOrigin+performance.now()-stat.mtimeMs<STALE_CONTAINER_MS)continue; // real clock: tests mock Date.now
+    if(path.dirname(fs.realpathSync.native(candidate))!==tmpRoot)continue;
+    fs.rmSync(candidate,{recursive:true,force:true});
+  }
+}
+
 export function createAdoptedProviderChannelFixture({seedLineage:shouldSeedLineage=true}={}){
   const tmpPath=path.join(repoRoot,".tmp");fs.mkdirSync(tmpPath,{recursive:true});
   const canonicalRepo=fs.realpathSync.native(repoRoot),tmpRoot=fs.realpathSync.native(tmpPath);
   requireCondition(path.dirname(tmpRoot)===canonicalRepo,"W383 .tmp is not a direct child of its canonical repository root");
+  sweepStaleContainers(tmpRoot);
   const containerRoot=fs.mkdtempSync(path.join(tmpRoot,"w358-adopted-")),canonicalContainer=fs.realpathSync.native(containerRoot);
   requireCondition(path.dirname(canonicalContainer)===tmpRoot&&path.basename(canonicalContainer).startsWith("w358-adopted-"),"fixture container escaped its approved W383 .tmp location");
   const processTemp=path.join(canonicalContainer,"process-temp");fs.mkdirSync(processTemp,{recursive:true});
