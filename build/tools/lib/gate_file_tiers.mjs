@@ -757,6 +757,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/hyperframes_catalog.mjs",
   "build/tools/lib/generic_catalog_emission.mjs",
   "build/tools/lib/hyperframes_render_wrapper.mjs",
+  // W775: the one spawn/kill boundary (tree kills, shim-free exec) and its ratchet test.
+  "build/tools/lib/process_tree.mjs",
+  "build/tools/test_process_tree.mjs",
   "build/tools/lib/hyperframes_registry_watch.mjs",
   "build/tools/lib/treatment_registry.mjs",
   "build/tools/test_catalog_adopted_treatments.mjs",

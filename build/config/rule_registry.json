@@ -510,6 +510,31 @@
       "status": "enforced"
     },
     {
+      "id": "process-tree-kill",
+      "statement": "Child processes are spawned and killed through build/tools/lib/process_tree.mjs: hidden windows, no shell (shell:true is banned everywhere), Windows tree kills (taskkill /T /F), npm shims run as node plus script, and `npx <bin>` resolved to the pinned local bin, never a global npx; the list of non-test files with raw .kill( calls may only shrink.",
+      "source": "User 2026-10-26: \"also check if there is anything we can learn from here \\\"C:\\\\Users\\\\munya\\\\AppData\\\\Local\\\\Programs\\\\HyperFrames\\\" as a top professional would\" and \"i keep getting these black cmd or powershell windows that flash for a second\"; W775",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/process_tree.mjs",
+          "symbol": "killTree"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_process_tree.mjs",
+          "symbol": "RAW_KILL_BASELINE",
+          "assertion": "PASS process-tree helper; raw kill sites"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "SHELL_TRUE_AUDITED",
+          "assertion": "TQP ARCHITECTURE REGRESSION PASS"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "build-blockers-owned",
       "statement": "Every blocker a collected facts report names is transcribed to plan/blockers.json with an owner (an order, a running job, a stated wait, or done); the work pulse alerts on an open or unowned blocker, a collected facts report with no ledger rows, a missing ledger, and any long director job, not only test suites.",
       "source": "User 2026-10-26: \"status on other lanes and work is the pulse making sure we are always working as a top professional\"; W772 E1-E4 named live qualifications nobody ran",

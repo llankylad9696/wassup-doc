@@ -1,0 +1,5 @@
+Implemented W775’s process helper. `shell:true` launch sites fell from four to zero, and the raw-kill ratchet now reports **34 of the 35 baseline files**.
+
+`node --check` passed for all seven changed modules; the process-tree test, architecture regression, and `git diff --check` passed. `test:affected` exited one: it stopped after detecting repository mutation by `test_w771_catalog_harness.mjs`. It also reported `test_p_supervisor.mjs` and `test_w722_media_process_pool.mjs` as flaky under load, though both passed alone. I restored the changed W771 fixture and removed the generated `debug.log`; neither remains in the worktree.
+
+The registry rows requested by the order are documented, not applied, because those shared files were excluded. The full report is in [W775/report.md](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W775/plan/orders/W775/report.md>). No commit was made.

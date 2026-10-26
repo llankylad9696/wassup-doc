@@ -56,7 +56,8 @@ function scriptFiles(directory) {
   for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) files.push(...scriptFiles(file));
-    else if (entry.isFile()) files.push(file);
+    // Code only: docs that describe the rule (build/tools/CLAUDE.md) are not call sites.
+    else if (entry.isFile() && /\.(?:mjs|cjs|js|ts|sh)$/i.test(entry.name)) files.push(file);
   }
   return files;
 }
