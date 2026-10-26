@@ -39,7 +39,7 @@ function writePrompts() {
       ...(request.imageAttachments?.length ? ["## Images", "", ...request.imageAttachments.map(item => `Read image: ${item.path} (sha256 ${item.sha256}, ${item.width}x${item.height})`), ""] : []),
       "## Output", "", `Write ONLY the answer to: ${answerFile}`, request.jsonMode ? "The file must contain a single valid JSON value and nothing else." : "",
     ].join("\n"));
-    rows.push({root, requestId: request.requestId, model: request.model, imageCount: request.imageAttachments?.length || 0,
+    rows.push({root, requestId: request.requestId, model: request.model, createdAt: request.createdAt || null, imageCount: request.imageAttachments?.length || 0,
       estimatedInputTokens: request.estimatedInputTokens, promptFile, answerFile, chars: (request.systemText || "").length + (request.userText || "").length});
   }
   return rows;
@@ -69,9 +69,12 @@ if (command === "register") {
   for (const root of channelRoots()) submitWrittenAnswers(root, {sessionId: flag("--session", "desktop-subagent"), log: console.log});
 } else if (command === "watch") {
   const intervalMs = Number(flag("--interval", 30)) * 1000, stopAt = Date.now() + Number(flag("--max-minutes", 240)) * 60_000;
+  // Requests stay filed by design so a resumed run reuses the answer; an old one (2026-10-27: a 2026-10-22 script pass of an abandoned
+  // run) must not wake the watcher every 30 s. `pending` still lists every request; watch wakes only for recent ones.
+  const maxAgeMs = Number(flag("--max-age-hours", 24)) * 3_600_000;
   for (;;) {
     for (const root of channelRoots()) registerBridge(root, {minutes: 15});
-    const rows = writePrompts();
+    const rows = writePrompts().filter(row => !(Date.now() - Date.parse(row.createdAt || 0) > maxAgeMs));
     if (rows.length) { console.log(`BRIDGE_PENDING ${rows.length}`); console.log(JSON.stringify(rows, null, 2)); break; }
     if (Date.now() >= stopAt) { console.log("BRIDGE_IDLE"); break; }
     await new Promise(resolve => setTimeout(resolve, intervalMs));
