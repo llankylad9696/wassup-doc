@@ -8361,3 +8361,19 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   lane.sh now refuses a second live lane per worktree (incident: W770b started inside W770's worktree; W770b stopped, W770 kept).
 - Running lanes: W770 (intent-first selection; original lane, ~80 min), W769 (Remotion compositions). W761b waits for W769.
 - Next: review requalification -> collect W770/W769 -> W761b -> ship #1 -> migrate Titanic Works to V3 -> draft P04->P13.
+
+## UPDATE 640 (2026-10-26) - catalog failures were licence/casing bugs, not network; fixed; rebuild running
+
+- Networked rebuild (UPDATE 639) still gave localization {failed:364, none:87, localized:1}. Root causes: (1) CDN libraries
+  (gsap@3.14.2 x324, three, d3, topojson, lottie, Fontsource) had no per-URL licence row, the only path the localizer accepted;
+  (2) Google Fonts css2 URL used lowercase families (HTTP 400, x108); (3) qualify_catalog_items reused FAIL records, so the
+  requalify skipped all 448. Fixed in 09391c6e6: npm-registry licence evidence at the exact served version (unpinned specs
+  resolved), GSAP via licence_grants.json row gsap-standard-no-charge (DECISIONS 2026-10-26), display-cased font families,
+  reuse only current PASS (shared catalogQualificationIsCurrent). Live probe: all named libraries localize; clipper-lib ("BSL",
+  ambiguous) stays refused. test_w751d PASS; test_w751a unit parts PASS, its full-catalog assertion waits for the requalify.
+- Work pulse false loop:W770 (counted report-diff echoes) fixed in 424b198fd; watch restarted (task b0jlg1zj8).
+- RUNNING: catalog rebuild + requalify (outputs .tmp/reindex_net2.out, .tmp/requalify_net2.out); lanes W770 (final affected
+  run) and W769. build/qualification/catalog_items/* in the working tree are stale FAIL rewrites; do not commit them until
+  the requalify finishes.
+- NEXT: review requalify by class -> commit index + records; collect W770, W769; dispatch W761b; ship #1; Titanic Works V3
+  migrate; draft P04->P13 with scorecard.
