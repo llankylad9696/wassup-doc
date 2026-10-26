@@ -19,7 +19,8 @@ const order = (id, kind, extra = {}) => {
 };
 const proc = (id, startedMinAgo) => ({pid: 1000 + startedMinAgo, createdAt: now - startedMinAgo * minute, cmd: `"bash.exe" /tmp/lane.Ab12Cd.sh plan/orders/${id}/${id}.md plan/orders/${id}/report.md plan/orders/${id}/lane.log`});
 try {
-  order("W1", "implementation", {log: "[lane] Codex account: b\nworking\n", silentMin: 2});
+  order("W1", "implementation", {log: "[lane] Codex account: b\nworking\n" + "\"C:\\\\WINDOWS\\\\powershell.exe\" -Command 'npm.cmd run test:affected -- --base HEAD' in C:\\wt\n" +
+    "+- `npm run test:affected -- --base HEAD` — running; outcome recorded here.\n".repeat(15), silentMin: 2});
   order("W2", "implementation", {log: "[lane] Codex account: b\n", silentMin: 35});
   order("W3", "facts", {log: "[lane] Codex account: c\n", silentMin: 1});
   order("W4", "implementation", {log: "[lane] Codex account: c\n" + "npm.cmd run test:affected -- --base HEAD\n".repeat(9), silentMin: 1});

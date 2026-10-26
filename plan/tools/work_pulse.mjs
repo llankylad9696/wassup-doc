@@ -83,7 +83,8 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const budget = policy.budgetMinutesByKind[kind] ?? policy.defaultBudgetMinutes;
     const logTail = stat ? tail(log, policy.envTailBytes) : "";
     const fullLog = stat && stat.size < 200_000_000 ? readText(log) : logTail;
-    const suiteRuns = countMatches(fullLog, /run test:affected/g);
+    // Executed suite commands only (Codex exec lines or a bare command line); report/diff text that quotes the command is not a run.
+    const suiteRuns = countMatches(fullLog, /^(?:(?:"[^"\n]*"|\S+)\s+-(?:Command|lc|c)\s+'[^'\n]*|(?:\$\s*)?)npm(?:\.cmd)? run test:affected/gm);
     const envHits = countMatches(logTail, policy.envFailurePattern);
     const waitUntil = quotaWaitUntil(logTail);
     const silentMin = stat ? minutes(now - stat.mtimeMs) : minutes(now - startedAt);
