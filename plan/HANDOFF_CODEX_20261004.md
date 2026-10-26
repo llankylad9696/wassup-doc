@@ -8377,3 +8377,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   the requalify finishes.
 - NEXT: review requalify by class -> commit index + records; collect W770, W769; dispatch W761b; ship #1; Titanic Works V3
   migrate; draft P04->P13 with scorecard.
+
+## UPDATE 641 (2026-10-26) - catalog localization 1 -> 362; qualification rendering
+
+- First post-fix rebuild took 72 s and reused pre-fix cached verdicts: the content cache was keyed only on a hand-bumped
+  ASSET_LOCALIZATION_VERSION. Fixed in 3c948cb47 (cache bound to a LOCALIZER_IDENTITY hash of generic_catalog_emission.mjs +
+  licence_grants.json; mismatches pruned). Fresh rebuild (20 min, indexHash fb059b5f...): localization localized 362, none 87,
+  failed 3 (2 cdnjs three.js: licence not version-resolvable; clipper-lib "BSL" ambiguous).
+- RUNNING: node build/tools/qualify_catalog_items.mjs (real isolated renders, pool) -> .tmp/requalify_net3.out. Then review
+  PASS/FAIL by class and commit build/config/hyperframes_catalog_index.json + build/qualification/catalog_items.
+- Lanes W770 (final 366-test affected run) and W769 still running; W761b waits for W769.
