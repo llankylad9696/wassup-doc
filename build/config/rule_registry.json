@@ -9216,6 +9216,25 @@
       "configTier": "HARDCODED"
     },
     {
+      "id": "director-work-pulse",
+      "statement": "A work pulse watches every running lane and long director job and alerts on a stall (no log output for 20 min outside a declared quota wait), a budget overrun by order kind, a non-converging affected-suite loop, repeated environment failures (no network, denied writes), free lane capacity while recent orders wait, and an idle build; in watch mode it exits on a new alert so the director is re-invoked. One live lane per worktree is enforced by lane.sh.",
+      "source": "User 2026-10-26: \"add a pulse that watches the work being done to always make sure it is moving as intended and working\"; incidents W751d (10 h without network, 12 suite runs) and W770b (second lane in the W770 worktree)",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "plan/tools/work_pulse.mjs",
+          "symbol": "runWorkPulse"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_work_pulse.mjs",
+          "symbol": "nine affected-suite runs is a non-converging loop",
+          "assertion": "nine affected-suite runs is a non-converging loop"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "config-policy-edit-rhythm-policy",
       "statement": "build/config/edit_rhythm_policy.json is the edit rhythm policy (pacing, graphics budgets, rest windows, reading speed; W763); it is HARDCODED and its registration is regression-tested.",
       "source": "build/config/edit_rhythm_policy.json (edit rhythm policy); plan/orders/W763/W763.opus.md",

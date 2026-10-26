@@ -769,3 +769,14 @@ tie-break between options of comparable fit; visual mix targets are balancing gu
 options, never force a weaker shot (a missed target is recorded with the editorial reason). Every catalog/Remotion treatment carries
 the editorial intents it serves; an independent editorial check flags beats where a stronger available option was passed over.
 Design plan/orders/W770/W770.opus.md.
+
+## 2026-10-26 A work pulse watches the build work itself; the director acts on every alert (user)
+
+User 2026-10-26 (verbatim): "add a pulse that watches the work being done to always make sure it is moving as intended and working".
+Decision: plan/tools/work_pulse.mjs runs in watch mode (5 min) beside every build session and exits on a new alert so the director is
+re-invoked: lane stall (20 min silent outside a declared quota wait), budget overrun by order kind, non-converging affected-suite
+loop (>6 runs), environment failure signatures (no network, denied writes), free lane capacity while recent orders wait (with their
+START FROM text), long director jobs (>90 min) and an idle build (no lane/job, no commit for 45 min). Every number carries its basis
+in WORK_PULSE_POLICY. lane.sh refuses a second live lane in one worktree. Trigger incidents: W751d ran ~10 h in a sandbox without
+network and ran the suite 12 times; for ~2 h one lane ran while a disjoint order waited; a continuation lane was started in a
+worktree whose original lane was still alive. Rule director-work-pulse.

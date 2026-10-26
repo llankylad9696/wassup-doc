@@ -10,7 +10,8 @@ const lane=fs.readFileSync(path.join(root,"plan/tools/lane.sh"),"utf8");
 const retire=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"utf8");
 
 runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
-  const add=lane.indexOf('git -C "$root" worktree add --detach "$wt" HEAD');
+  // W768b: lane worktrees are added without checkout, then sparse-checked-out (build/releases/*.json excluded).
+  const add=lane.indexOf('git -C "$root" worktree add --no-checkout --detach "$wt" HEAD');
   const added=lane.indexOf('added=1',add);
   const link=lane.indexOf('symlinkSync(process.argv[1], process.argv[2], "junction")',added);
   assert.ok(add>=0 && added>add && link>added,"junction creation follows a successful worktree add");

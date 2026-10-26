@@ -1145,6 +1145,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/run_ledger.mjs",
   "build/schemas/RunLedgerV1.schema.json",
   "plan/tools/test_storage_guard.mjs",
+  // Work pulse (user 2026-10-26): watches lanes and director jobs for stalls, overruns, loops, environment failures and idle capacity.
+  "plan/tools/work_pulse.mjs",
+  "plan/tools/test_work_pulse.mjs",
   "build/tools/test_run_ledger.mjs",
   "build/tools/test_w687_rights_credits.mjs",
   "build/tools/test_w690f_claim_sources.mjs",

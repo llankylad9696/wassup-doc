@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// Work pulse (user 2026-10-26): stall, budget overrun, suite loop, environment failures, occupancy, long jobs and director idleness.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {WORK_PULSE_POLICY, newAlerts, runWorkPulse} from "./work_pulse.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-pulse-"));
+const now = Date.parse("2026-10-26T12:00:00Z"), minute = 60000;
+const order = (id, kind, extra = {}) => {
+  const dir = path.join(root, "plan", "orders", id); fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(path.join(dir, `${id}.md`), `# ${id}\nKind: ${kind}\nSTART FROM: HEAD (${extra.startFrom || "now"})\n`);
+  if (extra.log !== undefined) {
+    const log = path.join(dir, "lane.log"); fs.writeFileSync(log, extra.log);
+    const at = new Date(now - (extra.silentMin || 0) * minute); fs.utimesSync(log, at, at);
+  }
+  for (const name of extra.markers || []) fs.writeFileSync(path.join(dir, name), "x");
+};
+const proc = (id, startedMinAgo) => ({pid: 1000 + startedMinAgo, createdAt: now - startedMinAgo * minute, cmd: `"bash.exe" /tmp/lane.Ab12Cd.sh plan/orders/${id}/${id}.md plan/orders/${id}/report.md plan/orders/${id}/lane.log`});
+try {
+  order("W1", "implementation", {log: "[lane] Codex account: b\nworking\n", silentMin: 2});
+  order("W2", "implementation", {log: "[lane] Codex account: b\n", silentMin: 35});
+  order("W3", "facts", {log: "[lane] Codex account: c\n", silentMin: 1});
+  order("W4", "implementation", {log: "[lane] Codex account: c\n" + "npm.cmd run test:affected -- --base HEAD\n".repeat(9), silentMin: 1});
+  order("W5", "implementation", {log: "[lane] Codex account: c\n" + "Error: getaddrinfo ENOTFOUND fonts.googleapis.com\n".repeat(20), silentMin: 1});
+  order("W6", "implementation", {log: "[lane] Codex quota exhausted; waiting until 2026-10-26 23:30 to resume on Codex (wait 1)\n", silentMin: 40});
+  order("W7", "implementation", {startFrom: "after W1"});
+  order("W8", "implementation", {markers: ["COLLECTED"]});
+  const processes = [proc("W1", 30), proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
+    {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base HEAD"}];
+  const report = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
+  const keys = report.alerts.map(alert => alert.key);
+  assert.ok(!keys.some(key => key.endsWith(":W1")), "a healthy lane raises nothing");
+  assert.ok(keys.includes("stall:W2"), "35 silent minutes is a stall");
+  assert.ok(!keys.includes("stall:W6"), "a declared Codex quota wait in the future is not a stall");
+  assert.ok(keys.includes("overrun:W3"), "a facts lane past its 120 min budget is an overrun");
+  assert.ok(keys.includes("loop:W4"), "nine affected-suite runs is a non-converging loop");
+  assert.ok(keys.includes("env:W5"), "repeated network failures mark results as environmental");
+  assert.ok(keys.includes("job:77"), "a 120 min director suite run is reported");
+  assert.deepEqual(report.undispatched.map(row => row.id), ["W7"], "a recent undispatched order is listed; a collected one is not");
+  assert.ok(!keys.some(key => key.startsWith("occupancy:")), "no occupancy alert when all six lane slots are busy");
+  assert.equal(report.undispatched.find(row => row.id === "W7").startFrom, "HEAD (after W1)", "the dependency text is shown so the director can judge it");
+  assert.ok(!keys.includes("idle"), "work in flight is not idle");
+
+  const idle = runWorkPulse({root, now, processes: [], lastCommitAt: now - 50 * minute});
+  assert.ok(idle.alerts.some(alert => alert.key === "idle"), "no lane, no job and no commit for 50 min is idle");
+  assert.ok(idle.alerts.some(alert => alert.key === "occupancy:W7"), "free lane capacity with a waiting order is an occupancy alert");
+
+  const ack = path.join(root, "ack.json");
+  assert.equal(newAlerts(report, ack, {now}).length, report.alerts.length, "first sight raises every alert");
+  assert.equal(newAlerts(report, ack, {now: now + 10 * minute}).length, 0, "the same alerts are not repeated within the re-alert window");
+  assert.equal(newAlerts(report, ack, {now: now + (WORK_PULSE_POLICY.realertMinutes + 1) * minute}).length, report.alerts.length, "unresolved alerts are raised again after the window");
+} finally {
+  fs.rmSync(root, {recursive: true, force: true});
+}
+console.log("test_work_pulse: PASS (stall, quota wait, overrun, suite loop, environment failures, long job, occupancy, idle, re-alert)");

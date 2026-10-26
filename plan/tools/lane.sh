@@ -78,6 +78,18 @@ if [ -z "$wt" ]; then
   wt="$root/.worktrees/$order_id"
 fi
 case "$(cd "$wt" 2>/dev/null && pwd)" in "$root") echo "lane refused: a lane may not run in the main checkout" >&2; exit 68 ;; esac
+# One live lane per worktree (2026-10-26: a W770b continuation started in .worktrees/W770 while the original W770 dispatcher was
+# still running, so two Codex sessions edited one checkout). The owner pid is recorded next to the worktree; a dead owner is replaced.
+wt_owner="$root/.tmp/lane_owner.$(basename "$wt").pid"; mkdir -p "$root/.tmp"
+if [ -f "$wt_owner" ]; then
+  owner_pid="$(cat "$wt_owner" 2>/dev/null)"
+  if [ -n "$owner_pid" ] && [ "$owner_pid" != "$$" ] && kill -0 "$owner_pid" 2>/dev/null; then
+    echo "lane refused: worktree $(basename "$wt") is in use by live lane pid $owner_pid ($wt_owner)" >&2; exit 68
+  fi
+fi
+echo "$$" > "$wt_owner"
+release_wt_owner() { [ "$(cat "$wt_owner" 2>/dev/null)" = "$$" ] && rm -f "$wt_owner"; return 0; }
+trap 'rm -f "$LANE_SNAPSHOT"; release_wt_owner' EXIT
 # 2026-10-19 W671: a retire left an empty .worktrees/<ID> (its rm hit a busy cwd); the lane then ran in a non-checkout and stopped.
 # A directory that is not a registered worktree is removed only when empty and not a link; anything else refuses the dispatch.
 if [ -d "$wt" ] && ! git -C "$root" worktree list --porcelain | grep -Fxq "worktree $(cygpath -m "$wt" 2>/dev/null || printf '%s' "$wt")"; then
@@ -137,7 +149,7 @@ fi
 # runtime sidecar and whose order lacked the standard authority paragraph). The director owns both, not the lane.
 PACKET_SYNC_BRANCH="$(git -C "$wt" rev-parse --abbrev-ref HEAD)" node "$root/plan/tools/packet_sync.mjs" --root "$wt" --quiet >/dev/null 2>&1 || true
 dispatch="$(mktemp "${TMPDIR:-/tmp}/lane-order.XXXXXX.md")"
-trap 'rm -f "$LANE_SNAPSHOT" "$dispatch"' EXIT
+trap 'rm -f "$LANE_SNAPSHOT" "$dispatch"; release_wt_owner' EXIT
 {
   printf 'Worktree: work ONLY in %s (this checkout). ORDER = %s.
 
