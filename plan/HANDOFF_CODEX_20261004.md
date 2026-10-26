@@ -8295,3 +8295,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - W768b (design W768b.opus.md D1-D4: CAS hard links, superseded purge without P05 gate, P13 CAS GC, sparse lane worktrees) running
   (codex-b, task b0cxg698p). After collection: run build/tools/dedupe_episode_media.mjs dry run then --apply on the live run.
 - Running: W751d, W763, W766, W768b. Retire .worktrees/W768a and .worktrees/W761 when quiet.
+
+## UPDATE 634 (2026-10-26 ~05:55 SAST) W766 + W763 collected with rows; W766b running; live policy baseline
+- a7b5e4cc6 W766 (content-class table, every-layer projection, P12 7-section monetization readiness, policy watch) + rows
+  73350b7f1. 305da6479 W763 (edit rhythm plan, P10 density, P12 pacing) + rows 8c93ea661 (policy/schemas/judge HARDCODED).
+- Director review found: P07 strips catalogSlotBindingSources so nothing counts as original at P07/P10 under W766 (originality
+  repair dead; w688b fails); P12 advertiser-friendly opening review has no producer (P12 would always fail closed); policy watch
+  not in maintenance; 6 legacy P07 tests lack a rhythm plan -> W766b (running, codex-b, task b5xfmp6ko).
+- Live youtube_policy_watch run: 16 official pages fetched + hashed (baseline-established) into
+  build/runtime/maintenance/youtube_policy_snapshots.json.
+- Running: W751d, W768b, W766b. Queue: W767 after W766b (shares platform_compliance/p12 supplier); W769 after W751d; W761b after
+  W769. Ship #1 after W751d + W766b + W767 (+ W768b if done) -> draft P04->P13.
