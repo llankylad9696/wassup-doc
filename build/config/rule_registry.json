@@ -487,7 +487,7 @@
     },
     {
       "id": "remotion-sidecar-catalog-source",
-      "statement": "Remotion compositions are a catalog source: intake only licence-cleared sources (Remotion Free License grant or verified MIT/MIT-0), render through the bundle-once sidecar with an explicit browser and no network, qualify by two identical renders, and select only a current PASS record; a selected item compiles to a P10 video layer with provenance (W769).",
+      "statement": "Remotion compositions are a catalog source: intake only licence-cleared sources (Remotion Free License grant or verified MIT/MIT-0), render each item's own composition through the official Remotion SSR flow (bundle once, selectComposition and renderMedia with the same inputProps, selected metadata, schema-validated props) with an explicit browser and no network, scan for non-frame-driven motion, unseeded randomness and ungated fonts, qualify by two identical renders, and select only a current PASS record; a selected item compiles to a P10 video layer with provenance (W769).",
       "source": "DECISIONS 2026-10-25 full ecosystems, not subsets; plan/orders/W755/W755.opus.md decision 2; plan/orders/W769/W769.md",
       "enforcement": [
         {
@@ -498,8 +498,8 @@
         {
           "kind": "test",
           "file": "build/tools/test_w769_remotion_catalog.mjs",
-          "symbol": "W769 Remotion catalog intake, qualification, stale-selection, P10 layer, and explicit-browser checks passed.",
-          "assertion": "W769 Remotion catalog intake, qualification, stale-selection, P10 layer, and explicit-browser checks passed."
+          "symbol": "W769b Remotion Root selection, calculated metadata, Zod validation, deterministic scan, two-render comparison, generic official adapters, catalog, and P10 checks passed.",
+          "assertion": "W769b Remotion Root selection, calculated metadata, Zod validation, deterministic scan, two-render comparison, generic official adapters, catalog, and P10 checks passed."
         }
       ],
       "status": "enforced"
