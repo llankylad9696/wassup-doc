@@ -20,8 +20,8 @@
       "id": "W772-S1",
       "source": "W772 facts.md#S1",
       "summary": "P04 764 s vs 600 s budget: three redundant post-loop page walks",
-      "status": "ordered",
-      "order": "W773"
+      "status": "waiting",
+      "waitingOn": "W773 collected 4c9713270 (post-dispatch reads 720->240, fixture -31%); confirm P04 under its 600 s budget in the draft P04->P13 run (W528 wall-clock review)"
     },
     {
       "id": "W772-S2",
