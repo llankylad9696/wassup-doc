@@ -163,3 +163,45 @@ try {
   if (sharedBrowser) await sharedBrowser.close({silent: true});
   removeTempDirSafe(temporary);
 }
+
+const w769cTemp = makeTestTempDir("w769c-registration-contract-");
+try {
+  const w769cEvidence = write(projectRoot, `${relative(w769cTemp)}/evidence/license.md`, "Fixture licence evidence for W769c.\n");
+  const w769cEvidencePath = relative(w769cEvidence);
+  const w769cSources = [
+    {id: "schema-less-repo", kind: "git-repository", repoUrl: "https://github.com/fixture/schema-less-repo", pinnedRef: "a".repeat(40),
+      declaredLicense: "MIT", licenseEvidenceUrl: "https://raw.githubusercontent.com/fixture/schema-less-repo/LICENSE", licenseEvidencePath: w769cEvidencePath},
+    {id: "official-transitions", kind: "official-package", packageName: "@remotion/transitions", version: "4.0.538",
+      repoUrl: "https://github.com/remotion-dev/remotion", pinnedRef: "v4.0.538", declaredLicense: "Remotion Free License",
+      licenseGrantId: "remotion-free-license", licenseEvidencePath: "build/config/licence_grants.json", compositionExports: ["TransitionSeries"]},
+  ];
+  const w769cConfig = `${relative(w769cTemp)}/intake.json`;
+  write(projectRoot, w769cConfig, {schemaVersion: 1, kind: "remotion-library-intake-config", output: `${relative(w769cTemp)}/index.json`,
+    cacheRoot: "build/runtime/test-remotion-cache", sources: w769cSources});
+  const w769c = await intakeRemotionLibrary({root: projectRoot, configPath: w769cConfig, fixtureMode: true,
+    fixtureRoot: "build/tools/fixtures/w769c", now: () => new Date("2026-10-26T00:00:00.000Z")});
+  const schemaLess = w769c.items.find(item => item.entryPoint === "src/index.tsx");
+  const secondEntry = w769c.items.find(item => item.entryPoint === "src/second-entry.tsx");
+  assert.ok(schemaLess && secondEntry, "both registerRoot entrypoints are bundled and enumerated");
+  assert.equal(secondEntry.compositionId, "w769c-schema-less", "duplicate registered ids remain distinct catalog items across entrypoints");
+  assert.notEqual(secondEntry.id, schemaLess.id, "catalog ids are namespaced when independent roots reuse a Remotion id");
+  assert.equal(schemaLess.entryPoint, "src/index.tsx");
+  assert.equal(secondEntry.entryPoint, "src/second-entry.tsx");
+  assert.equal(schemaLess.schemaSource, "defaultProps");
+  assert.deepEqual(schemaLess.defaultProps, {title: "From registration", count: 7, accent: "#13579b"}, "evaluated defaults override deliberately stale manifest defaults");
+  assert.deepEqual(Object.keys(schemaLess.propsSchema.properties).sort(), ["accent", "count", "title"]);
+  assert.deepEqual(schemaLess.propsSchema.required, []);
+  assert.equal(schemaLess.width, 80);
+  assert.equal(schemaLess.durationInFrames, 24);
+  assert.deepEqual(secondEntry.defaultProps, {caption: "Second registered entry", score: 13});
+  assert.equal(secondEntry.schemaSource, "composition-zod");
+  const w769cRow = remotionCatalogRow(schemaLess);
+  assert.equal(w769cRow.entryPoint, "src/index.tsx");
+  assert.equal(w769cRow.schemaSource, "defaultProps");
+  assert.deepEqual(Object.keys(w769cRow.paramsSchema.properties).sort(), ["accent", "count", "title"]);
+  const transitionSeries = w769c.excluded.find(row => row.id === "official-transitions-transitionseries");
+  assert.equal(transitionSeries?.reasonCode, "not-a-composition", "container exports are classified rather than forced into composition intake");
+  process.stdout.write("W769c evaluated defaults, schema-less composition, multi-entry enumeration, entry metadata, and helper classification passed.\n");
+} finally {
+  removeTempDirSafe(w769cTemp);
+}

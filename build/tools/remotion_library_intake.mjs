@@ -3,6 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
+import {bundle} from "@remotion/bundler";
+import {getCompositions, openBrowser, selectComposition} from "@remotion/renderer";
+import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 
 const DEFAULT_CONFIG = "build/config/remotion_library_intake.json";
 const DEFAULT_INDEX = "build/config/remotion_catalog_index.json";
@@ -65,7 +68,7 @@ function pinnedRef(value) {
 function gitSourceRoot({root, source, cacheRoot, offlineFixture, fixtureRoot}) {
   if (offlineFixture) {
     if (!fixtureRoot) throw new TypeError("offline fixture mode requires --fixture-root");
-    const fixture = path.join(fixtureRoot, source.id);
+    const fixture = path.resolve(root, fixtureRoot, source.id);
     return fs.existsSync(fixture) ? fixture : null;
   }
   const repoUrl = normalizeRepoUrl(source.repoUrl), ref = pinnedRef(source.pinnedRef);
@@ -308,7 +311,8 @@ function moduleImports(source) {
 
 function resolveLocalModule(sourceRoot, importer, specifier) {
   const base = path.resolve(path.dirname(importer), specifier);
-  const candidates = [base, ...[".tsx", ".ts", ".jsx", ".js", ".mjs", ".css"].map(extension => `${base}${extension}`), ...["index.tsx", "index.ts", "index.jsx", "index.js"].map(name => path.join(base, name))];
+  const candidates = [base, ...[".tsx", ".ts", ".jsx", ".js", ".mjs", ".css", ".d.ts", ".d.mts"].map(extension => `${base}${extension}`),
+    ...["index.tsx", "index.ts", "index.jsx", "index.js", "index.d.ts", "index.d.mts"].map(name => path.join(base, name))];
   return candidates.find(candidate => candidate.startsWith(`${path.resolve(sourceRoot)}${path.sep}`) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) || null;
 }
 
@@ -452,49 +456,164 @@ export function parseZodFields(source, requestedName = null) {
   return body === undefined ? null : {type: "object", required, additionalProperties: false, properties};
 }
 
-function findRegisteredRootEntry(sourceRoot, source) {
-  const files = walkSourceFiles(sourceRoot).filter(file => /\.[jt]sx?$/i.test(file));
-  const registrations = files.filter(file => /\bregisterRoot\s*\(/.test(fs.readFileSync(file, "utf8")));
-  if (registrations.length > 1) throw new Error("pinned Remotion repository has multiple registerRoot entrypoints");
-  const entry = registrations[0] || null;
-  const configured = (source.compositionRootCandidates || []).map(relative => {
-    try { return relativeFile(sourceRoot, relative); } catch { return null; }
-  }).filter(file => file && fs.existsSync(file));
-  const roots = configured.length ? configured : files;
-  const found = roots.flatMap(file => {
-    const contents = fs.readFileSync(file, "utf8");
-    return compositionTags(contents).map(attributes => ({file, contents, attributes}));
-  }).filter(row => typeof row.attributes.id === "string" && row.attributes.component?.expression);
-  if (!found.length || !entry) return null;
-  const allSourceFiles = walkSourceFiles(sourceRoot);
-  const allSource = allSourceFiles.filter(file => /\.[jt]sx?$/i.test(file)).map(file => fs.readFileSync(file, "utf8")).join("\n");
-  return found.map(({file, contents, attributes}) => {
-    const componentName = attributes.component.expression;
-    const imported = moduleImports(contents).get(componentName);
-    const componentFile = imported ? resolveLocalModule(sourceRoot, file, imported.specifier) : file;
-    const schemaName = attributes.schema?.expression || null;
-    const parsedSchema = schemaName ? parseZodFields(allSource, schemaName) : null;
-    const defaultProps = attributes.defaultProps?.value;
-    const metadata = {};
-    for (const key of ["width", "height", "fps", "durationInFrames"]) {
-      if (Number.isInteger(attributes[key]?.value) && attributes[key].value > 0) metadata[key] = attributes[key].value;
+function removeJsCommentsAndStrings(source) {
+  return String(source || "").replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|`(?:\\.|[^`])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, match => match.replace(/[^\r\n]/g, " "));
+}
+
+function schemaFromDefaultProps(defaultProps) {
+  const properties = {};
+  for (const [name, value] of Object.entries(defaultProps)) {
+    const type = value === null ? "null" : Array.isArray(value) ? "array" : typeof value === "number" ? "number"
+      : typeof value === "boolean" ? "boolean" : typeof value === "string" ? "string" : object(value) ? "object" : null;
+    if (!type) continue;
+    properties[name] = {type, default: structuredClone(value), "x-role": /(?:text|label|title|value|series|points|data|caption|location|name)/i.test(name) ? "content" : "decorative"};
+  }
+  return {type: "object", required: [], additionalProperties: false, properties};
+}
+
+function jsxPropIsEnabled(value) {
+  if (value === true) return true;
+  if (!object(value)) return Boolean(value);
+  if (value.value !== undefined) return Boolean(value.value);
+  return Boolean(value.expression && !/^(?:false|null|undefined)$/.test(value.expression));
+}
+
+function tsconfigWebpackAliases(sourceRoot) {
+  const tsconfigPath = path.join(sourceRoot, "tsconfig.json");
+  if (!fs.existsSync(tsconfigPath)) return {};
+  const tsconfig = readJson(tsconfigPath, "pinned Remotion tsconfig.json");
+  const compilerOptions = object(tsconfig.compilerOptions) ? tsconfig.compilerOptions : {};
+  const baseUrl = path.resolve(sourceRoot, typeof compilerOptions.baseUrl === "string" ? compilerOptions.baseUrl : ".");
+  const aliases = [];
+  const sourceRootPath = path.resolve(sourceRoot);
+  const resolveAliasTarget = target => {
+    const resolved = path.resolve(baseUrl, target);
+    if (resolved !== sourceRootPath && !resolved.startsWith(`${sourceRootPath}${path.sep}`)) throw new TypeError("pinned Remotion tsconfig alias escapes the source checkout");
+    return resolved;
+  };
+  for (const [pattern, rawTargets] of Object.entries(object(compilerOptions.paths) ? compilerOptions.paths : {})) {
+    const targets = Array.isArray(rawTargets) ? rawTargets : [];
+    const patternStar = pattern.indexOf("*");
+    for (const target of targets) {
+      if (typeof target !== "string") continue;
+      const targetStar = target.indexOf("*");
+      if (patternStar < 0) aliases.push([`${pattern}$`, resolveAliasTarget(target)]);
+      else {
+        const alias = pattern.slice(0, patternStar).replace(/[\\/]$/, "");
+        const targetPrefix = targetStar < 0 ? target : target.slice(0, targetStar);
+        if (alias) aliases.push([alias, resolveAliasTarget(targetPrefix)]);
+      }
     }
-    return {
-      id: attributes.id,
-      title: attributes.id,
-      description: "Registered composition from the pinned Remotion repository Root.",
-      entryPoint: path.relative(sourceRoot, entry).replaceAll("\\", "/"),
-      componentEntry: path.relative(sourceRoot, componentFile || file).replaceAll("\\", "/"),
-      componentExport: imported?.exportName === "default" ? null : imported?.exportName || null,
-      propsSchema: parsedSchema,
-      schemaSource: parsedSchema ? "composition-zod" : "typescript-derived",
-      schemaName,
-      defaultProps: object(defaultProps) ? defaultProps : {},
-      calculatedMetadata: {...metadata, calculateMetadata: Boolean(attributes.calculateMetadata), source: "registered-composition"},
-      width: metadata.width, height: metadata.height, fps: metadata.fps, durationInFrames: metadata.durationInFrames,
-      sourceFiles: [...new Set([path.relative(sourceRoot, entry).replaceAll("\\", "/"), path.relative(sourceRoot, file).replaceAll("\\", "/"), ...sourceClosure(sourceRoot, [componentFile || file])])],
-    };
-  });
+  }
+  aliases.sort((left, right) => right[0].length - left[0].length || left[0].localeCompare(right[0]));
+  return Object.fromEntries(aliases);
+}
+
+function findRegisteredRootEntries(sourceRoot) {
+  const files = walkSourceFiles(sourceRoot).filter(file => /\.[jt]sx?$/i.test(file));
+  return files.filter(file => /\bregisterRoot\s*\(/.test(removeJsCommentsAndStrings(fs.readFileSync(file, "utf8"))));
+}
+
+function registrationSchema(sourceRoot, entryFile, id) {
+  const closure = sourceClosure(sourceRoot, [entryFile]);
+  const sourceRows = closure.filter(file => /\.[jt]sx?$/i.test(file)).map(relative => ({relative, text: fs.readFileSync(path.join(sourceRoot, relative), "utf8")}));
+  const found = sourceRows.flatMap(row => compositionTags(row.text)
+    .filter(attributes => attributes.id === id)
+    .map(attributes => ({...row, attributes})));
+  if (found.length !== 1) return {present: false, error: found.length > 1 ? "composition-registration-source-ambiguous" : null, closure};
+  const registration = found[0], schemaAttr = registration.attributes.schema;
+  if (!schemaAttr || schemaAttr.expression === "null" || schemaAttr.expression === "undefined") return {present: false, registration, closure};
+  const allSource = sourceRows.map(row => row.text).join("\n");
+  const expression = String(schemaAttr.expression || "");
+  const schemaName = /^[A-Za-z_$][\w$]*$/.test(expression) ? expression : null;
+  const parsed = schemaName ? parseZodFields(allSource, schemaName)
+    : /\bz\.object\s*\(/.test(expression) ? parseZodFields(`const __registeredPropsSchema = ${expression};`, "__registeredPropsSchema") : null;
+  const componentName = registration.attributes.component?.expression;
+  const imported = componentName ? moduleImports(registration.text).get(componentName) : null;
+  const componentFile = imported ? resolveLocalModule(sourceRoot, path.join(sourceRoot, registration.relative), imported.specifier) : path.join(sourceRoot, registration.relative);
+  return {
+    present: true,
+    schema: parsed,
+    schemaName,
+    registration,
+    componentFile,
+    componentExport: imported?.exportName === "default" ? null : imported?.exportName || null,
+    closure,
+    error: parsed ? null : "registered-props-schema-not-extractable",
+  };
+}
+
+async function findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance) {
+  const entries = findRegisteredRootEntries(sourceRoot);
+  if (!entries.length) return {compositions: [], excluded: [{id: source.id, sourceId: source.id, title: source.id,
+    reasonCode: "no-register-root-entrypoint", reason: "pinned Remotion repository contains no executable registerRoot entrypoint"}]};
+  const compositions = [], excluded = [];
+  for (const entry of entries) {
+    const entryPoint = path.relative(sourceRoot, entry).replaceAll("\\", "/");
+    const bundleId = sha256(`${source.id}\n${entryPoint}\n${process.pid}\n${crypto.randomUUID()}`);
+    const bundleRoot = path.join(workspaceRoot, "build/runtime/remotion-intake-bundles", bundleId);
+    const serveUrl = path.join(bundleRoot, "bundle");
+    try {
+      fs.mkdirSync(bundleRoot, {recursive: true});
+      const tsconfigAliases = tsconfigWebpackAliases(sourceRoot);
+      const webpackOverride = config => ({...config, resolve: {...config.resolve,
+        alias: {...tsconfigAliases, ...(object(config.resolve?.alias) ? config.resolve.alias : {})},
+        modules: [path.join(workspaceRoot, "node_modules"), ...(Array.isArray(config.resolve?.modules) ? config.resolve.modules : [])]}});
+      const publicDir = path.join(sourceRoot, "public");
+      await bundle({entryPoint: entry, rootDir: sourceRoot, publicDir: fs.existsSync(publicDir) ? publicDir : null,
+        outDir: serveUrl, enableCaching: false, logLevel: "error", webpackOverride});
+      const registered = await getCompositions({serveUrl, browserExecutable, puppeteerInstance, logLevel: "error"});
+      if (!registered.length) {
+        excluded.push({id: `${source.id}:${entryPoint}`, sourceId: source.id, title: entryPoint,
+          reasonCode: "no-compositions-registered-in-entrypoint", reason: "evaluated registerRoot entrypoint registered no compositions", entryPoint});
+        continue;
+      }
+      for (const registration of registered) {
+        const id = String(registration.id || "");
+        const schemaInfo = registrationSchema(sourceRoot, entry, id);
+        if (schemaInfo.error && schemaInfo.error === "composition-registration-source-ambiguous") {
+          excluded.push({id, sourceId: source.id, title: id, reasonCode: schemaInfo.error, reason: "composition id maps to more than one source registration", entryPoint});
+          continue;
+        }
+        let selected;
+        try {
+          selected = await selectComposition({serveUrl, id, inputProps: object(registration.defaultProps) ? registration.defaultProps : {},
+            browserExecutable, puppeteerInstance, logLevel: "error"});
+        } catch (error) {
+          excluded.push({id, sourceId: source.id, title: id, reasonCode: "select-composition-failed",
+            reason: `Remotion selectComposition could not evaluate the registered defaults: ${String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 240)}`, entryPoint});
+          continue;
+        }
+        const defaultProps = object(registration.defaultProps) ? registration.defaultProps : {};
+        const propsSchema = schemaInfo.present ? schemaInfo.schema : schemaFromDefaultProps(defaultProps);
+        compositions.push({
+          id, compositionId: id, title: id,
+          description: "Composition evaluated from the pinned Remotion registerRoot entrypoint.",
+          entryPoint,
+          componentEntry: schemaInfo.componentFile ? path.relative(sourceRoot, schemaInfo.componentFile).replaceAll("\\", "/") : entryPoint,
+          componentExport: schemaInfo.componentExport,
+          propsSchema,
+          schemaPresent: schemaInfo.present,
+          schemaSource: schemaInfo.present ? "composition-zod" : "defaultProps",
+          schemaEvidence: schemaInfo.present ? {schemaName: schemaInfo.schemaName, registrationFile: schemaInfo.registration?.relative,
+            sourceFiles: schemaInfo.closure} : {source: "evaluated-Composition.defaultProps", keys: Object.keys(defaultProps)},
+          schemaError: schemaInfo.error,
+          defaultProps,
+          calculatedMetadata: {width: selected.width, height: selected.height, fps: selected.fps,
+            durationInFrames: selected.durationInFrames, calculateMetadata: jsxPropIsEnabled(schemaInfo.registration?.attributes.calculateMetadata), source: "selectComposition"},
+          width: selected.width, height: selected.height, fps: selected.fps, durationInFrames: selected.durationInFrames,
+          sourceFiles: [...new Set([entryPoint, ...(schemaInfo.closure || [])])],
+        });
+      }
+    } catch (error) {
+      excluded.push({id: `${source.id}:${entryPoint}`, sourceId: source.id, title: entryPoint,
+        reasonCode: error?.code || "entrypoint-bundle-failed",
+        reason: `Remotion entrypoint bundle/evaluation failed: ${String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 240)}`, entryPoint});
+    } finally {
+      fs.rmSync(bundleRoot, {recursive: true, force: true, maxRetries: 5, retryDelay: 100});
+    }
+  }
+  return {compositions, excluded};
 }
 
 function packageExportEntry(sourceRoot, sourceFiles, exportName) {
@@ -533,13 +652,30 @@ function exportedVisualComponents(sourceRoot, sourceFiles) {
 
 function officialPackageCompositions(source, sourceRoot, sourceFiles) {
   const compositions = Array.isArray(source.compositions) ? source.compositions.map(row => ({...row})) : [];
+  const excluded = [];
+  const declaredVisuals = new Set(exportedVisualComponents(sourceRoot, sourceFiles));
   const existingExports = new Set(compositions.map(row => row.componentExport).filter(Boolean));
-  const exportNames = [...new Set([...(source.compositionExports || []), ...exportedVisualComponents(sourceRoot, sourceFiles)])];
+  const exportNames = [...new Set([...(source.compositionExports || []), ...declaredVisuals])];
   for (const exportName of exportNames) {
     if (existingExports.has(exportName)) continue;
+    const knownHelper = ["@remotion/captions", "@remotion/noise", "@remotion/paths", "@remotion/rough-notation"].includes(source.packageName)
+      || (source.packageName === "@remotion/transitions" && exportName === "TransitionSeries")
+      || (source.packageName === "@remotion/three" && exportName === "ThreeCanvas")
+      || (source.packageName === "@remotion/motion-blur" && exportName === "Trail");
+    if (knownHelper) {
+      excluded.push({id: `${source.id}-${String(exportName).toLowerCase()}`, sourceId: source.id, title: String(exportName),
+        reasonCode: "not-a-composition", reason: "official export is a helper or container and does not render a visual composition on its own"});
+      continue;
+    }
     const derived = deriveTypeScriptProps(sourceRoot, sourceFiles, exportName);
     const componentEntry = packageExportEntry(sourceRoot, sourceFiles, exportName);
     const runtimeSourceFiles = componentEntry ? sourceClosure(sourceRoot, [componentEntry]) : [];
+    if (!derived?.schema) {
+      excluded.push({id: `${source.id}-${String(exportName).toLowerCase()}`, sourceId: source.id, title: String(exportName),
+        reasonCode: declaredVisuals.has(exportName) ? "official-export-props-not-extractable" : "not-a-composition",
+        reason: declaredVisuals.has(exportName) ? "official visual export has no extractable serializable props declaration" : "official export is not an independently renderable visual component"});
+      continue;
+    }
     compositions.push({
       id: `${source.id}-${String(exportName).toLowerCase()}`,
       title: String(exportName),
@@ -554,7 +690,7 @@ function officialPackageCompositions(source, sourceRoot, sourceFiles) {
       defaultProps: {},
     });
   }
-  return compositions.map(composition => {
+  return {compositions: compositions.map(composition => {
     if (!composition.componentPackage || !composition.componentExport) return composition;
     const componentEntry = composition.componentEntry
       ? path.resolve(sourceRoot, composition.componentEntry)
@@ -564,25 +700,22 @@ function officialPackageCompositions(source, sourceRoot, sourceFiles) {
       ...(componentEntry ? {componentEntry: path.relative(sourceRoot, componentEntry).replaceAll("\\", "/")} : {}),
       sourceFiles: scanFiles,
     };
-  });
+  }), excluded};
 }
 
-function sourceManifest(sourceRoot, source = {}) {
+function sourceManifest(sourceRoot, source = {}, {workspaceRoot, browserExecutable, puppeteerInstance} = {}) {
+  if (source.kind === "git-repository") return findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance);
   for (const name of [".remotion-catalog.json", "remotion-catalog.json"]) {
     const file = path.join(sourceRoot, name);
     if (fs.existsSync(file)) {
       const manifest = readJson(file, "Remotion composition manifest");
       if (!Array.isArray(manifest.compositions)) throw new Error("Remotion composition manifest must contain a compositions array");
-      return manifest.compositions.map(row => ({...row, entryPoint: row.entryPoint || "src/index.tsx"}));
+      return {compositions: manifest.compositions.map(row => ({...row, entryPoint: row.entryPoint || "src/index.tsx"})), excluded: []};
     }
   }
   if (source.kind === "official-package") {
     const paths = walkSourceFiles(sourceRoot, {includeDist: true});
     return officialPackageCompositions(source, sourceRoot, paths);
-  }
-  if (source.kind === "git-repository") {
-    const registered = findRegisteredRootEntry(sourceRoot, source);
-    return registered || [];
   }
   const candidates = walkSourceFiles(sourceRoot).filter(file => /\.[jt]sx?$/i.test(file));
   const compositions = [];
@@ -596,7 +729,7 @@ function sourceManifest(sourceRoot, source = {}) {
       compositions.push({id: match[1], title: match[1], entryPoint: path.relative(sourceRoot, file).replaceAll("\\", "/"), propsSchema, defaultProps: Object.fromEntries(Object.entries(propsSchema.properties).filter(([, row]) => Object.hasOwn(row, "default")).map(([key, row]) => [key, row.default]))});
     }
   }
-  return compositions;
+  return {compositions, excluded: []};
 }
 
 function safeDefaults(schema, defaults) {
@@ -605,11 +738,10 @@ function safeDefaults(schema, defaults) {
   for (const [key, value] of Object.entries(defaults)) {
     if (!Object.hasOwn(properties, key)) throw new TypeError(`default prop ${key} is absent from its schema`);
     const type = properties[key]?.type;
-    const ok = type === "string" ? typeof value === "string" : type === "number" ? Number.isFinite(value) : type === "boolean" ? typeof value === "boolean" : type === "array" ? Array.isArray(value) : type === "object" ? object(value) : false;
+    const ok = type === "string" ? typeof value === "string" : type === "number" ? Number.isFinite(value) : type === "boolean" ? typeof value === "boolean"
+      : type === "array" ? Array.isArray(value) : type === "object" ? object(value) : type === "null" ? value === null : false;
     if (!ok) throw new TypeError(`default prop ${key} does not match its schema type`);
   }
-  const missing = (schema.required || []).filter(name => !Object.hasOwn(defaults, name));
-  if (missing.length) throw Object.assign(new Error(`documented defaults are missing required props: ${missing.join(", ")}`), {code: "REMOTION_DEFAULTS_MISSING"});
   return structuredClone(defaults);
 }
 
@@ -629,13 +761,15 @@ function compositionItem({source, composition, sourceRoot, root, sourceFiles, ob
       if (!composition.propsSchema || source.kind === "official-package") schemaSource = composition.schemaSource || "typescript-derived";
     }
   }
-  if (!object(propsSchema) || !object(propsSchema.properties)) throw new TypeError(`composition ${id} has no extractable props schema`);
+  if (composition.schemaError) throw Object.assign(new Error("registered composition schema is present but its serializable shape cannot be extracted"), {code: composition.schemaError});
+  if (!object(propsSchema) || !object(propsSchema.properties)) throw Object.assign(new TypeError(`composition ${id} has no extractable props schema`), {code: "REMOTION_PROPS_SCHEMA_UNAVAILABLE"});
   const defaultProps = safeDefaults(propsSchema, composition.defaultProps || {});
   const entryPoint = composition.componentPackage ? "generated" : String(composition.entryPoint || "");
   if (!entryPoint) throw new TypeError(`composition ${id} has no entryPoint or official component adapter`);
   if (entryPoint !== "generated") relativeFile(sourceRoot, entryPoint);
   const license = verifyLicense(root, source, sourceRoot);
-  if (!license.verified) return {excluded: {id, sourceId: source.id, title: composition.title || id, reason: license.reason, license: observed || source.declaredLicense || "NONE"}};
+  if (!license.verified) return {excluded: {id, sourceId: source.id, title: composition.title || id,
+    reasonCode: license.reason, reason: license.reason, license: observed || source.declaredLicense || "NONE"}};
   const fileHashes = hashSourceFiles(sourceRoot, sourceFiles);
   const identityPayload = {
     kind: "remotion-sidecar", id, sourceId: source.id, sourceType: source.kind,
@@ -649,7 +783,7 @@ function compositionItem({source, composition, sourceRoot, root, sourceFiles, ob
     publishedZodSchemaExport: composition.publishedZodSchemaExport || null,
     compositionId: composition.compositionId || id, title: composition.title || id, description: composition.description || "",
     schemaSource, schemaEvidence, propsSchema, defaultProps,
-    compositionSource: {entry: entryPoint, compositionId: composition.compositionId || id, schemaSource, defaultProps,
+    compositionSource: {entry: entryPoint, entryPoint: composition.entryPoint || entryPoint, compositionId: composition.compositionId || id, schemaSource, defaultProps,
       calculatedMetadata: composition.calculatedMetadata || {width: composition.width || 1920, height: composition.height || 1080, fps: composition.fps || 24, durationInFrames: composition.durationInFrames || 48, calculateMetadata: false, source: "intake-defaults"}},
     scanFiles: Array.isArray(composition.sourceFiles) ? composition.sourceFiles : composition.componentEntry ? [composition.componentEntry] : entryPoint === "generated" ? [] : [entryPoint],
     role: composition.role || (Object.keys(propsSchema.properties).some(name => /text|title|label|value|data|series|caption/i.test(name)) ? "data-carrier" : "decorative"),
@@ -663,6 +797,36 @@ function compositionItem({source, composition, sourceRoot, root, sourceFiles, ob
   identityPayload.dataRole = identityPayload.role === "decorative" ? "decorative" : "data-carrier";
   identityPayload.itemHash = sha256(JSON.stringify(identityPayload));
   return {item: identityPayload};
+}
+
+function namespaceDuplicateCompositionIds(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = item.id.toLowerCase();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const occupied = new Set([...groups.entries()].filter(([, rows]) => rows.length === 1).map(([id]) => id));
+  for (const [originalId, rows] of groups) {
+    if (rows.length < 2) continue;
+    for (const item of rows) {
+      const entryPoint = String(item.entryPoint || "generated");
+      const seed = `${item.sourceId}\n${entryPoint}\n${item.compositionId || originalId}`;
+      let id = `${item.sourceId}-${sha256(entryPoint).slice(0, 8)}-${item.compositionId || originalId}`;
+      if (occupied.has(id.toLowerCase())) id = `${id}-${sha256(seed).slice(0, 8)}`;
+      occupied.add(id.toLowerCase());
+      item.id = id;
+      const payload = {...item};
+      delete payload.itemHash;
+      item.itemHash = sha256(JSON.stringify(payload));
+    }
+  }
+  const seen = new Set();
+  for (const item of items) {
+    const id = item.id.toLowerCase();
+    if (!safeId(item.id) || seen.has(id)) throw new Error(`duplicate or unsafe Remotion catalog item id ${item.id}`);
+    seen.add(id);
+  }
 }
 
 function officialSourceFiles(root, source) {
@@ -689,20 +853,29 @@ export async function intakeRemotionLibrary({
     || (source.compositionExports || []).some(name => selected.has(`${source.id}-${String(name).toLowerCase()}`))) : config.sources;
   if (selected.size && !sources.length) throw new Error(`no configured Remotion source matched ${[...selected].join(", ")}`);
   const items = [], excluded = [];
-  for (const source of sources) {
+  const needsBrowser = sources.some(source => source.kind === "git-repository" && !source.excludedReason);
+  let browserExecutable = null, puppeteerInstance = null;
+  if (needsBrowser) {
+    browserExecutable = process.env.HYPERFRAMES_BROWSER_PATH || resolveHyperframesBinaries().browserPath;
+    if (!browserExecutable || !fs.existsSync(browserExecutable)) throw Object.assign(new Error("Remotion intake requires the explicitly installed local browser"), {code: "REMOTION_BROWSER_UNAVAILABLE"});
+    puppeteerInstance = await openBrowser("chrome", {browserExecutable, logLevel: "error"});
+  }
+  try {
+    for (const source of sources) {
     if (!safeId(source.id)) throw new TypeError("Remotion source id must be a safe identifier");
     if (source.excludedReason) {
-      excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: source.excludedReason, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null});
+      excluded.push({id: source.id, sourceId: source.id, title: source.id, reasonCode: "source-excluded-by-config", reason: source.excludedReason, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null});
       continue;
     }
     if (source.kind === "website-listing" || !source.repoUrl || !source.pinnedRef) {
-      excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: source.excludedReason || "source-repository-or-pinned-ref-missing", license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null});
+      excluded.push({id: source.id, sourceId: source.id, title: source.id, reasonCode: "source-repository-or-pinned-ref-missing",
+        reason: source.excludedReason || "source-repository-or-pinned-ref-missing", license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null});
       continue;
     }
     let sourceRoot, sourceFiles;
     if (source.kind === "official-package") {
       if (fixtureMode) {
-        sourceRoot = path.join(fixtureRoot || "", source.id);
+        sourceRoot = fixtureRoot ? path.resolve(root, fixtureRoot, source.id) : null;
         if (!fixtureRoot || !fs.existsSync(sourceRoot)) {
           excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: "offline-fixture-source-missing", license: source.declaredLicense || "NONE"});
           continue;
@@ -729,11 +902,22 @@ export async function intakeRemotionLibrary({
       continue;
     }
     const observed = source.kind === "official-package" ? source.declaredLicense : observedLicense(sourceRoot);
-    let compositions;
-    try { compositions = source.kind === "official-package" || !Array.isArray(source.compositions) ? sourceManifest(sourceRoot, source) : source.compositions; }
+    let manifest;
+    try {
+      if (source.kind === "git-repository" || source.kind === "official-package" || !Array.isArray(source.compositions)) {
+        manifest = await sourceManifest(sourceRoot, source, {workspaceRoot: root, browserExecutable, puppeteerInstance});
+      } else manifest = {compositions: source.compositions, excluded: []};
+    }
     catch (error) { excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: `${error.code || "composition-extraction-failed"}: ${error.message}`, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null}); continue; }
+    const compositions = Array.isArray(manifest) ? manifest : manifest.compositions || [];
+    excluded.push(...(Array.isArray(manifest?.excluded) ? manifest.excluded.map(row => ({...row, license: observed || source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || source.version || null})) : []));
     if (!compositions.length) {
-      excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: "no-composition-with-extractable-id-props-schema-and-defaults", license: observed || source.declaredLicense || "NONE"});
+      if (!manifest?.excluded?.length) excluded.push({id: source.id, sourceId: source.id, title: source.id,
+        reasonCode: source.kind === "official-package" || source.kind === "official-resource" ? "not-a-composition" : "no-composition-with-extractable-id-props-schema-and-defaults",
+        reason: source.kind === "official-package" ? "official package exports do not contain an independently renderable visual composition"
+          : source.kind === "official-resource" ? "official Remotion documentation resource does not register a standalone visual composition"
+            : "no-composition-with-extractable-id-props-schema-and-defaults",
+        license: observed || source.declaredLicense || "NONE"});
       continue;
     }
     for (const composition of compositions) {
@@ -743,15 +927,15 @@ export async function intakeRemotionLibrary({
         else excluded.push({...result.excluded, repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null});
       } catch (error) {
         excluded.push({id: String(composition.id || source.id), sourceId: source.id, title: composition.title || composition.id || source.id,
-          reason: String(error?.message || error).slice(0, 320), license: observed || source.declaredLicense || "NONE"});
+          reasonCode: error?.code || "composition-extraction-failed", reason: String(error?.message || error).replace(/[\r\n]+/g, " ").slice(0, 320),
+          entryPoint: composition.entryPoint || null, license: observed || source.declaredLicense || "NONE"});
       }
     }
+    }
+  } finally {
+    if (puppeteerInstance) await puppeteerInstance.close({silent: true});
   }
-  const unique = new Set();
-  for (const item of items) {
-    if (unique.has(item.id.toLowerCase())) throw new Error(`duplicate Remotion composition id ${item.id}`);
-    unique.add(item.id.toLowerCase());
-  }
+  namespaceDuplicateCompositionIds(items);
   const configRelative = path.isAbsolute(configPath) ? path.relative(root, configFile).replaceAll("\\", "/") : String(configPath).replaceAll("\\", "/");
   const index = {
     schemaVersion: 1,

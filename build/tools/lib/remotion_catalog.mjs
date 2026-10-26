@@ -86,6 +86,7 @@ export function remotionCatalogRow(item) {
     catalogKind: "remotion-sidecar",
     catalogItemId: item.id,
     entry: item.entryPoint || item.compositionSource?.entry || null,
+    entryPoint: item.entryPoint || item.compositionSource?.entryPoint || item.compositionSource?.entry || null,
     compositionId: item.compositionId || item.compositionSource?.compositionId || item.id,
     schemaSource: item.schemaSource || item.compositionSource?.schemaSource || null,
     defaultProps: structuredClone(item.defaultProps || item.compositionSource?.defaultProps || {}),
