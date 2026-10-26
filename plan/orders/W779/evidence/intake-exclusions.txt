@@ -1,0 +1,22 @@
+W779 intake rerun: node build/tools/remotion_library_intake.mjs --intake --items remotion-third-party-rendercomp,remotion-third-party-remotion-bits,remotion-third-party-remocn --config plan/orders/W779/evidence/intake-config.json --json
+
+Combined counts: 104 indexed / 12 excluded.
+  RenderComp/free-remotion-templates: 50 indexed / 0 excluded
+  kapishdima/remocn: 54 indexed / 11 excluded (no Bun install was possible, so these are unresolved-dependency results without dependencies installed)
+  av/remotion-bits: 0 indexed / 1 excluded
+
+Remaining excluded entry points:
+  remocn src/remotion/brand-guidelines-root.tsx -> @fontsource/manrope/400.css
+  remocn src/remotion/demos-root.tsx -> culori
+  remocn src/remotion/fomo-root.tsx -> @fontsource/manrope/latin-400.css
+  remocn src/remotion/hero-bg-root.tsx -> @paper-design/shaders-react
+  remocn src/remotion/independent-templates-root.tsx -> @fontsource/manrope/latin-400.css
+  remocn src/remotion/launch-anything-root.tsx -> @fontsource/manrope/latin-400.css
+  remocn src/remotion/not-found-root.tsx -> @paper-design/shaders-react
+  remocn src/remotion/release-teaser-root.tsx -> @fontsource/inter/500.css
+  remocn src/remotion/Root.tsx -> date-fns
+  remocn src/remotion/shader-presets-root.tsx -> @fontsource/manrope/400.css
+  remocn src/remotion/workflow-console-root.tsx -> @fontsource/inter/latin-400.css
+  remotion-bits demo/src/index.tsx -> ../../../src/components/MotionTransition
+
+For remocn, the dependency path names are reported as observed; several @fontsource variants are grouped under the same package family in facts.md.

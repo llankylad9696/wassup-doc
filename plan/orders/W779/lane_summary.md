@@ -1,0 +1,5 @@
+Completed W779. The findings and per-entry exclusions are in [facts.md](<C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W779\plan\orders\W779\facts.md>), with the handoff in [report.md](<C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.worktrees\W779\plan\orders\W779\report.md>).
+
+RenderComp installed 252 packages with scripts disabled, used 231.23 MiB, and indexed 50 compositions. Remotion-bits installed 299 packages and used 180.43 MiB, but its entry point still fails on the missing `MotionTransition` import. `remocn` has 957 lockfile package descriptors; Bun could not run on this host, so its install size and post-install bundle result remain unverified. Bun’s docs support `--ignore-scripts`, but that path was not tested here ([Bun lifecycle scripts](https://bun.sh/docs/pm/lifecycle)).
+
+The tracked catalog index is restored, and no tracked files outside W779 changed. `build/cache/` remains as worktree-local install and source scratch. `git diff --stat` is empty because the deliverables are untracked; they are confined to W779.

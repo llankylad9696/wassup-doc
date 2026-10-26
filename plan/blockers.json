@@ -125,8 +125,8 @@
       "id": "W769c-REMOCN-DEPS",
       "source": "W769c report.md (offline intake counts)",
       "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
-      "status": "ordered",
-      "order": "W779"
+      "status": "waiting",
+      "waitingOn": "USER DECISION (ask-before-integrating rule): remocn pins a Bun lockfile (bun.lock v1, 957 descriptors); Bun is not installed. Options: install Bun (new runtime) so intake can bun install --frozen-lockfile --ignore-scripts, or keep the 11 entries as a typed exclusion requires-bun-runtime. remotion-bits stays a typed upstream exclusion (missing src/components/MotionTransition at the pinned = latest upstream ref). W779 facts.md"
     },
     {
       "id": "W769c-REQUAL",

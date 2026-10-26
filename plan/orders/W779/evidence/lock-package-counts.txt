@@ -1,0 +1,13 @@
+W779 lock inventory (all refs match build/config/remotion_library_intake.json)
+
+RenderComp/free-remotion-templates f648980e528defb7594e24c6447055f0540f340b
+  package-lock.json: lockfileVersion 3; 297 package records (including root)
+  manager: npm
+
+av/remotion-bits de35fda84b7b6acbe549a0b302a82ef211e8ef1e
+  package-lock.json: lockfileVersion 3; 409 package records (including root)
+  manager: npm
+
+kapishdima/remocn 7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af
+  bun.lock: lockfileVersion 1, configVersion 1; 957 package descriptors
+  manager: Bun

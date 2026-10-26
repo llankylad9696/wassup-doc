@@ -1,0 +1,23 @@
+W779 install measurements (source checkouts under the ignored worktree cache)
+
+RenderComp/free-remotion-templates
+  Command: npm ci --ignore-scripts --cache ..\npm-cache
+  Result: exit 0; added 252 packages; audited 253
+  node_modules size: 242,461,336 bytes = 231.23 MiB
+  Intake: 50 indexed, 0 excluded
+  npm reported 9 audit findings (1 moderate, 8 high); no audit remediation was run.
+
+av/remotion-bits
+  Command: npm ci --ignore-scripts --cache ..\npm-cache
+  Result: exit 0; added 299 packages; audited 300
+  node_modules size: 189,197,160 bytes = 180.43 MiB
+  Intake: 0 indexed, 1 excluded because demo/src/index.tsx resolves ../../../src/components/MotionTransition outside the checkout.
+  npm reported 29 audit findings (1 low, 8 moderate, 16 high, 4 critical); no audit remediation was run.
+
+kapishdima/remocn
+  Lockfile command intended: bun install --frozen-lockfile --ignore-scripts
+  Result: not run. Bun was not installed; npm packages bun@1.4.4 and bun@1.3.8 plus their Windows x64 binary packages were fetched into W779 scratch with npm lifecycle scripts disabled. Both bun.cmd invocations failed before install with Windows loader text: "This version of ...\\bun.exe is not compatible with the version of Windows you're running."
+  Locked package descriptors: 957. Installed package count, node_modules size, and after-install bundle status are unavailable.
+  Current cached-source intake (without remocn dependencies): 54 indexed, 11 excluded due to missing @fontsource/*, @paper-design/shaders-react, culori, and date-fns imports. This is not represented as a post-install result.
+
+The two npm size measurements are recursive byte totals of the resulting source node_modules directories; they exclude the shared npm download cache and the checkout itself. Registry direct-dependency license queries are recorded separately in direct-dependency-licenses.json.
