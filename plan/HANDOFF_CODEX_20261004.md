@@ -8503,3 +8503,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   ONE full catalog requalification -> collect W769c/W773/W775 -> ship #1 -> channel sync/adopt -> verify E1-E3 -> draft P04->P13.
 - Channel superseded-run purge still running in background (scratchpad purge_dry.mjs --apply); receipt in the channel at
   build/runtime/episode-media-retention/EP001.superseded.json.
+
+## UPDATE 651 (2026-10-26 23:10) - channel purge done; W776 collected; W777 dispatched
+- Superseded-run purge (engine purgeSupersededRunMedia, allowPreP05): EP001 9 superseded runs, 145 files / 0.63 GB removed, 652 kept
+  (still named by live records), status PURGED, no locks. Channel now: current run media 23.1 GB, CAS 7.6 GB, build/runtime 15.6 GB
+  (pipeline records 7.7, checkpoints 3.5, provider_pages 2.2 = P04 reuse caches). That is the live validation working set: kept until
+  the official episode close (no relaxation of the storage budget; disk has 103 GB free). Engine side freed ~31 GB earlier (UPDATE 649).
+- W776 collected (4d356c690) with a director correction (static-hold exemptions ARE consistent P11->P12->final). Official
+  *.motion.json route ordered as W777 (d6c8aa741), dispatched. Lanes: W771b, W769c, W773, W774, W775, W777.
+- Sequence unchanged (UPDATE 650).
