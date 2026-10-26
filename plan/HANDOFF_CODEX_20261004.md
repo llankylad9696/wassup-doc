@@ -8287,3 +8287,11 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Train plan: ship #1 after W751d, W763, W766, W767 are collected -> draft P04->P13 with scorecard. Ship #2 (W768b storage,
   W769, W761b) before the A01-A05 rerun / full pass.
 - Running: W751d, W763, W766, W768a.
+
+## UPDATE 633 (2026-10-26 ~05:25 SAST) W768a facts in; W768b running
+- W768a (191305e20): live EP001 run is at P04 (no P05 receipt); 10,309 files / 24.2 GB with up to 17 GB same-size duplicates
+  (sample: 15/25 largest are exact duplicates; filename is provider/item-derived so identical bytes are stored per candidate).
+  Superseded-run purge needs a P05 receipt (9 old runs stay); no CAS GC exists; release evidence readers are identity-bound.
+- W768b (design W768b.opus.md D1-D4: CAS hard links, superseded purge without P05 gate, P13 CAS GC, sparse lane worktrees) running
+  (codex-b, task b0cxg698p). After collection: run build/tools/dedupe_episode_media.mjs dry run then --apply on the live run.
+- Running: W751d, W763, W766, W768b. Retire .worktrees/W768a and .worktrees/W761 when quiet.
