@@ -1,0 +1,649 @@
+[
+ {
+  "id": "BackgroundTransition",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition",
+  "reason": "composition BackgroundTransition has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-AngleInterpolation",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-AngleInterpolation",
+  "reason": "composition BackgroundTransition-AngleInterpolation has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-Complex",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-Complex",
+  "reason": "composition BackgroundTransition-Complex has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-Conic",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-Conic",
+  "reason": "composition BackgroundTransition-Conic has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-Linear",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-Linear",
+  "reason": "composition BackgroundTransition-Linear has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-MultiStop",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-MultiStop",
+  "reason": "composition BackgroundTransition-MultiStop has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-Radial",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-Radial",
+  "reason": "composition BackgroundTransition-Radial has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-ShortestPath",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-ShortestPath",
+  "reason": "composition BackgroundTransition-ShortestPath has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "BackgroundTransition-TypeTransition",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "BackgroundTransition-TypeTransition",
+  "reason": "composition BackgroundTransition-TypeTransition has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "bar-chart-anim",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "bar-chart-anim",
+  "reason": "documented defaults are missing required props: title, background, titleColor, accentColor",
+  "license": "MIT"
+ },
+ {
+  "id": "bokeh-circles",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "bokeh-circles",
+  "reason": "documented defaults are missing required props: baseColor, count",
+  "license": "MIT"
+ },
+ {
+  "id": "bounce-in-headline",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "bounce-in-headline",
+  "reason": "documented defaults are missing required props: headline, background, color, bounces, height, delay, duration",
+  "license": "MIT"
+ },
+ {
+  "id": "brush-stroke-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "brush-stroke-reveal",
+  "reason": "documented defaults are missing required props: title",
+  "license": "MIT"
+ },
+ {
+  "id": "camera-shake",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "camera-shake",
+  "reason": "documented defaults are missing required props: title, background, textColor, accentColor",
+  "license": "MIT"
+ },
+ {
+  "id": "card-flip-transition",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "card-flip-transition",
+  "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "chapter-title",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "chapter-title",
+  "reason": "documented defaults are missing required props: chapterLabel, title, background, chapterColor, titleColor",
+  "license": "MIT"
+ },
+ {
+  "id": "character-jumping",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "character-jumping",
+  "reason": "documented defaults are missing required props: backgroundColor, characterColor, shadowColor, accentColor, groundColor, label, textColor, jumpCount",
+  "license": "MIT"
+ },
+ {
+  "id": "community-chat",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "community-chat",
+  "reason": "documented defaults are missing required props: workspaceName, channelName",
+  "license": "MIT"
+ },
+ {
+  "id": "end-card",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "end-card",
+  "reason": "documented defaults are missing required props: title, subtitle, ctaText, background, titleColor, accentColor",
+  "license": "MIT"
+ },
+ {
+  "id": "eye-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "eye-reveal",
+  "reason": "documented defaults are missing required props: backgroundColor, scleraColor, irisColor, pupilColor, lidColor, textColor, subColor, messageText, subText",
+  "license": "MIT"
+ },
+ {
+  "id": "fireworks-burst",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "fireworks-burst",
+  "reason": "documented defaults are missing required props: backgroundColor, trailColor, sparkColor, textColor, subColor, messageText, subText",
+  "license": "MIT"
+ },
+ {
+  "id": "flip-page-transition",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "flip-page-transition",
+  "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "four-tone-mono-titler",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "four-tone-mono-titler",
+  "reason": "documented defaults are missing required props: title, subtitle, tone0, tone1, tone2, tone3, titleCell, subtitleCell, wipeFrames, shimmerSpeed, ditherDensity, showAmbient",
+  "license": "MIT"
+ },
+ {
+  "id": "glitch-text",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "glitch-text",
+  "reason": "documented defaults are missing required props: text, glitchColor, intensity, backgroundColor, fontSize, duration",
+  "license": "MIT"
+ },
+ {
+  "id": "gradient-text-sweep",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "gradient-text-sweep",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, headline, subline",
+  "license": "MIT"
+ },
+ {
+  "id": "ink-spread-transition",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "ink-spread-transition",
+  "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "kinetic-word-stack",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "kinetic-word-stack",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "kpi-counter",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "kpi-counter",
+  "reason": "documented defaults are missing required props: backgroundColor, cardColor, textColor, subtextColor, accentColor, title, subtitle",
+  "license": "MIT"
+ },
+ {
+  "id": "line-chart-anim",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "line-chart-anim",
+  "reason": "documented defaults are missing required props: title, background, titleColor, lineColor, gridColor",
+  "license": "MIT"
+ },
+ {
+  "id": "logo-blur-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "logo-blur-reveal",
+  "reason": "documented defaults are missing required props: logoText, blurAmount, revealDuration, logoColor, backgroundColor, fontSize, duration",
+  "license": "MIT"
+ },
+ {
+  "id": "logo-bounce-drop",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "logo-bounce-drop",
+  "reason": "documented defaults are missing required props: logoText, svgPath, viewBox, dropHeight, bounceStrength, logoColor, backgroundColor, fontSize, duration",
+  "license": "MIT"
+ },
+ {
+  "id": "logo-mask-wipe",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "logo-mask-wipe",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, monogram, brandText",
+  "license": "MIT"
+ },
+ {
+  "id": "logo-split-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "logo-split-reveal",
+  "reason": "documented defaults are missing required props: logoText, splitOffset, revealDuration, logoColor, backgroundColor, fontSize, duration",
+  "license": "MIT"
+ },
+ {
+  "id": "logo-stroke-draw",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "logo-stroke-draw",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, monogram, brandText",
+  "license": "MIT"
+ },
+ {
+  "id": "loop-grid-wave",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "loop-grid-wave",
+  "reason": "documented defaults are missing required props: backgroundColor, dotColor, accentColor, amplitude, speed",
+  "license": "MIT"
+ },
+ {
+  "id": "lower-third-glass-card",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "lower-third-glass-card",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, nameText, titleText",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition",
+  "reason": "composition MotionTransition has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-CenterStagger",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-CenterStagger",
+  "reason": "composition MotionTransition-CenterStagger has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-ComplexMotion",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-ComplexMotion",
+  "reason": "composition MotionTransition-ComplexMotion has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-FadeInStagger",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-FadeInStagger",
+  "reason": "composition MotionTransition-FadeInStagger has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-RandomGrid",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-RandomGrid",
+  "reason": "composition MotionTransition-RandomGrid has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-ReverseStagger",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-ReverseStagger",
+  "reason": "composition MotionTransition-ReverseStagger has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-SimpleFadeSlide",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-SimpleFadeSlide",
+  "reason": "composition MotionTransition-SimpleFadeSlide has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "MotionTransition-SimultaneousFade",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "MotionTransition-SimultaneousFade",
+  "reason": "composition MotionTransition-SimultaneousFade has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "neon-sign",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "neon-sign",
+  "reason": "documented defaults are missing required props: backgroundColor, neonColor, glowColor, flickerColor, frameColor, textColor, subColor, signText, subText",
+  "license": "MIT"
+ },
+ {
+  "id": "parallax-pan",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "parallax-pan",
+  "reason": "documented defaults are missing required props: title, skyTop, skyBottom, mountainColor, hillColor, groundColor, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "particle-snow",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "particle-snow",
+  "reason": "documented defaults are missing required props: backgroundColor, snowColor, accentColor, flakeCount, title, subtitle, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "Particles-Fountain",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "Particles-Fountain",
+  "reason": "composition Particles-Fountain has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "Particles-Grid",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "Particles-Grid",
+  "reason": "composition Particles-Grid has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "Particles-Snow",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "Particles-Snow",
+  "reason": "composition Particles-Snow has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "pencil-draw",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pencil-draw",
+  "reason": "documented defaults are missing required props: backgroundColor, pencilColor, lineColor, eraserColor, textColor, subColor, messageText, subText",
+  "license": "MIT"
+ },
+ {
+  "id": "pixel-candlestick-ohlc",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pixel-candlestick-ohlc",
+  "reason": "documented defaults are missing required props: backgroundColor, gridColor, bullColor, bearColor, accentColor, candleCount, volatility, cycleSpeed, ticker, o, h, l, c, out",
+  "license": "MIT"
+ },
+ {
+  "id": "pixel-mosaic-transition",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pixel-mosaic-transition",
+  "reason": "documented defaults are missing required props: backgroundColor, screenAColor, screenAAccent, screenBColor, screenBAccent, maxCell, ditherOpacity",
+  "license": "MIT"
+ },
+ {
+  "id": "pixel-typewriter-quote",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pixel-typewriter-quote",
+  "reason": "documented defaults are missing required props: quote, attribution, backgroundColor, inkColor, accentColor, cps",
+  "license": "MIT"
+ },
+ {
+  "id": "pixel-waterfall-cycle",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pixel-waterfall-cycle",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, cliffColor, cycleSpeed, showMist",
+  "license": "MIT"
+ },
+ {
+  "id": "pourover-drip-fill-gauge",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "pourover-drip-fill-gauge",
+  "reason": "documented defaults are missing required props: toneBg, toneDark, toneMid, toneLight, fillSpeed, showDrips",
+  "license": "MIT"
+ },
+ {
+  "id": "racing-chart",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "racing-chart",
+  "reason": "documented defaults are missing required props: frames, title",
+  "license": "MIT"
+ },
+ {
+  "id": "remotion-official-captions-captions",
+  "sourceId": "remotion-official-captions",
+  "title": "Captions",
+  "reason": "composition remotion-official-captions-captions has no extractable props schema",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-elements",
+  "sourceId": "remotion-official-elements",
+  "title": "remotion-official-elements",
+  "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-gif-gif",
+  "sourceId": "remotion-official-gif",
+  "title": "Gif",
+  "reason": "documented defaults are missing required props: width, height, delays, frames",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-motion-blur-trail",
+  "sourceId": "remotion-official-motion-blur",
+  "title": "Trail",
+  "reason": "documented defaults are missing required props: layers, lagInFrames, trailOpacity",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-noise",
+  "sourceId": "remotion-official-noise",
+  "title": "remotion-official-noise",
+  "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-paths",
+  "sourceId": "remotion-official-paths",
+  "title": "remotion-official-paths",
+  "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-rough-notation-circle",
+  "sourceId": "remotion-official-rough-notation",
+  "title": "Circle",
+  "reason": "documented defaults are missing required props: progress",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-rough-notation-highlight",
+  "sourceId": "remotion-official-rough-notation",
+  "title": "Highlight",
+  "reason": "composition remotion-official-rough-notation-highlight has no extractable props schema",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-rough-notation-strikethrough",
+  "sourceId": "remotion-official-rough-notation",
+  "title": "StrikeThrough",
+  "reason": "documented defaults are missing required props: progress",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-rough-notation-underline",
+  "sourceId": "remotion-official-rough-notation",
+  "title": "Underline",
+  "reason": "composition remotion-official-rough-notation-underline has no extractable props schema",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-three-threecanvas",
+  "sourceId": "remotion-official-three",
+  "title": "ThreeCanvas",
+  "reason": "documented defaults are missing required props: width, height",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-official-transitions-transitionseries",
+  "sourceId": "remotion-official-transitions",
+  "title": "TransitionSeries",
+  "reason": "composition remotion-official-transitions-transitionseries has no extractable props schema",
+  "license": "Remotion Free License"
+ },
+ {
+  "id": "remotion-third-party-cliphouse",
+  "sourceId": "remotion-third-party-cliphouse",
+  "title": "remotion-third-party-cliphouse",
+  "reason": "No installable source repository or package reference is present; a listing URL alone is not a pinned source.",
+  "license": "MIT-0",
+  "repoUrl": null
+ },
+ {
+  "id": "remotion-third-party-remocn",
+  "sourceId": "remotion-third-party-remocn",
+  "title": "remotion-third-party-remocn",
+  "reason": "composition-extraction-failed: pinned Remotion repository has multiple registerRoot entrypoints",
+  "license": "MIT",
+  "repoUrl": "https://github.com/kapishdima/remocn",
+  "pinnedRef": "7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af"
+ },
+ {
+  "id": "scramble-text",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "scramble-text",
+  "reason": "documented defaults are missing required props: text, background, textColor, labelColor, scrambleDuration, charset",
+  "license": "MIT"
+ },
+ {
+  "id": "shatter-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "shatter-reveal",
+  "reason": "documented defaults are missing required props: title, subtitle, pieces, spread, textColor, background, tileBackground, accentColor",
+  "license": "MIT"
+ },
+ {
+  "id": "slide-wipe",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "slide-wipe",
+  "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "social-reel",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "social-reel",
+  "reason": "documented defaults are missing required props: brandName, handle, headline, headlineAccent, secondCopy, ctaText, accentColor, bgFrom, bgVia, bgTo, caption, likeCount",
+  "license": "MIT"
+ },
+ {
+  "id": "split-screen",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "split-screen",
+  "reason": "documented defaults are missing required props: dividerColor, dividerWidth",
+  "license": "MIT"
+ },
+ {
+  "id": "starfield",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "starfield",
+  "reason": "documented defaults are missing required props: count, starColor, baseColor, warpSpeed",
+  "license": "MIT"
+ },
+ {
+  "id": "text-mask-reveal",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "text-mask-reveal",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition",
+  "reason": "composition TextTransition has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-CharacterColor",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-CharacterColor",
+  "reason": "composition TextTransition-CharacterColor has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-ComplexAnimation",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-ComplexAnimation",
+  "reason": "composition TextTransition-ComplexAnimation has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-CustomEasing",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-CustomEasing",
+  "reason": "composition TextTransition-CustomEasing has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-CyclingText",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-CyclingText",
+  "reason": "composition TextTransition-CyclingText has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-FadeIn",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-FadeIn",
+  "reason": "composition TextTransition-FadeIn has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-LineByLine",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-LineByLine",
+  "reason": "composition TextTransition-LineByLine has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-SlideFromLeft",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-SlideFromLeft",
+  "reason": "composition TextTransition-SlideFromLeft has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "TextTransition-WordByWord",
+  "sourceId": "remotion-third-party-remotion-bits",
+  "title": "TextTransition-WordByWord",
+  "reason": "composition TextTransition-WordByWord has no extractable props schema",
+  "license": "MIT"
+ },
+ {
+  "id": "thinking-bubble",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "thinking-bubble",
+  "reason": "documented defaults are missing required props: backgroundColor, characterColor, bubbleColor, bubbleBorder, dotColor, thoughtText, textColor, showText",
+  "license": "MIT"
+ },
+ {
+  "id": "transition-circle-wipe",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "transition-circle-wipe",
+  "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, fromLabel, toLabel",
+  "license": "MIT"
+ },
+ {
+  "id": "typewriter",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "typewriter",
+  "reason": "documented defaults are missing required props: backgroundColor, machineColor, machineDarkColor, keyColor, ribbonColor, paperColor, textColor, subColor, messageText, subText",
+  "license": "MIT"
+ },
+ {
+  "id": "wave-hello",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "wave-hello",
+  "reason": "documented defaults are missing required props: backgroundColor, skinColor, bodyColor, accentColor, textColor, title, subtitle",
+  "license": "MIT"
+ },
+ {
+  "id": "wave-text",
+  "sourceId": "remotion-third-party-rendercomp",
+  "title": "wave-text",
+  "reason": "documented defaults are missing required props: text, background, textColor, subTextColor, amplitude, waveSpeed, wavelength",
+  "license": "MIT"
+ }
+]
