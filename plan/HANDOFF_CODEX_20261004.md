@@ -8306,3 +8306,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   build/runtime/maintenance/youtube_policy_snapshots.json.
 - Running: W751d, W768b, W766b. Queue: W767 after W766b (shares platform_compliance/p12 supplier); W769 after W751d; W761b after
   W769. Ship #1 after W751d + W766b + W767 (+ W768b if done) -> draft P04->P13.
+
+## UPDATE 635 (2026-10-26 ~07:05 SAST) W768b collected (storage)
+- f640395b1 W768b + rows e1e8ac5db: materialize stores one CAS copy and hard-links run paths (copy fallback recorded),
+  superseded-run purge before P05, P13 CAS GC, sparse lane worktrees (verified by director: 309 MB vs 1.87 GB, 19 s checkout,
+  main checkout unaffected), build/tools/dedupe_episode_media.mjs (dry run default).
+- Live dry run (lane, read-only): EP001 current run 1,880 duplicate groups / 6,501 files / 23.4 GB reclaimable. NOT applied:
+  MANDATE forbids director deletes in a channel directory without the user's explicit approval -> asked the user.
+- Known flaky: test_title_safe_containment temp cleanup EPERM (Windows lock) - investigate if it recurs in the ship suite.
+- Running: W751d, W766b. Queue unchanged (W767 after W766b; W769 after W751d; W761b after W769).
