@@ -1,0 +1,1557 @@
+{
+  "schemaVersion": 1,
+  "kind": "remotion-catalog-index",
+  "generatedAt": "2026-10-26T18:29:02.500Z",
+  "sourceConfig": "build/config/remotion_library_intake.json",
+  "sourceConfigSha256": "d8c3b3ff0529c8720e53f1b216f3b069d6b74ecfda65e18904aa69846ff926e4",
+  "items": [
+    {
+      "kind": "remotion-sidecar",
+      "id": "remotion-official-light-leaks-lightleak",
+      "sourceId": "remotion-official-light-leaks",
+      "sourceType": "official-package",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "packageName": "@remotion/light-leaks",
+      "packageVersion": "4.0.538",
+      "sourceRootRelative": "node_modules/@remotion/light-leaks",
+      "license": "Remotion Free License",
+      "licenseBasis": "remotion-free-license",
+      "licenseVerified": true,
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "entryPoint": "generated",
+      "componentEntry": null,
+      "componentPackage": "@remotion/light-leaks",
+      "componentExport": "LightLeak",
+      "publishedZodSchemaExport": null,
+      "compositionId": "remotion-official-light-leaks-lightleak",
+      "title": "LightLeak",
+      "description": "Official @remotion/light-leaks LightLeak component with serializable props derived from its published TypeScript declaration.",
+      "schemaSource": "typescript-derived",
+      "schemaEvidence": {
+        "declarationFiles": [
+          "dist/LightLeak.d.ts"
+        ],
+        "unresolvedAliases": []
+      },
+      "propsSchema": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "type": "number",
+            "x-role": "decorative"
+          },
+          "hueShift": {
+            "type": "number",
+            "x-role": "decorative"
+          }
+        }
+      },
+      "defaultProps": {},
+      "compositionSource": {
+        "entry": "generated",
+        "compositionId": "remotion-official-light-leaks-lightleak",
+        "schemaSource": "typescript-derived",
+        "defaultProps": {},
+        "calculatedMetadata": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 24,
+          "durationInFrames": 48,
+          "calculateMetadata": false,
+          "source": "intake-defaults"
+        }
+      },
+      "scanFiles": [
+        "dist/LightLeak.d.ts"
+      ],
+      "role": "decorative",
+      "families": [
+        "remotion"
+      ],
+      "durationInFrames": 48,
+      "fps": 24,
+      "width": 1920,
+      "height": 1080,
+      "fileHashes": [
+        {
+          "path": "dist/esm/index.mjs",
+          "sha256": "97c4963848d7876186e5cebf249ed609db19943dd886d2eae1ff37de67eddb52"
+        },
+        {
+          "path": "dist/index.d.ts",
+          "sha256": "cd90022ddf8d4dd5cee6161452e43b81ec0d52ee521367383318baf9e32610bc"
+        },
+        {
+          "path": "dist/light-leak-internals.d.ts",
+          "sha256": "e4e31bc75ec01434ca7abd14f716a385ce6bfefe1605678617d357f9c8d273c8"
+        },
+        {
+          "path": "dist/LightLeak.d.ts",
+          "sha256": "e8a49fab9fc94ad4037ae7b7b563af361e51ff982966b8c89a177f1dc1c15f1c"
+        },
+        {
+          "path": "package.json",
+          "sha256": "2de0788cbbefdfb1d716cbc1d9ec0ba27f5950f5343597845b4440109a5bedae"
+        }
+      ],
+      "dataRole": "decorative",
+      "itemHash": "ee6b2fcccc06552a04da586c83a6f79ba1b6416432ae7bb2bfb0f5c113b707ad"
+    },
+    {
+      "kind": "remotion-sidecar",
+      "id": "remotion-official-lottie-lottie",
+      "sourceId": "remotion-official-lottie",
+      "sourceType": "official-package",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "packageName": "@remotion/lottie",
+      "packageVersion": "4.0.538",
+      "sourceRootRelative": "node_modules/@remotion/lottie",
+      "license": "Remotion Free License",
+      "licenseBasis": "remotion-free-license",
+      "licenseVerified": true,
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "entryPoint": "generated",
+      "componentEntry": "dist/cjs/Lottie.js",
+      "componentPackage": "@remotion/lottie",
+      "componentExport": "Lottie",
+      "publishedZodSchemaExport": null,
+      "compositionId": "remotion-official-lottie-lottie",
+      "title": "Lottie",
+      "description": "Official @remotion/lottie Lottie component with serializable props derived from its published TypeScript declaration.",
+      "schemaSource": "typescript-derived",
+      "schemaEvidence": {
+        "declarationFiles": [
+          "dist/cjs/types.d.ts"
+        ],
+        "unresolvedAliases": [
+          "InteractiveBaseProps",
+          "InteractivePremountProps"
+        ]
+      },
+      "propsSchema": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "className": {
+            "type": "string",
+            "x-role": "content"
+          },
+          "loop": {
+            "type": "boolean",
+            "x-role": "decorative"
+          },
+          "playbackRate": {
+            "type": "number",
+            "x-role": "decorative"
+          },
+          "assetsPath": {
+            "type": "string",
+            "x-role": "decorative"
+          }
+        }
+      },
+      "defaultProps": {},
+      "compositionSource": {
+        "entry": "generated",
+        "compositionId": "remotion-official-lottie-lottie",
+        "schemaSource": "typescript-derived",
+        "defaultProps": {},
+        "calculatedMetadata": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 24,
+          "durationInFrames": 48,
+          "calculateMetadata": false,
+          "source": "intake-defaults"
+        }
+      },
+      "scanFiles": [
+        "dist/cjs/Lottie.js",
+        "dist/cjs/types.d.ts"
+      ],
+      "role": "decorative",
+      "families": [
+        "remotion"
+      ],
+      "durationInFrames": 48,
+      "fps": 24,
+      "width": 1920,
+      "height": 1080,
+      "fileHashes": [
+        {
+          "path": "dist/cjs/get-lottie-metadata.d.ts",
+          "sha256": "d40e24f407eb23c3d8be51c1d6eea64e922995fe82049e0419260ff8a7332cad"
+        },
+        {
+          "path": "dist/cjs/get-lottie-metadata.js",
+          "sha256": "57faa45612591c36b624dd8fd77424f14520b0938b8d09cbb95d47ac57eee2d7"
+        },
+        {
+          "path": "dist/cjs/index.d.ts",
+          "sha256": "dfd1adc7afba0ee18b0bfc71a92812b45d54cc577c28ce507914556142e62dbc"
+        },
+        {
+          "path": "dist/cjs/index.js",
+          "sha256": "4d6dcc19b992d45d8614ee951605c13a884e0d93cbf9cdab6d1a1d9b0fb73885"
+        },
+        {
+          "path": "dist/cjs/Lottie.d.ts",
+          "sha256": "f4f2209823531596b5b1eadf351a032e0992dbca107cb02414f08076e46036c2"
+        },
+        {
+          "path": "dist/cjs/Lottie.js",
+          "sha256": "a7c5ef670e0ed6eaa24bd10bc4609148a09137366e56c17a15d52b09dce9b039"
+        },
+        {
+          "path": "dist/cjs/types.d.ts",
+          "sha256": "972c963ef6721c1af599889235bce22beb715eae7ac9ec0dc12f2b322693fdcc"
+        },
+        {
+          "path": "dist/cjs/types.js",
+          "sha256": "d43aa81f5bc89faa359e0f97c814ba25155591ff078fbb9bfd40f8c7c9683230"
+        },
+        {
+          "path": "dist/cjs/utils.d.ts",
+          "sha256": "af7a2006317332086a366e4c5040ce06a9e4924cbd5d276680735c3d354a5d78"
+        },
+        {
+          "path": "dist/cjs/utils.js",
+          "sha256": "276daf6bd14f5abce9c584dc65346ef4246d1af0f0214703bbe449a98d0303be"
+        },
+        {
+          "path": "dist/cjs/validate-loop.d.ts",
+          "sha256": "99d31eba1f3ddf29e657f44d3b89611deeef5e1e647e200b0a1e95f4637861f5"
+        },
+        {
+          "path": "dist/cjs/validate-loop.js",
+          "sha256": "210b9f66618eee2904def9ffa8f5e16cc42d310a4e8a33eccecaa7332bc4f64a"
+        },
+        {
+          "path": "dist/cjs/validate-playbackrate.d.ts",
+          "sha256": "ffb853e159f2bd6cc35a07505a30dc51456966bb927377e0a566023f353360fd"
+        },
+        {
+          "path": "dist/cjs/validate-playbackrate.js",
+          "sha256": "203f7a0b571d893c4eeab2b01561f1816fe9717643e987a0b0989aef71ec1b67"
+        },
+        {
+          "path": "dist/esm/index.mjs",
+          "sha256": "dfb9fd34a4f8c3bc00ca21566e621154b764d3943e0619e52038cfe16539fc1c"
+        },
+        {
+          "path": "package.json",
+          "sha256": "37abc5e2b3cb77352783d7b19f672f41d07972a13c8da2d8ef9f805b446a9ba7"
+        }
+      ],
+      "dataRole": "decorative",
+      "itemHash": "49b9929e6e971c9239ca29da4ff4c4151b6500e09faa58d6f2d7f98e3f22207d"
+    },
+    {
+      "kind": "remotion-sidecar",
+      "id": "remotion-shapes-circle",
+      "sourceId": "remotion-official-shapes",
+      "sourceType": "official-package",
+      "repoUrl": "https://github.com/remotion-dev/remotion",
+      "pinnedRef": "v4.0.538",
+      "packageName": "@remotion/shapes",
+      "packageVersion": "4.0.538",
+      "sourceRootRelative": "node_modules/@remotion/shapes",
+      "license": "Remotion Free License",
+      "licenseBasis": "remotion-free-license",
+      "licenseVerified": true,
+      "licenseEvidencePath": "build/config/licence_grants.json",
+      "entryPoint": "generated",
+      "componentEntry": "dist/components/circle.js",
+      "componentPackage": "@remotion/shapes",
+      "componentExport": "Circle",
+      "publishedZodSchemaExport": null,
+      "compositionId": "remotion-shapes-circle",
+      "title": "Circle reveal",
+      "description": "A clean animated circle built from the official Remotion Shapes component.",
+      "schemaSource": "typescript-derived",
+      "schemaEvidence": {
+        "declarationFiles": [
+          "dist/components/circle.d.ts"
+        ],
+        "unresolvedAliases": []
+      },
+      "propsSchema": {
+        "type": "object",
+        "required": [
+          "radius",
+          "fill"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "radius": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 480,
+            "title": "Radius",
+            "default": 240,
+            "x-role": "decorative"
+          },
+          "fill": {
+            "type": "string",
+            "title": "Fill color",
+            "default": "#e8b04b",
+            "x-role": "decorative"
+          }
+        }
+      },
+      "defaultProps": {
+        "fill": "#e8b04b",
+        "radius": 240
+      },
+      "compositionSource": {
+        "entry": "generated",
+        "compositionId": "remotion-shapes-circle",
+        "schemaSource": "typescript-derived",
+        "defaultProps": {
+          "fill": "#e8b04b",
+          "radius": 240
+        },
+        "calculatedMetadata": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 24,
+          "durationInFrames": 48,
+          "calculateMetadata": false,
+          "source": "intake-defaults"
+        }
+      },
+      "scanFiles": [
+        "dist/components/circle.js"
+      ],
+      "role": "decorative",
+      "families": [
+        "shape",
+        "motion",
+        "decorative"
+      ],
+      "durationInFrames": 48,
+      "fps": 24,
+      "width": 1920,
+      "height": 1080,
+      "fileHashes": [
+        {
+          "path": "dist/components/arrow.d.ts",
+          "sha256": "13a138a157e3c51576dd34d2d3e4a44bf0a2e67569314de259d2eb9c4e593764"
+        },
+        {
+          "path": "dist/components/arrow.js",
+          "sha256": "cddd0ffe83df6d67c029666fd44ed9f5f56419838739a138b437c31ff99659e3"
+        },
+        {
+          "path": "dist/components/callout.d.ts",
+          "sha256": "3c2ac43424cf1225312e1714c52cb6ba6c24bb213a44c22c6996badd59c486d7"
+        },
+        {
+          "path": "dist/components/callout.js",
+          "sha256": "692429eb49ad231d6d1953b738c94b9186d3f3b2fbb7b67b9030c7cc2502a8e5"
+        },
+        {
+          "path": "dist/components/circle.d.ts",
+          "sha256": "5e0b666db9a459ce13a7f1aa02b8c1c0b5e3b6f6724d640f28a3f5e9d6d1bf4c"
+        },
+        {
+          "path": "dist/components/circle.js",
+          "sha256": "a66132aa770a9417043316ead878f0c90838e63571a05f06627e060800ec9f73"
+        },
+        {
+          "path": "dist/components/ellipse.d.ts",
+          "sha256": "08b8d0f10a1f6c5fcd0e8d86c9f534dddf8994c4f128d34174651eadfbda3afe"
+        },
+        {
+          "path": "dist/components/ellipse.js",
+          "sha256": "720dfb6ef36517378ae4094cd08a57aeaf3627b1188169c3762fc650da4deeca"
+        },
+        {
+          "path": "dist/components/heart.d.ts",
+          "sha256": "6eb0395461a32913cda6102ab96ed48d3b37c9ca57297761ae0337896952994f"
+        },
+        {
+          "path": "dist/components/heart.js",
+          "sha256": "036812dffb718ec88c1860d6e05a4f83e049b3f76c7cc859dbeca648d2079ba1"
+        },
+        {
+          "path": "dist/components/pie.d.ts",
+          "sha256": "d0245e3921ed8363ef72aa72f6306fb84db2ca4f917e8c0b1f1c29e0f4817ae5"
+        },
+        {
+          "path": "dist/components/pie.js",
+          "sha256": "80d0db3e344bb1e76f7d278afed63a6ac570ab3f396b1d8882d4ab0465f9068e"
+        },
+        {
+          "path": "dist/components/polygon.d.ts",
+          "sha256": "998bd2d17b12a18799428d9bc972acd2be5766960b40b17afda9130652a26546"
+        },
+        {
+          "path": "dist/components/polygon.js",
+          "sha256": "566fa5c47ebfe9163a4f46f65a6e28f218baa260e97c053dc3e7fd99ac188d26"
+        },
+        {
+          "path": "dist/components/rect.d.ts",
+          "sha256": "25fd44f46b6f86ac233b0034caed10177ee0e2faf9f558f435ae5b36c1a3b150"
+        },
+        {
+          "path": "dist/components/rect.js",
+          "sha256": "242e98a8934e21bde4944b4b40024cd49550b32e54140887695ba0915076c03e"
+        },
+        {
+          "path": "dist/components/render-svg.d.ts",
+          "sha256": "72785f48abe7922b7aee7332700908979467177fbf20fda4522a527fea4592dd"
+        },
+        {
+          "path": "dist/components/render-svg.js",
+          "sha256": "07d93a9aa5dc1dcf444663d978c621e1b29771ef21367a7f252d821e431542ec"
+        },
+        {
+          "path": "dist/components/schema.d.ts",
+          "sha256": "da3c246b57d043942ff8cea23b45d41053071be51d4230233ab859f14af93ba1"
+        },
+        {
+          "path": "dist/components/schema.js",
+          "sha256": "85b1b3e2dd0dc8a09f6ed6ed97d0be01456489207b2e4aa778fba4eebef1a577"
+        },
+        {
+          "path": "dist/components/spark.d.ts",
+          "sha256": "6f01682b8d217b574b11ffc08391fd559d26b417cd1e1ef3abe493f8057458fe"
+        },
+        {
+          "path": "dist/components/spark.js",
+          "sha256": "8b3c50faf80e68a99f93f421e3b6acdf29b55a92b9766768f8b1553ebf8f7b73"
+        },
+        {
+          "path": "dist/components/star.d.ts",
+          "sha256": "7094b775bce606f3491f239d57dd62a830873fb0377f8059123f84f25ca5cb34"
+        },
+        {
+          "path": "dist/components/star.js",
+          "sha256": "20d555eb871c9f4a7a41ab656887cbfad940441b5233840ad8105799d5e50239"
+        },
+        {
+          "path": "dist/components/triangle.d.ts",
+          "sha256": "263e54629e4b28757c7e041231f29980d55b5cfa5a43a06e6bfb1a66f89d9fb8"
+        },
+        {
+          "path": "dist/components/triangle.js",
+          "sha256": "771430df49c5a622d085dccf5c3c55bdc1498157195147d958d9e7098fdeb453"
+        },
+        {
+          "path": "dist/esm/index.mjs",
+          "sha256": "4764553cc36ca41d2f7d7070744138b04424b2b5438abae6740615e701f809ba"
+        },
+        {
+          "path": "dist/index.d.ts",
+          "sha256": "09ccacd5837eeade47da65ad1bba015786776fd6e4622e26d5ea0c4b2aa2ec60"
+        },
+        {
+          "path": "dist/index.js",
+          "sha256": "de94304b2558bae3e94dc20d222d34eb9705eb69dc30b4255f14d6c26b810c59"
+        },
+        {
+          "path": "dist/utils/does-react-support-canary.d.ts",
+          "sha256": "4d3308c0bf87179f43af3bc7ddeb3a77be3d89b58a1f1dff825a524b04c8e18c"
+        },
+        {
+          "path": "dist/utils/does-react-support-canary.js",
+          "sha256": "c53517032a972551ba2b0a3df7d542fe266b2da8c5729e309de8ed9977224bda"
+        },
+        {
+          "path": "dist/utils/join-points.d.ts",
+          "sha256": "3e0166f6d709b1af23d7d39dfad7e6cbc3be6262ece3960c2645bdca47b2a3e5"
+        },
+        {
+          "path": "dist/utils/join-points.js",
+          "sha256": "d3fdd674078c18600abb283b7b788f64d33e86097746b984c0ab0884efbfae6f"
+        },
+        {
+          "path": "dist/utils/make-arrow.d.ts",
+          "sha256": "8f139cc37935e09e34776f32845b02b44d347c91970ce94b14da5a157844f8db"
+        },
+        {
+          "path": "dist/utils/make-arrow.js",
+          "sha256": "2082f720c13cf2be44f00e0e6df58947304aecfb9d69df8ba9ad3ac300482858"
+        },
+        {
+          "path": "dist/utils/make-callout.d.ts",
+          "sha256": "93aa9010852588b12974ca9a3c12ccfaa2a4bdb4155df7c1638eaf0fe2c4256e"
+        },
+        {
+          "path": "dist/utils/make-callout.js",
+          "sha256": "dc03716b98d912acec7166e567b30b5477acaf5aa1a8a6c856f13aa56ca6d9ca"
+        },
+        {
+          "path": "dist/utils/make-circle.d.ts",
+          "sha256": "d96e21fd41349d621172311b3b0fe568ab2cd998e51ca215fa0485d7357886f5"
+        },
+        {
+          "path": "dist/utils/make-circle.js",
+          "sha256": "f121b931feda7b9de06aaaf491753a49191cfc3b9a7434093d44c901be0c8067"
+        },
+        {
+          "path": "dist/utils/make-ellipse.d.ts",
+          "sha256": "45e4f578abcdc695c483e2b0e60cec8eb2229f510bfb472e7de3d4874ddad902"
+        },
+        {
+          "path": "dist/utils/make-ellipse.js",
+          "sha256": "a3958aa544cac823020a425387f420155a632b7f8f14e7d140d808ceea459b36"
+        },
+        {
+          "path": "dist/utils/make-heart.d.ts",
+          "sha256": "876fc2bff053e91558bfbdcc201ee0dc7cef4970021d8cc7218b3a0f5fe4380d"
+        },
+        {
+          "path": "dist/utils/make-heart.js",
+          "sha256": "e6a74375a403b46806a872d564fcc682437931075285d136db1f4d59af7082dd"
+        },
+        {
+          "path": "dist/utils/make-pie.d.ts",
+          "sha256": "2b1a35ab2c0f89448a5ddef5ea7bddeb9a5a8f128b62095945cb309855b81ad6"
+        },
+        {
+          "path": "dist/utils/make-pie.js",
+          "sha256": "1169b6439216a7222522c357f9b2c5c80c6192d6a77c0bda3f8e9fd5359aed84"
+        },
+        {
+          "path": "dist/utils/make-polygon.d.ts",
+          "sha256": "88707cdf8e1307d39ecc2bbf4af9c3957612b7cf6cfd6f22d372fe3ad0c1aba0"
+        },
+        {
+          "path": "dist/utils/make-polygon.js",
+          "sha256": "f8af975e8663af4413ad845813ffd3ba2c7c95a429c3d8fa8dc267b104529ad9"
+        },
+        {
+          "path": "dist/utils/make-rect.d.ts",
+          "sha256": "f7780de743327c8b2594e3a10889a7e742efe162845499b6f572d19d694bff70"
+        },
+        {
+          "path": "dist/utils/make-rect.js",
+          "sha256": "fe97aecf4048195eeb10bf41e70b444f84ee042b9d15b44faa8bf4137f8fc329"
+        },
+        {
+          "path": "dist/utils/make-spark.d.ts",
+          "sha256": "774b2777483d0a3cef76e0fccdd42fac92e0c260d0e5a933fbf81ac1abf5379b"
+        },
+        {
+          "path": "dist/utils/make-spark.js",
+          "sha256": "2fae0ac4065be3d1eba75998847f6eeea0a86ab470c0a96a8d0173050c20cc5d"
+        },
+        {
+          "path": "dist/utils/make-star.d.ts",
+          "sha256": "e39a308e2db5a2ce72eede1424f5c7f88cebc4ebc7714c94630d868f6a304a5d"
+        },
+        {
+          "path": "dist/utils/make-star.js",
+          "sha256": "56362a883d2a7491832a34221aff54ae36a3a777d2c150cc061966c338494373"
+        },
+        {
+          "path": "dist/utils/make-triangle.d.ts",
+          "sha256": "55b84ebf1434cb32b247b21aedcdd974e20090ebf77feeb2bf3e384d9bcfc592"
+        },
+        {
+          "path": "dist/utils/make-triangle.js",
+          "sha256": "d7a303f16bd4d7a5e55396a8ac30ad82597b7d9b808edc8254928158744c367e"
+        },
+        {
+          "path": "dist/utils/shape-info.d.ts",
+          "sha256": "9adf2725fa437b871d2ad4de75173c3acb80a0a9c821cb7d604560c792f8ce36"
+        },
+        {
+          "path": "dist/utils/shape-info.js",
+          "sha256": "d43aa81f5bc89faa359e0f97c814ba25155591ff078fbb9bfd40f8c7c9683230"
+        },
+        {
+          "path": "package.json",
+          "sha256": "b8c140224d5b665f6bbc4329875a7d3ee7eb80c6a928d4614617c445b4499ad7"
+        }
+      ],
+      "dataRole": "decorative",
+      "itemHash": "9032c0a7b6c7942fdb5e3acf76b45f6e1d84f3d59cc5816f750234a29574fc78"
+    },
+    {
+      "kind": "remotion-sidecar",
+      "id": "whip-pan",
+      "sourceId": "remotion-third-party-rendercomp",
+      "sourceType": "git-repository",
+      "repoUrl": "https://github.com/RenderComp/free-remotion-templates",
+      "pinnedRef": "f648980e528defb7594e24c6447055f0540f340b",
+      "packageName": null,
+      "packageVersion": null,
+      "sourceRootRelative": "build/cache/remotion_library/43df433bb83e2c59abb374c55187e3bd224b3e0327999a754ef1033cf97b3688",
+      "license": "MIT",
+      "licenseBasis": "verified-pinned-repository-license",
+      "licenseVerified": true,
+      "licenseEvidencePath": "plan/orders/W757b/report.md",
+      "licenseEvidenceUrl": "https://raw.githubusercontent.com/RenderComp/free-remotion-templates/f648980e528defb7594e24c6447055f0540f340b/LICENSE",
+      "entryPoint": "src/index.ts",
+      "componentEntry": "src/components/whip-pan/WhipPan.tsx",
+      "componentPackage": null,
+      "componentExport": "WhipPan",
+      "publishedZodSchemaExport": null,
+      "compositionId": "whip-pan",
+      "title": "whip-pan",
+      "description": "Registered composition from the pinned Remotion repository Root.",
+      "schemaSource": "typescript-derived",
+      "schemaEvidence": {
+        "declarationFiles": [
+          "src/components/whip-pan/WhipPan.tsx"
+        ],
+        "unresolvedAliases": []
+      },
+      "propsSchema": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": false,
+        "properties": {
+          "panLeft": {
+            "type": "boolean",
+            "x-role": "decorative"
+          },
+          "maxBlur": {
+            "type": "number",
+            "x-role": "decorative"
+          }
+        }
+      },
+      "defaultProps": {},
+      "compositionSource": {
+        "entry": "src/index.ts",
+        "compositionId": "whip-pan",
+        "schemaSource": "typescript-derived",
+        "defaultProps": {},
+        "calculatedMetadata": {
+          "width": 1920,
+          "height": 1080,
+          "durationInFrames": 120,
+          "calculateMetadata": false,
+          "source": "registered-composition"
+        }
+      },
+      "scanFiles": [
+        "src/index.ts",
+        "src/Root.tsx",
+        "src/components/whip-pan/WhipPan.tsx"
+      ],
+      "role": "decorative",
+      "families": [
+        "remotion"
+      ],
+      "durationInFrames": 120,
+      "fps": 24,
+      "width": 1920,
+      "height": 1080,
+      "fileHashes": [
+        {
+          "path": "package-lock.json",
+          "sha256": "5ddae585a0c996fe3c7d7eef082d8f959c02224e7fe85d4e9e3a7095ac261025"
+        },
+        {
+          "path": "package.json",
+          "sha256": "3e2eb8229aa972352d8a6a2dd628671fa2492a8c6b702dee9614af7e6c6e3ae3"
+        },
+        {
+          "path": "remotion.config.ts",
+          "sha256": "49e2e74be0d8e3e1b1f1402b18e472eb040e676d9852e2aee9f3fb4d847c812a"
+        },
+        {
+          "path": "src/components/bar-chart-anim/BarChartAnim.tsx",
+          "sha256": "0e3943d050b4300a45e2b89d6b65613dafdbae7a245ee50e9161f370f888c82a"
+        },
+        {
+          "path": "src/components/bokeh-circles/BokehCircles.tsx",
+          "sha256": "de2564c5007e21a60ccb9576e5170f1fc2b78dffd75849997b3761d967340c7f"
+        },
+        {
+          "path": "src/components/bounce-in-headline/BounceInHeadline.tsx",
+          "sha256": "6b0c08c3c485083338a8d33b4404def7c7eaa6c08c344c7cd9264a7ce0d67721"
+        },
+        {
+          "path": "src/components/brush-stroke-reveal/BrushStrokeReveal.tsx",
+          "sha256": "45f413cec6fff1aee1bd2684ea923ddac4149e3ed23889e1fe041f7317801b2b"
+        },
+        {
+          "path": "src/components/camera-shake/CameraShake.tsx",
+          "sha256": "e6b2b30c6764f3da74dc089d1895ec25e882fece06bc39f9bd67f71a432c4ca0"
+        },
+        {
+          "path": "src/components/card-flip-transition/CardFlipTransition.tsx",
+          "sha256": "c42a40cba96592ede43c920bcb522d7c1ddcf64254f7b5f3e538b55d732a2f6a"
+        },
+        {
+          "path": "src/components/chapter-title/ChapterTitle.tsx",
+          "sha256": "65a2c050ba94fba64690c540d3888444fb227210a31451e3f32010002ad70a34"
+        },
+        {
+          "path": "src/components/character-jumping/CharacterJumping.tsx",
+          "sha256": "0e5b213bc926c1e0f85c01635e1242cca042ad304ea83849b78627c181221973"
+        },
+        {
+          "path": "src/components/community-chat/CommunityChat.tsx",
+          "sha256": "5112f7970b8d3abdf15b0f97fbff0333b437bba94739c25da4d68f6491057e48"
+        },
+        {
+          "path": "src/components/end-card/EndCard.tsx",
+          "sha256": "766b915faa56d8186de4ae619cce77ccd5750c7407c7a5b303de830818ffaa22"
+        },
+        {
+          "path": "src/components/eye-reveal/EyeReveal.tsx",
+          "sha256": "6b09f8be0fb0ed7e39c7d047341076cb17506f347983d04650a99b9c313793bd"
+        },
+        {
+          "path": "src/components/fireworks-burst/FireworksBurst.tsx",
+          "sha256": "f2ba3a18bed6ebd4b99a119c02a07e44a86442fa27f5fe8bc024c148a73db24a"
+        },
+        {
+          "path": "src/components/flip-page-transition/FlipPageTransition.tsx",
+          "sha256": "ee92b0ea69713262ec9b1e63325f5b9d26597961b12a15134655298b46734630"
+        },
+        {
+          "path": "src/components/four-tone-mono-titler/FourToneMonoTitler.tsx",
+          "sha256": "eb37d5ce8323df29d5f2380ccecaf5bfa5ce6769a5903cbf2108bcf4b620e9b1"
+        },
+        {
+          "path": "src/components/glitch-text/GlitchText.tsx",
+          "sha256": "3056791836276b265cd7df057d11ccf3a4a2d990dab80117062e03e41d6acc52"
+        },
+        {
+          "path": "src/components/gradient-text-sweep/GradientTextSweep.tsx",
+          "sha256": "00011dd330b317dc1be4ef894b3f77c2a015c9529b0daae9999244da37288403"
+        },
+        {
+          "path": "src/components/ink-spread-transition/InkSpreadTransition.tsx",
+          "sha256": "a196d7860122ce8f7ebf6d718d78e6a7442cc3a0379d5e6b8d7dc57008bb569e"
+        },
+        {
+          "path": "src/components/kinetic-word-stack/KineticWordStack.tsx",
+          "sha256": "4d12369cc369182b33c4c962dcfdeddff4be4c902e3bdfb980feca3e2085a134"
+        },
+        {
+          "path": "src/components/kpi-counter/KpiCounter.tsx",
+          "sha256": "7d30d5c54b7113a8dc15931da46e2893d18b10ea12e3044dad8acf00a89ef952"
+        },
+        {
+          "path": "src/components/line-chart-anim/LineChartAnim.tsx",
+          "sha256": "734a9234ebbbc2fc3ceb50c3e072568d577563fd91d574c7f35ec527b2bec1cd"
+        },
+        {
+          "path": "src/components/logo-blur-reveal/LogoBlurReveal.tsx",
+          "sha256": "eac67581bacd0c1c59ac794c5e747dca74bce225b138d84cc16efc35a6717651"
+        },
+        {
+          "path": "src/components/logo-bounce-drop/LogoBounceDrop.tsx",
+          "sha256": "a117eb1e434d9d5a848de326935658026b83c8ccac6f2ce45fad7f18b9d8bdac"
+        },
+        {
+          "path": "src/components/logo-mask-wipe/LogoMaskWipe.tsx",
+          "sha256": "2da96f7bfb9b3478607726367ff5f163f54caf0c02d01698b905851fa8978fe7"
+        },
+        {
+          "path": "src/components/logo-split-reveal/LogoSplitReveal.tsx",
+          "sha256": "4b8fd5c4778fcfb0dc26d94c5de6430b29b365b38e1835062fd12fe0928b0627"
+        },
+        {
+          "path": "src/components/logo-stroke-draw/LogoStrokeDraw.tsx",
+          "sha256": "83b251317280e33be93f539afe38ab819383ff5e889a5f476b249ed33f709ab4"
+        },
+        {
+          "path": "src/components/loop-grid-wave/LoopGridWave.tsx",
+          "sha256": "647bdba2aafd7ad8787222fb59738c6aab87fc85e799632f9a4bf8e1fef8be35"
+        },
+        {
+          "path": "src/components/lower-third-glass-card/LowerThirdGlassCard.tsx",
+          "sha256": "342c73be449b7934236fffe5f24ccc0a9986ab6db3150b91b702800408b251d6"
+        },
+        {
+          "path": "src/components/neon-sign/NeonSign.tsx",
+          "sha256": "4c294415ad0333e691ebebe213058569502bc7170bf94a317c3e20fed1ae286c"
+        },
+        {
+          "path": "src/components/parallax-pan/ParallaxPan.tsx",
+          "sha256": "e715989f41637f07667ceb370c2b36fda9e9efecc609ab382b6a909234b3e141"
+        },
+        {
+          "path": "src/components/particle-snow/ParticleSnow.tsx",
+          "sha256": "d586727406bb1366ea8d19897c5e074ffe477922ced8204b1abdd45d51b0e5ae"
+        },
+        {
+          "path": "src/components/pencil-draw/PencilDraw.tsx",
+          "sha256": "8ac611089ad0a3d78c2ba424175f9a1250ab79eba8c4cbb0fd8f12c5f3f68abc"
+        },
+        {
+          "path": "src/components/pixel-candlestick-ohlc/PixelCandlestickOhlc.tsx",
+          "sha256": "39cd4319528a4d2f4c3a9fb48fbe8907ef05634b0b678c0f51a79db328d048fa"
+        },
+        {
+          "path": "src/components/pixel-mosaic-transition/PixelMosaicTransition.tsx",
+          "sha256": "cb2133b754f7a98c54a49b7dd3479f991b32afb9f7f2af960f34b0e75d73deb2"
+        },
+        {
+          "path": "src/components/pixel-typewriter-quote/PixelTypewriterQuote.tsx",
+          "sha256": "cf52006cb12c57af1b88213e454c23342b7f86d9b9c045f897ba50080065de73"
+        },
+        {
+          "path": "src/components/pixel-waterfall-cycle/PixelWaterfallCycle.tsx",
+          "sha256": "7c7340756f3a7c0d582004c28edaa3ea43181c9b3cab95e98cd23b81178f3453"
+        },
+        {
+          "path": "src/components/pourover-drip-fill-gauge/PouroverDripFillGauge.tsx",
+          "sha256": "d98762157e41506b39fd1603bfdb6a9708ce88ce69066c89fffea16696048957"
+        },
+        {
+          "path": "src/components/racing-chart/RacingChart.tsx",
+          "sha256": "5d4d37599308cff353b7bdafd48b5a6c2808708099889fff2830b4c90632f9ae"
+        },
+        {
+          "path": "src/components/scramble-text/ScrambleText.tsx",
+          "sha256": "ff7bee7e6392726964767a3fde8751a5b9ae50c48d53b4d5e6a69ce65fc4c095"
+        },
+        {
+          "path": "src/components/shatter-reveal/ShatterReveal.tsx",
+          "sha256": "fb95a4fc0469e17975f0340ca62ffdfbd1b3afb86c163c54c1f36fe025aad713"
+        },
+        {
+          "path": "src/components/slide-wipe/SlideWipe.tsx",
+          "sha256": "65a0255147a9eb0c3cebf229cf21651e2131b52067d1188b3583f174cb24f228"
+        },
+        {
+          "path": "src/components/social-reel/SocialReel.tsx",
+          "sha256": "b2be1dfbbfcc774b4bf2ef55f1fcc0ded390529ee5e7284072bed6792ffb0f6b"
+        },
+        {
+          "path": "src/components/split-screen/SplitScreen.tsx",
+          "sha256": "56cf4c9e6386ca6b789529b652d5917ad5b7f19dc64e478fb062f346d8c47266"
+        },
+        {
+          "path": "src/components/starfield/Starfield.tsx",
+          "sha256": "3157eca80e826fccfcd72906b9e3d679b12613b38cd105dbad9d540560fa7b6e"
+        },
+        {
+          "path": "src/components/text-mask-reveal/TextMaskReveal.tsx",
+          "sha256": "834180ef0f76b53f31eb4838510903e6d7c7139bb30c2083db5d6ab14bc31086"
+        },
+        {
+          "path": "src/components/thinking-bubble/ThinkingBubble.tsx",
+          "sha256": "b51cd745e0b82f6333d49ca2d7e4fe263bade82d0c8a4a3b616b0da79c114731"
+        },
+        {
+          "path": "src/components/transition-circle-wipe/TransitionCircleWipe.tsx",
+          "sha256": "d4c33c82917a22c4ba85adf5adea88fd754fa5f058f72bd775d179a2cecf02d9"
+        },
+        {
+          "path": "src/components/typewriter/Typewriter.tsx",
+          "sha256": "1ec69287ef419ebbc517f2341ff6e8f7c840ffb6f9eb4d49c393e97271b1fdab"
+        },
+        {
+          "path": "src/components/wave-hello/WaveHello.tsx",
+          "sha256": "677d3ab3d110842bc1fbdfb8fb6188dac4904a02ef87bd3a3c595f1b9e2f34da"
+        },
+        {
+          "path": "src/components/wave-text/WaveText.tsx",
+          "sha256": "318ae7da8b6f08e571bb3d6fd2d4fd2ba0ee3ae06346fc4357d7cfb9a904f35f"
+        },
+        {
+          "path": "src/components/whip-pan/WhipPan.tsx",
+          "sha256": "66d5e886b77dd20c0e974e861cf4210e0cfd796da7838a9c917ffa0c1ec8e57d"
+        },
+        {
+          "path": "src/index.ts",
+          "sha256": "28525882a225b69fe4aa0ac9897cf6c6b660592c6528e7575ac48e0929498415"
+        },
+        {
+          "path": "src/pixel-kit/font.ts",
+          "sha256": "a4cfd6e888af33121d57d868903cb978e91f8787b681d6873189520a170ed499"
+        },
+        {
+          "path": "src/pixel-kit/fx.tsx",
+          "sha256": "9e9e09e7baed29b4f9d56614da552a920e26237e4576fa8ba2c7cc0df04832a4"
+        },
+        {
+          "path": "src/pixel-kit/index.ts",
+          "sha256": "33c98fc6231350265e4113272ebcbc6281eab5eb2bce2758185f9424a1517559"
+        },
+        {
+          "path": "src/pixel-kit/palette.ts",
+          "sha256": "87529cc41b9760d59859307ea9c56b2f67fb6e0114252037bfb8fc18add59891"
+        },
+        {
+          "path": "src/pixel-kit/particles.ts",
+          "sha256": "8e7f4340df2a505bba69402009104a20264877f11353ffa9f57f311781d410db"
+        },
+        {
+          "path": "src/pixel-kit/render.tsx",
+          "sha256": "85adfb1e7897d2029836248b81bd454932bace6f050cd247d2b5bc74775b10aa"
+        },
+        {
+          "path": "src/Root.tsx",
+          "sha256": "44421960aae6c9c9d391e6147ce97aef90d0b6a3d5223b66be68ea4ca4b02b14"
+        },
+        {
+          "path": "tsconfig.json",
+          "sha256": "c62150b2d1d9d66924373f8a42cb5832f09a36841024cd78576412950e11819f"
+        }
+      ],
+      "dataRole": "decorative",
+      "itemHash": "2786cbef0336a742586e2023c42e6b41178c16672ecc566cf918d11c19fbf11c"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "BackgroundTransition",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition",
+      "reason": "composition BackgroundTransition has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-AngleInterpolation",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-AngleInterpolation",
+      "reason": "composition BackgroundTransition-AngleInterpolation has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-Complex",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-Complex",
+      "reason": "composition BackgroundTransition-Complex has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-Conic",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-Conic",
+      "reason": "composition BackgroundTransition-Conic has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-Linear",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-Linear",
+      "reason": "composition BackgroundTransition-Linear has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-MultiStop",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-MultiStop",
+      "reason": "composition BackgroundTransition-MultiStop has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-Radial",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-Radial",
+      "reason": "composition BackgroundTransition-Radial has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-ShortestPath",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-ShortestPath",
+      "reason": "composition BackgroundTransition-ShortestPath has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "BackgroundTransition-TypeTransition",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "BackgroundTransition-TypeTransition",
+      "reason": "composition BackgroundTransition-TypeTransition has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "bar-chart-anim",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "bar-chart-anim",
+      "reason": "documented defaults are missing required props: title, background, titleColor, accentColor",
+      "license": "MIT"
+    },
+    {
+      "id": "bokeh-circles",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "bokeh-circles",
+      "reason": "documented defaults are missing required props: baseColor, count",
+      "license": "MIT"
+    },
+    {
+      "id": "bounce-in-headline",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "bounce-in-headline",
+      "reason": "documented defaults are missing required props: headline, background, color, bounces, height, delay, duration",
+      "license": "MIT"
+    },
+    {
+      "id": "brush-stroke-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "brush-stroke-reveal",
+      "reason": "documented defaults are missing required props: title",
+      "license": "MIT"
+    },
+    {
+      "id": "camera-shake",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "camera-shake",
+      "reason": "documented defaults are missing required props: title, background, textColor, accentColor",
+      "license": "MIT"
+    },
+    {
+      "id": "card-flip-transition",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "card-flip-transition",
+      "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "chapter-title",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "chapter-title",
+      "reason": "documented defaults are missing required props: chapterLabel, title, background, chapterColor, titleColor",
+      "license": "MIT"
+    },
+    {
+      "id": "character-jumping",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "character-jumping",
+      "reason": "documented defaults are missing required props: backgroundColor, characterColor, shadowColor, accentColor, groundColor, label, textColor, jumpCount",
+      "license": "MIT"
+    },
+    {
+      "id": "community-chat",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "community-chat",
+      "reason": "documented defaults are missing required props: workspaceName, channelName",
+      "license": "MIT"
+    },
+    {
+      "id": "end-card",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "end-card",
+      "reason": "documented defaults are missing required props: title, subtitle, ctaText, background, titleColor, accentColor",
+      "license": "MIT"
+    },
+    {
+      "id": "eye-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "eye-reveal",
+      "reason": "documented defaults are missing required props: backgroundColor, scleraColor, irisColor, pupilColor, lidColor, textColor, subColor, messageText, subText",
+      "license": "MIT"
+    },
+    {
+      "id": "fireworks-burst",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "fireworks-burst",
+      "reason": "documented defaults are missing required props: backgroundColor, trailColor, sparkColor, textColor, subColor, messageText, subText",
+      "license": "MIT"
+    },
+    {
+      "id": "flip-page-transition",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "flip-page-transition",
+      "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "four-tone-mono-titler",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "four-tone-mono-titler",
+      "reason": "documented defaults are missing required props: title, subtitle, tone0, tone1, tone2, tone3, titleCell, subtitleCell, wipeFrames, shimmerSpeed, ditherDensity, showAmbient",
+      "license": "MIT"
+    },
+    {
+      "id": "glitch-text",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "glitch-text",
+      "reason": "documented defaults are missing required props: text, glitchColor, intensity, backgroundColor, fontSize, duration",
+      "license": "MIT"
+    },
+    {
+      "id": "gradient-text-sweep",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "gradient-text-sweep",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, headline, subline",
+      "license": "MIT"
+    },
+    {
+      "id": "ink-spread-transition",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "ink-spread-transition",
+      "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "kinetic-word-stack",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "kinetic-word-stack",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "kpi-counter",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "kpi-counter",
+      "reason": "documented defaults are missing required props: backgroundColor, cardColor, textColor, subtextColor, accentColor, title, subtitle",
+      "license": "MIT"
+    },
+    {
+      "id": "line-chart-anim",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "line-chart-anim",
+      "reason": "documented defaults are missing required props: title, background, titleColor, lineColor, gridColor",
+      "license": "MIT"
+    },
+    {
+      "id": "logo-blur-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "logo-blur-reveal",
+      "reason": "documented defaults are missing required props: logoText, blurAmount, revealDuration, logoColor, backgroundColor, fontSize, duration",
+      "license": "MIT"
+    },
+    {
+      "id": "logo-bounce-drop",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "logo-bounce-drop",
+      "reason": "documented defaults are missing required props: logoText, svgPath, viewBox, dropHeight, bounceStrength, logoColor, backgroundColor, fontSize, duration",
+      "license": "MIT"
+    },
+    {
+      "id": "logo-mask-wipe",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "logo-mask-wipe",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, monogram, brandText",
+      "license": "MIT"
+    },
+    {
+      "id": "logo-split-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "logo-split-reveal",
+      "reason": "documented defaults are missing required props: logoText, splitOffset, revealDuration, logoColor, backgroundColor, fontSize, duration",
+      "license": "MIT"
+    },
+    {
+      "id": "logo-stroke-draw",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "logo-stroke-draw",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, monogram, brandText",
+      "license": "MIT"
+    },
+    {
+      "id": "loop-grid-wave",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "loop-grid-wave",
+      "reason": "documented defaults are missing required props: backgroundColor, dotColor, accentColor, amplitude, speed",
+      "license": "MIT"
+    },
+    {
+      "id": "lower-third-glass-card",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "lower-third-glass-card",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, nameText, titleText",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition",
+      "reason": "composition MotionTransition has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-CenterStagger",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-CenterStagger",
+      "reason": "composition MotionTransition-CenterStagger has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-ComplexMotion",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-ComplexMotion",
+      "reason": "composition MotionTransition-ComplexMotion has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-FadeInStagger",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-FadeInStagger",
+      "reason": "composition MotionTransition-FadeInStagger has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-RandomGrid",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-RandomGrid",
+      "reason": "composition MotionTransition-RandomGrid has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-ReverseStagger",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-ReverseStagger",
+      "reason": "composition MotionTransition-ReverseStagger has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-SimpleFadeSlide",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-SimpleFadeSlide",
+      "reason": "composition MotionTransition-SimpleFadeSlide has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "MotionTransition-SimultaneousFade",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "MotionTransition-SimultaneousFade",
+      "reason": "composition MotionTransition-SimultaneousFade has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "neon-sign",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "neon-sign",
+      "reason": "documented defaults are missing required props: backgroundColor, neonColor, glowColor, flickerColor, frameColor, textColor, subColor, signText, subText",
+      "license": "MIT"
+    },
+    {
+      "id": "parallax-pan",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "parallax-pan",
+      "reason": "documented defaults are missing required props: title, skyTop, skyBottom, mountainColor, hillColor, groundColor, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "particle-snow",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "particle-snow",
+      "reason": "documented defaults are missing required props: backgroundColor, snowColor, accentColor, flakeCount, title, subtitle, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "Particles-Fountain",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "Particles-Fountain",
+      "reason": "composition Particles-Fountain has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "Particles-Grid",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "Particles-Grid",
+      "reason": "composition Particles-Grid has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "Particles-Snow",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "Particles-Snow",
+      "reason": "composition Particles-Snow has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "pencil-draw",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pencil-draw",
+      "reason": "documented defaults are missing required props: backgroundColor, pencilColor, lineColor, eraserColor, textColor, subColor, messageText, subText",
+      "license": "MIT"
+    },
+    {
+      "id": "pixel-candlestick-ohlc",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pixel-candlestick-ohlc",
+      "reason": "documented defaults are missing required props: backgroundColor, gridColor, bullColor, bearColor, accentColor, candleCount, volatility, cycleSpeed, ticker, o, h, l, c, out",
+      "license": "MIT"
+    },
+    {
+      "id": "pixel-mosaic-transition",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pixel-mosaic-transition",
+      "reason": "documented defaults are missing required props: backgroundColor, screenAColor, screenAAccent, screenBColor, screenBAccent, maxCell, ditherOpacity",
+      "license": "MIT"
+    },
+    {
+      "id": "pixel-typewriter-quote",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pixel-typewriter-quote",
+      "reason": "documented defaults are missing required props: quote, attribution, backgroundColor, inkColor, accentColor, cps",
+      "license": "MIT"
+    },
+    {
+      "id": "pixel-waterfall-cycle",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pixel-waterfall-cycle",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, cliffColor, cycleSpeed, showMist",
+      "license": "MIT"
+    },
+    {
+      "id": "pourover-drip-fill-gauge",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "pourover-drip-fill-gauge",
+      "reason": "documented defaults are missing required props: toneBg, toneDark, toneMid, toneLight, fillSpeed, showDrips",
+      "license": "MIT"
+    },
+    {
+      "id": "racing-chart",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "racing-chart",
+      "reason": "documented defaults are missing required props: frames, title",
+      "license": "MIT"
+    },
+    {
+      "id": "remotion-official-captions-captions",
+      "sourceId": "remotion-official-captions",
+      "title": "Captions",
+      "reason": "composition remotion-official-captions-captions has no extractable props schema",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-elements",
+      "sourceId": "remotion-official-elements",
+      "title": "remotion-official-elements",
+      "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-gif-gif",
+      "sourceId": "remotion-official-gif",
+      "title": "Gif",
+      "reason": "documented defaults are missing required props: width, height, delays, frames",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-motion-blur-trail",
+      "sourceId": "remotion-official-motion-blur",
+      "title": "Trail",
+      "reason": "documented defaults are missing required props: layers, lagInFrames, trailOpacity",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-noise",
+      "sourceId": "remotion-official-noise",
+      "title": "remotion-official-noise",
+      "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-paths",
+      "sourceId": "remotion-official-paths",
+      "title": "remotion-official-paths",
+      "reason": "no-composition-with-extractable-id-props-schema-and-defaults",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-rough-notation-circle",
+      "sourceId": "remotion-official-rough-notation",
+      "title": "Circle",
+      "reason": "documented defaults are missing required props: progress",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-rough-notation-highlight",
+      "sourceId": "remotion-official-rough-notation",
+      "title": "Highlight",
+      "reason": "composition remotion-official-rough-notation-highlight has no extractable props schema",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-rough-notation-strikethrough",
+      "sourceId": "remotion-official-rough-notation",
+      "title": "StrikeThrough",
+      "reason": "documented defaults are missing required props: progress",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-rough-notation-underline",
+      "sourceId": "remotion-official-rough-notation",
+      "title": "Underline",
+      "reason": "composition remotion-official-rough-notation-underline has no extractable props schema",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-three-threecanvas",
+      "sourceId": "remotion-official-three",
+      "title": "ThreeCanvas",
+      "reason": "documented defaults are missing required props: width, height",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-official-transitions-transitionseries",
+      "sourceId": "remotion-official-transitions",
+      "title": "TransitionSeries",
+      "reason": "composition remotion-official-transitions-transitionseries has no extractable props schema",
+      "license": "Remotion Free License"
+    },
+    {
+      "id": "remotion-third-party-cliphouse",
+      "sourceId": "remotion-third-party-cliphouse",
+      "title": "remotion-third-party-cliphouse",
+      "reason": "No installable source repository or package reference is present; a listing URL alone is not a pinned source.",
+      "license": "MIT-0",
+      "repoUrl": null
+    },
+    {
+      "id": "remotion-third-party-remocn",
+      "sourceId": "remotion-third-party-remocn",
+      "title": "remotion-third-party-remocn",
+      "reason": "composition-extraction-failed: pinned Remotion repository has multiple registerRoot entrypoints",
+      "license": "MIT",
+      "repoUrl": "https://github.com/kapishdima/remocn",
+      "pinnedRef": "7aebcbe6514ed9e54e3a4a6786f83f8425a4a9af"
+    },
+    {
+      "id": "scramble-text",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "scramble-text",
+      "reason": "documented defaults are missing required props: text, background, textColor, labelColor, scrambleDuration, charset",
+      "license": "MIT"
+    },
+    {
+      "id": "shatter-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "shatter-reveal",
+      "reason": "documented defaults are missing required props: title, subtitle, pieces, spread, textColor, background, tileBackground, accentColor",
+      "license": "MIT"
+    },
+    {
+      "id": "slide-wipe",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "slide-wipe",
+      "reason": "documented defaults are missing required props: colorBefore, colorAfter, labelBefore, labelAfter, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "social-reel",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "social-reel",
+      "reason": "documented defaults are missing required props: brandName, handle, headline, headlineAccent, secondCopy, ctaText, accentColor, bgFrom, bgVia, bgTo, caption, likeCount",
+      "license": "MIT"
+    },
+    {
+      "id": "split-screen",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "split-screen",
+      "reason": "documented defaults are missing required props: dividerColor, dividerWidth",
+      "license": "MIT"
+    },
+    {
+      "id": "starfield",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "starfield",
+      "reason": "documented defaults are missing required props: count, starColor, baseColor, warpSpeed",
+      "license": "MIT"
+    },
+    {
+      "id": "text-mask-reveal",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "text-mask-reveal",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition",
+      "reason": "composition TextTransition has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-CharacterColor",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-CharacterColor",
+      "reason": "composition TextTransition-CharacterColor has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-ComplexAnimation",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-ComplexAnimation",
+      "reason": "composition TextTransition-ComplexAnimation has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-CustomEasing",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-CustomEasing",
+      "reason": "composition TextTransition-CustomEasing has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-CyclingText",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-CyclingText",
+      "reason": "composition TextTransition-CyclingText has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-FadeIn",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-FadeIn",
+      "reason": "composition TextTransition-FadeIn has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-LineByLine",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-LineByLine",
+      "reason": "composition TextTransition-LineByLine has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-SlideFromLeft",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-SlideFromLeft",
+      "reason": "composition TextTransition-SlideFromLeft has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "TextTransition-WordByWord",
+      "sourceId": "remotion-third-party-remotion-bits",
+      "title": "TextTransition-WordByWord",
+      "reason": "composition TextTransition-WordByWord has no extractable props schema",
+      "license": "MIT"
+    },
+    {
+      "id": "thinking-bubble",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "thinking-bubble",
+      "reason": "documented defaults are missing required props: backgroundColor, characterColor, bubbleColor, bubbleBorder, dotColor, thoughtText, textColor, showText",
+      "license": "MIT"
+    },
+    {
+      "id": "transition-circle-wipe",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "transition-circle-wipe",
+      "reason": "documented defaults are missing required props: backgroundColor, accentColor, textColor, fromLabel, toLabel",
+      "license": "MIT"
+    },
+    {
+      "id": "typewriter",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "typewriter",
+      "reason": "documented defaults are missing required props: backgroundColor, machineColor, machineDarkColor, keyColor, ribbonColor, paperColor, textColor, subColor, messageText, subText",
+      "license": "MIT"
+    },
+    {
+      "id": "wave-hello",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "wave-hello",
+      "reason": "documented defaults are missing required props: backgroundColor, skinColor, bodyColor, accentColor, textColor, title, subtitle",
+      "license": "MIT"
+    },
+    {
+      "id": "wave-text",
+      "sourceId": "remotion-third-party-rendercomp",
+      "title": "wave-text",
+      "reason": "documented defaults are missing required props: text, background, textColor, subTextColor, amplitude, waveSpeed, wavelength",
+      "license": "MIT"
+    }
+  ],
+  "counts": {
+    "indexed": 4,
+    "excluded": 92
+  }
+}

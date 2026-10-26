@@ -811,3 +811,14 @@ unviewed item is not a pass"). Remotion compositions follow Remotion's official 
 renderMedia with inputProps, calculateMetadata, zod props, deterministic frame-driven animation, delayRender, explicit
 browser). Trigger: after licence fixes 362/448 items localized but ~5/52 sampled qualified, every failure traced to the
 harness departing from the official contract. Order W771 (design W771.opus.md); W769 reviewed against Remotion docs.
+
+## 2026-10-26 Official contract first, and full safe parallelism (user)
+
+User 2026-10-26 (verbatim): "are we still working as a top professional would" and "so are we doing as much as work as is safe
+to do in parallel as a top professional would".
+Decision: (1) any work integrating an outside ecosystem is designed and reviewed against that ecosystem's official documentation
+before building; lane.sh refuses an ecosystem-integration order that cites no official docs (rule official-contract-first).
+Trigger: the catalog harness was built and patched twice before HyperFrames' own registry quality bar was read. (2) The director
+keeps every safe parallel slot busy: whenever a lane slot is free and a disjoint-file, dependency-free piece of the critical path
+exists (including read-only readiness facts for the next stage), it is dispatched; the work pulse occupancy alert enforces it.
+Trigger: a day spent serially on catalog qualification with one lane running while the draft P04->P13 readiness could run alongside.

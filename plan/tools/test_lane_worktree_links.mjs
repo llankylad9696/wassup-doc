@@ -41,4 +41,8 @@ runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
   assert.ok(guard>=0 && guard<add,"the non-worktree directory guard runs before worktree creation");
   assert.match(lane,/if \[ ! -L "\$wt" \] && \[ -z "\$\(ls -A "\$wt" 2>\/dev\/null\)" \]; then rmdir "\$wt"/);
   assert.match(lane,/lane refused: \$wt exists but is not a registered git worktree/);
+  // 2026-10-26 official-contract-first: ecosystem-integration orders must cite official docs, refused before any worktree exists.
+  const docsGate=lane.indexOf("cites no official docs on a 'Design refs:' line");
+  assert.ok(docsGate>=0 && docsGate<add,"orders changing HyperFrames/Remotion/catalog/provider code are refused without official docs, before worktree creation");
+  assert.match(lane,/\^Design refs:\.\*\(\/docs\/\|https\?:\/\/\)/);
 });

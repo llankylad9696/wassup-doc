@@ -984,6 +984,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_w751a_catalog_index.mjs",
   "build/tools/test_w751a_catalog_qualification.mjs",
   "build/config/hyperframes_catalog_index.json",
+  "build/config/remotion_catalog_index.json",
   "build/tools/lib/engine_pulse.mjs",
   "build/tools/engine_pulse_sidecar.mjs",
   "build/tools/test_w765_engine_pulse.mjs",

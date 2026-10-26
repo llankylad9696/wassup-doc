@@ -44,6 +44,13 @@ if [ "$kind_check" = implementation ]; then
     case "$design_check" in *.astra.md|*.opus.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.opus.md' (director decision spec) or <spec>.astra.md" >&2; exit 66 ;; esac
     [ -f "$design_path" ] || { echo "lane refused: design spec not found: $design_check" >&2; exit 66; } ;;
   esac
+  # Official contract first (user 2026-10-26, rule official-contract-first): an order that changes code integrating an outside
+  # ecosystem (HyperFrames, Remotion, catalog intake/qualification, provider adapters) cites that ecosystem's official docs.
+  if grep -iE '^- [^ ]*(hyperframes|remotion|catalog|provider_adapter|query_builders)' "$order" >/dev/null 2>&1 \
+     && ! grep -iE '^Design refs:.*(/docs/|https?://)' "$order" >/dev/null 2>&1; then
+    echo "lane refused: order changes ecosystem-integration code but cites no official docs on a 'Design refs:' line (plan/orders/<id>/docs/ copy or official URL)" >&2
+    exit 71
+  fi
 fi
 # Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;

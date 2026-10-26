@@ -169,6 +169,10 @@
       "tier": "AUTO"
     },
     {
+      "file": "build/config/remotion_catalog_index.json",
+      "tier": "AUTO"
+    },
+    {
       "file": "build/config/domain_strategies.json",
       "tier": "AUTO"
     },
@@ -466,6 +470,45 @@
     }
   ],
   "rules": [
+    {
+      "id": "config-governance-remotion-catalog-index",
+      "statement": "build/config/remotion_catalog_index.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/remotion_catalog_index.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage",
+          "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "official-contract-first",
+      "statement": "Any work that integrates an outside ecosystem (HyperFrames, Remotion, catalog intake/qualification, provider adapters) is designed and reviewed against that ecosystem's official documentation, copied into the order or cited by official URL; lane.sh refuses an ecosystem-integration order without it (exit 71), before any worktree exists.",
+      "source": "User 2026-10-26: \"Is hyperframes work following what their site said and everything you read? shouldn't we follow that as a top professional\" and \"are we still working as a top professional would\"; DECISIONS 2026-10-26 Official contract first",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "plan/tools/lane.sh",
+          "symbol": "cites no official docs on a 'Design refs:' line"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_lane_worktree_links.mjs",
+          "symbol": "official-contract-first",
+          "assertion": "orders changing HyperFrames/Remotion/catalog/provider code are refused without official docs, before worktree creation"
+        }
+      ],
+      "status": "enforced"
+    },
     {
       "id": "catalog-qualification-official-contract",
       "statement": "Catalog items are qualified the way the official HyperFrames registry quality bar prescribes: mounted by shape (comment-stripped data-composition-id: sub-composition via data-composition-src, else snippet inlined with the project GSAP, a paused root timeline and its Timeline integration recipe), on the item's own ground, content variables bound through data-variable-values and baked text rendered as shipped, mechanical X1/X6/X7/X8 then visual passes (lint, check, >=4 frames rendered twice for F5, contact sheet reviewed for F1/F3/F4); an unviewed item is UNREVIEWED, never PASS (W771).",
