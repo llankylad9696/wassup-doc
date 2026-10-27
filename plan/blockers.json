@@ -204,11 +204,11 @@
     {
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
-      "summary": "Treatment fixture render-b (identical to passing render-a) never reaches window.__renderReady even with the user-approved 180 s budget and HyperFrames own 2-session probe retry (attempt 7, 2026-10-27): a hang, not slowness; pinned 0.8.200, so P11 chapters are exposed",
-      "status": "ordered",
+      "summary": "W785: intermittent MapLibre readiness hang - a fixture map never finishes its style in some fresh sessions; map-common.mjs registers maps before load and awaits load unbounded; HyperFrames maplibre adapter waits load-only with no timeout (0.8.207 same)",
+      "status": "waiting",
       "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
       "order": "W785",
-      "waitingOn": "W785 (Sol diagnosis: which runtime readiness gate stays false, on which element/adapter, prior-session/GPU/version dependence); then a permanent fix proposal for user approval before any render retry"
+      "waitingOn": "user approval of plan/RENDER_FAILURE_PROPOSAL_20261027b.md (bounded map readiness + late registration + 5x fixture acceptance)"
     },
     {
       "id": "MAINT-NOAA-USGS",
