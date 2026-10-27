@@ -707,6 +707,12 @@ export async function runAutoAdopt({
   let created = false, gate = "worktree-create", diagnostic = "", remotionIntakeStatus = remotion.status;
   const gates = {};
   const adapterContext = { adapters, spawn: adapters.spawn || spawnSync };
+  // The candidate worktree has no .env (credentials are never copied), so its Gemini reviews returned credential-required and every
+  // item came back UNREVIEWED (2026-10-27). The env loader's own ENGINE_ENV_FILE pointer names the source checkout's .env: a path,
+  // never values, inherited by every gate process.
+  const sourceEnvFile = path.join(root, ".env");
+  if (!String(process.env.ENGINE_ENV_FILE || "").trim() && fs.existsSync(sourceEnvFile)) process.env.ENGINE_ENV_FILE = sourceEnvFile;
+  common.candidateEnvFile = process.env.ENGINE_ENV_FILE ? "source-checkout .env (path only)" : "none";
   try {
     if (fs.existsSync(target)) throw new Error(`auto-adopt worktree path already exists: ${target}`);
     const add = invoke("git", ["worktree", "add", "-b", branch, target, baseHead], { cwd: root, timeout: 120000, spawn: adapterContext.spawn });

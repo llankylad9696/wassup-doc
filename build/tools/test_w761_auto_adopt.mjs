@@ -179,6 +179,16 @@ try {
     // Treatment receipts are refreshed under the new packages BEFORE the affected suite reads them (qualification-identity tests
     // fail on stale receipts, so the old order could never pass).
     assert.match(consumer, /\["audit", "fixture-render-regression", "treatment-requalification", "affected-tests"\]/, "requalification runs before affected tests");
+    // Candidate gates reach credentials through the env loader's ENGINE_ENV_FILE pointer to the source .env (path only, never copied).
+    assert.match(consumer, /process\.env\.ENGINE_ENV_FILE = sourceEnvFile/, "candidate gates inherit the source checkout's .env path");
+    {
+      const { loadEnv } = await import("./lib/env.mjs");
+      const bare = path.join(temporary, "no-env-root"); fs.mkdirSync(bare, {recursive: true});
+      const envFile = path.join(temporary, "source.env"); fs.writeFileSync(envFile, "FIXTURE_KEY=value\n");
+      const previous = process.env.ENGINE_ENV_FILE; process.env.ENGINE_ENV_FILE = envFile;
+      try { assert.equal(loadEnv(bare).FIXTURE_KEY, "value", "a root without .env resolves ENGINE_ENV_FILE"); }
+      finally { if (previous === undefined) delete process.env.ENGINE_ENV_FILE; else process.env.ENGINE_ENV_FILE = previous; }
+    }
     runEngineOnly(path.resolve(here, "../.."), "auto-adopt candidates are bridge roots", () => {
       const bridge = fs.readFileSync(path.join(here, "../../plan/tools/claude_bridge.mjs"), "utf8");
       assert.match(bridge, /auto-adopt-\\d\{8\}/, "the Claude bridge serves auto-adopt candidate worktrees, so requalification tie-breaks are answered");
