@@ -8696,3 +8696,9 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Running lanes: W781, W789, W782b. Held (HELD.md): W786, W788, W790 (machine capacity; dispatch one at a time when <=1 suite and
   >=3 GB free), W787 (after W781 + W786 collected).
 - Usage: 5-hour 95% (resets 12:00Z), weekly 90%.
+
+## UPDATE 670 (2026-10-27 12:30) - user: work this account to 99%, then account switch; acceptance 4/5
+- User 2026-10-27 (verbatim): "Wok up to 99% then i will change the account". This account: stop at 99% (weekly is the binding
+  window: 90% now; 5-hour 1%, resets 17:10Z). At 99%: commit, append UPDATE, end turn saying it is safe to switch.
+- Map acceptance attempt 4: runs 1-4 pass (1059/811/842/789 s); run 5 running. W781 past 300 min budget, converging (13 failures,
+  isolated retries; collect gate baseline rule will classify pre-existing). W789 and W782b in their final test passes.
