@@ -8810,3 +8810,72 @@ Next, in order:
   gone, rerun each `bash plan/tools/collect_lane.sh --merge <ID> <sha>` in that order (each ~1-2 h).
 - Next step after W791 COLLECT_OK: UPDATE 679 "Next" items 2-4 (rerun the gated update on 0.8.208, then W793/W794 orders, then
   W787/W788/W790, then draft P04->P13).
+
+## UPDATE 681 (2026-10-27 19:45 local) - COMPREHENSIVE ACCOUNT HANDOVER (supersedes the state lines of UPDATEs 669-680)
+Times in UPDATEs 674-680 were written ahead of the clock; this one is correct local time. Read this whole entry before acting.
+
+### 1. Standing mandate and rules in force (all in DECISIONS / rule_registry; memory is only pointers)
+- VALIDATION EPISODE (CLAUDE.md): draft P04->P13 on the current EP001 assets, then A01-A05 same topic, then full A01->P13; fix every
+  failure at its root; per-stage scorecard; exit = one zero-intervention pass = permanent canary; only then research the real EP001.
+- Quota: user 2026-10-27 "Wok up to 99% then i will change the account". THIS BUILD continues through 5-hour resets.
+- NEW HARD RULE upstream-conformance (4ef838c8a; DECISIONS 2026-10-27): HyperFrames, the HyperFrames app and Remotion are used
+  exactly as their official docs, sites, skills and CLI --json output say. Design/diagnosis starts from the installed skill
+  references (.agents/skills/{hyperframes,hyperframes-cli,hyperframes-registry,media-use,remotion-to-hyperframes,slideshow,figma},
+  remotion-*), https://hyperframes.heygen.com/docs, https://www.remotion.dev/docs and `hyperframes <cmd> --json`. Enforced:
+  test_upstream_conformance (89-file UPSTREAM-DOCS citation ratchet, shrink only) + plan/tools/upstream_order_guard.mjs in lane.sh
+  (W791+ orders touching integration code need official Design refs). The 13 app-bundled workflow skills are RETIRED upstream
+  (heygen-com/hyperframes 688229314, 2026-10-21): never install them; current official set = the seven above.
+- Render-failure rule: no blind retries; classify; propose a permanent fix; user approval before applying project-wide.
+- Every `hyperframes render` passes --gpu. GPU split live: Chrome on the NVIDIA (--force_high_performance_gpu), FFmpeg on Intel
+  Quick Sync (probe deadline 20 s). Map readiness fix ACCEPTED 5/5.
+- Never `git commit -a`. Keep uncommitted: plan/orders/W287/receipts/*, build/qualification/gemini_p_audio_v1.progress.json, and
+  the stale build/qualification/catalog_items/*.json + build/config/hyperframes_catalog_index.json (await requalification).
+- One build lane at a time while the machine is saturated (user 2026-10-27: "pause not stop ... continue the paused lanes one by
+  one"). Pause/resume: plan/tools/lane_pause.ps1 (-Mode suspend|resume|show; resume x3; PAUSED.md marker mutes the pulse 6 h).
+- Never delete outside the repo or through a link; worktrees via plan/tools/retire_worktrees.sh; integration branch is codex/astra
+  (merge codex/astra, NOT main, into a lane worktree when resolving conflicts).
+
+### 2. Where the main path stands
+release #1 (W611 train) <- gated HyperFrames update (now 0.8.208) <- W791 collected. The 2026-10-27 update attempt FAILED at
+hyperframes-item-qualification (one 90 min spawn on a saturated host). User approved the fix (DECISIONS 11c0d5fd5): W791 makes
+catalog qualification follow the official docs (components pasted per wiring-components.md, variables by declared role, full check
+JSON, WebGPU device proof) and resumable in batches of 25. Zero catalog items are currently PASS (identities changed): the rerun
+requalifies all ~448.
+
+### 3. Lanes and collections (serial chain running in this session's background)
+| Lane | What | State | Lane sha | Collect |
+| W782b | Remotion licence scoping | COLLECTED (COLLECT_OK) | 074ce861f | done |
+| W789 | machine-wide test budget | collect RUNNING (.worktrees/collect-W789) | 7f692b7cf (director takeover + codex/astra merge) | `.tmp/collect_W789.out` |
+| W781 | remove Agent.Space + Twelve Labs | gate found 3 real regressions; director fix-forward | e7e58ce10 | queued after W789 |
+| W786 | Commons agency credits | first gate blocked only by a load timeout (collect gate now knows COLLECT_LOAD_FLAKE) | d259607cc | queued after W781 |
+| W791 | catalog qualification docs-conformant + resumable | DONE, 6 required tests pass | 5228a0cac | queued after W786 |
+Background tasks (this session): biehryu82 (W789 -> W781), byzhiy6di (W786), bu8r0g593 (W791), pulse, bridge watcher. If they are
+gone after the switch, run by hand IN ORDER, each only after the previous prints COLLECT_*:
+  bash plan/tools/collect_lane.sh --merge W789 7f692b7cf73d4973f96e3362af6d7bafb1d0e9ce
+  bash plan/tools/collect_lane.sh --merge W781 e7e58ce10c8efb08db965a162eff4fc4f46a4cc1
+  bash plan/tools/collect_lane.sh --merge W786 d259607cc4b5103646b64744b38f3d88e1ff915f
+  bash plan/tools/collect_lane.sh --merge W791 5228a0cacf24023d9ea812aba614360167d03805
+A COLLECT_NEW_FAILURE now means the test fails ALONE on the merged tree: fix forward in .worktrees/<ID>, commit, re-collect.
+A COLLECT_CONFLICT: merge codex/astra into .worktrees/<ID>, resolve, commit, re-collect with the new sha.
+Held orders (HELD.md): W787 (after W781+W786 collected), W788, W790 - dispatch one at a time after W791 is collected.
+
+### 4. Exact next steps
+1. Watch the chain to W791 COLLECT_OK (pulse alerts; `node plan/tools/work_pulse.mjs`).
+2. Rerun the gated update: `node build/tools/maintenance_daily.mjs > .tmp/maint/daily_0208.json 2> .tmp/maint/daily_0208.err`
+   (background; ledger row HF-UPDATE-0.8.207 -> status running, job maintenance_daily.mjs, budgetMin ~330). Bridge tie-breaks:
+   `node plan/tools/claude_bridge.mjs watch --interval 30 --max-minutes 360`; answer each with a bridge-haiku agent, then
+   `node plan/tools/claude_bridge.mjs submit-answers`; spot-check verdicts against the frames. Any failure: classify (render rule).
+3. On success: `bash plan/tools/collect_auto_adopt.sh` -> release #1 -> titanic-works channel sync/adopt -> verify W772 E1-E3, W780 R5.
+4. Write W793 (catalog selection via official `catalog --query` intent search/tier, director+production skill access, declared
+   variables via data-variable-values; ledger W792-G04/G07/G10/G11/G12) and W794 (Remotion breadth + remotion-to-hyperframes
+   Native/Hosted/Media per item; W792-G08/G09) from plan/orders/W792/facts.md with official Design refs + a .opus.md spec each.
+5. Then W787, W788, W790 one at a time; RENDER-SPEED-MATRIX on a free machine; then the draft P04->P13.
+
+### 5. Today's lessons now in code
+- Pulse (plan/tools/work_pulse.mjs): HELD.md director holds; PAUSED.md pauses; ledger `running` rows with `budgetMin` own long jobs.
+- collect_lane.sh: baseline rerun at base AND alone on the merged tree (load-only failures never block; regressions do).
+- lane.sh: `Design:` must be the .opus.md path ALONE (put facts on a separate `Facts:` line); Luna implementation needs that spec.
+- Codex account "default" is exhausted until 2026-11-17; lanes run on codex-b/codex-c automatically.
+- Storage: lane.sh warns "storage over budget" (S0.3/S1.7 partial); build/cache/ (Remotion intake, ~1.2 GB, re-fetchable) is
+  gitignored. Old worktrees ENG-rel, EP001-readiness, W383 still exist - review before retiring (not from today).
+- Usage at handover: weekly 97% (resets 2026-11-01 08:00Z), 5-hour 8%.
