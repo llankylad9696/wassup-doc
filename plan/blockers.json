@@ -201,16 +201,19 @@
     {
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
-      "summary": "0.8.200 treatment fixture misses the 45 s player-ready timeout about half the time on this machine (readiness ~47-50 s); blocks the gated hyperframes 0.8.206 adopt baseline, likely also P11 chapters",
-      "status": "done",
-      "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths"
+      "summary": "Treatment fixture render-b (identical to passing render-a) never reaches window.__renderReady even with the user-approved 180 s budget and HyperFrames own 2-session probe retry (attempt 7, 2026-10-27): a hang, not slowness; pinned 0.8.200, so P11 chapters are exposed",
+      "status": "ordered",
+      "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
+      "order": "W785",
+      "waitingOn": "W785 (Sol diagnosis: which runtime readiness gate stays false, on which element/adapter, prior-session/GPU/version dependence); then a permanent fix proposal for user approval before any render retry"
     },
     {
       "id": "MAINT-NOAA-USGS",
       "source": "user 2026-10-27 + maintenance providerDocsWatch",
       "summary": "noaa-photo and usgs routes behind bot challenges; user expects Commons/IA cover them",
-      "status": "ordered",
-      "order": "W783"
+      "status": "waiting",
+      "order": "W783",
+      "waitingOn": "user decision: W783 facts (a350521a7) show NOAA and USGS imagery only partly covered by Commons/IA; recommendation remove noaa-photo + usgs ScienceBase search routes (both bot-challenged, never bypassed), keep usgs-3dep elevation, and make the Commons adapter keep agency template + upstream source id for credits"
     }
   ]
 }

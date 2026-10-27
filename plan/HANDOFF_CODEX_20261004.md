@@ -8643,3 +8643,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Dispatched (d93de1d39): W781 remove Agent.Space + Twelve Labs (build/ side; plan/tools lane-script references are director-owned),
   W782 remocn deps via pinned Bun / npm ci with licence evidence, W783 facts NOAA/USGS via Commons/IA.
 - Still running: gated update attempt 7 (bcyyy84j5), bridge watcher, pulse.
+
+## UPDATE 665 (2026-10-27 09:55) - update attempt 7 failed on a readiness HANG (not timeout); W785 diagnosis; W783 collected
+- Attempt 7 (.tmp/maint/daily_20261027g.json): baseline fixture render-a passed (09:17-09:23); identical render-b failed
+  "Composition has zero duration / Runtime ready: false" with playerReadyTimeout 180000 on both HyperFrames probe sessions (~7.5 min).
+  So the 180 s budget did not fix it: a runtime readiness gate never opens (no buildReady key pending). Pinned 0.8.200 -> P11 exposed.
+  Render rule: PAUSED, no retry. W785 (Sol, diagnosis, task b80c7obi7) instruments the runtime gates (Ue / __hfTimelinesBuilding /
+  adapter ready / buildReady) over sequential + overlapping sessions, GPU on/off, 0.8.207. Then fix proposal -> user approval.
+- W783 collected (a350521a7): NOAA/USGS only PARTLY covered by Commons/IA; Commons adapter drops PD-USGov template + upstream id.
+  Awaiting user: remove noaa-photo + usgs (ScienceBase) routes? usgs-3dep elevation stays regardless.
+- W784 lane done; director fixed its stale test expectation (LANE_ROUTE unset); collecting after tests pass.
+- Running: W781, W782 (lanes), W785, bridge watcher b04n8lvxq, pulse bioorbt82.
