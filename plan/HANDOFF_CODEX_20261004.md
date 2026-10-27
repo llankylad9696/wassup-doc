@@ -8627,3 +8627,4 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - On approval: implement in hyperframes_render_wrapper.mjs + config + test, re-run `node build/tools/maintenance_daily.mjs`
   (gated adopt to 0.8.206; candidate requalifies catalog + treatments with credentials via ENGINE_ENV_FILE), collect via
   plan/tools/collect_auto_adopt.sh, then ship #1.
+- Watchers stopped deliberately while paused (pulse, bridge watch, heartbeat): nothing can proceed without the render decision. Restart on resume: `node plan/tools/work_pulse.mjs --watch` and `node plan/tools/claude_bridge.mjs watch --interval 30 --max-minutes 300`.
