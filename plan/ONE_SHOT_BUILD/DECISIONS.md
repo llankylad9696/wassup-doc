@@ -861,3 +861,10 @@ a competing product); add it as a licence grant like GSAP." Grant row paper-shad
 exact package and version (0.0.76 only), the registry licence string, and the SHA-256 of the tarball LICENSE text (PolyForm Shield 1.0.0).
 Any other version, or a changed licence text, is unverified again. Recheck if the engine or its output is ever offered to third parties as
 a design or shader product.
+
+## 2026-10-27 MapLibre readiness fix approved: bounded readiness, late registration, map-specific error, 5x fixture acceptance (user)
+User (verbatim): "Approved: apply the MapLibre readiness fix as proposed in plan/RENDER_FAILURE_PROPOSAL_20261027b.md (bounded readiness,
+late registration, map-specific error, 5x fixture acceptance), then resume the update." Cause (W785): build/treatments/map-common.mjs
+registered maps in window.__hfMaplibre before load and awaited `load` unbounded; HyperFrames' maplibre adapter waits load-only with no
+timeout. The fix lives in our treatment code only; HyperFrames is not patched. Acceptance: five consecutive treatment-fixture runs
+(render-a + render-b each) with zero readiness failures, map treatments requalified; fallback (bake map scenes) needs the user again.
