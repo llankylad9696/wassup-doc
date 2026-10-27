@@ -7,6 +7,10 @@ import { spawnSync } from "node:child_process";
 import { redactSecretText } from "./secret_redaction.mjs";
 import { remotionQualificationIsCurrent, remotionQualifierImplementationHash } from "./remotion_catalog.mjs";
 import { uncollectedAutoAdopt } from "./release_train.mjs";
+import { catalogImplementationHash } from "./catalog_item_qualification.mjs";
+import { catalogQualificationRecordIsReusable } from "../qualify_catalog_items.mjs";
+
+// UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/component-quality-bar.md — item qualification resumes from identity-bound per-item evidence.
 
 const REMOTION_CLOUD_PACKAGES = new Set(["@remotion/lambda", "@remotion/cloudrun", "@remotion/vercel"]);
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -423,10 +427,45 @@ function catalogBuild(root, spawn = spawnSync) {
   return runNode(root, "build/tools/build_catalog_index.mjs", [], { spawn, timeout: 90 * 60 * 1000 });
 }
 
-function catalogQualify(root, itemNames, spawn = spawnSync) {
+export function catalogQualify(root, itemNames, spawn = spawnSync, {implementationHash = null, batchSize = 25, timeoutMs = 90 * 60 * 1000} = {}) {
   const names = [...new Set(itemNames)].sort();
-  if (!names.length) return { status: "not-required", count: 0 };
-  return runNode(root, "build/tools/qualify_catalog_items.mjs", ["--only", names.join(",")], { spawn, timeout: 90 * 60 * 1000 });
+  if (!names.length) return { status: "not-required", count: 0, batches: 0 };
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 25) throw new Error("catalog qualification batch size must be between one and twenty-five");
+  const index=readJson(path.join(root,"build/config/hyperframes_catalog_index.json"));
+  const byName=new Map((index?.items||[]).filter(item=>item.type!=="example-port").map(item=>[String(item.id).toLowerCase(),item]));
+  const requested=names.map(name=>byName.get(name.toLowerCase()));
+  const missing=names.filter((_name,index)=>!requested[index]);
+  if(missing.length)throw new Error(`catalog qualification requested unknown indexed items: ${missing.join(", ")}`);
+  const impl=implementationHash||catalogImplementationHash(root);
+  const recordFor=item=>readJson(path.join(root,"build/qualification/catalog_items",`${item.id}.json`));
+  const current=()=>requested.filter(item=>{
+    const record=recordFor(item);
+    return record?.itemHash===item.itemHash&&record?.implementationHash===impl;
+  });
+  let batches=0;
+  while(current().length<requested.length){
+    const complete=new Set(current().map(item=>item.id));
+    const batch=requested.filter(item=>!complete.has(item.id)).slice(0,batchSize);
+    const args=[path.join(root,"build/tools/qualify_catalog_items.mjs"),"--only",batch.map(item=>item.id).join(","),"--max",String(batchSize)];
+    const result=invoke(process.execPath,args,{cwd:root,timeout:timeoutMs,spawn});
+    batches++;
+    const timedOut=result.status===null&&/ETIMEDOUT|timed? ?out|timeout/i.test(`${result.stderr} ${result.stdout}`);
+    if(result.status!==0&&!timedOut)throw new Error(`catalog qualification batch ${batches} failed: ${result.stderr||result.stdout||`exit ${result.status}`}`);
+    const after=current().length;
+    if(after===requested.length)break;
+    if(timedOut)continue;
+    if(after<complete.size)throw new Error(`catalog qualification batch ${batches} removed current item evidence`);
+    if(after===complete.size)throw new Error(`catalog qualification batch ${batches} completed without publishing current item records`);
+  }
+  const records=requested.map(item=>({item,record:recordFor(item)}));
+  const itemFailures=records.filter(({item,record})=>record?.status==="FAIL"&&catalogQualificationRecordIsReusable(record,item,impl))
+    .map(({item,record})=>({id:item.id,failureClass:record.failureClass,causes:(record.failures||[]).map(row=>row.cause||row.class)}));
+  if(itemFailures.length){
+    const error=new Error(`catalog qualification real item failure set (${itemFailures.length}) after ${batches} batches: ${itemFailures.map(row=>`${row.id}:${row.failureClass||"item-defect"}`).join(", ")}`);
+    error.catalogQualification={batches,requested:requested.length,itemFailureCount:itemFailures.length,itemFailures};
+    throw error;
+  }
+  return {status:"passed",count:requested.length,batches,itemFailureCount:0,environmentFailures:records.filter(({record})=>record?.status==="FAIL").length};
 }
 
 async function remotionIntake(root, auto, {sourceIds = [], forceAll = false, adapters = {}, spawn = spawnSync, previousLockHash = null} = {}) {
@@ -747,8 +786,10 @@ export async function runAutoAdopt({
         for (const id of known) if (!names.includes(id)) names.push(id);
       }
       gate = "hyperframes-item-qualification";
-      if (adapters.qualifyCatalog) await adapters.qualifyCatalog({ root: target, itemNames: names });
-      else catalogQualify(target, names, adapterContext.spawn);
+      const qualification = adapters.qualifyCatalog
+        ? await adapters.qualifyCatalog({ root: target, itemNames: names })
+        : catalogQualify(target, names, adapterContext.spawn);
+      gates[gate] = {status:"passed",...(qualification&&typeof qualification==="object"?qualification:{})};
     }
 
     const remotionPackageChanged = packages.some(row => row.name === "remotion" || row.name.startsWith("@remotion/"));
@@ -798,6 +839,10 @@ export async function runAutoAdopt({
     };
   } catch (error) {
     diagnostic = safeDiagnostic(error?.stack || error?.message || error, root);
+    if(error?.catalogQualification){
+      common.catalogQualification=error.catalogQualification;
+      gates["hyperframes-item-qualification"]={status:"failed",...error.catalogQualification};
+    }
     if (error?.remotionIntake) common.remotionIntake = {...common.remotionIntake, ...error.remotionIntake};
     if (gate === "remotion-library-intake" && !error?.remotionIntake) {
       common.remotionIntake = {...common.remotionIntake, status: "failed", items: [], error: diagnostic};

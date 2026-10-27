@@ -11,6 +11,8 @@ import {dominantEdgeColor} from "./lib/catalog_mount_harness.mjs";
 import {localizeCatalogAssets} from "./lib/generic_catalog_emission.mjs";
 import {HYPERFRAMES_VERSION} from "./lib/hyperframes_version.mjs";
 
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/schema/registry-item.json and https://hyperframes.heygen.com/concepts/variables — the generated index retains each installed item's declared variable contract.
+
 const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
@@ -379,7 +381,8 @@ function enrichBaseItem(root,baseItem,row,cached){
   const families=[...new Set(derived.families.map(catalogFamilyId).filter(Boolean))].sort();
   const poster= cached.manifest.previewPoster || {status:"unavailable",reason:"preview-poster-not-cached",path:null,sha256:null,posterGround:null};
   const posterFile=cached.manifest.files.find(file=>file.path===poster.path);
-  return{...baseItem,...derived,families,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(root,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),previewPosterStatus:poster.status,previewPosterPath:posterFile?.cachePath||null,previewPosterSha256:poster.sha256||null,posterGround:poster.posterGround||null,fileHashes,assetLocalization:cached.manifest.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]},tier:baseItem.tier};
+  const variables=Array.isArray(registryItem.variables)?JSON.parse(JSON.stringify(registryItem.variables)):[];
+  return{...baseItem,...derived,variables,families,kind:derived.kind,itemHash:cached.manifest.itemHash,registryIdentityHash:cliRowIdentity(row),registryItemPath:path.relative(root,path.join(cached.dir,"registry-item.json")).replaceAll("\\","/"),previewPosterStatus:poster.status,previewPosterPath:posterFile?.cachePath||null,previewPosterSha256:poster.sha256||null,posterGround:poster.posterGround||null,fileHashes,assetLocalization:cached.manifest.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]},tier:baseItem.tier};
 }
 
 function buildFromCaches(root,rows,{generatedAt,baseIndex}={}){

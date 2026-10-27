@@ -7,8 +7,8 @@ import vm from "node:vm";
 import {fileURLToPath} from "node:url";
 import {createCatalogFixtureProject, renderGenericCatalogFixture, verifyGenericCatalogFixture} from "./lib/hyperframes_catalog.mjs";
 import {fetchRegistryPreviewPoster} from "./build_catalog_index.mjs";
-import {catalogMechanicalCriteria, dominantEdgeColor, fixtureContentVariableValues, itemGround, itemShape} from "./lib/catalog_mount_harness.mjs";
-import {prepareCatalogFixtureSources, qualifyCatalogItem, sha256} from "./lib/catalog_item_qualification.mjs";
+import {catalogMechanicalCriteria, dominantEdgeColor, fixtureContentVariableValues, itemGround, itemShape, registryFixtureVariableValues} from "./lib/catalog_mount_harness.mjs";
+import {deriveCatalogItemFields, prepareCatalogFixtureSources, qualifyCatalogItem, sha256} from "./lib/catalog_item_qualification.mjs";
 import {localizeCatalogAssets} from "./lib/generic_catalog_emission.mjs";
 import {reviewCatalogVisual} from "./lib/catalog_visual_review.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
@@ -161,6 +161,12 @@ async function main(){
   const variableValues=fixtureContentVariableValues(block.registryItem.variables);
   assert.equal(variableValues.title.length,5,"fixture content respects the default and maxLength");
   assert(!Object.hasOwn(variableValues,"ink"),"style variables keep their declared defaults");
+  const roleContract=[{id:"title",type:"string",role:"content",default:"Headline"},{id:"accent",type:"enum",role:"style",default:"violet",options:[{value:"violet"},{value:"amber"}]},{id:"mood",type:"enum",role:"style",default:"calm",options:[{value:"calm"},{value:"bright"}]}];
+  const controlValues=registryFixtureVariableValues(roleContract,{accent:"amber"});
+  assert.deepEqual(controlValues,{title:"Headline",accent:"amber",mood:"calm"},"content variables use their declared fixture value while controls use matching brand values or declared defaults");
+  const roleDerived=deriveCatalogItemFields({row:{name:"aurora-drift",type:"component",tags:["aurora"]},registryItem:{type:"hyperframes:component",variables:roleContract.slice(1)},files:[{path:"compositions/components/aurora-drift.html",text:"<html><body><canvas></canvas></body></html>"}]});
+  assert.equal(roleDerived.slots.some(row=>row.source==="declared-variable"),false,"style enum variables do not become content slots");
+  assert.deepEqual(roleDerived.variableControls,roleContract.slice(1),"the full style control contract remains indexed");
   const blockProject=createCatalogFixtureProject({root,item:block.item,slots:{timing:{startSec:0,durationSec:4}},brandTokens:{background:"#111318",foreground:"#f4f4f1"},installedFiles:block.installedFiles,targetDirectory:"build/runtime/catalog-fixtures/projects/w771-unit"});
   const blockProjectHtml=fs.readFileSync(path.join(blockProject,"index.html"),"utf8");
   const blockMount=(/data-composition-src="([^"]+)"[\s\S]*?data-composition-id="w771-block"|data-composition-id="w771-block"[\s\S]*?data-composition-src="([^"]+)"/i).exec(blockProjectHtml);
@@ -168,7 +174,7 @@ async function main(){
   assert.match(blockProjectHtml,/id="w771-block" class="clip" data-composition-id="w771-block"[^>]*data-composition-src=/,"the host id matches the scene id and timeline key even when the CSS root has its own id");
   assert.match(blockProjectHtml,/data-composition-id="w771-block"[^>]*data-composition-src="compositions\/w771-block\.html"[^>]*data-start="0"[^>]*data-duration="4"/i);
   const blockValues=JSON.parse(htmlAttribute(blockProjectHtml,"data-variable-values"));
-  assert.equal(blockValues.title,"VALUE","a content variable is bound to its declared default through data-variable-values (item judged as designed)");assert(!Object.hasOwn(blockValues,"ink"));
+  assert.equal(blockValues.title,"VALUE","a content variable is bound to its declared default through data-variable-values (item judged as designed)");assert.equal(blockValues.ink,"#f4f4f1","style controls are bound from their declared default");
   const blockMountEvidence=readJson(path.join(blockProject,"catalog-mount.json"));
   assert.equal(blockMountEvidence.shape,"subcomposition");assert.equal(blockMountEvidence.ground.color,"#111318");
   assert.match(fs.readFileSync(path.join(blockProject,"compositions/w771-block.html"),"utf8"),/"ink"[^}]*"default":"#f4f4f1"|"default":"#f4f4f1"[^}]*"role":"style"/);
@@ -181,6 +187,19 @@ async function main(){
   const templateProjectHtml=fs.readFileSync(path.join(templateProject,"index.html"),"utf8");
   assert.match(templateProjectHtml,/id="w771-template-subcomposition" class="clip" data-composition-id="w771-template-subcomposition"[^>]*data-composition-src=/,"template sub-composition host id matches its scene id while #root remains the authored inner CSS root");
   removeWithin(path.join(root,"build/runtime/catalog-fixtures/projects"),templateProject);
+
+  const pastedId="w791-component-with-composition-id",pastedHash=hash(pastedId);
+  const pastedHtml=write(`sources/${pastedId}.html`,`<!doctype html><html><head><style>#root{color:#111}</style></head><body><section id="root" data-composition-id="${pastedId}"><h1>Component pasted into host</h1></section><script>tl.to("#root",{opacity:1,duration:endTime-startTime});</script></body></html>`);
+  const pastedRegistry={name:pastedId,type:"hyperframes:component",duration:4,dimensions:{width:1280,height:720},variables:[],files:[{target:`compositions/components/${pastedId}.html`,type:"text/html"}]};
+  const pastedRegistryPath=write(`sources/${pastedId}.registry-item.json`,JSON.stringify(pastedRegistry));
+  const pastedProject=createCatalogFixtureProject({root,item:{id:pastedId,type:"component",itemHash:pastedHash,version:"fixture-v1",durationSec:4,flags:{}},slots:{timing:{startSec:0,durationSec:4}},brandTokens:{background:"#fcfcfd",foreground:"#18181b"},installedFiles:[{path:`compositions/components/${pastedId}.html`,sourcePath:relative(pastedHtml)},{path:"registry-item.json",sourcePath:relative(pastedRegistryPath)}],targetDirectory:"build/runtime/catalog-fixtures/projects"});
+  const pastedProjectHtml=fs.readFileSync(path.join(pastedProject,"index.html"),"utf8"),pastedEvidence=readJson(path.join(pastedProject,"catalog-mount.json"));
+  assert.equal(pastedEvidence.sourceShape.kind,"subcomposition","the separately named source probe retains the source's own composition declaration");
+  assert.equal(pastedEvidence.shape,"pasted-component","the declared registry component type selects the production paste path");
+  assert.match(pastedProjectHtml,/data-catalog-type="component"/);
+  assert.doesNotMatch(pastedProjectHtml,/data-composition-src=/,"a component containing data-composition-id is still pasted rather than mounted as a block");
+  assert.match(pastedProjectHtml,/const tl=gsap\.timeline\(\{paused:true\}\)[\s\S]*tl\.to\(/,"the component's timeline recipe is installed on the host timeline");
+  removeWithin(path.join(root,"build/runtime/catalog-fixtures/projects"),pastedProject);
 
   const recipeMechanical=catalogMechanicalCriteria({item:recipe.item,html:recipeHtml,registryItem:recipe.registryItem});
   assert.equal(recipeMechanical.recipe.includes("tl.fromTo(\"#w771-recipe-mark\""),true);

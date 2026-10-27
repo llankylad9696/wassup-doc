@@ -10,10 +10,11 @@ import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {hyperframesBrowserLaunchArgs,oneShotCheckEnv,resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {catalogIsolationCsp} from "./generic_catalog_emission.mjs";
 import {catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
-import {catalogMechanicalCriteria, fixtureContentVariableValues, itemGround, itemShape} from "./catalog_mount_harness.mjs";
+import {catalogMechanicalCriteria, itemGround, itemShape, registryFixtureVariableValues} from "./catalog_mount_harness.mjs";
 import {reviewCatalogVisual} from "./catalog_visual_review.mjs";
 
 export const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables and https://hyperframes.heygen.com/packages/cli — preserve variable roles and require the complete check --json browser gate.
 const unique = values => [...new Set(values.filter(Boolean))];
 const htmlEscape = value => String(value).replace(/[&<>\"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char]));
 const normalizeRelative = value => String(value || "").replaceAll("\\", "/");
@@ -152,9 +153,10 @@ export function deriveCatalogItemFields({row, registryItem, files = [], factualS
     type:"text",key:`text-${String(++visibleIndex).padStart(4,"0")}`,sourcePath:normalizeRelative(file.path),valueType:slot.numeric?"number":"string",source:"visible-dom-text",
   })));
   const declared = Array.isArray(registryItem?.variables) ? registryItem.variables : [];
-  const variables = declared.filter(value => value && typeof value.id === "string").map(value => ({
-    type:["image"].includes(value.type)?"image":(["number"].includes(value.type)?"text":"text"),
-    key:`variable-${value.id}`, sourcePath:"registry-item.json", source:"declared-variable", valueType:value.type || "string", role:value.role || "content", defaultHash:sha256(String(value.default ?? "")),
+  const variables = declared.filter(value => value && typeof value.id === "string").map(value => JSON.parse(JSON.stringify(value)));
+  const variableSlots = variables.filter(value => value.role === "content").map(value => ({
+    type:value.type === "image" ? "image" : value.type === "video" ? "video" : value.type === "audio" ? "audio" : value.type === "data" ? "data" : "text",
+    key:`variable-${value.id}`, sourcePath:"registry-item.json", source:"declared-variable", valueType:value.type || "string", role:value.role, defaultHash:sha256(String(value.default ?? "")),
   }));
   const mediaSlots = [];
   for (const file of sourceFiles) {
@@ -175,7 +177,7 @@ export function deriveCatalogItemFields({row, registryItem, files = [], factualS
   // declares a generic data slot. Guessing they are input rewrites transcripts, chart data
   // and layout tables, and creates slots that the item never offered.
   const scriptDetails = [];
-  const slots = [...visible, ...variables, ...mediaSlots, ...scriptDetails].filter(slot => slot.type !== "network" && !(decorativeOnly && slot.type === "data"));
+  const slots = [...variableSlots, ...mediaSlots, ...scriptDetails].filter(slot => slot.type !== "network" && !(decorativeOnly && slot.type === "data"));
   const slotTypes = unique(slots.map(slot => slot.type));
   const flags = {
     usesRandomUnseeded:/\bMath\s*\.\s*random\s*\(/.test(fullText),
@@ -188,9 +190,9 @@ export function deriveCatalogItemFields({row, registryItem, files = [], factualS
   const dimensions = registryItem?.dimensions || row?.dimensions || null;
   const durationSec = Number(registryItem?.duration ?? row?.duration ?? 0) || null;
   const familyTags = unique(tags.map(value => String(value).trim().toLowerCase()).filter(Boolean)).sort();
-  const contentBearing = slots.some(slot => slot.type === "text" || slot.type === "image" || slot.valueType === "number");
+  const contentBearing = visible.length > 0 || slots.some(slot => slot.type === "text" || slot.type === "image" || slot.type === "video" || slot.valueType === "number");
   const fileHashes = files.map(file => ({path:normalizeRelative(file.path), sha256:file.sha256 || sha256(file.bytes || file.text || "")})).sort((a,b)=>a.path.localeCompare(b.path));
-  return {kind:String(row?.type || registryItem?.type || "").toLowerCase().replace(/^hyperframes:/,""),dimensions,durationSec,families:familyTags,slots,slotTypes,contentBearing,decorativeOnly,flags,fileHashes};
+  return {kind:String(row?.type || registryItem?.type || "").toLowerCase().replace(/^hyperframes:/,""),dimensions,durationSec,families:familyTags,variables,variableControls:variables.filter(value=>value.role!=="content"),slots,slotTypes,contentBearing,decorativeOnly,flags,fileHashes};
 }
 
 function slotTypeForTag(tag, attr) {
@@ -287,7 +289,7 @@ export function prepareCatalogFixtureSources({root, item, registryItem, installe
     sourceHtml=sourceHtml.replace(/<body\b[^>]*>/i,match=>`${match}<script type="application/json" data-hf-slot="data:rows">{}</script>`);
   }
   const variableValues = Array.isArray(registryItem?.variables) ? registryItem.variables : [];
-  const fixtureVariableValues=fixtureContentVariableValues(variableValues);
+  const fixtureVariableValues=registryFixtureVariableValues(variableValues,item.brandTokens||{});
   for(const variable of variableValues){
     if(variable.type==="image"&&variable.role==="content")fixtureVariableValues[variable.id]=syntheticAssets.image;
   }
@@ -572,23 +574,41 @@ export async function probeCatalogWebGpu({root=process.cwd()}={}){
   const probeFile=path.join(probeDir,"probe.html");
   fs.writeFileSync(probeFile,"<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; connect-src 'none'\"></head><body>WebGPU probe</body></html>");
   let session=null;
+  const launchArgs=hyperframesBrowserLaunchArgs(flags);
   try{
-    session=await launchCatalogBrowser(puppeteer,{root,browserPath,args:hyperframesBrowserLaunchArgs(flags)});
+    session=await launchCatalogBrowser(puppeteer,{root,browserPath,args:launchArgs});
     const {browser}=session;
     const page=await browser.newPage();
     await page.goto(pathToFileURL(probeFile).href,{waitUntil:"domcontentloaded",timeout:10000});
     const probe=await page.evaluate(async()=>{
-      if(!navigator.gpu)return{available:false,reason:"navigator.gpu-missing"};
+      const timeout = promise => Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("timeout")),10000))]);
+      if(!navigator.gpu)return{available:false,adapter:{available:false},device:{created:false,reason:"navigator.gpu-missing"},reason:"navigator.gpu-missing"};
+      let adapter=null, device=null;
       try{
-        const adapter=await Promise.race([navigator.gpu.requestAdapter(),new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
-        if(!adapter)return{available:false,reason:"adapter-unavailable"};
+        adapter=await timeout(navigator.gpu.requestAdapter());
+        if(!adapter)return{available:false,adapter:{available:false},device:{created:false,reason:"adapter-unavailable"},reason:"adapter-unavailable"};
         const info=adapter.info||{};
-        if(info.isFallbackAdapter)return{available:false,reason:"fallback-adapter",info};
-        return{available:true,info};
-      }catch(error){return{available:false,reason:String(error?.message||error).slice(0,500)}};
+        try {
+          device=await timeout(adapter.requestDevice());
+          if(!device)return{available:false,adapter:{available:true,info},device:{created:false,reason:"device-unavailable"},reason:"device-unavailable",info};
+          device.destroy?.();
+          if(info.isFallbackAdapter)return{available:false,adapter:{available:true,info},device:{created:true},reason:"fallback-adapter",info};
+          return{available:true,adapter:{available:true,info},device:{created:true},info};
+        } catch(error) {
+          return{available:false,adapter:{available:true,info},device:{created:false,reason:String(error?.message||error).slice(0,500)},reason:/timeout/i.test(String(error?.message||error))?"device-timeout":"device-unavailable",info};
+        }
+      }catch(error){
+        const reason=/timeout/i.test(String(error?.message||error))?"adapter-timeout":"adapter-unavailable";
+        return{available:false,adapter:{available:false,reason},device:{created:false,reason},reason,detail:String(error?.message||error).slice(0,500)};
+      }
     });
-    return{...probe,browserGpuMode:"hardware",flags:[...flags,...hyperframesBrowserLaunchArgs().filter(value=>value.startsWith("--use-angle=")||value.startsWith("--use-gl="))]};
+    return{...probe,browserPath,launchArgs,browserGpuMode:"hardware"};
   }finally{try{await session?.close();}finally{if(fs.existsSync(probeDir))boundedRemove(probeRoot,probeDir);}}
+}
+
+export function webGpuProbeFailure(probe = {}) {
+  if (probe.available === true && probe.device?.created === true) return null;
+  return makeFailure("gpu-device-unavailable",probe.reason || "WebGPU adapter device creation failed","","environment","gpu-device");
 }
 
 // hyperframes lint/check --json print one pretty-printed JSON document (many lines), possibly after log lines.
@@ -627,13 +647,66 @@ function checkFixture(root,projectDir){
   const installed=JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8"));
   const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
   const result=spawnSync(process.execPath,[cli,"check",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:180000,maxBuffer:12*1024*1024,shell:false,windowsHide:true,env:{...oneShotCheckEnv(process.env),HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
-  if(result.error)return{pass:false,reason:"hyperframes-check-process-failed",exitCode:null,consoleErrors:[],layoutFindings:[],detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
+  if(result.error)return evaluateHyperFramesCheck({exitCode:null,processError:result.error,stderrTail:result.stderr});
   let payload=parseCliJson(result.stdout);
-  if(!payload)return{pass:false,reason:"hyperframes-check-output-invalid",exitCode:result.status,consoleErrors:[],layoutFindings:[],detail:String(result.stdout||result.stderr||"").slice(0,1600),stderrTail:String(result.stderr||"").slice(-4000)};
-  const consoleErrors=collectConsoleErrors(payload);
-  const issues=Array.isArray(payload.findings)?payload.findings:Array.isArray(payload.issues)?payload.issues:[];
-  const layoutFindings=issues.filter(row=>/layout|contrast|overflow|overlap|occlu|clipp/i.test(`${row.section||""} ${row.code||""} ${row.message||""}`));
-  return{pass:consoleErrors.length===0,reason:consoleErrors.length?"hyperframes-check-console-errors":null,exitCode:result.status,ok:payload.ok??null,consoleErrors,layoutFindings,detail:undefined,stderrTail:String(result.stderr||"").slice(-4000)};
+  return evaluateHyperFramesCheck({payload,exitCode:result.status,stdout:result.stdout,stderrTail:result.stderr});
+}
+
+function findingRows(payload) {
+  const rows=[];
+  const add=(value,section,assumeError=false)=>{
+    if(Array.isArray(value)){for(const row of value)add(row,section,assumeError);return;}
+    if(!value||typeof value!=="object")return;
+    const current=String(value.section||section||"").toLowerCase();
+    const severity=String(value.severity||value.level||value.type||"").toLowerCase();
+    if(assumeError||/error|fail/.test(severity)||value.error===true)rows.push({...value,section:current});
+  };
+  add(payload?.findings,"findings");add(payload?.issues,"issues");add(payload?.errors,"check",true);
+  for(const section of ["lint","runtime","layout","motion","contrast","craft","audio","hdr","snapshots"]){
+    const value=payload?.[section];
+    if(value&&typeof value==="object"){
+      add(value.findings,section);add(value.issues,section);add(value.errors,section,true);add(value.consoleErrors,section,true);add(value.failedRequests,section,true);
+      if(Number(value.errorCount)>0&&!rows.some(row=>row.section===section))rows.push({section,code:`${section}-errors`,message:`${value.errorCount} errors reported`});
+    }
+  }
+  return [...new Map(rows.map(row=>[`${row.section}|${row.code||row.message||JSON.stringify(row)}`,row])).values()];
+}
+
+function checkCauseForFinding(row,{browserSkipped=false}={}) {
+  const text=`${row.section||""} ${row.code||""} ${row.message||""}`.toLowerCase();
+  if(/lint/.test(text))return{cause:"lint",class:"hyperframes-lint-findings",origin:"item"};
+  if(/font|typeface/.test(text))return{cause:"font",class:/licen[cs]e|external/i.test(text)?"external-font-license-unverified":"font-load-failed",origin:/licen[cs]e|external/i.test(text)?"item":"environment"};
+  if(/webgpu|gpu.device|device creation|requestdevice/.test(text))return{cause:"gpu-device",class:"gpu-device-unavailable",origin:"environment"};
+  if(/chrome|browser|launch|startup|timed? ?out|timeout/.test(text)||browserSkipped)return{cause:"chrome-start/timeout",class:"chrome-start-timeout",origin:"environment"};
+  if(/layout|contrast|overflow|overlap|occlu|clipp|bbox|motion|craft/.test(text))return{cause:"layout",class:"render-layout-error",origin:"item"};
+  return{cause:"runtime",class:"render-script-error",origin:"item"};
+}
+
+export function evaluateHyperFramesCheck({payload=null,exitCode=null,processError=null,stdout="",stderrTail=""}={}) {
+  const tail=String(stderrTail||"").slice(-4000);
+  if(processError)return{pass:false,reason:/timed? ?out|timeout/i.test(String(processError.message))?"hyperframes-check-timeout":"hyperframes-check-process-failed",exitCode,ok:null,browserSkipped:null,errors:[],failures:[makeFailure("hyperframes-check-process-failed",String(processError.message||processError),tail,"environment","check-process")],consoleErrors:[],layoutFindings:[],detail:String(processError.message||processError).slice(0,1000),stderrTail:tail};
+  if(!payload)return{pass:false,reason:"hyperframes-check-output-invalid",exitCode,ok:null,browserSkipped:null,errors:[],failures:[makeFailure("hyperframes-check-output-invalid",String(stdout||tail||"check --json did not return valid JSON").slice(-1600),tail,"environment","check-process")],consoleErrors:[],layoutFindings:[],detail:String(stdout||tail||"").slice(-1600),stderrTail:tail};
+  const findings=findingRows(payload),consoleErrors=collectConsoleErrors(payload);
+  const count=value=>Array.isArray(value)?value.length:Number(value)||0;
+  const explicitErrors=count(payload.errorCount??payload.summary?.errorCount??payload.errors??payload.summary?.errors??0);
+  const lintErrorCount=count(payload.lint?.errorCount??payload.lint?.errors??0);
+  const errors=[...new Map([...findings,...consoleErrors].map((row,index)=>[`${row.section||row.source||""}|${row.code||row.message||row.text||index}`,row])).values()];
+  const hasExplicitFindings=explicitErrors>0||errors.length>0;
+  const browserSkipped=payload.browserSkipped===true;
+  const failures=[];
+  if(explicitErrors>0&&!errors.length&&!lintErrorCount&&!browserSkipped)failures.push(makeFailure("render-script-error",`${explicitErrors} errors reported by check --json`,tail,"item","runtime"));
+  if(lintErrorCount>0&&!findings.some(row=>/lint/i.test(`${row.section||""} ${row.code||""}`))){
+    failures.push(makeFailure("hyperframes-lint-findings",`${lintErrorCount} lint errors reported`,tail,"item","lint"));
+  }
+  if(browserSkipped&&lintErrorCount===0&&!findings.some(row=>/lint/i.test(`${row.section||""} ${row.code||""}`))){
+    failures.push(makeFailure("chrome-start-timeout","HyperFrames check skipped the browser audit","","environment","chrome-start/timeout"));
+  }
+  for(const row of errors){const typed=checkCauseForFinding(row,{browserSkipped});failures.push(makeFailure(typed.class,row.message||row.code||typed.cause,tail,typed.origin,typed.cause));}
+  if(payload.ok!==true&&!failures.length){const typed=checkCauseForFinding({section:browserSkipped?"browser":"runtime",message:"check returned ok=false"},{browserSkipped});failures.push(makeFailure(typed.class,"HyperFrames check returned ok=false",tail,typed.origin,typed.cause));}
+  if(exitCode!==0&&!failures.length)failures.push(makeFailure("hyperframes-check-process-failed",`HyperFrames check exited with status ${exitCode}`,tail,"environment","check-process"));
+  const pass=exitCode===0&&payload.ok===true&&!browserSkipped&&!hasExplicitFindings&&failures.length===0;
+  const layoutFindings=errors.filter(row=>checkCauseForFinding(row).cause==="layout");
+  return{pass,reason:pass?null:failures[0]?.class||"hyperframes-check-findings",exitCode,ok:payload.ok??null,browserSkipped,errors,failures,consoleErrors,layoutFindings,detail:undefined,stderrTail:tail};
 }
 
 function copyFixtureTree(source,target){
@@ -710,8 +783,8 @@ export function classifyCatalogFailure(message,{transparentOverlay=false}={}){
   return"catalog-qualification-failed";
 }
 
-function makeFailure(failureClass,reason,stderrTail="",origin="item"){
-  return{class:failureClass,reason:String(reason||failureClass),stderrTail:String(stderrTail||"").slice(-4000),origin};
+function makeFailure(failureClass,reason,stderrTail="",origin="item",cause=null){
+  return{class:failureClass,reason:String(reason||failureClass),stderrTail:String(stderrTail||"").slice(-4000),origin,...(cause?{cause}:{})};
 }
 
 export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,check=checkFixture,makeSheet=writeContactSheet,visualReview=reviewCatalogVisual}={}){
@@ -733,7 +806,9 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     const shape=itemShape(originalHtml),ground=itemGround(item,originalHtml,item.posterGround,registryItem);
     const sourceFiles=fixture.installedFiles.filter(row=>row.sourcePath&&/\.(?:html?|css|js|mjs)$/i.test(row.path)&&fs.existsSync(path.resolve(root,row.sourcePath))).map(row=>({path:row.path,text:fs.readFileSync(path.resolve(root,row.sourcePath),"utf8")}));
     const mechanical=catalogMechanicalCriteria({item,html:originalHtml,registryItem,sourceFiles});
-    checks.shape=shape;checks.ground=ground;checks.variables={bound:fixture.fixtureVariableValues,styleAndTimingDefaultsKept:(registryItem.variables||[]).filter(row=>row?.role!=="content").map(row=>({id:row.id,default:row.default}))};
+    checks.shape=shape;checks.ground=ground;
+    checks.sourceProbe={name:"standalone-source-probe",pass:Boolean(sourceRow&&originalHtml.trim()),shape,criteria:mechanical.criteria};
+    checks.variables={bound:fixture.fixtureVariableValues,content:(registryItem.variables||[]).filter(row=>row?.role==="content").map(row=>({id:row.id,value:fixture.fixtureVariableValues[row.id]})),styleAndTimingDefaultsKept:(registryItem.variables||[]).filter(row=>row?.role!=="content").map(row=>({id:row.id,role:row.role,default:row.default,bound:fixture.fixtureVariableValues[row.id]}))};
     checks.criteria={...mechanical.criteria};
     const assetPaths=createPlaceholderMedia(root,sourceDirectory,fixture.installedFiles);
     fixture.slots.image&&(fixture.slots.image.file=assetPaths.image);
@@ -756,6 +831,10 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     projectToRemove=path.resolve(root,fixtureRoot,`${sha256(item.id).slice(0,16)}-${fixtureKey.slice(0,16)}`);
     const rendered=await verifyFixture({root,item:fixtureItem,slots:fixture.slots,brandTokens,installed:{files:fixture.installedFiles},fixtureCacheKey:item.itemHash,renderWrapper,fixtureRoot});
     const projectDir=path.resolve(root,rendered.fixtureProject);
+    const mountEvidence=JSON.parse(fs.readFileSync(path.join(projectDir,"catalog-mount.json"),"utf8"));
+    const declaredType=String(registryItem.type||"").toLowerCase().replace(/^hyperframes:/,"");
+    checks.mount={pass:mountEvidence.registryType===`hyperframes:${declaredType}`&&((declaredType==="component"&&mountEvidence.shape==="pasted-component")||(declaredType==="block"&&mountEvidence.shape==="subcomposition")),registryType:mountEvidence.registryType,method:mountEvidence.shape,sourceShape:mountEvidence.sourceShape};
+    if(!checks.mount.pass)failures.push(makeFailure("catalog-mount-type-mismatch","fixture mount does not match the declared registry type"));
     const boundTextValues=[...Object.values(fixture.slots.text||{}),...stringValues(fixture.slots.data||{}),...numberValues(fixture.slots.data||{}),...Object.values(fixture.fixtureVariableValues).map(String),...fixture.shippedText];
     const isTransparentOverlay=fixture.item.decorativeOnly&&/overlay/.test(`${item.id} ${(item.tags||[]).join(" ")} ${(item.category||[]).join(" ")}`.toLowerCase());
     const network=await auditPage({root,projectDir,boundTextValues,decorativeConstants:fixture.decorativeConstants||[],transparentOverlay:isTransparentOverlay,webgpu:item.flags?.webgpu===true});
@@ -770,7 +849,7 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
       try{probe=await probeCatalogWebGpu({root});}
       catch(error){probe={available:false,reason:String(error?.message||error).slice(0,500),stderrTail:String(error?.stderrTail||"").slice(-4000)};}
       checks.webgpu={pass:probe.available===true,probe};
-      if(!checks.webgpu.pass)failures.push(makeFailure("webgpu-unavailable",checks.webgpu.probe.reason||"no usable hardware WebGPU adapter was reported",checks.webgpu.probe.stderrTail||"","environment"));
+      if(!checks.webgpu.pass)failures.push(webGpuProbeFailure(checks.webgpu.probe));
     }else checks.webgpu={pass:true,skipped:true};
     const firstPath=path.resolve(root,rendered.renderPath);
     const duration=fixture.slots.timing.durationSec;
@@ -814,9 +893,12 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
     checks.determinism={pass:diffs.length===0,first:firstHashes.map(({timestampSec,sha256})=>({timestampSec,sha256})),second:secondHashes,diffs,criterion:"F5",x7Repair:{applied:Boolean(item.flags?.usesRandomUnseeded||item.flags?.usesDateNow),seed:item.flags?.usesRandomUnseeded||item.flags?.usesDateNow?Number.parseInt(String(item.itemHash).slice(0,8),16)>>>0:null}};
     if(!checks.determinism.pass){const failure=makeFailure("non-deterministic-frames",`${diffs.length} sampled frames differ between independent renders`);failure.criterion="F5";failures.push(failure);}
     checks.lint=lint(root,projectDir);
-    if(!checks.lint.pass)failures.push(makeFailure(checks.lint.reason==="lint-process-failed"?"lint-process-failed":"hyperframes-lint-findings",checks.lint.detail||checks.lint.reason||"HyperFrames lint failed",checks.lint.stderrTail||""));
+    if(!checks.lint.pass)failures.push(makeFailure(checks.lint.reason==="lint-process-failed"?"lint-process-failed":"hyperframes-lint-findings",checks.lint.detail||checks.lint.reason||"HyperFrames lint failed",checks.lint.stderrTail||"",checks.lint.origin||"item","lint"));
     checks.hyperframesCheck=check(root,projectDir);
-    if(!checks.hyperframesCheck.pass)failures.push(makeFailure(checks.hyperframesCheck.reason||"render-script-error","hyperframes check reported console errors or could not produce an audit report",checks.hyperframesCheck.stderrTail||""));
+    if(!checks.hyperframesCheck.pass){
+      const typed=checks.hyperframesCheck.failures?.length?checks.hyperframesCheck.failures:[makeFailure(checks.hyperframesCheck.reason||"render-script-error","HyperFrames check did not pass its complete JSON/browser gate",checks.hyperframesCheck.stderrTail||"","item","runtime")];
+      failures.push(...typed);
+    }
     const sheetPath=path.join(root,"build/qualification/catalog_items/contact_sheets",`${item.id}.jpg`);
     try{contactSheet=await makeSheet(root,firstFrames,sheetPath);}catch(error){failures.push(makeFailure("contact-sheet-generation-failed",error.message,error.stderrTail||"","environment"));}
     const posterRow=fixture.installedFiles.find(row=>/preview\/poster\.(?:png|jpe?g|webp)$/i.test(row.path));
@@ -829,10 +911,11 @@ export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,i
   }catch(error){
     const message=String(error?.message||error),stderr=String(error?.stderrTail||"");
     const failureClass=classifyCatalogFailure(`${message}\n${stderr}`);
-    failures.push(makeFailure(failureClass,message,stderr,failureClass==="webgpu-unavailable"||failureClass==="frame-sampling-failed"||failureClass==="gpu-render-failed"||failureClass==="catalog-browser-cleanup-failed"?"environment":"item"));
+    const origin=failureClass==="webgpu-unavailable"||failureClass==="frame-sampling-failed"||failureClass==="gpu-render-failed"||failureClass==="catalog-browser-cleanup-failed"?"environment":"item";
+    failures.push(makeFailure(failureClass,message,stderr,origin,failureClass==="webgpu-unavailable"?"gpu-device":failureClass==="render-layout-error"?"layout":failureClass==="render-script-error"?"runtime":null));
     if(item?.flags?.webgpu&&!checks.webgpu){
-      try{const probe=await probeCatalogWebGpu({root});checks.webgpu={pass:probe.available===true,probe};if(!probe.available)failures.push(makeFailure("webgpu-unavailable",probe.reason||"no hardware WebGPU adapter was reported","","environment"));}
-      catch(probeError){const probeReason=String(probeError?.message||probeError);checks.webgpu={pass:false,probe:{available:false,reason:probeReason,stderrTail:String(probeError?.stderrTail||"").slice(-4000)}};failures.push(makeFailure("webgpu-unavailable",probeReason,String(probeError?.stderrTail||""),"environment"));}
+      try{const probe=await probeCatalogWebGpu({root});checks.webgpu={pass:probe.available===true,probe};if(!probe.available)failures.push(webGpuProbeFailure(probe));}
+      catch(probeError){const probeReason=String(probeError?.message||probeError);checks.webgpu={pass:false,probe:{available:false,reason:probeReason,stderrTail:String(probeError?.stderrTail||"").slice(-4000)}};failures.push(webGpuProbeFailure(checks.webgpu.probe));}
     }
     return{status:"FAIL",checks:{...checks,execution:{pass:false,reason:message,stderrTail:stderr}},failures,reasons:[...new Set(failures.map(row=>row.reason))],itemHash:item?.itemHash||null,implementationHash,renderedAt,contactSheet:contactSheet?.path||null,contactSheetBytes:contactSheet?.bytes||null,contactSheetSha256:contactSheet?.sha256||null};
   }finally{

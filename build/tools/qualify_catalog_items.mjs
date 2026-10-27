@@ -5,7 +5,6 @@ import path from "node:path";
 import {Worker,isMainThread,parentPort} from "node:worker_threads";
 import {pathToFileURL} from "node:url";
 import {catalogImplementationHash,qualifyCatalogItem,sha256} from "./lib/catalog_item_qualification.mjs";
-import {catalogQualificationIsCurrent} from "./lib/catalog_qualification_identity.mjs";
 import {removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT=process.cwd();
@@ -14,6 +13,7 @@ const QUALIFICATION_ROOT="build/qualification/catalog_items";
 const INTAKE="build/qualification/catalog_items/intake.json";
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
+// UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/component-quality-bar.md — qualification evidence is reused only for the same item and implementation identity.
 
 function parseArgs(argv){
   const options={only:[],max:null};
@@ -26,10 +26,24 @@ function parseArgs(argv){
   return options;
 }
 
+function isEnvironmentRetryFailure(failure){
+  const cause=String(failure?.cause||"");
+  const failureClass=String(failure?.class||"");
+  return ["chrome-start/timeout","gpu-device","check-process"].includes(cause)
+    || /^(?:chrome-start-timeout|gpu-device-unavailable|hyperframes-check-(?:process-failed|output-invalid|timeout))$/.test(failureClass)
+    || /catalog-cache-file-(?:missing|hash-mismatch)|catalog-registry-item-missing/.test(failureClass);
+}
+
+export function catalogQualificationRecordIsReusable(record,item,implementationHash){
+  if(!record||!item||record.itemHash!==item.itemHash||record.implementationHash!==implementationHash)return false;
+  if(record.status==="PASS")return true;
+  if(record.status!=="FAIL"||!Array.isArray(record.failures)||!record.failures.length)return false;
+  return record.failures.every(failure=>failure?.origin==="item"&&!isEnvironmentRetryFailure(failure));
+}
+
 function currentRecord(root,item,implementationHash){
   const file=path.join(root,QUALIFICATION_ROOT,`${item.id}.json`);
-  // Only a current PASS is reused; a FAIL (often environmental, e.g. catalog-cache-file-missing) is always re-qualified.
-  try{const record=readJson(file);return catalogQualificationIsCurrent(record,item,implementationHash)?record:null;}catch{return null;}
+  try{const record=readJson(file);return catalogQualificationRecordIsReusable(record,item,implementationHash)?record:null;}catch{return null;}
 }
 
 function validateCachedItem(root,item){
@@ -122,15 +136,15 @@ export async function qualifyCatalogItems({root=ROOT,only=[],max=null,qualify=qu
   const selectedIds=new Set(items.map(item=>item.id.toLowerCase()));
   const unresolved=(Array.isArray(intake.items)?intake.items:[]).filter(row=>row.status==="pending"&&(!selectedNames.size||selectedIds.has(String(row.name).toLowerCase()))&&!index.items.some(item=>item.id.toLowerCase()===String(row.name).toLowerCase()));
   if(unresolved.length)throw new Error(`pending catalog intake items are absent from the current index: ${unresolved.map(row=>row.name).join(", ")}; rebuild the index first`);
-  if(Number.isInteger(max))items=items.slice(0,max);
   const implementationHash=implementationHashOverride||catalogImplementationHash(root),skipped=[],pending=[];
   for(const item of items){const prior=currentRecord(root,item,implementationHash);if(prior)skipped.push(prior);else pending.push(item);}
+  const pendingBatch=Number.isInteger(max)?pending.slice(0,max):pending;
   const cores=os.cpus().length||2,poolSize=Math.max(1,Math.min(4,cores-2));
   let completedCount=0;
-  const onComplete=result=>{completedCount++;process.stdout.write(`CATALOG_QUALIFY item=${result.name} status=${result.status} completed=${completedCount}/${pending.length}\n`);};
+  const onComplete=result=>{completedCount++;process.stdout.write(`CATALOG_QUALIFY item=${result.name} status=${result.status} completed=${completedCount}/${pendingBatch.length}\n`);};
   const completed=qualify===qualifyCatalogItem
-    ?await runQualificationWorkerPool(root,pending,poolSize,implementationHash,onComplete)
-    :await runPool(pending,poolSize,async item=>{
+    ?await runQualificationWorkerPool(root,pendingBatch,poolSize,implementationHash,onComplete)
+    :await runPool(pendingBatch,poolSize,async item=>{
       const cached=validateCachedItem(root,item),registryItemPath=item.registryItemPath?path.resolve(root,item.registryItemPath):null;
       let registryItem=null;try{registryItem=registryItemPath&&fs.existsSync(registryItemPath)?readJson(registryItemPath):null;}catch{}
       let result;
@@ -142,8 +156,8 @@ export async function qualifyCatalogItems({root=ROOT,only=[],max=null,qualify=qu
     },async result=>onComplete(result));
   const allRecords=[...skipped,...completed];
   updateIntake(root,completed);
-  const pass=completed.filter(row=>row.status==="PASS").length,fail=completed.filter(row=>row.status==="FAIL").length,unreviewed=completed.filter(row=>row.status==="UNREVIEWED").length;
-  const summary={pass,fail,unreviewed,skipped:skipped.length,pool:poolSize,total:items.length,implementationHash,records:allRecords};
+  const pass=completed.filter(row=>row.status==="PASS").length,fail=allRecords.filter(row=>row.status==="FAIL").length,unreviewed=allRecords.filter(row=>row.status==="UNREVIEWED").length;
+  const summary={pass,fail,unreviewed,skipped:skipped.length,pool:poolSize,total:items.length,pending:pending.length,batchLimit:Number.isInteger(max)?max:null,implementationHash,records:allRecords};
   process.stdout.write(`CATALOG_QUALIFY pass=${pass} fail=${fail} unreviewed=${unreviewed} skipped=${skipped.length}\n`);
   return summary;
 }
