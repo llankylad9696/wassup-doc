@@ -8587,3 +8587,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Running: daily maintenance attempt 3 (.tmp/maint/daily_20261027c.*, task bdod42rku); `claude_bridge.mjs watch` (task bc4zcpc96):
   when it exits with BRIDGE_PENDING, answer via bridge-haiku agents (pending-groups --max-requests 4), submit-answers, restart watch.
   Lane W777. Usage 5h 58% / weekly 72%.
+
+## UPDATE 659 (2026-10-27 04:10) - W777 collected; pre-existing test failures fixed; warm-check daemon fixed; adopt attempt 4
+- W777 collected (1632cc7f1, 7da53fbfe; rule chapter-motion-intent).
+- Pre-existing failures at HEAD fixed: Remotion catalog identity read without records crashed P11/P00 fixture projects and masked
+  W688c's synthetic-label check (e3b0fa5c0); hyperframes check now one-shot (CI=1) so no 5-minute warm Chrome daemon holds each
+  throwaway project (b293541ea; guard in test_process_tree); temp cleanup backs off for Windows locks.
+- Adopt attempt 3 (base 6d4944c1f) stopped deliberately: its base lacked those fixes, so its affected-tests gate was certain to fail.
+  Candidate removed link-safe, empty branch deleted. Attempt 4 started from HEAD (.tmp/maint/daily_20261027d.*).
+- Bridge watcher running (task bg41vperz, wakes only for requests < 24 h old). No lanes running.
