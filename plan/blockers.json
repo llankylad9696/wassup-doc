@@ -255,6 +255,13 @@
       "status": "running",
       "job": "maintenance_daily.mjs",
       "budgetMin": 330
+    },
+    {
+      "id": "CATALOG-COMPONENT-MOUNT-SIZE",
+      "source": "director review of bridge request 063b45098bfe (aurora-drift requalification, 2026-10-27)",
+      "summary": "installed component aurora-drift renders only a 427x240 field top-left then fades to blank by 90% on the #fcfcfd ground: suspected component mount sizing in the catalog qualification harness (not full-frame). Item already FAIL at HEAD (slot checks). Check whether other components show the same crop once the update finishes.",
+      "status": "waiting",
+      "waitingOn": "gated update HF-UPDATE-0.8.207 results (catalog_items statuses) to count components with the same crop"
     }
   ]
 }
