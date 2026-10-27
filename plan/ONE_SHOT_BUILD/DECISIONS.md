@@ -885,3 +885,9 @@ Enforcement (rule upstream-conformance): test_upstream_conformance.mjs (every in
 the 2026-10-27 uncited inventory of 89 files only shrinks) and plan/tools/upstream_order_guard.mjs in lane.sh (orders from W791 that
 change integration code are refused without official Design refs). Trigger case: the catalog qualification harness mounted
 components as sub-compositions; the registry skill (wiring-components.md) and `add --json` say components are pasted into the host.
+
+## 2026-10-27 Catalog harness made conformant to the official HyperFrames docs; resumable qualification; 13 official skills (user)
+User (verbatim): "Approved: make the catalog harness conformant to the official HyperFrames docs (components pasted, variables by
+declared role, WebGPU per docs), make qualification resumable per item, install the 13 missing official skills, then rerun the update
+on 0.8.208." Render-failure rule: this is the approved permanent fix for the auto-adopt failure at hyperframes-item-qualification
+(90 min spawn cap, ETIMEDOUT, 2026-10-27). Order W791 carries the harness work with official Design refs (rule upstream-conformance).
