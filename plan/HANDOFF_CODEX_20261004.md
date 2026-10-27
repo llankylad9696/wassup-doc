@@ -8615,3 +8615,15 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Attempt 6 running (.tmp/maint/daily_20261027f.*). Rule: no concurrent renders/tests while it renders. Bridge watcher bg41vperz
   (until ~08:45 local) serves the candidate's tie-breaks.
 - Also: pulse daemon pattern accepts `claude_bridge.mjs watch` (df46b975d).
+
+## UPDATE 662 (2026-10-27 07:05) - render failure paused for user approval (standing rule); proposal written
+- Adopt attempt 6 (credentials fixed) failed at baseline again: 0.8.200 treatment fixture "[FrameCapture] Composition has zero
+  duration / Runtime ready: false", failedStage "Checking browser GPU". Reproduced in main on an idle machine (HyperFrames' own retry
+  failed too; captures 49.7 s and 46.8 s vs the 45 s playerReadyTimeout). Classified as a readiness timeout on this hardware.
+- Per the user's render-failure rule (no blind retries; approval before a project-wide fix) render work is PAUSED. My earlier
+  auto-retry commit a86c3c33c was reverted (309579b44). Proposal: plan/RENDER_FAILURE_PROPOSAL_20261027.md
+  (PRODUCER_PLAYER_READY_TIMEOUT_MS=180000 in the render wrapper, recorded with its basis + readiness telemetry). Ledger
+  RENDER-READY-TIMEOUT waits on the user.
+- On approval: implement in hyperframes_render_wrapper.mjs + config + test, re-run `node build/tools/maintenance_daily.mjs`
+  (gated adopt to 0.8.206; candidate requalifies catalog + treatments with credentials via ENGINE_ENV_FILE), collect via
+  plan/tools/collect_auto_adopt.sh, then ship #1.
