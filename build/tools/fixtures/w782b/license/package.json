@@ -1,0 +1,10 @@
+{
+  "name": "w782b-license-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "fixture-granted-dep": "1.2.3",
+    "fixture-license-stranger": "2.0.0",
+    "fixture-versioned-dep": "1.2.4"
+  }
+}
