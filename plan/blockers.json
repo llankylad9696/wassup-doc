@@ -233,6 +233,13 @@
       "status": "ordered",
       "waitingOn": "W790 (fingerprint backoff 15 s->15 min + one-line repeat log); then release #1 syncs it to the channel and the watcher restarts on adoption. Log file reclaim after W790 lands via the channel stale-state sweep, never by hand",
       "order": "W790"
+    },
+    {
+      "id": "GPU-ENCODER-PROBE-TIMEOUT",
+      "source": "2026-10-27 render logs + direct probe",
+      "summary": "HyperFrames gpuEncoder probe (chunk-UUFY6A7I.js canUseGpuEncoder, GPU_PROBE_TIMEOUT_MS2=2000) times out on Intel QSV here (h264_qsv init 2.3-6.4 s, exit 0), so --gpu renders fall back to CPU libx264; MX570 A has no NVENC (OpenEncodeSessionEx unsupported device). No env override exists; we do not patch node_modules",
+      "status": "waiting",
+      "waitingOn": "user: approve an upstream report via npx hyperframes feedback (outward-facing); plus browser-GPU A/B timing (Iris vs MX570) once renders resume"
     }
   ]
 }
