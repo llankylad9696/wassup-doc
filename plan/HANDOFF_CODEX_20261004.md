@@ -8938,3 +8938,19 @@ Sequence:
 - Storage: workspace 96 GB vs 43 GB budget (channels 64.5 GB = validation-episode intermediates, keep until the episode closes;
   worktrees 17.6 GB; .worktrees/ENG-rel is clean and contained in channel/titanic-works -> retire candidate). Disk 110 GB free.
 - Chain blc302g54 still on W781 (gate tests). Wake task bjm39bkkp at 21:51.
+
+## UPDATE 686 (2026-10-27 ~21:30 local) - W795 partial (sandbox); W795b running on a sanitized app copy; audio-id verified
+- W795 (Sol) finished PARTIAL: the lane sandbox cannot read %LOCALAPPDATA%/Programs/HyperFrames or %APPDATA%/HyperFrames. Its
+  facts.md (in .worktrees/W795, uncollected) has 9 gaps G0-G8 from public skills: G0 chapter <audio> has no id
+  (p_render_adapters.mjs:220; SKILL.md contract 8), G1 rendered motion audit vs film.md/motion.md, G2 captions track per
+  captions.md, G3 Studio editability, G4 overlay occlusion per overlays.md, G5 media-use route, G6 typed render failure causes,
+  G7 `doctor --json` readiness, G8 STORYBOARD.md projection. Also: engine already sets HYPERFRAMES_NO_TELEMETRY=1 for its CLI
+  children (hyperframes_render_wrapper.mjs:158,200,324).
+- Director check of G0: 2 s render with CLI 0.8.200 --gpu, audio with and without id -> both mixed (mean -21.1 dB). Conformance fix
+  (add the id), not a live audio loss. Scratch: scratchpad/audioid.
+- Sanitized app copy placed in .worktrees/W795/.tmp/app_b491 (gitignored; skills/, shared/, package.json, runtime-packs, vendor pins,
+  agent-cli tree, AppData field SHAPES only, asar/ sources without node_modules/media: main/mcpServer.mjs + routes, agentHarness,
+  lessons/ craft lessons, installer/film). W795b (Sol, LANE_WORKTREE=.worktrees/W795, task b2hicew20) revises W795 facts.md from it.
+  Next on its result: collect W795 facts (copy facts.md + reports, commit), director decisions, then one conformance build order
+  (G0 audio id + accepted hard-code rows) queued after W793 in the one-lane-at-a-time sequence.
+- Chain blc302g54: W781 COLLECT_OK; W786 gate running.
