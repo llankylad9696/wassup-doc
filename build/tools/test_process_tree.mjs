@@ -179,7 +179,9 @@ try {
 {
   const checkSpawners = scriptFiles(path.join(ROOT, "build/tools"))
     .filter(file => !/(^|[\\/])test_[^\\/]+\.mjs$/.test(file) && /\.mjs$/.test(file))
-    .filter(file => { const text = fs.readFileSync(file, "utf8"); return /spawnSync\([^)]*\bcli\b[^)]*,\s*["']check["']/.test(text) || /runHyperFrames\([^)]*\[\s*["']check["']/.test(text); });
+    .filter(file => { const text = fs.readFileSync(file, "utf8"); return /spawnSync\([^)]*\bcli\b[^)]*,\s*["']check["']/.test(text) || /runHyperFrames\([^)]*\[\s*["']check["']/.test(text)
+      // an args array handed to a spawn helper (treatment_check_gate: ["check", projectDir, "--json", ...]) is a check site too
+      || /\[\s*["']check["']\s*,\s*projectDir\b/.test(text); });
   for (const file of checkSpawners) assert.match(fs.readFileSync(file, "utf8"), /oneShotCheckEnv\(/, `${path.relative(ROOT, file)} spawns hyperframes check without oneShotCheckEnv`);
   assert.ok(checkSpawners.length >= 4, `the check-spawn scan still finds the engine's check sites (found ${checkSpawners.length})`);
 }
