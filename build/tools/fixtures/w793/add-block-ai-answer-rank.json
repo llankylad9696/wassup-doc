@@ -1,0 +1,39 @@
+{
+    "name":  "ai-answer-rank",
+    "requestedVars":  {
+                          "prompt":  "Captured prompt",
+                          "lead":  "Captured lead",
+                          "rowA":  "Captured A",
+                          "rowB":  "Captured B",
+                          "rowC":  "Captured C",
+                          "brand":  "Captured brand",
+                          "brandRank":  "1",
+                          "accent":  "#aabbcc",
+                          "ink":  "#112233",
+                          "ground":  "#fefefe"
+                      },
+    "status":  0,
+    "error":  null,
+    "recipe":  {
+                   "ok":  true,
+                   "name":  "ai-answer-rank",
+                   "type":  "hyperframes:block",
+                   "typeDir":  "blocks",
+                   "snippet":  "\u003cdiv data-composition-id=\"ai-answer-rank\" data-composition-src=\"compositions/ai-answer-rank.html\" data-duration=\"9\" data-width=\"1080\" data-height=\"1080\" data-variable-values=\u0027{\"prompt\":\"Captured prompt\",\"lead\":\"Captured lead\",\"rowA\":\"Captured A\",\"rowB\":\"Captured B\",\"rowC\":\"Captured C\",\"brand\":\"Captured brand\",\"brandRank\":\"1\",\"accent\":\"#aabbcc\",\"ink\":\"#112233\",\"ground\":\"#fefefe\"}\u0027\u003e\u003c/div\u003e",
+                   "variablesApplied":  [
+                                            "prompt",
+                                            "lead",
+                                            "rowA",
+                                            "rowB",
+                                            "rowC",
+                                            "brand",
+                                            "brandRank",
+                                            "accent",
+                                            "ink",
+                                            "ground"
+                                        ],
+                   "warnings":  [
+
+                                ]
+               }
+}

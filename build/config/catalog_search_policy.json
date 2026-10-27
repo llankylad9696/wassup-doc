@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "onDevice": true,
+  "sendSearchMissReports": false,
+  "maxResultsPerQuery": 24
+}

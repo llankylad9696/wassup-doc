@@ -6,7 +6,7 @@ import path from "node:path";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {computeRegistryHash} from "./lib/capability_registry.mjs";
 import {lockAndCompileStoryboard, writeRenderInputAtomic} from "./p10_lock_compile.mjs";
-import {renderChapters, validateChapterManifest, verifyReusableChapterOutput} from "./p11_render_chapters.mjs";
+import {renderChapters, validateChapterManifest, verifyReusableChapterOutput, snapshotCatalogChapterReview} from "./p11_render_chapters.mjs";
 import {renderGraphHash} from "./lib/render_graph.mjs";
 import {chapterFingerprint, sha256File} from "./lib/render_fingerprint.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
@@ -34,6 +34,19 @@ try {
   fs.cpSync(new URL("../intelligence",import.meta.url),path.join(root,"build/intelligence"),{recursive:true});
   fs.mkdirSync(path.join(root,"build/tools"),{recursive:true});fs.copyFileSync(new URL("./render_chapter.mjs",import.meta.url),path.join(root,"build/tools/render_chapter.mjs"));
   fs.mkdirSync(path.join(root,"build/treatments"),{recursive:true});fs.copyFileSync(new URL("../treatments/still-motion.mjs",import.meta.url),path.join(root,"build/treatments/still-motion.mjs"));
+  const pinnedHyperFramesVersion=JSON.parse(fs.readFileSync(path.join(root,"build/config/hyperframes_registry_hashes.json"),"utf8")).pinnedHyperFramesVersion;
+  fs.mkdirSync(path.join(root,"node_modules/hyperframes"),{recursive:true});fs.writeFileSync(path.join(root,"node_modules/hyperframes/package.json"),JSON.stringify({version:pinnedHyperFramesVersion,bin:{hyperframes:"bin/hyperframes.mjs"}}));
+  const catalogChapterDir=path.join(root,"videos",episode,"chapters","catalog-fixture"),catalogSheet=path.join(catalogChapterDir,".hyperframes","catalog-review","beats.jpg");
+  fs.mkdirSync(path.dirname(catalogSheet),{recursive:true});fs.writeFileSync(catalogSheet,"fixture contact sheet");
+  let snapshotArgs=[];
+  const snapshot=snapshotCatalogChapterReview({context:{root,episode,runId:"pipeline-run-fixture"},chapterInput:{chapterId:"catalog-fixture",presentationStartMs:0,presentationEndMs:1000},
+    renderGraph:{nodes:[{kind:"visual",treatmentId:"catalog:fixture-item",wordStartMs:0,wordEndMs:1000}]},composition:{compositionId:`p11-${episode}-catalog-fixture`},
+    run:(_exe,args)=>{snapshotArgs=args;return{status:0,stdout:JSON.stringify({ok:true,contactSheets:[catalogSheet]})};}});
+  assert.equal(snapshot.status,"PASS");assert.deepEqual(snapshot.sheetPaths,[path.relative(root,catalogSheet).replaceAll("\\","/")]);
+  assert(snapshotArgs.includes("snapshot")&&snapshotArgs.includes("--review")&&snapshotArgs.includes("--composition")&&snapshotArgs.includes("--json"),"P11 calls the pinned composition review command after its chapter check");
+  const failedSnapshot=snapshotCatalogChapterReview({context:{root,episode,runId:"pipeline-run-fixture"},chapterInput:{chapterId:"catalog-fixture",presentationStartMs:0,presentationEndMs:1000},
+    renderGraph:{nodes:[{kind:"visual",treatmentId:"catalog:fixture-item",wordStartMs:0,wordEndMs:1000}]},run:()=>({status:1,stderr:"private provider error"})});
+  assert.equal(failedSnapshot.status,"FAILED");assert.doesNotMatch(fs.readFileSync(path.join(catalogChapterDir,"catalog-review.snapshot.json"),"utf8"),/private provider error/);
   fs.mkdirSync(path.join(root,"assets"),{recursive:true}); fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"voice");
   const selectedAsset=`videos/${episode}/_work/pipeline-run-fixture/visual.bin`;const selectedAssetFile=path.join(root,selectedAsset);fs.mkdirSync(path.dirname(selectedAssetFile),{recursive:true});fs.writeFileSync(selectedAssetFile,sourceBytes);
   fs.mkdirSync(path.join(root,"videos",episode,"chapters"),{recursive:true});

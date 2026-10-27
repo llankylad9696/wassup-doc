@@ -1,0 +1,27 @@
+{
+    "name":  "agent-cursor",
+    "requestedVars":  {
+                          "agent_name":  "Captured agent",
+                          "steps":  "Captured steps",
+                          "targets":  "Captured targets",
+                          "accent":  "#aabbcc"
+                      },
+    "status":  0,
+    "error":  null,
+    "recipe":  {
+                   "ok":  true,
+                   "name":  "agent-cursor",
+                   "type":  "hyperframes:component",
+                   "typeDir":  "components",
+                   "snippet":  "\u003c!-- paste from compositions/components/agent-cursor.html into your composition --\u003e",
+                   "variablesApplied":  [
+                                            "agent_name",
+                                            "steps",
+                                            "targets",
+                                            "accent"
+                                        ],
+                   "warnings":  [
+
+                                ]
+               }
+}

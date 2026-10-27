@@ -20,6 +20,8 @@ import {runFinalMediaQa, requireFinalMediaQaPass} from "./final_media_qa.mjs";
 import {resolveStaticSpanEvidence} from "./render_oracle.mjs";
 import {appendFreshnessLedgerRow, assessFreshnessGate, episodeChoicesSignature, loadFreshnessPolicy, readFreshnessLedger} from "./channel_freshness.mjs";
 
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — P12 carries snapshot --review sheet paths as review evidence.
+
 export const P12_LICENSE_BASIS = Object.freeze({
   "public-domain": "public-domain",
   cc0: "public-domain",
@@ -195,6 +197,34 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const dataValues = dataValueIds.size ? read(context, "P04", "data-values", "DataValueSetV1") : null;
   const audioCredits = p12AudioCredits(music, sfx), dataCredits = p12DataCredits({root, graph, dataValues});
   const chapterManifest = JSON.parse(fs.readFileSync(safeProjectFile(root, `videos/${episode}/chapters/render_manifest.json`), "utf8"));
+  const catalogReviewEvidence = [];
+  for (const chapter of chapterManifest.chapters || []) {
+    const relative = `videos/${episode}/chapters/${chapter.id}/catalog-review.snapshot.json`, file = safeProjectFile(root, relative, "P12 catalog review snapshot evidence");
+    const chapterInput = chapterIndex.chapters.find(row => row.chapterId === chapter.id);
+    if (!chapterInput) fail("MISSING_FIELD", `P12 catalog review evidence has no current chapter input: ${chapter.id}`);
+    const hasCatalogItem = (graph.nodes || []).some(node => {
+      if (node?.kind !== "visual" || !(Number(node.wordStartMs) < Number(chapterInput.presentationEndMs) && Number(node.wordEndMs) > Number(chapterInput.presentationStartMs))) return false;
+      const parameters = node.treatmentParameters || {};
+      return String(node.treatmentId || "").startsWith("catalog:") || Boolean(parameters.catalogItemId || parameters.catalogItem?.id || parameters.catalogItem?.registry || parameters.remotionSidecarLayer?.item?.id || parameters.remotionSidecarLayer?.item?.catalogItemId);
+    });
+    if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) {
+      if (hasCatalogItem) fail("MISSING_FIELD", `P12 catalog review snapshot is missing for catalog chapter: ${chapter.id}`);
+      continue;
+    }
+    let snapshot;
+    try { snapshot = JSON.parse(fs.readFileSync(file, "utf8")); } catch { fail("STALE_CHECKPOINT", `P12 catalog review snapshot evidence is malformed: ${chapter.id}`); }
+    if (snapshot?.schemaVersion !== "CatalogReviewSnapshotV1" || snapshot.episodeId !== episode || snapshot.runId !== context.runId || snapshot.chapterId !== chapter.id || !["PASS","FAILED"].includes(snapshot.status) || !Array.isArray(snapshot.sheetPaths))
+      fail("STALE_CHECKPOINT", `P12 catalog review snapshot identity is stale: ${chapter.id}`);
+    if (hasCatalogItem && snapshot.status === "PASS" && !snapshot.sheetPaths.length) fail("MISSING_FIELD", `P12 catalog review returned no contact sheets for catalog chapter: ${chapter.id}`);
+    const sheetPaths = [];
+    for (const sheetPath of snapshot.sheetPaths) {
+      if (typeof sheetPath !== "string") fail("STALE_CHECKPOINT", `P12 catalog review sheet path is malformed: ${chapter.id}`);
+      const sheetFile = safeProjectFile(root, sheetPath, "P12 catalog review sheet");
+      if (!fs.existsSync(sheetFile) || !fs.lstatSync(sheetFile).isFile() || fs.lstatSync(sheetFile).isSymbolicLink()) fail("STALE_CHECKPOINT", `P12 catalog review sheet is missing or unsafe: ${chapter.id}`);
+      sheetPaths.push({path:sheetPath,sha256:sha256File(sheetFile)});
+    }
+    catalogReviewEvidence.push({chapterId:chapter.id,status:snapshot.status,evidence:{path:relative,sha256:sha256File(file)},sheetPaths,...(snapshot.error?{error:snapshot.error}:{})});
+  }
   const finalRelative = assembly.finalPath;
   const finalFile = safeProjectFile(root, finalRelative, "assembled final");
   if (!fs.existsSync(finalFile) || sha256File(finalFile) !== assembly.finalHash) fail("STALE_CHECKPOINT", "P12 assembled final bytes changed before package collection");
@@ -257,7 +287,8 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, renderGraph: graph, renderAssets, audioPlan: {music, sfx}, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft, audioCredits, dataCredits,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
-    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), finalMediaQa: finalMediaQaBinding, chapterAudit, chapterReview, independentReview};
+    clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), finalMediaQa: finalMediaQaBinding, chapterAudit, chapterReview, independentReview,
+    reviewerEvidence:{scope:"P12_CHAPTERS",catalogReviewSnapshots:catalogReviewEvidence}};
 }
 
 function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}

@@ -369,6 +369,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/catalog_search_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/skill_freshness.json",
       "tier": "HARDCODED"
     },
@@ -509,6 +513,9 @@
       ],
       "status": "enforced"
     },
+    {"id": "catalog-intent-search-evidence", "statement": "Catalog selection ranks by the pinned official `hyperframes catalog --query --type --json` envelope and records the tier that answered; report_gap search-miss lines are evidence only and are never executed (sendSearchMissReports false).", "source": "User 2026-10-27 (verbatim): \"Approved: enable the HyperFrames on-device catalog search tier (onDevice true). Keep search-miss reports off.\"; hyperframes-registry references/search.md", "enforcement": [{"kind": "validator", "file": "build/tools/lib/catalog_intent_search.mjs", "symbol": "searchCatalog"}, {"kind": "test", "file": "build/tools/test_w793_catalog_selection.mjs", "symbol": "searchCatalog", "assertion": "report_gap is evidence only and is never run"}], "status": "enforced"},
+    {"id": "catalog-declared-variable-mounts", "statement": "Declared catalog variables are passed per mount with data-variable-values exactly as the pinned CLI add --vars recipe writes them; source substitution only for undeclared content, each hash-evidenced.", "source": "hyperframes-registry SKILL.md Wiring (\"An item keeps its own variables; set them for one mount with data-variable-values\"); rule upstream-conformance", "enforcement": [{"kind": "validator", "file": "build/tools/lib/generic_catalog_emission.mjs", "symbol": "buildCatalogVariableValues"}, {"kind": "test", "file": "build/tools/test_w793_catalog_selection.mjs", "symbol": "buildCatalogVariableValues", "assertion": "block variable JSON matches the captured add --vars recipe"}], "status": "enforced"},
+    {"id": "p07-official-skill-reuse-identity", "statement": "P07 carries the configured official skill sections verbatim (bounded, hashed, cited) in its stable prefix, and their hash joins P07 reuse identity; a missing configured section fails closed.", "source": "User 2026-10-27 (verbatim): \"once everything is installed it should be used where appropriate in the engine or project or be able to be used where appropriate by the director running the video piplines\"", "enforcement": [{"kind": "validator", "file": "build/tools/lib/official_skill_sections.mjs", "symbol": "skillSections"}, {"kind": "test", "file": "build/tools/test_w793_catalog_selection.mjs", "symbol": "skillSections", "assertion": "a changed official skill section invalidates P07 reuse"}], "status": "enforced"},
     {
       "id": "upstream-conformance",
       "statement": "Everything HyperFrames, the HyperFrames app/CLI and Remotion (install, catalogue and template use, wiring, rendering) is done exactly as their official docs, sites, skills and CLI output say; never a guessed or invented path. Every engine integration file cites the official source it follows (UPSTREAM-DOCS: line); the uncited inventory only shrinks; orders from W791 that change integration files cite official design refs.",
@@ -4240,6 +4247,7 @@
       "status": "enforced",
       "configTier": "HARDCODED"
     },
+    {"id": "config-policy-catalog-search-policy", "statement": "build/config/catalog_search_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.", "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/catalog_search_policy.json: \"schemaVersion\": 1,", "enforcement": [{"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"}, {"kind": "validator", "file": "build/tools/lib/catalog_intent_search.mjs", "symbol": "catalog_search_policy.json"}, {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertPolicyConfigIsRegistered", "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"}], "status": "enforced", "configTier": "HARDCODED"},
     {
       "id": "config-policy-sot-policy",
       "statement": "build/config/sot_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
@@ -8943,7 +8951,7 @@
       "source": "DECISIONS row 111; W641 design (2026-10-18); ship 20261018f ran 15 workers on 12 CPUs",
       "enforcement": [
         {"kind": "validator", "file": "build/tools/lib/hardening_test_catalog.mjs", "symbol": "poolWorkerBudget"},
-        {"kind": "test", "file": "build/tools/test_pool_worker_budget.mjs", "symbol": "preship-pool-cpu-bounded-budget", "assertion": "assert.ok(source.includes(\"Math.min(budget.general, queue.length)\"), \"the general lane never exceeds its queue\");"}
+        {"kind": "test", "file": "build/tools/test_pool_worker_budget.mjs", "symbol": "preship-pool-cpu-bounded-budget", "assertion": "assert.ok(source.includes(\"options.machineGranted\") && source.includes(\"generalQueueLength\"), \"poolLanePlan caps resource and general lanes when given a machine grant\");"}
       ],
       "status": "enforced"
     },

@@ -58,7 +58,8 @@ const run=async()=>{
   write("build/config/domain_strategies.json",{strategies:{"engineering-megaprojects":{treatments:{enabledTreatments:["source-panel","map-flow"]}}}});
   write("build/runtime/maintenance/hyperframes_catalog_index.json",index);
   assert.equal(catalogItemAllowed(index.items.find(row=>row.id==="social-post"),profile.catalogPolicy),false);
-  const ranked=rankCatalogForBeat(index,{profile,beat:{cue:"source data chart",sectionName:"body"},standards:{variation:{features:["different treatment"]}},history:{itemCounts:{"source-panel":4}}});
+  const ranked=rankCatalogForBeat(index,{profile,beat:{cue:"source data chart",sectionName:"body"},standards:{variation:{features:["different treatment"]}},history:{itemCounts:{"source-panel":4}},searchCatalogFn:()=>({tier:"words",results:[]})});
+  assert(ranked.every(row=>row.rankSource==="fallback:word-overlap"),"an empty official shortlist keeps the prior scorer only as a labelled fallback");
   assert.equal(ranked.length,index.items.length,"ranking retains disallowed entries in the full catalog list");
   assert.equal(ranked[0].tier,"integrated","integrated items lead the ranking");
   assert(ranked.some(row=>row.id==="open-chart"&&row.tier==="catalog"&&row.allowed),"eligible generic catalog items reach the storyboard author");
