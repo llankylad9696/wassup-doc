@@ -26,9 +26,7 @@
       "environmentVariables": [
         "ANTHROPIC_API_KEY",
         "GEMINI_API_KEY",
-        "GOOGLE_API_KEY",
-        "AGENT_SPACE_API_KEY"
-      ],
+        "GOOGLE_API_KEY"      ],
       "humanRequired": false,
       "timedProbe": {
         "classifications": [
@@ -97,18 +95,8 @@
         "maxAttemptsPerFingerprint": 1
       }
     },
-    "agent-space-unavailable": {
-      "class": "transient",
-      "source": [
-        "build/tools/lib/agent_space_client.mjs"
-      ]
-    },
-    "agent-space-rate-limit": {
-      "class": "transient",
-      "source": [
-        "build/tools/lib/agent_space_client.mjs"
-      ]
-    },
+
+
     "claude-timeout": {
       "class": "transient",
       "source": [
@@ -284,18 +272,8 @@
         "build/tools/lib/analysis_envelope.mjs"
       ]
     },
-    "agent-space-auth-required": {
-      "class": "infrastructure",
-      "source": [
-        "build/tools/lib/agent_space_client.mjs"
-      ]
-    },
-    "agent-space-error": {
-      "class": "infrastructure",
-      "source": [
-        "build/tools/lib/agent_space_client.mjs"
-      ]
-    },
+
+
     "claude-cli-missing": {
       "class": "infrastructure",
       "source": [
@@ -1017,7 +995,7 @@
     "build/tools/episode_diagnosis_bridge.mjs",
     "build/tools/episode_worker_bridge.mjs",
     "build/tools/fetch_history_media.mjs",
-    "build/tools/lib/agent_space_client.mjs",
+
     "build/tools/lib/analysis_envelope.mjs",
     "build/tools/lib/auto_repair_dispatch.mjs",
     "build/tools/lib/automatic_repair.mjs",

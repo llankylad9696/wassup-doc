@@ -19,7 +19,6 @@
   ],
   "providerCredentialNames": {
     "assemblyai": ["ASSEMBLYAI_API_KEY"],
-    "agent-space": ["AGENT_SPACE_API_KEY"],
     "ai33": ["AI33_API_KEY"]
   },
   "stages": {

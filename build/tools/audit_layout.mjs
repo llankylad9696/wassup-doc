@@ -694,8 +694,8 @@ for (const ch of chapters) {
   }
   // GATE 2S: TAKEOVER RELEASE (overhaul 2026-07-12, cap tightened 2026-07-20) — no full-frame
   // takeover card may hold longer than 5s; the item window must release to clean b-roll/TH
-  // (three-phase pattern). Item takeovers: hard 5s cap, down from the old 8s -- TwelveLabs
-  // Pegasus analysis of all 5 reference channels (build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md)
+  // (three-phase pattern). Item takeovers: hard 5s cap, down from the old 8s -- competitor
+  // analysis of the reference channels
   // found every observed item/section takeover runs 1.5-5s, clustering 2-3s; production/
   // BRAND_SYSTEM.md's competitor contract documents this as a hard 2-5s ceiling gen.mjs's own
   // holdA now targets. Other full-frame content cards (title/prom/recap wall…) carry internal

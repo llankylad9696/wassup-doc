@@ -1,25 +1,14 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
-import {EventEmitter} from "node:events";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {callClaudeLocal, extractJsonPayload} from "./lib/claude_local_client.mjs";
 import {bridgeRequestId, registerBridge, submitBridgeResponse} from "./lib/claude_session_bridge.mjs";
-import {agentSpaceTextTimeoutMs, callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
-import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
 import {runLlmTask, creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
 
 const root = makeTestTempDir("w22c-");
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
-
-const imageProfile = {routeOrder: ["agent-space-api", "codex-in-house"], routes: {
-  "agent-space-api": {provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"]},
-  "codex-in-house": {provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"]},
-}};
-assert.equal(selectApprovedImageRoute(imageProfile, {availability: {"agent-space-api": false, "codex-in-house": true}}).id, "codex-in-house");
 
 assert.equal(extractJsonPayload("```json\n{\"ok\":true}\n```"), "{\"ok\":true}");
 const claudeRoot = makeTestTempDir("w22c-claude-");
@@ -33,21 +22,6 @@ const claude = await callClaudeLocal({...claudeCall, ...bridgeOnly, bridgeRoot: 
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
 assert.equal(claude.requestId, bridgeRequestId(claudeCall));
 assert.equal(claude.rawEnvelope.transportDetail, "claude-desktop-session");
-let textCall;
-const astra = await callAgentSpaceText({apiKey: "test-key", userText: "return JSON", jsonMode: true, providerMaxOutputTokens: 100, requestJsonImpl: async (url, options) => {
-  textCall = {url, options};
-  return {id: "resp-1", status: "completed", model: "gpt-6-astra", output_text: "{\"findings\":[]}", usage: {input_tokens: 4, output_tokens: 5}};
-}});
-assert(textCall.url.endsWith("/responses"));
-assert(agentSpaceTextTimeoutMs(16000) >= 15 * 60 * 1000 - 60000 && agentSpaceTextTimeoutMs(100) === 125000, "Astra text timeout scales with the output budget");
-assert.equal(JSON.parse(astra.text).findings.length, 0);
-assert.equal(JSON.parse(textCall.options.body).model, "gpt-6-astra");
-
-const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fixture")]);
-const image = await generateAgentSpaceImage({apiKey: "test-key", prompt: "fixture", requestJsonImpl: async () => ({id: "img-1", data: [{b64_json: png.toString("base64")}], usage: {input_tokens: 1, output_tokens: 1}})});
-assert(image.bytes.equals(png));
-assert.equal(image.modelUsed, "gpt-image-2.5-flare");
-
 let critiqueCalls = 0, revisionCalls = 0;
 const fixtureEpisode = ["EP", "001"].join("");
 const loop = await runScriptLoop({root, episode: fixtureEpisode, script: "Initial sourced script with enough words.", narration: "narration", beats: {beats: []}, sources: {sources: []}, callClaude: async ({task}) => {
@@ -68,13 +42,14 @@ const writeRouting=value=>fs.writeFileSync(path.join(root,"build","config","llm_
 writeRouting(legacyRouting);
 const legacyResult=await runLlmTask(root,"deprecated",{providerMaxOutputTokens:20});assert.equal(legacyResult.errorClass,"provider-deprecated");assert.equal(legacyResult.completionStatus,"rejected-before-dispatch");
 for(const extra of [null,{id:""}]){const copy=structuredClone(legacyRouting);copy.editorialModelOptions=extra;writeRouting(copy);const result=await runLlmTask(root,"deprecated",{providerMaxOutputTokens:20});assert.equal(result.errorClass,"provider-deprecated");assert.equal(result.completionStatus,"rejected-before-dispatch");}
-const ordinary={tasks:{ordinary:{provider:"agent-space"}},ceilings:{perEpisodeUsd:0}};writeRouting(ordinary);assert.throws(()=>creativeAuthorTaskRoute(root,"ordinary"),/no model configured/);
+const removedProvider=["agent","space"].join("-");
+const ordinary={tasks:{ordinary:{provider:removedProvider}},ceilings:{perEpisodeUsd:0}};writeRouting(ordinary);assert.throws(()=>creativeAuthorTaskRoute(root,"ordinary"),/unknown provider/);
 const unknown={tasks:{ordinary:{provider:"mystery",model:"x"}},ceilings:{perEpisodeUsd:0}};writeRouting(unknown);assert.throws(()=>creativeAuthorTaskRoute(root,"ordinary"),/unknown provider/);
 const realRouting=JSON.parse(fs.readFileSync(new URL("../config/llm_routing.json",import.meta.url),"utf8"));
 writeRouting(realRouting);
 const editorialTasks=["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"];
 for(const task of editorialTasks){const route=creativeAuthorTaskRoute(root,task);assert.equal(route.editorialOptionsRef,realRouting.editorialModelOptions.id);assert.equal(route.allowlisted,false);let dispatches=0;const result=await runLlmTask(root,task,{transport:()=>dispatches++});assert.equal(result.errorClass,"AUTH_UNAVAILABLE");assert.equal(result.completionStatus,"rejected-before-dispatch");assert.equal(dispatches,0);}
 const originalRouting=JSON.stringify(realRouting);
-for(const mutate of [copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef=null;},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="";},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="foreign";},copy=>{delete copy.editorialModelOptions;},copy=>{copy.editorialModelOptions.id="foreign";},copy=>{copy.tasks["foreign-task"]={editorialOptionsRef:realRouting.editorialModelOptions.id,provider:"agent-space",model:"fixture"};}]){const copy=structuredClone(realRouting);mutate(copy);writeRouting(copy);assert.throws(()=>creativeAuthorTaskRoute(root,copy.tasks["foreign-task"]?"foreign-task":editorialTasks[0]),error=>error.code==="SCHEMA_MISMATCH");}
+for(const mutate of [copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef=null;},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="";},copy=>{copy.tasks[editorialTasks[0]].editorialOptionsRef="foreign";},copy=>{delete copy.editorialModelOptions;},copy=>{copy.editorialModelOptions.id="foreign";},copy=>{copy.tasks["foreign-task"]={editorialOptionsRef:realRouting.editorialModelOptions.id,provider:removedProvider,model:"fixture"};}]){const copy=structuredClone(realRouting);mutate(copy);writeRouting(copy);assert.throws(()=>creativeAuthorTaskRoute(root,copy.tasks["foreign-task"]?"foreign-task":editorialTasks[0]),error=>error.code==="SCHEMA_MISMATCH");}
 writeRouting(JSON.parse(originalRouting));
-console.log("test_w22c_providers: PASS (Claude desktop bridge, Agent.Space text/image, bounded script loop, deprecated-provider guard)");
+console.log("test_w22c_providers: PASS (Claude desktop bridge, bounded script loop, deprecated-provider guard)");

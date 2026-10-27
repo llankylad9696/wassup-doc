@@ -15,7 +15,6 @@ assert.equal(Object.hasOwn(routes.tasks,"p05-adjudicate"),false,"P05 has no Opus
 for(const [name,provider,model,effort] of [["p01-context-extract","codex-subscription","gpt-6-luna","medium"],["p01-context-adjudicate","claude-local","claude-opus-5-5","high"],["p05-relevance","codex-subscription","gpt-6-luna","medium"],["p07-independent-review","codex-subscription","gpt-6-luna","high"],["p08-independent-review","codex-subscription","gpt-6-luna","high"],["p09-independent-review","codex-subscription","gpt-6-luna","high"],["p12-independent-review","codex-subscription","gpt-6-luna","high"],["p12-creative-acceptance","claude-local","claude-opus-5-5","high"]]) {const task=routes.tasks?.[name];assert.equal(task?.provider,provider,`${name} provider`);assert.equal(task?.model,model,`${name} model`);assert.equal(task?.reasoningEffort,effort,`${name} effort`);assert.equal(task?.mayAccept,false,`${name} acceptance authority`);assert.equal(task?.fallbackModels,undefined,`${name} may not overflow to another route`);}
 assert.deepEqual(Object.fromEntries(["p01-context-extract","p05-relevance","p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"].map(name=>[name,routes.tasks[name].maxTokens])),{"p01-context-extract":16000,"p05-relevance":1500,"p07-independent-review":8000,"p08-independent-review":8000,"p09-independent-review":8000,"p12-independent-review":6000});
 assert.equal(routes.independentReviewerRoute.provider,"codex-subscription");
-assert.equal(routes.productionLunaTransport.agentSpaceEnabled,false);
 for(const name of ["p07-base-allocation","p07-overlay-resolution","p08-gap-resolution","p09-audio-selection"]){assert.equal(routes.tasks[name].editorialOptionsRef,routes.editorialModelOptions.id);assert.equal(routes.tasks[name].mayAccept,false);assert.equal(routes.tasks[name].fallbackModels,undefined);}
 assert.deepEqual(routes.independentReviewerRoute.tasks,["p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"]);assert.equal(routes.independentReviewerRoute.reasoningEffort,"high");assert.deepEqual(workerRoutes.productionRoutes.independentReviewerRoute.tasks,routes.independentReviewerRoute.tasks);
 for(const [tier,tasks] of Object.entries(P_ROUTE_CLIENT_TASKS))for(const [name,effort] of Object.entries(tasks)){const configured=routes.tasks[name]?.reasoningEffort||routes.editorialModelOptions.reasoningEffort;assert.equal(configured,effort,`${tier}.${name} route client effort`);}assert.equal(P_ROUTE_CLIENT_TASKS.opus["youtube-metadata-draft"],"high");
@@ -71,7 +70,7 @@ function assertAllowed(sources) {
 assertAllowed(routeSources);
 assert.equal(validateEditorialModelOptions(routes).ok,true,"the exact editorial option group passes its policy validator");
 assert.deepEqual(findUnboundedEfforts(routeSources), [], "production routes must reject unbounded xhigh/max effort");
-const allowedDecisionRoutes = new Set(["claude-local/claude-opus-5-5", "codex-subscription/gpt-6-luna", "agent-space/gpt-6-luna"]);
+const allowedDecisionRoutes = new Set(["claude-local/claude-opus-5-5", "codex-subscription/gpt-6-luna"]);
 assert.equal(validateEditorialModelOptions(routeSources["build/config/llm_routing.json"]).ok,true,"the exact W363 editorial option group is valid");
 assert.deepEqual(routeSources["build/config/llm_routing.json"].editorialModelOptions.models,["claude-opus-5-5"],"user 2026-10-12: creative decisions are Opus 5.5 only (DECISIONS.md)");
 assert.match(policyHash(routeSources["build/config/llm_routing.json"]),/^sha256:[a-f0-9]{64}$/);
@@ -92,14 +91,14 @@ for (const [taskName, route] of Object.entries(routeSources["build/config/llm_ro
 for (const route of routeSources["build/config/worker_orchestration.json"].productionRoutes?.boundedWorkerRoute?.routes || []) {
   assert(allowedDecisionRoutes.has(`${route.adapter}/${route.model}`), `bounded worker route ${route.id} is outside the Opus/Luna allowlist`);
 }
-assert.deepEqual((routeSources["build/config/worker_orchestration.json"].productionRoutes?.boundedWorkerRoute?.routes || []).map(route => route.id), ["codex-a", "codex-b", "agent-space-overflow"], "Luna quota fallback order is Codex A, Codex B, then Agent.Space");
-assert.equal(routeSources["build/config/worker_orchestration.json"].routingContract?.localLuna?.fallback?.condition, "codex-quota-exhausted", "Agent.Space Luna overflow is quota-gated");
+assert.deepEqual((routeSources["build/config/worker_orchestration.json"].productionRoutes?.boundedWorkerRoute?.routes || []).map(route => route.id), ["codex-a", "codex-b"], "bounded Luna routing keeps its configured Codex account order");
+assert.equal(routeSources["build/config/worker_orchestration.json"].routingContract?.localLuna?.fallback, undefined, "Luna route has no undeclared fallback");
 assert.equal(routeSources["build/config/worker_orchestration.json"].productionRoutes?.geminiObserverRoutes?.mayAccept, false, "Gemini observers cannot accept or decide");
 assert.equal(routeSources["build/config/worker_orchestration.json"].productionRoutes?.opusOutageAction, "PAUSE_CHECKPOINT", "Opus outage must park the checkpoint without substitution");
 assert(!routeSources["build/config/worker_orchestration.json"].director?.delegatesTo?.some(value => /dynamic-opencode|opencode/i.test(value)), "OpenCode catalog workers are not production delegates");
 assert.equal(routeSources["build/config/worker_orchestration.json"].director?.freeModelDiscovery?.enabled, false, "episode tasks cannot turn on dynamic OpenCode catalog routing");
 assert.deepEqual(resolveAutomaticRepairRoute(ROOT), {model: "gpt-6-luna", adapter: "codex-subscription", reasoningEffort: "high", maxOutputTokens: routeSources["build/config/llm_routing.json"].ceilings.perCallMaxTokens}, "repair route must require the declared Luna effort and per-call ceiling");
-assert.equal(resolveAutomaticRepairRoute(ROOT, {quotaLive: true}).adapter, "agent-space", "repair overflow selects Agent.Space only under a live quota marker");
+assert.equal(resolveAutomaticRepairRoute(ROOT, {quotaLive: true}).adapter, "codex-subscription", "quota state never substitutes an undeclared repair route");
 const repairReportFixture = {sourceRevision: "a".repeat(40), requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", requestedEffort: "high", returnedEffort: "high", protocol: "codex-subscription", authorityMode: "opus-fallback", requestId: null, responseId: null, completionStatus: "completed", changedPaths: ["build/tools/fixture.mjs"], tests: ["route fixture"], evidenceHashes: {test: "b".repeat(64)}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption", usage: {inputTokens: 10, outputTokens: 10}, maxOutputTokens: routeSources["build/config/llm_routing.json"].ceilings.perCallMaxTokens, reservedHeadroomPercent: 35, outputCeiling: {complete: true, truncated: false, finishReason: "stop"}};
 const configuredRepairRoute = resolveAutomaticRepairRoute(ROOT);
 assert.equal(validateRepairReport(repairReportFixture, configuredRepairRoute).ok, true, "repair reports validate against an explicit configured route");
@@ -117,7 +116,7 @@ assert.deepEqual(
 
 for (const model of ["gpt-6-astra", "gpt-6-sol"]) {
   const primary = structuredClone(routeSources);
-  primary["build/config/llm_routing.json"].tasks["fixture-primary"] = {provider: "agent-space", model};
+  primary["build/config/llm_routing.json"].tasks["fixture-primary"] = {provider: "codex-subscription", model};
   assert(findForbiddenRoutes(primary).length > 0, `primary task route must reject ${model}`);
 
   const fallback = structuredClone(routeSources);
@@ -125,7 +124,7 @@ for (const model of ["gpt-6-astra", "gpt-6-sol"]) {
   assert(findForbiddenRoutes(fallback).length > 0, `fallback route must reject ${model}`);
 
   const allowlist = structuredClone(routeSources);
-  allowlist["build/config/llm_routing.json"].creativeAuthorRouteAllowlist.push(`agent-space/${model}`);
+  allowlist["build/config/llm_routing.json"].creativeAuthorRouteAllowlist.push(`codex-subscription/${model}`);
   assert(findForbiddenRoutes(allowlist).length > 0, `creative allowlist must reject ${model}`);
 
   const orchestration = structuredClone(routeSources);

@@ -34,10 +34,7 @@
       "adapter": "claude-local",
       "scope": "local-subscription-model"
     },
-    "agent-space": {
-      "adapter": "agent-space",
-      "scope": "account-project-model-endpoint"
-    },
+
     "opencode-go": {
       "adapter": "opencode-go",
       "scope": "account-subscription"
@@ -418,12 +415,7 @@
     "claude-local": {
       "route": "Claude Code CLI on user subscription",
       "model": "claude-opus-5-5"
-    },
-    "agent-space": {
-      "route": "https://api.agent.space/v1",
-      "modelsEndpoint": "https://api.agent.space/v1/models"
-    }
-  },
+    }  },
   "publishedLimits": {
     "gemma-4-31b-it": {
       "rpm": 30,

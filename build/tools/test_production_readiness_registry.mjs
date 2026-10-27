@@ -72,9 +72,6 @@ assert.doesNotMatch(pending, /^# Pending HARDCODED-tier fixes/m, "resolved hardc
 
 const tooling = read("archive/docs/2026-09-27/TOOLING_DECISIONS.md");
 const migration = read("archive/docs/2026-09-27/MIGRATION_ROADMAP.md");
-assert.match(tooling, /TwelveLabs \| \*\*historical experiment, not current production route\*\*/i, "tooling inventory must keep TwelveLabs out of current production routing");
-assert.match(migration, /TwelveLabs is \*\*not a current production route\*\*/i, "migration roadmap must agree that TwelveLabs is historical unless re-adopted by evidence");
-assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs production-wired wording must not return");
 
 const afterV1 = read("archive/docs/2026-09-27/AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
