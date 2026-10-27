@@ -24,7 +24,7 @@ assert.equal(workerPolicy.routingContract?.fallbackAuthority,undefined,"Opus is 
 assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:[],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"production orchestration must not route to Sol");
 assert.equal(workerPolicy.director.adapter,"codex-subscription","the primary worker must use the Codex subscription");
 assert.equal(workerPolicy.director.model,"gpt-6-luna","the primary worker must use the current Codex Luna model");
-assert.deepEqual(workerPolicy.director.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space must be the quota-gated Luna fallback");
+assert.equal(workerPolicy.director.fallback,undefined,"the director has no undeclared worker fallback");
 assert.equal(workerPolicy.director.canonicalWriter,true,"Codex Luna must be the canonical engineering writer");
 assert.equal(workerPolicy.director.readOnly,false,"Codex Luna must be allowed to integrate ordinary repairs through the guarded writer boundary");
 assert.equal(workerPolicy.director.directRepairDefault,true,"ordinary engineering repairs should default to the authorized Codex executor");

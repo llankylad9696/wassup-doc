@@ -34,13 +34,11 @@ export const CONFIG_FIXABLE_PATHS = Object.freeze(new Set([
 // executable watch makes the audit complete without pretending these routes are search adapters.
 export const PRODUCTION_PROVIDER_METADATA = Object.freeze({
   assemblyai: {docsUrls: ["https://www.assemblyai.com/docs/api-reference/transcripts/submit", "https://www.assemblyai.com/docs/api-reference/transcripts/get"], specUrl: "https://www.assemblyai.com/docs/api-reference", auth: "Authorization: API key", canary: {request: {method: "GET", url: "https://api.assemblyai.com/v2/models"}, assertions: [{path: "models", type: "array"}], credentialKeyName: "ASSEMBLYAI_API_KEY"}},
-  "agent-space": {docsUrls: ["https://docs.agent.space/", "https://docs.agent.space/api-reference"], specUrl: "https://api.agent.space/openapi.json", auth: "Authorization: Bearer AGENT_SPACE_API_KEY", canary: {request: {method: "GET", url: "https://api.agent.space/v1/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "AGENT_SPACE_API_KEY"}},
   gemini: {docsUrls: ["https://ai.google.dev/gemini-api/docs/models", "https://ai.google.dev/gemini-api/docs/rate-limits"], specUrl: "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta", auth: "x-goog-api-key GEMINI_API_KEY", canary: {request: {method: "GET", url: "https://generativelanguage.googleapis.com/v1beta/models"}, assertions: [{path: "models", type: "array"}], credentialKeyName: "GEMINI_API_KEY"}},
   ai33: {docsUrls: ["https://api.ai33.pro/docs", "https://api.ai33.pro/openapi.json"], specUrl: "https://api.ai33.pro/openapi.json", auth: "xi-api-key AI33_API_KEY", canary: {request: {method: "GET", url: "https://api.ai33.pro/v1/health-check"}, assertions: [{path: "success", type: "present"}], credentialKeyName: "AI33_API_KEY"}},
-  "twelve-labs": {docsUrls: ["https://docs.twelvelabs.io/", "https://docs.twelvelabs.io/reference"], specUrl: "https://api.twelvelabs.io/openapi.json", auth: "x-api-key TWELVELABS_API_KEY", canary: {request: {method: "GET", url: "https://api.twelvelabs.io/v1.3/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "TWELVELABS_API_KEY"}},
   nvidia: {docsUrls: ["https://docs.api.nvidia.com/", "https://docs.api.nvidia.com/nim/reference"], specUrl: "https://integrate.api.nvidia.com/openapi.json", auth: "Authorization: Bearer NVIDIA_API_KEY", canary: {request: {method: "GET", url: "https://integrate.api.nvidia.com/v1/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "NVIDIA_API_KEY"}},
   protomaps: {docsUrls: ["https://protomaps.com/docs/basemaps/", "https://docs.protomaps.com/"], auth: "PROTOMAPS_API_KEY", canary: {request: {method: "GET", url: "https://api.protomaps.com/tiles/v4/0/0/0.mvt"}, assertions: []}},
-  pollinations: {docsUrls: ["https://pollinations.ai/docs/"], auth: "POLLINATIONS_API_KEY", knownBlocks: ["disabled-for-images-agent-space-only"]},
+  pollinations: {docsUrls: ["https://pollinations.ai/docs/"], auth: "POLLINATIONS_API_KEY", knownBlocks: ["image-generation-route-not-registered"]},
   "wikimedia-enterprise": {docsUrls: ["https://enterprise.wikimedia.com/docs/"], auth: "WIKIMEDIA_ENTERPRISE_TOKEN", canary: {request: {method: "GET", url: "https://api.enterprise.wikimedia.com/"}, assertions: []}},
   omniroute: {docsUrls: ["https://github.com/diegosouzapw/OmniRoute"], auth: "Bearer OMNIROUTE_KEY", canary: {request: {method: "GET", url: "http://localhost:20128/v1/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "OMNIROUTE_KEY"}},
   wikidata: {docsUrls: ["https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities"], auth: "none"},
@@ -57,7 +55,6 @@ export const PRODUCTION_PROVIDER_METADATA = Object.freeze({
 });
 
 const CANARY_OVERRIDES = Object.freeze({
-  "agent-space": {request: {method: "GET", url: "https://api.agent.space/v1/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "AGENT_SPACE_API_KEY", authHeaderName: "authorization", authPrefix: "Bearer "},
   ai33: {request: {method: "GET", url: "https://api.ai33.pro/v1/health-check"}, assertions: [{path: "success", type: "present"}], credentialKeyName: "AI33_API_KEY", authHeaderName: "xi-api-key"},
   assemblyai: {enabled: false, reason: "no-free-read-only-metadata-endpoint", request: null, assertions: []},
   brandfetch: {request: {method: "GET", url: "https://api.brandfetch.io/v2/brands/domain/brandfetch.com"}, assertions: [{path: "domain", type: "present"}, {path: "logos", type: "array"}], credentialKeyName: "BRANDFETCH_API_KEY", authHeaderName: "authorization", authPrefix: "Bearer "},
@@ -86,7 +83,6 @@ const CANARY_OVERRIDES = Object.freeze({
   // The tiles themselves are binary MVT; the TileJSON beside them is JSON, uses the same key and proves the same route.
   protomaps: {request: {method: "GET", url: "https://api.protomaps.com/tiles/v4.json"}, credentialKeyName: "PROTOMAPS_API_KEY", queryCredentialParam: "key", assertions: [{path: "tiles", type: "array"}, {path: "vector_layers", type: "array"}]},
   smithsonian: {request: {method: "GET", url: "https://api.si.edu/openaccess/api/v1.0/search?q=history&rows=1"}, assertions: [{path: "response.rows", type: "array"}], credentialKeyName: "DATA_GOV_API_KEY", queryCredentialParam: "api_key"},
-  "twelve-labs": {request: {method: "GET", url: "https://api.twelvelabs.io/v1.3/models"}, assertions: [{path: "data", type: "array"}], credentialKeyName: "TWELVELABS_API_KEY", authHeaderName: "x-api-key"},
   trove: {enabled: false, reason: "pending-v3-key-and-fixture-validation", request: null, assertions: []},
   unsplash: {request: {method: "GET", url: "https://api.unsplash.com/search/photos?query=history&per_page=1"}, assertions: [{path: "results", type: "array"}], credentialKeyName: "UNSPLASH_ACCESS_KEY", authHeaderName: "Authorization", authPrefix: "Client-ID "},
   usgs: {request: {method: "GET", url: "https://www.sciencebase.gov/catalog/items?q=earthquake&max=1&format=json"}, assertions: [{path: "items", type: "array"}]},
@@ -194,7 +190,7 @@ function defaultCanary(providerId, contract, env) {
   const endpoint = text(contract?.endpoint);
   const auth = authHeader(contract, env);
   const disabled = new Set(["agentrouter", "bluesminds", "orcarouter", "opencode", "natural-earth", "hyperframes-registry", "pollinations"]);
-  if (disabled.has(providerId)) return {enabled: false, reason: providerId === "pollinations" ? "disabled-for-images-agent-space-only" : "deprecated-or-local-no-probe", request: null, assertions: []};
+  if (disabled.has(providerId)) return {enabled: false, reason: providerId === "pollinations" ? "image-generation-route-not-registered" : "deprecated-or-local-no-probe", request: null, assertions: []};
   if (isIncompleteCanaryUrl(endpoint)) return {request: {method: "GET", url: endpoint, headers: auth.headers}, assertions: [], incomplete: true};
   if (providerId === "wikidata") return {request: {method: "GET", url: "https://www.wikidata.org/w/api.php?action=query&format=json&meta=siteinfo"}, assertions: [{path: "query", type: "object"}]};
   if (providerId === "nasa-images") return {request: {method: "GET", url: "https://images-api.nasa.gov/search?q=earth&page_size=1"}, assertions: [{path: "collection.items", type: "array"}]};
@@ -202,7 +198,6 @@ function defaultCanary(providerId, contract, env) {
   const assertions = providerId === "wikimedia" || providerId === "commons-agency" ? [{path: "query.search", type: "array"}]
     : providerId === "nasa" ? [{path: "collection.items", type: "array"}]
       : providerId === "gemini" ? [{path: "models", type: "array"}]
-        : providerId === "agent-space" ? [{path: "data", type: "array"}]
           : [{path: "results", type: "array"}];
   return {request: {method: "GET", url: endpoint, headers: auth.headers}, assertions, credentialKeyName: auth.keyName || null};
 }

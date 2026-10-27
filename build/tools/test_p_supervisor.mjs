@@ -219,7 +219,7 @@ await test("G07 permitted routes and unsupported-route refusal", ({root}) => {
   assert.equal(adapter.run(task).ok, true);
   assert.ok(calls[0].args.includes("gpt-6-luna"));
   for (const model of [{model: "gpt-6-astra"}, {model: "gpt-6-sol"}, {model: "unknown"},
-    {adapter: "agent-space", model: "gpt-6-luna"}, {adapter: "opencode-go", model: "fixture"}]) {
+      {adapter: "unregistered-provider", model: "gpt-6-luna"}, {adapter: "opencode-go", model: "fixture"}]) {
     assert.equal(adapter.run({...task, model}).classification, "routing-policy-violation");
   }
   assert.equal(calls.length, 1, "W309 v2 1 unsupported models never fall back to another worker");
@@ -275,7 +275,10 @@ await test("G11 quota marker creation, persistence, fallback and expiry", ({root
     spawn: (file,args,options) => { calls.push({args,options}); return {status: 1, stderr: "usage limit reached"}; }});
   assert.equal(adapter.run(task).provider, "codex");
   assert.ok(Date.parse(fs.readFileSync(path.join(root, marker), "utf8").trim()) > Date.now());
-  assert.equal(adapter.run({...task, runId: "quota-retry"}).classification, "credential-blocked");
+  // Agent.Space fallback removed (W781): an exhausted Codex route defers until the marker expires instead of a credential-gated fallback.
+  const retry = adapter.run({...task, runId: "quota-retry"});
+  assert.equal(retry.status, "deferred-rate-limit");
+  assert.equal(retry.classification, "provider-retryable");
   assert.equal(calls.length, 1);
   write(root, marker, new Date(0).toISOString());
   adapter.run({...task, runId: "quota-expired"});
@@ -341,24 +344,23 @@ await test("G07b Opus route stays configured and independent of Codex quota", ({
   assert.equal(calls.length, 1);
 });
 
-await test("G11b quota fallback stays local, scoped and credential gated", ({root}) => {
+await test("G11b quota cooldown pauses the configured Codex route", ({root}) => {
   const {dir} = addJob(root), marker = ".tmp/codex_quota_exhausted_until";
   const expiry = new Date(Date.now() + 3600000).toISOString();
   write(root, marker, expiry);
-  const calls = [], adapter = createReasoningAdapter({root, env: {AGENT_SPACE_API_KEY: "fixture-nonsecret-key"},
+  const calls = [], adapter = createReasoningAdapter({root, env: {},
     resolveLauncher: () => ({found: true, runnable: true, executable: "fixture-codex", prefixArgs: []}),
     spawn: (file,args,options) => { calls.push({file,args,options}); return {status: 0}; }});
   const task = {jobDir: dir, runId: "fallback-fixture", stage: "P03", episode,
     model: {adapter: "codex-subscription", model: "gpt-6-luna"}, input: "x".repeat(100000)};
-  assert.equal(adapter.run(task).ok, true);
-  assert.ok(calls[0].args.includes('model_provider="agent-space"'));
-  assert.equal(calls[0].args.at(-1), "-");
-  assert.ok(calls[0].options.input.startsWith("SUPERVISOR TASK"));
-  assert.equal(calls[0].options.env.AGENT_SPACE_API_KEY, "fixture-nonsecret-key");
-  assert.equal(fs.readFileSync(path.join(root, marker), "utf8"), expiry, "success on fallback cannot clear the subscription restriction");
+  const deferred = adapter.run(task);
+  assert.equal(deferred.status, "deferred-rate-limit");
+  assert.equal(deferred.nextEligibleAt, expiry);
+  assert.equal(calls.length, 0, "an exhausted route pauses without an alternate dispatch");
+  assert.equal(fs.readFileSync(path.join(root, marker), "utf8"), expiry, "the recorded eligibility time remains intact");
   fs.rmSync(path.join(root, marker));
   assert.equal(adapter.run({...task, runId: "cleared-fixture"}).ok, true);
-  assert.ok(calls[1].args.includes('model_provider="openai"'));
+  assert.ok(calls[0].args.includes('model_provider="openai"'));
 });
 
 await test("G02b lost ownership prevents launch and state mutation", ({root}) => {

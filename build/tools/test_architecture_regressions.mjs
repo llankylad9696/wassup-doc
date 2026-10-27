@@ -129,7 +129,7 @@ assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1",
 assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
 assert.equal(workerPolicy.director?.adapter,"codex-subscription","the primary Luna worker must use the Codex subscription");
 assert.equal(workerPolicy.director?.model,"gpt-6-luna","the primary worker must use the current Codex Luna model");
-assert.deepEqual(workerPolicy.director?.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space must remain a quota-gated Luna fallback");
+assert.equal(workerPolicy.director?.fallback,undefined,"the director has no undeclared worker fallback");
 assert.equal(workerPolicy.director?.canonicalWriter,true,"local Luna must remain the canonical integrating engineering writer");
 assert.equal(workerPolicy.director?.writesCanonicalCheckout,true,"the local execution host must own canonical checkout through the guarded writer");
 assert.equal(workerPolicy.director?.directRepairDefault,true,"ordinary engineering repairs must default to the Astra-authorized local executor");
@@ -141,7 +141,7 @@ assert.deepEqual(workerPolicy.routingContract?.authority,{model:"claude-opus-5-5
 assert.equal(workerPolicy.routingContract?.fallbackAuthority,undefined,"the removed Opus-during-Astra-outage fallback must not remain after Opus promotion");
 assert.equal(workerPolicy.routingContract?.localLuna?.model,"gpt-6-luna","Codex Luna route must name the exact model");
 assert.equal(workerPolicy.routingContract?.localLuna?.primaryAdapter,"codex-subscription","Codex subscription must be the first Luna adapter");
-assert.deepEqual(workerPolicy.routingContract?.localLuna?.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space may carry Luna only after Codex quota exhaustion");
+assert.equal(workerPolicy.routingContract?.localLuna?.fallback,undefined,"the Luna route has no undeclared fallback");
 assert.equal(workerPolicy.routingContract?.localLuna?.reasoningEffort,"high","Luna reasoning effort must remain explicit");
 assert(!JSON.stringify({adapter:workerPolicy.director?.adapter,model:workerPolicy.director?.model,preferredModels:workerPolicy.director?.preferredModels,delegatesTo:workerPolicy.director?.delegatesTo}).includes("ox-alpha-free"),"deprecated Ox must not remain an active director selection");
 assert(workerPolicy.routing?.excludedModels?.includes("opencode-go/ox-alpha-free"),"deprecated Ox must be explicitly excluded from optional catalog selection");
@@ -278,10 +278,8 @@ const supervisorForActionRepair=read("build/tools/lib/autopilot_supervisor.mjs")
 assert(/action-source-repair/.test(supervisorForActionRepair)&&/reviewScope: \"action-only\"/.test(supervisorForActionRepair)&&/actionSourceRepairAttempts/.test(supervisorForActionRepair),"action-source recovery must return through a one-shot action-only S15 frontier");
 
 const generatedPolicy=JSON.parse(read("build/config/generated_image_profile.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
-assert.equal(generatedPolicy.routes["agent-space-api"]?.enabled,true,"Agent.Space must be the enabled image route");
-assert.deepEqual(generatedPolicy.routes["agent-space-api"]?.models,["gpt-image-2.5-flare","gpt-image-2"],"Agent.Space image fallback order drifted");
-assert.deepEqual(generatedPolicy.routeOrder,["agent-space-api","codex-in-house"],"approved image route order drifted");
-assert.equal(generatedPolicy.routes["codex-in-house"]?.enabled,true,"Codex subscription must be enabled as the image fallback route");
+assert.deepEqual(generatedPolicy.routeOrder,["codex-in-house"],"Codex is the sole approved image route");
+assert.equal(generatedPolicy.routes["codex-in-house"]?.enabled,true,"Codex subscription must be enabled as the image route");
 assert.deepEqual(generatedPolicy.routes["codex-in-house"]?.models,["gpt-image-2"],"Codex image route must use gpt-image-2 only");
 for(const routeId of ["ai33-api","pollinations-api"]) { assert.equal(generatedPolicy.routes[routeId]?.enabled,false,`${routeId} must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.automatic,false,`${routeId} automatic mode must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.declaredRun,false,`${routeId} declared-run mode must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.manual,false,`${routeId} manual mode must be disabled`); }
 assert(!Object.keys(generatedPolicy.routes).some(key=>/^openai/i.test(key))&&!Object.values(generatedPolicy.routes).some(route=>route.provider==="openai"),"ambiguous bare/direct OpenAI image API route reappeared");
@@ -413,7 +411,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
 assert.equal(validateEditorialModelOptions(llmRouting).ok,true,"W363's exact four-task options group remains independently validated");
 const supervisorPolicy=JSON.parse(read("production/SUPERVISOR_POLICY.json"));
-const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space","codex-subscription"]);
+const KNOWN_PROVIDERS=new Set(["gemini","claude-local","codex-subscription"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){

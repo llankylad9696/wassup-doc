@@ -3,8 +3,7 @@ const unique = (values) => [...new Set(values.filter(Boolean))];
 
 function providerOf(task) {
   const rawProvider = text(task?.provider).toLowerCase();
-  const provider = rawProvider === "agentspace" || rawProvider === "agent_space" ? "agent-space" : rawProvider;
-  if (provider) return provider;
+  if (rawProvider) return rawProvider;
   const model = text(task?.model).toLowerCase();
   if (model.includes("gemini") || model.includes("gemma")) return "gemini";
   return "unknown";
@@ -16,13 +15,13 @@ function modelFamily(model) {
 }
 
 function providerCatalog(catalogs, provider) {
-  const row = catalogs?.providers?.[provider] || catalogs?.[provider] || (provider === "agent-space" ? catalogs?.providers?.agentspace || catalogs?.agentspace : {}) || {};
+  const row = catalogs?.providers?.[provider] || catalogs?.[provider] || {};
   if (provider === "gemini") return unique((row.keys || []).flatMap((key) => key.models || []));
   return unique(row.models || []);
 }
 
 function catalogStatus(catalogs, provider, model) {
-  const row = catalogs?.providers?.[provider] || catalogs?.[provider] || (provider === "agent-space" ? catalogs?.providers?.agentspace || catalogs?.agentspace : {}) || {};
+  const row = catalogs?.providers?.[provider] || catalogs?.[provider] || {};
   if (provider === "gemini") {
     const keys = row.keys || [];
     const listed = keys.filter((key) => key.status === "ok" && (key.models || []).includes(model));

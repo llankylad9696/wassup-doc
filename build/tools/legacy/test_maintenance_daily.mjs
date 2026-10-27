@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { refreshGemini, refreshAgentSpace, refreshAi33, refreshAssemblyAi, credentialNames } from "./lib/maintenance_catalogs.mjs";
+import { refreshGemini, refreshAi33, refreshAssemblyAi, credentialNames } from "./lib/maintenance_catalogs.mjs";
 import { parseProviderScope } from "./lib/provider_preflight_scope.mjs";
 import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
@@ -14,8 +14,8 @@ const FIXTURE_EPISODE_900 = ["EP", "900"].join(""); // constructed: tests never 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-daily-"));
 const write = (rel, value) => { const file = path.join(root, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
 const retiredProvider = ["deep", "seek"].join("");
-write(".env", "GEMINI_API_KEY=gemini-secret-value-1234567890\nGEMINI_API_KEY_2=disabled-secret-value-1234567890\nAGENT_SPACE_API_KEY=agent-secret-value-1234567890\nAI33_API_KEY=ai33-secret-value-1234567890\nASSEMBLYAI_API_KEY=assembly-secret-value-1234567890\n");
-write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: retiredProvider, model: "retired-v4" } }, deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
+write(".env", "GEMINI_API_KEY=gemini-secret-value-1234567890\nGEMINI_API_KEY_2=disabled-secret-value-1234567890\nAI33_API_KEY=ai33-secret-value-1234567890\nASSEMBLYAI_API_KEY=assembly-secret-value-1234567890\n");
+write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "openai", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: retiredProvider, model: "retired-v4" } }, deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
 write("package.json", { name: "fixture", type: "module" });
 fs.copyFileSync(path.join(process.cwd(), "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
  write("build/episode_cursor.json", {schemaVersion: 2, episode: FIXTURE_EPISODE_900});
@@ -35,7 +35,6 @@ const fetchImpl = async (url, options = {}) => {
     return new Response(key.startsWith("disabled") ? JSON.stringify({ error: { message: "API key invalid" } }) : JSON.stringify({ models: [{ name: "models/gemini-new" }] }), { status: key.startsWith("disabled") ? 401 : 200, headers: { "x-ratelimit-limit-requests": "4" } });
   }
   if (url.includes("generateContent")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }), { status: 200 });
-  if (url.includes("agent.space")) return new Response(JSON.stringify({ data: [{ id: "gpt-image-2" }] }), { status: 200 });
   if (url.includes("ai33")) return new Response(JSON.stringify({ data: [{ id: "voice-a" }] }), { status: url.endsWith("/v1/voices") ? 200 : 404 });
   if (url.includes("assemblyai")) return new Response(JSON.stringify({ models: [{ id: "universal-3" }] }), { status: 200 });
   return new Response(JSON.stringify({ data: [{ id: "unknown" }] }), { status: 200 });
@@ -45,21 +44,19 @@ assert.equal(gemini.keyCount, 2);
 assert.equal(gemini.liveKeyCount, 1);
 assert.equal(gemini.keys[1].invalidOrDisabled, true);
 assert.equal(gemini.keys[0].models[0], "gemini-new");
-const agentSpace = await refreshAgentSpace({ root, fetchImpl });
-assert.deepEqual(agentSpace.models, ["gpt-image-2"]);
 const ai33 = await refreshAi33({ root, fetchImpl });
 assert.equal(ai33.listings["/v1/voices"].status, "ok");
 const assembly = await refreshAssemblyAi({ root, fetchImpl });
 assert.deepEqual(assembly.models, ["universal-3"]);
 
-const catalogs = { providers: { gemini: { status: "ok", keys: [{ status: "ok", models: ["gemini-new"] }] }, agentspace: { models: ["paid-new"] } } };
+const catalogs = { providers: { gemini: { status: "ok", keys: [{ status: "ok", models: ["gemini-new"] }] }, openai: { models: ["paid-new"] } } };
 let qualified = 0;
 const replacement = await inspectRoutes({ routing: { tasks: { t: { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] } } }, catalogs, qualifier: async () => { qualified++; return { ok: true }; }, autoApply: true });
 assert.equal(qualified, 1);
 assert.equal(replacement.changes[0].toModel, "gemini-new");
 assert.equal(replacement.changes[0].autoApplied, false, "W22-R owns checked-in routing integration");
 assert.equal(replacement.findings[0].type, "qualified-replacement-pending-owner");
-const paid = await inspectRoutes({ routing: { tasks: { t: { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] } } }, catalogs, qualifier: async () => ({ ok: true }), autoApply: true });
+const paid = await inspectRoutes({ routing: { tasks: { t: { provider: "openai", model: "paid-old", fallback: ["paid-new"] } } }, catalogs, qualifier: async () => ({ ok: true }), autoApply: true });
 assert.equal(paid.changes.length, 0, "paid route changes never auto-apply");
 assert.equal(paid.findings[0].type, "paid-route-change-requires-director");
 const deprecated = await inspectRoutes({ routing: { deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, tasks: { t: { provider: retiredProvider, model: "retired-v4" } } }, catalogs });
@@ -143,7 +140,7 @@ fs.rmSync(registryRoot, {recursive: true, force: true});
 // Qualified free replacements are recommendations only; maintenance never edits the approved policy.
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-apply-"));
 fs.mkdirSync(path.join(applyRoot, "build", "config"), { recursive: true });
-const routingText = ["{", "  \"tasks\": {", "    \"media-review\": {\"provider\": \"gemini\", \"model\": \"gone-model\", \"fallbackModels\": [\"lite-b\"]},", "    \"script-critique\": {\"provider\": \"agent-space\", \"model\": \"old-paid\"}", "  }", "}", ""].join("\r\n");
+const routingText = ["{", "  \"tasks\": {", "    \"media-review\": {\"provider\": \"gemini\", \"model\": \"gone-model\", \"fallbackModels\": [\"lite-b\"]},", "    \"script-critique\": {\"provider\": \"openai\", \"model\": \"old-paid\"}", "  }", "}", ""].join("\r\n");
 fs.writeFileSync(path.join(applyRoot, "build", "config", "llm_routing.json"), routingText);
 const applied = applyRoutingChanges(applyRoot, [
   { task: "media-review", fromModel: "gone-model", toModel: "new-model", paid: false, qualification: { ok: true } },

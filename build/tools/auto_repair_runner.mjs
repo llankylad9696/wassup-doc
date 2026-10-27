@@ -10,7 +10,6 @@ import {readRepairQueue, REPAIR_QUEUE_ROOT, resolveAutomaticRepairRoute, validat
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {cleanupAutomaticRepairWorktree, dispatchAutomaticRepair} from "./lib/auto_repair_dispatch.mjs";
 
-const MARKER = ".tmp/codex_quota_exhausted_until";
 const LOCK = "build/runtime/automatic_repair_runner.lock";
 const nowIso = now => now.toISOString();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -31,17 +30,7 @@ function git(root, args, {allowFailure = false} = {}) {
   if (!allowFailure && (result.error || result.status !== 0)) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
   return {status: result.status, stdout: String(result.stdout || "").trim(), stderr: String(result.stderr || "").trim(), error: result.error || null};
 }
-function routeFor(root, nowMs) {
-  const file = path.join(root, MARKER);
-  let until = NaN;
-  try { until = Date.parse(fs.readFileSync(file, "utf8").trim()); } catch {}
-  return resolveAutomaticRepairRoute(root, {quotaLive: Number.isFinite(until) && until > nowMs});
-}
-function quotaMarkerIsLive(root, nowMs = Date.now()) {
-  let until = NaN;
-  try { until = Date.parse(fs.readFileSync(path.join(root, MARKER), "utf8").trim()); } catch {}
-  return Number.isFinite(until) && until > nowMs;
-}
+function routeFor(root) { return resolveAutomaticRepairRoute(root); }
 function tryLock(root, token, now) {
   const file = path.join(root, LOCK);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -102,7 +91,7 @@ function validEngineChangePath(root, relative, {mustExist = true} = {}) {
     return false;
   }
 }
-function validateLaneResult(root, queue, dispatched, {nowMs = Date.now(), route} = {}) {
+function validateLaneResult(root, queue, dispatched, {route} = {}) {
   const laneRoot = typeof dispatched.isolatedWorktree === "string" ? path.resolve(dispatched.isolatedWorktree) : null;
   const reportPath = typeof dispatched.workerReport === "string" ? path.resolve(dispatched.workerReport) : null;
   const expectedReport = laneRoot ? path.resolve(laneRoot, queue.reportPath) : null;
@@ -112,9 +101,8 @@ function validateLaneResult(root, queue, dispatched, {nowMs = Date.now(), route}
   const check = validateRepairReport(report, route || {});
   if (!check.ok) return {ok: false, reason: check.reason};
   const actualAdapter = dispatched.dispatch?.actualAdapter || dispatched.dispatch?.adapter;
-  if (report.sourceRevision !== queue.sourceRevision || report.requestedModel !== route?.model || report.returnedModel !== route?.model || report.requestedEffort !== route?.reasoningEffort || report.returnedEffort !== route?.reasoningEffort || report.maxOutputTokens !== route?.maxOutputTokens || !["codex-subscription", "agent-space"].includes(report.protocol) || report.protocol !== actualAdapter || report.authorityMode !== dispatched.dispatch?.authorityMode) return {ok: false, reason: "repair report route or source identity differs from the dispatched order"};
+  if (report.sourceRevision !== queue.sourceRevision || report.requestedModel !== route?.model || report.returnedModel !== route?.model || report.requestedEffort !== route?.reasoningEffort || report.returnedEffort !== route?.reasoningEffort || report.maxOutputTokens !== route?.maxOutputTokens || report.protocol !== "codex-subscription" || report.protocol !== actualAdapter || report.authorityMode !== dispatched.dispatch?.authorityMode) return {ok: false, reason: "repair report route or source identity differs from the dispatched order"};
   if (report.completionStatus !== "completed" || report.unresolvedBlockers.length || report.changedPaths.length === 0) return {ok: false, reason: "repair report does not claim a clean non-empty source completion"};
-  if (actualAdapter === "agent-space" && !quotaMarkerIsLive(root, nowMs)) return {ok: false, reason: "Agent.Space repair output has no current shared Codex quota exhaustion marker"};
   const sourceFiles = Array.isArray(queue.sourceFileEvidence) ? new Map(queue.sourceFileEvidence.filter(row => row && typeof row.path === "string").map(row => [normalize(row.path), row.sha256])) : null;
   const allowedPolicyPaths = [...fs.readFileSync(path.join(root, queue.orderPath), "utf8").matchAll(/^\s*-\s*`((?:build\/config|build\/schemas)\/[^`]+)`\s*$/gm)].map(match => match[1]);
   for (const raw of report.changedPaths) {
@@ -205,7 +193,7 @@ export function runAutomaticRepairPass({root = process.cwd(), now = new Date(), 
         outcomes.push({repairId: queue.repairId, status: "report-invalid", reason: "stale source revision"});
         return {status: "report-invalid", processed, outcomes};
       }
-      const dispatchRoute = routeFor(engineRoot, now.getTime());
+      const dispatchRoute = routeFor(engineRoot);
       let dispatched;
       try {
         dispatched = dispatch({root: engineRoot, repairId: queue.repairId, spawn, requireCapability, head: liveHead, now, route: dispatchRoute});
@@ -228,7 +216,7 @@ export function runAutomaticRepairPass({root = process.cwd(), now = new Date(), 
         cleanupAutomaticRepairWorktree(engineRoot, dispatchRecord.isolatedWorktree);
         return {status: "awaiting-director-review", processed, outcomes};
       }
-      const valid = validateLaneResult(engineRoot, queue, dispatchRecord, {nowMs: now.getTime(), route: dispatchRoute});
+      const valid = validateLaneResult(engineRoot, queue, dispatchRecord, {route: dispatchRoute});
       if (!valid.ok) {
         outcome(dispatchRecord, "report-invalid", {blocker: {kind: "repair-report-invalid", reason: valid.reason, recordedAt: nowIso(now)}}, {root: engineRoot, now});
         outcomes.push({repairId: queue.repairId, status: "report-invalid", reason: valid.reason});

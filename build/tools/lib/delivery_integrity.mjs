@@ -254,8 +254,8 @@ function validateP12DeliveryPackage(root,episode,finalSha256){
       !Number.isInteger(visual.chapterCount)||visual.chapterCount<1||visual.reviewerIdentity?.sessionId===visual.producerIdentity?.sessionId||media.finalSha256!==finalSha256)throw new Error("P12 delivery package contains stale or dummy producer/reviewer evidence");
   const reviews=actualReviews.reviews||[];
   if(actualReviews.schemaVersion!=="P12ActualMediaReviewSetV1"||actualReviews.episodeId!==episode||actualReviews.runId!==pointer.runId||reviews.length!==2||
-      reviews.some(row=>row.episodeId!==episode||row.runId!==pointer.runId||row.verdict!=="PASS"||row.route?.provider!=="agent-space"||row.route?.model!=="gpt-6-luna"||row.route?.reasoningEffort!=="high"||
-        row.reviewerIdentity?.provider!=="agent-space"||row.reviewerIdentity?.model!=="gpt-6-luna"||!row.requestId||!row.responseId||!Array.isArray(row.observedMediaHashes)||!row.observedMediaHashes.length||
+      reviews.some(row=>row.episodeId!==episode||row.runId!==pointer.runId||row.verdict!=="PASS"||row.route?.provider!=="codex-subscription"||row.route?.model!=="gpt-6-luna"||row.route?.reasoningEffort!=="high"||
+        row.reviewerIdentity?.provider!=="codex-subscription"||row.reviewerIdentity?.model!=="gpt-6-luna"||!row.requestId||!row.responseId||!Array.isArray(row.observedMediaHashes)||!row.observedMediaHashes.length||
         row.producerIdentity?.sessionId===row.reviewerIdentity?.sessionId||row.producerIdentity?.requestId===row.reviewerIdentity?.requestId)||
       reviews[0].reviewerIdentity?.sessionId===reviews[1].reviewerIdentity?.sessionId||reviews[0].reviewerIdentity?.requestId===reviews[1].reviewerIdentity?.requestId)throw new Error("P12 actual-media review set is missing, stale, non-independent, or failed");
   return {path:relative,sha256:sha256File(root,relative),artifacts:value.artifacts};

@@ -128,7 +128,7 @@ export function buildResumeAudit({root = process.cwd(), episode, now = new Date(
       const selected = selectApprovedImageRoute(profile, {root, env: environment, now: now.getTime(), availability: imageAvailability});
       return result(true, null, {route: selected.id, models: selected.models, conditional: true});
     } catch (error) {
-      return result(false, "build/config/generated_image_profile.json: enabled approved automatic route with Agent.Space credential or active Codex subscription", {reasonCode: error.code || "image-route-invalid", conditional: true});
+      return result(false, "build/config/generated_image_profile.json: enabled approved automatic Codex subscription route is unavailable", {reasonCode: error.code || "image-route-invalid", conditional: true});
     }
   });
   const activeStages = activeStageProjection(map, recovery, {root, episode});

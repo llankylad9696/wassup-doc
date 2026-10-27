@@ -101,7 +101,7 @@ try {
   assert.equal(staleReconciliationFingerprint({root, episode, stage: before, cause: "provider-preflight-refresh"}), staleReconciliationFingerprint({root, episode, stage: before, cause: "provider-preflight-refresh"}), "polling alone cannot change an evidence fingerprint");
 
   const preAudit = snapshot();
-  const report = buildResumeAudit({root, episode, env: {}, imageAvailability: {"agent-space-api": false, "codex-in-house": false}});
+  const report = buildResumeAudit({root, episode, env: {}, imageAvailability: {"codex-in-house": false}});
   assert.equal(report.stages.length, map.stages.length);
   const transmission = report.gates.find(row => row.id === "media-transmission");
   assert.equal(transmission.decision, "STOP");
@@ -117,8 +117,8 @@ try {
   assert.equal(JSON.parse(cli.stdout).episode, episode);
   assert.deepEqual(snapshot(), preAudit, "CLI audit is also read-only");
   write("build/analytics/llm_spend.jsonl", `${JSON.stringify({episode, priced: true, costUsd: 1000000})}\n`);
-  assert.equal(buildResumeAudit({root, env: {AI33_API_KEY: "fixture"}, imageAvailability: {"agent-space-api": true}}).gates.find(row => row.id === "provider-budget").humanInput, true);
-  const credits = buildResumeAudit({root, env: {AI33_API_KEY: "fixture"}, imageAvailability: {"agent-space-api": true}}).gates.find(row => row.id === "ai33-credits");
+  assert.equal(buildResumeAudit({root, env: {AI33_API_KEY: "fixture"}, imageAvailability: {"codex-in-house": false}}).gates.find(row => row.id === "provider-budget").humanInput, true);
+  const credits = buildResumeAudit({root, env: {AI33_API_KEY: "fixture"}, imageAvailability: {"codex-in-house": false}}).gates.find(row => row.id === "ai33-credits");
   assert.equal(credits.status, "UNKNOWN", "an API key never proves a credit balance");
   const repairJob = {...job, state: {status: "blocked-engine-defect-repair-pending", failure: {stage: "S12", repairId: "fixture-repair", repairFingerprint: "f".repeat(64)}, deferredWorker: {nextEligibleAt: new Date(now + 300000).toISOString()}, blockedExternal: {nextProbeAt: new Date(now + 300000).toISOString()}}};
   write("production/jobs/fixture/job.json", repairJob);
@@ -141,7 +141,7 @@ try {
   outOfOrderJournal.history = outOfOrderJournal.history.filter(event => event.stage !== "S12");
   outOfOrderJournal.history.push({event: "completed", stage: "S12", episode, updatedAt: new Date(now).toISOString(), evidence: [{path: "build/S12.json", exists: true, sha256: hash(path.join(root, "build/S12.json"))}]});
   write("build/stage_journal.json", outOfOrderJournal);
-  const outOfOrderAudit = buildResumeAudit({root, episode, env: {}, imageAvailability: {"agent-space-api": false, "codex-in-house": false}});
+  const outOfOrderAudit = buildResumeAudit({root, episode, env: {}, imageAvailability: {"codex-in-house": false}});
   assert.equal(outOfOrderAudit.firstRequired, "S11", "resume audit keeps the ordered recovery frontier at unfinished S11");
   assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").state, "COMPLETED_VALID", "S12 completion remains current without S11 evidence");
   assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").decision, "REUSE", "resume audit reuses the independent S12 batch");

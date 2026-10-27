@@ -36,7 +36,7 @@ function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = `${FIXTURE_E
   command(root, ["config", "user.email", "repair-runner@example.invalid"]);
   write(path.join(root, ".gitignore"), "/build/runtime/\n/plan/orders/auto/\n/.worktrees/\n/.tmp/\n");
   json(path.join(root, "build/config/engine_tree_policy.json"), {schemaVersion: 1, channelOwnedPaths: ["production/CHANNEL_PROFILE.md", "videos/**", "scripts/EP*/**", "build/channel_project.json"], runtimeStatePaths: ["build/runtime/**"], releaseArtifactPaths: ["build/releases/**"], directorPaths: ["plan/**", ".codex/**"]});
-  json(path.join(root, "build/config/worker_orchestration.json"), {routingContract: {localLuna: {model: "gpt-6-luna", primaryAdapter: "codex-subscription", fallback: {adapter: "agent-space", model: "gpt-6-luna", condition: "codex-quota-exhausted"}, reasoningEffort: "high"}}});
+  json(path.join(root, "build/config/worker_orchestration.json"), {routingContract: {localLuna: {model: "gpt-6-luna", primaryAdapter: "codex-subscription", reasoningEffort: "high"}}});
   json(path.join(root, "build/config/llm_routing.json"), {ceilings: {perCallMaxTokens: 6000}});
   json(path.join(root, "build/channel_project.json"), {schemaVersion: 1, slug: "fixture-channel", engineRoot: "."});
   write(path.join(root, "build/tools/engine.mjs"), "export const value = 1;\n");
@@ -116,19 +116,12 @@ try {
     assert.equal(read(path.join(f.root, `${REPAIR_QUEUE_ROOT}/${f.queue.repairId}.json`)).status, "report-invalid");
   }
   {
-    const f = fixture("agent-space-fallback");
+    const f = fixture("unknown-protocol");
     write(path.join(f.root, ".tmp/codex_quota_exhausted_until"), "2999-01-01T00:00:00.000Z\n");
-    const result = runAutomaticRepairPass({root: f.root, dispatch: laneDispatch({protocol: "agent-space"}), runPreship: () => ({status: 0}), ship: () => ({status: 0})});
-    const record = read(path.join(f.root, `${REPAIR_QUEUE_ROOT}/${f.queue.repairId}.json`));
-    assert.equal(result.status, "shipped", "Agent.Space report is accepted only for a dispatched fallback with a live quota marker");
-    assert.equal(record.dispatch.actualAdapter, "agent-space");
-  }
-  {
-    const f = fixture("agent-space-expired-marker");
-    write(path.join(f.root, ".tmp/codex_quota_exhausted_until"), "2000-01-01T00:00:00.000Z\n");
     let preshipCalled = false;
-    const result = runAutomaticRepairPass({root: f.root, dispatch: laneDispatch({protocol: "agent-space"}), runPreship: () => { preshipCalled = true; return {status: 0}; }, ship: () => ({status: 0})});
-    assert.equal(result.status, "report-invalid", "Agent.Space output without a currently live shared quota marker is rejected");
+    const result = runAutomaticRepairPass({root: f.root, dispatch: laneDispatch({protocol: "unregistered-provider"}), runPreship: () => { preshipCalled = true; return {status: 0}; }, ship: () => ({status: 0})});
+    const record = read(path.join(f.root, `${REPAIR_QUEUE_ROOT}/${f.queue.repairId}.json`));
+    assert.equal(result.status, "report-invalid", "an unregistered provider protocol cannot produce a repair release");
     assert.equal(preshipCalled, false);
   }
   {

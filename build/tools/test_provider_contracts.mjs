@@ -194,7 +194,7 @@ export function testMediaSearchScopeRegression(root = process.cwd()) {
   const registry=readJson(path.join(root,"build","config","provider_registry.json"));
   const mediaRegistry=mediaSearchRegistry(registry);
   const included=new Set(mediaRegistry.providers.map(provider=>provider.id));
-  for(const id of ["claude-local","agent-space"]){
+  for(const id of ["claude-local"]){
     const provider=registry.providers.find(candidate=>candidate.id===id);
     assert(provider?.tier==="authoring", `${id} must remain classified as an authoring route`);
     assert(!included.has(id), `${id} must not enter the media-search suite`);
@@ -205,7 +205,7 @@ export function testMediaSearchScopeRegression(root = process.cwd()) {
     "3DEP elevation profiles and DEM products must stay outside visual-media search coverage");
   assert(mediaRegistry.providers.some(provider=>provider.tier==="historical-api")&&isMediaSearchProvider({tier:"stock-api"}),
     "active acquisition routes must remain in the media-search suite");
-  return {cases:6};
+  return {cases:5};
 }
 
 export async function testUnderusedProviderRoutes() {

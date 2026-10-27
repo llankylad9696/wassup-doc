@@ -183,8 +183,7 @@ export function evaluateCredentials({requiredNames = [], env = {}} = {}) {
   return reportResult(missing.length ? "FAIL" : "PASS", detail);
 }
 
-/** Providers that llm_routing.json references ONLY as one member of a multi-provider pool (e.g. agent-space-overflow behind the
- * Codex accounts): a missing credential there removes one overflow member, not the route, so it is reported, not failed. */
+/** Providers referenced only as optional pool members can be reported without failing the primary route. */
 export function poolOnlyProviders(routing) {
   const direct = new Set(), pooled = new Set();
   const walk = value => {

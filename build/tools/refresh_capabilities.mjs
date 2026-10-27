@@ -95,7 +95,6 @@ export const run = async () => {
       if (provider === "gemini") await probeGemini(model);
       // Desktop availability is a live channel registration, without spending a model call.
       else if (provider === "claude-local" && !bridgeRegistration(ROOT)) throw new Error("Claude desktop bridge is not registered");
-      else if (provider === "agent-space") { const key = String(credential(env, "AGENT_SPACE_API_KEY") || "").trim(); if (!key || /^PENDING$/i.test(key)) throw new Error("AGENT_SPACE_API_KEY is not configured"); }
       else throw new Error(`unknown provider ${provider}`);
       results[key] = { provider, model, usable: true, checkedAt: new Date().toISOString() };
       console.log(`  OK ${key}`);
