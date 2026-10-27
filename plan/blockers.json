@@ -111,8 +111,9 @@
       "id": "MAINT-PCD-7",
       "source": "maintenance 2026-10-26 providerDocsWatch",
       "summary": "7 data providers falsely degraded by placeholder-stripped canaries (eurostat, oecd-sdmx, world-bank-indicators, usgs-water-services, usbr-rise, geonames, nominatim)",
-      "status": "waiting",
-      "waitingOn": "W778 collected; the next maintenance run (in main, with credentials) re-probes and clears the degradations through the watch update path; verify geonames passes with GEONAMES_USERNAME and oecd recovers"
+      "status": "done",
+      "waitingOn": "W778 collected; the next maintenance run (in main, with credentials) re-probes and clears the degradations through the watch update path; verify geonames passes with GEONAMES_USERNAME and oecd recovers",
+      "resolution": "maintenance 2026-10-27 09:32 (build/runtime/maintenance/daily_report.json): no provider-contract-degraded finding for any of the seven; only agent-space, twelve-labs (W781) and noaa-photo, usgs (W787) remain, all being removed by user decision"
     },
     {
       "id": "MAINT-PCD-5",
@@ -154,7 +155,7 @@
       "source": "maintenance 2026-10-27 gemini-live-qualification",
       "summary": "configured Gemini Live models need a current fixture qualification",
       "status": "waiting",
-      "waitingOn": "read build/runtime/maintenance/daily_report.json liveQualifications after the current daily run; qualify live in main if a production lane uses Gemini Live"
+      "waitingOn": "daily run 2026-10-27: all three live models deferred with errorClass episode-identity-required (qualification binds to an episode identity); qualify during the draft P04->P13 run"
     },
     {
       "id": "W779-BUN",
