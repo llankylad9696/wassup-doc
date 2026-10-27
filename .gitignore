@@ -157,3 +157,5 @@ build/*.json.*.tmp
 # Machine-local live Gemini qualification runs and stale progress copies (runtime evidence, not source).
 /build/qualification/gemini_actual_media_v1_live_*/
 /build/qualification/*.progress.json.stale-*
+# Remotion library intake cache (remotion_library_intake.mjs cacheRoot; re-fetchable, never committed)
+build/cache/
