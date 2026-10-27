@@ -8879,3 +8879,6 @@ Held orders (HELD.md): W787 (after W781+W786 collected), W788, W790 - dispatch o
 - Storage: lane.sh warns "storage over budget" (S0.3/S1.7 partial); build/cache/ (Remotion intake, ~1.2 GB, re-fetchable) is
   gitignored. Old worktrees ENG-rel, EP001-readiness, W383 still exist - review before retiring (not from today).
 - Usage at handover: weekly 97% (resets 2026-11-01 08:00Z), 5-hour 8%.
+- Untracked at handover (NOT committed, decide deliberately): 13 build/releases/* evidence files (collect/release runs),
+  build/qualification/remotion_items/ (W782b intake records; commit only after the update's requalification), and
+  archive/pre-filter-20261020/ (S0.6 history-rewrite backup; keep until the user confirms the remote is good).
