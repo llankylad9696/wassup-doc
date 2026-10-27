@@ -8596,3 +8596,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Adopt attempt 3 (base 6d4944c1f) stopped deliberately: its base lacked those fixes, so its affected-tests gate was certain to fail.
   Candidate removed link-safe, empty branch deleted. Attempt 4 started from HEAD (.tmp/maint/daily_20261027d.*).
 - Bridge watcher running (task bg41vperz, wakes only for requests < 24 h old). No lanes running.
+
+## UPDATE 660 (2026-10-27 04:55) - W780 collected; adopt attempt 4 failed on a loaded machine; attempt 5 running idle
+- W780 collected (4d5056a41, partial facts): A01-A05 blocked only on release #1 (qualification identity; A04 needs the V3 profile)
+  and live calls; no engine defects. Its 12 GB scratch copy removed link-safe.
+- Adopt attempt 4 failed at baseline-fixture-render: current-release treatment fixture "[FrameCapture] Composition has zero duration",
+  "Runtime ready: false" (45 s player-ready timeout) while the director ran Chrome-heavy tests concurrently; attempt 3's baseline
+  passed on an idle machine. Attempt 5 started with nothing else heavy running (.tmp/maint/daily_20261027e.*). If it repeats when
+  idle: real regression -> bisect b293541ea / 1632cc7f1 (the only render-path commits since attempt 3's base).
+- RULE FOR THIS RUN: no concurrent renders/tests while the candidate renders fixtures.
