@@ -124,10 +124,16 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     if (ageDays > policy.recentOrderDays) continue;
     if (["lane.log", "COLLECTED", "report.md", "lane_summary.md", "lane-summary.md"].some(name => fs.existsSync(path.join(dir, name)))) continue;
     const startFrom = (readText(order).match(/^START FROM:\s*(.*)$/m) || [])[1] || "";
-    undispatched.push({id, startFrom: startFrom.slice(0, 200)});
+    // "START FROM: HEAD after W781 and W786 are collected": held while every named order is still running as a lane; a named order
+    // that is neither running nor collected is stuck, so the waiting order alerts as before.
+    const after = /\bafter\b/i.test(startFrom) ? [...new Set(startFrom.match(/\bW\d+[a-z]*\b/g) || [])].filter(dep => dep !== id) : [];
+    const pendingDeps = after.filter(dep => !fs.existsSync(path.join(ordersDir, dep, "COLLECTED")));
+    const held = pendingDeps.length > 0 && pendingDeps.every(dep => running.has(dep));
+    undispatched.push({id, startFrom: startFrom.slice(0, 200), ...(held ? {heldBy: pendingDeps} : {})});
   }
-  if (undispatched.length && lanes.length < policy.maxLanes)
-    alerts.push({key: `occupancy:${undispatched.map(row => row.id).join(",")}`, severity: "medium", message: `${lanes.length}/${policy.maxLanes} lanes running while ${undispatched.length} recent order(s) wait: ${undispatched.map(row => `${row.id} [${row.startFrom}]`).join("; ")}`});
+  const waitingOrders = undispatched.filter(row => !row.heldBy);
+  if (waitingOrders.length && lanes.length < policy.maxLanes)
+    alerts.push({key: `occupancy:${waitingOrders.map(row => row.id).join(",")}`, severity: "medium", message: `${lanes.length}/${policy.maxLanes} lanes running while ${waitingOrders.length} recent order(s) wait: ${waitingOrders.map(row => `${row.id} [${row.startFrom}]`).join("; ")}`});
   if (!lanes.length && !jobs.length && Number.isFinite(lastCommitAt) && minutes(now - lastCommitAt) >= policy.directorIdleMinutes)
     alerts.push({key: "idle", severity: "high", message: `no lane or job running and no commit for ${minutes(now - lastCommitAt)} min: the build is idle`});
   return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, alerts};

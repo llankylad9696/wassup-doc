@@ -48,6 +48,13 @@ try {
   const idle = runWorkPulse({root, now, processes: [], lastCommitAt: now - 50 * minute});
   assert.ok(idle.alerts.some(alert => alert.key === "idle"), "no lane, no job and no commit for 50 min is idle");
   assert.ok(idle.alerts.some(alert => alert.key === "occupancy:W7"), "free lane capacity with a waiting order is an occupancy alert");
+  // An order declared "after <running lane> ... collected" is held, not idle capacity; a stuck dependency still alerts.
+  order("W10", "implementation", {startFrom: "after W2 and W8 are collected"});
+  const partial = runWorkPulse({root, now, processes: [proc("W2", 20)], lastCommitAt: now - 10 * minute});
+  assert.deepEqual(partial.undispatched.find(row => row.id === "W10").heldBy, ["W2"], "a collected dependency (W8) no longer holds; a running one (W2) does");
+  assert.ok(partial.alerts.some(alert => alert.key === "occupancy:W7"), "W7 waits on W1, which is neither running nor collected: still an alert");
+  assert.ok(!partial.alerts.some(alert => /W10/.test(alert.key)), "an order held by a running lane raises no occupancy alert");
+  fs.rmSync(path.join(root, "plan", "orders", "W10"), {recursive: true});
 
   // Blocker ledger: absent fails closed; every named blocker needs an owner; a collected facts report must be transcribed.
   assert.ok(keys.includes("blockers-ledger"), "a missing blocker ledger is an alert, never a silent pass");
