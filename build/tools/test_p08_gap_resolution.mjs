@@ -11,6 +11,10 @@ import {createLunaTransportFixture,makeLunaReceipt} from "./fixtures/p_luna_tran
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 
+const sharedCatalogRankingSource=fs.readFileSync(new URL("./p08_gap_resolution.mjs",import.meta.url),"utf8");
+assert.match(sharedCatalogRankingSource,/import\s*\{rankCatalogTreatmentsForBeat,catalogHistoryFromRows\}\s*from\s*"\.\/p07_base_allocation\.mjs"/,"P08 uses P07's shared official catalog ranking path");
+assert.equal([...sharedCatalogRankingSource.matchAll(/rankCatalogTreatmentsForBeat\(/g)].length,2,"both P08 catalog selection points use the shared ranker");
+
 const fixtureEpisode = assertFixtureEpisode(`${FIXTURE_RANGE_LABEL.split("-")[0].slice(0, -2)}37`, "scope P08 contract tests");
 assert.match(fixtureEpisode, /^EP\d{3}$/);
 const requirement = {requirementId: "visual-gap-a", query: "Apollo mission lunar surface", protectedContext: {mode: "structured", exactQuery: null, entities: ["Apollo"], places: ["lunar surface"], eras: [], exclusions: ["illustration"]}};

@@ -10,7 +10,7 @@ import {stillDerivationReady, groundingReady} from "./lib/p_still_derivations.mj
 import {validateAllocationFitsRhythm} from "./lib/edit_rhythm.mjs";
 import {scoreTreatmentIntentFit,validateIntentSelection} from "./lib/treatment_editorial_intents.mjs";
 
-export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[],catalogTreatmentChoices={},catalogTreatmentDrops={},catalogRegistryHash=null}) {
+export function projectBaseAllocationInputs({inventory,opportunities,wordAlignment,treatmentRanking=null,candidates=[],checks=[],catalogTreatmentChoices={},catalogTreatmentDrops={},catalogRegistryHash=null,catalogSearchEvidence=[]}) {
   const ids=new Set(opportunities.map(row=>row.opportunityId));
   const wordIds=new Set(opportunities.flatMap(row=>row.sourceSpan?.wordIds||row.wordIds||[]));
   const words=wordAlignment.words.filter(row=>wordIds.has(row.wordId));
@@ -24,7 +24,7 @@ export function projectBaseAllocationInputs({inventory,opportunities,wordAlignme
   const ranking=treatmentRanking?{rows:treatmentRanking.rows.filter(row=>ids.has(row.opportunityId)),shortlistSize:treatmentRanking.shortlistSize,fallbackDepth:treatmentRanking.fallbackDepth,policyHash:treatmentRanking.policyHash,profileHash:treatmentRanking.profileHash,catalogHash:treatmentRanking.catalogHash}:null;
   const projectChoices=source=>Object.fromEntries(Object.entries(source||{}).filter(([id])=>ids.has(id)));
   return {inventory:projectedInventory,opportunities,wordAlignment:alignment,ranking,candidates:projectedCandidates,checks:projectedChecks,
-    catalogTreatmentChoices:projectChoices(catalogTreatmentChoices),catalogTreatmentDrops:projectChoices(catalogTreatmentDrops),catalogRegistryHash};
+    catalogTreatmentChoices:projectChoices(catalogTreatmentChoices),catalogTreatmentDrops:projectChoices(catalogTreatmentDrops),catalogRegistryHash,catalogSearchEvidence};
 }
 import {VARIETY_PROMPT_TEXT,evaluateStoryboardVariety,varietyPromptContext,varietyRepairText,sectionOf} from "./lib/storyboard_variety.mjs";
 import {HOLD_PROMPT_TEXT} from "./lib/editorial_shots.mjs";
@@ -33,6 +33,9 @@ import {fillRequiredEnumParams} from "./lib/treatment_params.mjs";
 import {engineOfferBlockers} from "./lib/p10_param_binders.mjs";
 import {rankCatalogForBeat} from "./lib/hyperframes_catalog.mjs";
 import {catalogPolicyForRoot} from "./lib/catalog_treatments.mjs";
+import {skillSections} from "./lib/official_skill_sections.mjs";
+
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/developers/catalog-search and https://hyperframes.heygen.com/packages/cli — P07 orders current qualified items by the pinned CLI query rank.
 
 let registryById=null;
 export function fillRequiredEnumParameters(treatmentId,parameterOptions,{registry=null}={}){
@@ -240,16 +243,16 @@ export function catalogHistoryFromRows(rows = [], catalogTreatments = []) {
 }
 
 /** Rank current qualified catalog treatments for one beat, enforce history caps, and drop unbindable slots with a reason. */
-export function rankCatalogTreatmentsForBeat({root = process.cwd(), beat = {}, catalogTreatments = [], profile = null, history = {}, topK = 24} = {}) {
+export function rankCatalogTreatmentsForBeat({root = process.cwd(), beat = {}, catalogTreatments = [], profile = null, history = {}, topK = 24, searchCatalogFn} = {}) {
   const limit = Math.max(0, Math.min(24, Number.isInteger(topK) ? topK : 24));
   const rows = (catalogTreatments || []).filter(row => row?.kind === "catalog-generic" && row?.catalogItem?.id);
-  if (!rows.length || !limit) return {items: [], dropped: []};
+  if (!rows.length || !limit) return {items: [], dropped: [], searchEvidence: []};
   const policy = catalogPolicyForRoot({root, profile});
   const byItemId = new Map(rows.map(row => [String(row.catalogItem.id).toLowerCase(), row]));
-  const intent = [beat.intent, beat.visualIntent, beat.visual_intent, beat.cue, beat.assetClass, beat.asset_class, beat.media?.evidenceIntent]
+  const intent = [beat.visualIntent, beat.visual_intent, beat.cue, beat.assetClass, beat.asset_class]
     .flatMap(value => Array.isArray(value) ? value : [value]).filter(value => typeof value === "string" && value.trim());
   const scoringBeat = {...beat, cue: [...new Set([...(typeof beat.cue === "string" ? [beat.cue] : []), ...intent])].join(" ")};
-  const ranking = rankCatalogForBeat({items: rows.map(row => row.catalogItem)}, {profile: {catalogPolicy: policy}, beat: scoringBeat, history});
+  const ranking = rankCatalogForBeat({items: rows.map(row => row.catalogItem)}, {root,profile: {catalogPolicy: policy}, beat: scoringBeat, history,...(searchCatalogFn?{searchCatalogFn}:{})});
   const items = [], dropped = [];
   const top = ranking.filter(row => row.allowed && byItemId.has(String(row.id).toLowerCase())).slice(0, limit);
   for (const ranked of top) {
@@ -259,12 +262,13 @@ export function rankCatalogTreatmentsForBeat({root = process.cwd(), beat = {}, c
     if (capReason) { dropped.push({treatmentId: treatment.id, catalogItemId: treatment.catalogItemId, code: "CATALOG_HISTORY_CAP", reason: capReason}); continue; }
     const bound = bindCatalogTreatmentSlots(treatment, beat);
     if (!bound.valid) { dropped.push({treatmentId: treatment.id, catalogItemId: treatment.catalogItemId, code: "CATALOG_SLOT_BINDING_FAILED", reason: bound.errors.join("; ")}); continue; }
-    items.push({treatmentId: treatment.id, catalogItemId: treatment.catalogItemId, family: treatment.family, rank: items.length + 1, rankScore: ranked.rankScore,
+    items.push({treatmentId: treatment.id, catalogItemId: treatment.catalogItemId, family: treatment.family, rank: items.length + 1, rankScore: ranked.rankScore, rankSource: ranked.rankSource,
+      ...(ranked.catalogCliRank?{catalogCliRank:ranked.catalogCliRank}:{}),
       whenToUse: treatment.description || treatment.title || treatment.id, slots: structuredClone(treatment.slots || []), assetClasses: [...(treatment.assetClasses || [])], variationCaps: {...(treatment.variationCaps || {})},
       slotBindings: bound.bindings, slotBindingSources: bound.sources});
     if (items.length >= limit) break;
   }
-  return {items, dropped};
+  return {items, dropped, searchEvidence: ranking.searchEvidence || []};
 }
 
 function validateContext(value, context) {
@@ -494,7 +498,7 @@ export function baseAllocationUnits({inventory, opportunities, wordAlignment, ca
   return {ops,words,groups:pacedGroups};
 }
 
-export async function allocateBaseAndSignature({episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,rhythmPlan=null,rhythmPolicy=null,treatmentCategories={},visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={},treatmentEditorialIntents=null} = {}) {
+export async function allocateBaseAndSignature({root=process.cwd(),episodeId = null, inventory, opportunities, wordAlignment, candidates = [], checks = [], opusClient, opusBudget, treatmentRanking = null,variety=null,rhythmPlan=null,rhythmPolicy=null,treatmentCategories={},visualMixTargets=null,platformCompliance=null,designedOverlay=null,partId=null,repair:initialRepair=null,repairBudget=null,catalogTreatmentChoices={},catalogTreatmentDrops={},catalogSearchEvidence=[],officialSkillSections=null,treatmentEditorialIntents=null} = {}) {
   if (!isObject(inventory) || !Array.isArray(inventory.usable)) throw new TypeError("validated inventory.usable is required");
   if (inventory.terminalGap?.length) throw new TypeError("inventory has terminal gaps; allocation is blocked");
   const {ops, words, groups} = baseAllocationUnits({inventory, opportunities, wordAlignment, candidates, checks, treatmentRanking, pacing:variety?.pacing||null,catalogTreatmentChoices,catalogTreatmentDrops,treatmentEditorialIntents});
@@ -526,10 +530,15 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
   const heroMediaTypes = [...new Set((visualMixTargets?.availabilityHeroes || []).map(row => row.mediaType).filter(type => compactOptions.some(group => [...(group.options?.values?.() || group.options || [])].some(option => option?.candidateSummary?.mediaType === type))))].sort();
   if(!rhythmPlan||rhythmPlan.schemaVersion!=="EditRhythmPlanV1")throw Object.assign(new Error("P07 base allocation requires an EditRhythmPlanV1"),{code:"SCHEMA_MISMATCH"});
   const rhythmConstraint={heroBeatIds:rhythmPlan.heroBeatIds,sections:rhythmPlan.sections.map(section=>({sectionId:section.sectionId,startMs:section.startMs,endMs:section.endMs,heroBeatIds:section.heroBeatIds,restWindows:section.restWindows,graphicsBudget:section.graphicsBudget}))};
-  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),rhythmConstraint,...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})})).slice(0, 24)}`;
+  const officialSkills=officialSkillSections||skillSections("P07",{root});
+  const catalogTiers=[...new Set(catalogSearchEvidence.map(row=>row?.tier).filter(tier=>tier==="words"||tier==="on-device"))].sort();
+  const catalogTierLine=catalogTiers.length===1?catalogTiers[0]:catalogTiers.length?`mixed (${catalogTiers.join(", ")})`:catalogSearchEvidence.some(row=>row?.tier==="unavailable")?"unavailable":"skipped";
+  const requestId = `p07-${hash(JSON.stringify({inventory: inventory.candidateHash, opportunities: payloadOpportunities, options: compactOptions, words: wordAlignment.words.map(word => [word.wordId, word.startMs, word.endMs]),rhythmConstraint,officialSkillHash:officialSkills.hash,catalogSearchEvidence,...(visualMixTargets?{visualMixTargets}:{}),...(platformCompliance?{platformCompliance}:{}),...(designedBudget?{designedBudget}:{})})).slice(0, 24)}`;
   const splitBeats = compactOptions.some(group => compactOptions.filter(other => other.beatId === group.beatId).length > 1), unitWordIds = new Set(compactOptions.flatMap(group => group.wordIds));
   const systemText = [
+    officialSkills.text,
     "Allocate every beat from the supplied enumerated candidate and qualified treatment options.",
+    `Catalog shortlist ranked by the official HyperFrames catalog search, tier: ${catalogTierLine}`,
     "A designed candidate is a data-driven graphic with no source media. Its map, chart, or stat-callout parameters must come from bound evidence; never invent facts or a source image.",
     "Return strict JSON only: {\"beats\":[{\"beatId\":\"...\",\"candidateId\":\"...\",\"treatmentId\":\"...\",\"opportunityIds\":[\"...\"],\"rationale\":\"...\",\"intentServed\":1,\"whyNotOthers\":[{\"rank\":1,\"reason\":\"...\"}],\"fallbackChain\":[],\"parameterOptions\":[]}]}.",
     "For a VisualPlanV2 beat, intentServed is the rank of the source option this candidate+treatment serves. whyNotOthers must address every higher-ranked option that has a reviewed candidate+treatment pair; a pass-over reason must cite a concrete source limitation (such as illegibility, wrong provenance, or failure to support the quoted words), not a generic style preference. If this base alone does not serve the strongest option but a checked overlay can complete it, set pairedWithOverlay=true and pairedTreatmentIntent to that option's treatmentIntent; P07 validates the pair after overlay selection.",
@@ -537,7 +546,7 @@ export async function allocateBaseAndSignature({episodeId = null, inventory, opp
     "Choose the candidate whose caption best shows the shot's idealShot for its visualRole; prefer visualVerdict MATCH over PARTIAL; vary shotScale across consecutive shots; when candidateSummary.priorUse is present the channel already used that media in an earlier episode, so choose a fresh comparable candidate unless it is clearly the better shot; never choose a candidate whose caption contradicts the narration.",
     ...(treatmentRanking ? ["Each option carries treatmentRank (1 is the best fit for this beat after channel style, novelty and exploration). Use treatmentRank only to break a tie between options inside the supplied comparable-fit band; it cannot override a stronger editorial intent fit. Return fallbackChain as []; the engine computes it from the ranking."] : []),
     ...(treatmentEditorialIntents ? ["Each candidate+treatment option includes intentFit: a mapped editorial score against the ranked shot options. Choose the strongest available intent fit first. The fill ladder and treatmentRank may only break a tie within the supplied comparable-fit band."] : []),
-    ...(compactOptions.some(group => group.treatments.catalog.length) ? ["Catalog options are ranked per beat by channel catalog policy, beat intent and history caps. Each is already verified against required source-bound visible slots; compare its whenToUse and slots with the narration and current shot, and choose a catalog treatment when it is the stronger fit. Catalog options carry catalogRank (1 is the best eligible catalog fit). Never invent text for a slot or choose an item listed in catalogTreatmentDrops."] : []),
+    ...(compactOptions.some(group => group.treatments.catalog.length) ? ["Catalog options follow the official HyperFrames search rank. Channel preferItems remains ahead of the CLI rank; word-overlap is a labelled tie-break and fallback only. Deterministic current qualification, policy, history-cap, rights, and slot-binding gates remain in force after ranking. Each listed treatment is current PASS and already verified against required source-bound visible slots; compare whenToUse and slots with the visual intent, and never invent text for a slot or choose an item listed in catalogTreatmentDrops."] : []),
     ...(splitBeats ? ["Some beats are split into consecutive shots. Each options entry is one allocation unit (a whole beat or one shot): return exactly one row per options entry whose opportunityIds come only from that entry. Cut to a different candidate or treatment for consecutive shots of one beat only when the narration or the shot gives a reason to (see the hold rule)."] : []),
     ...(variety ? [VARIETY_PROMPT_TEXT] : []),
     ...(variety?.holds ? [HOLD_PROMPT_TEXT(variety.holds.policy)] : []),

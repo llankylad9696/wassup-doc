@@ -5,8 +5,9 @@ import {spawnSync} from "node:child_process";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {writeCatalogMountProject} from "./catalog_mount_harness.mjs";
+import {catalogQueryForUnit, searchCatalog as runCatalogIntentSearch} from "./catalog_intent_search.mjs";
 
-// UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables and https://hyperframes.heygen.com/schema/registry-item.json — variables retain their declared role and only content roles create content-slot needs.
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables, https://hyperframes.heygen.com/developers/catalog-search, and https://hyperframes.heygen.com/packages/cli — declared variables mount through data-variable-values and catalog rank comes from the CLI.
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const text = value => String(value ?? "").trim();
@@ -135,13 +136,22 @@ export function validateAuthoredCatalogTransition({item,policy,reason,source="st
   return{allowed:true,source,reason:String(reason).trim()};
 }
 
-export function rankCatalogForBeat(index,{profile={},beat={},standards={},history={}}={}) {
+export function rankCatalogForBeat(index,{root=process.cwd(),profile={},beat={},standards={},history={},searchCatalogFn=runCatalogIntentSearch}={}) {
   const policy=catalogPolicyFor(profile), preferred=new Set(policy.preferItems.map(value=>String(value).toLowerCase()));
   const used=new Map(Object.entries(history.itemCounts||{}).map(([id,count])=>[id.toLowerCase(),Number(count)||0]));
   const familyUsed=new Map(Object.entries(history.familyCounts||{}).map(([id,count])=>[id.toLowerCase(),Number(count)||0]));
-  const intent=words(`${beat.cue||""} ${beat.visual_intent||beat.visualIntent||""} ${beat.media?.evidenceIntent||""} ${beat.sectionName||""} ${beat.media?.mediaType||""} ${beat.niche||""}`);
+  // Keep the pre-search overlap inputs as the labelled tie-break/fallback. The
+  // official CLI query is built separately from the narrower documented fields.
+  const intent=words(`${beat.intent||""} ${beat.cue||""} ${beat.visual_intent||beat.visualIntent||""} ${beat.media?.evidenceIntent||""} ${beat.sectionName||""} ${beat.media?.mediaType||""} ${beat.niche||""}`);
   const standardsText=JSON.stringify(standards.beatThem||standards.variation||{}).toLowerCase();
-  return index.items.map(item=>{
+  const query=catalogQueryForUnit(beat), types=[...new Set((index.items||[]).filter(item=>item.tier!=="integrated"&&["block","component"].includes(item.type)).map(item=>item.type))].sort();
+  const searchEvidence=[],cliRanks=new Map();
+  for(const type of types){
+    const evidence=searchCatalogFn({root,query,type});searchEvidence.push(evidence);
+    if(evidence?.tier==="words"||evidence?.tier==="on-device")for(const row of evidence.results||[])cliRanks.set(`${String(row.type||type).toLowerCase()}\0${String(row.name||"").toLowerCase()}`,{rank:Number(row.rank),tier:evidence.tier});
+  }
+  const cliUnavailable=searchEvidence.some(row=>row?.tier==="unavailable");
+  const ranked=index.items.map(item=>{
     const policyStatus=catalogItemPolicyStatus(item,policy);
     const itemWords=words(`${item.id} ${item.title} ${item.description} ${(item.tags||[]).join(" ")} ${(item.category||[]).join(" ")} ${(item.nicheSuitabilityHints||[]).map(row=>`${row.niche} ${row.note}`).join(" ")}`);
     let relevance=0;for(const word of intent)if(itemWords.has(word))relevance++;
@@ -150,8 +160,19 @@ export function rankCatalogForBeat(index,{profile={},beat={},standards={},histor
     const preferredBonus=preferred.has(item.id.toLowerCase())?200:0;
     const standardsBonus=standardsText.includes(item.id.toLowerCase())?3:0;
     const rankScore=(item.tier==="integrated"?1000:0)+preferredBonus+relevance*5+standardsBonus-historyPenalty;
-    return{...item,...policyStatus,rankScore,selectionHint:policyStatus.allowed?"eligible: judge beat-level fit, factual safety, standards, and variation":`excluded by ${policyStatus.excludedBy} for this channel; retained in the full catalog index`};
-  }).sort((a,b)=>(a.tier==="integrated"?0:1)-(b.tier==="integrated"?0:1)||Number(b.allowed)-Number(a.allowed)||b.rankScore-a.rankScore||a.id.localeCompare(b.id));
+    const cli=cliRanks.get(`${String(item.type||"").toLowerCase()}\0${String(item.id||"").toLowerCase()}`);
+    const rankSource=!cliUnavailable&&cli?`cli:${cli.tier}`:"fallback:word-overlap";
+    return{...item,...policyStatus,rankScore,rankSource,...(rankSource.startsWith("cli:")?{catalogCliRank:cli.rank}:{}),selectionHint:policyStatus.allowed?"eligible: official catalog search rank; word-overlap is a labelled tie-break or fallback":"excluded by channel catalog policy; retained in the full catalog index"};
+  }).sort((a,b)=>{
+    const integrated=(a.tier==="integrated"?0:1)-(b.tier==="integrated"?0:1);if(integrated)return integrated;
+    const eligible=Number(b.allowed)-Number(a.allowed);if(eligible)return eligible;
+    const preferredOrder=Number(preferred.has(String(b.id).toLowerCase()))-Number(preferred.has(String(a.id).toLowerCase()));if(preferredOrder)return preferredOrder;
+    const aCli=a.rankSource.startsWith("cli:"),bCli=b.rankSource.startsWith("cli:");if(aCli!==bCli)return aCli?-1:1;
+    if(aCli&&bCli&&a.catalogCliRank!==b.catalogCliRank)return a.catalogCliRank-b.catalogCliRank;
+    return b.rankScore-a.rankScore||a.id.localeCompare(b.id);
+  });
+  Object.defineProperty(ranked,"searchEvidence",{value:searchEvidence,enumerable:false});
+  return ranked;
 }
 
 function stringValues(value) {
@@ -308,9 +329,20 @@ export function renderGenericCatalogFixture({root=process.cwd(),projectDir,outpu
 // Both quote kinds: variable JSON is written into single-quoted attributes.
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char])); }
 
-export function applyGenericCatalogBindings(html,{slots,brandTokens}={}) {
+export function applyGenericCatalogBindings(html,{slots={},brandTokens={},declaredVariables=[]}={}) {
   let output=String(html), bound=new Set();
+  const declaredIds=new Set((Array.isArray(declaredVariables)?declaredVariables:[]).filter(row=>row&&typeof row.id==="string").map(row=>row.id.toLowerCase()));
+  const substitutions=[];
+  const replacement=(selector,before,after,reason="content slot has no declared registry variable")=>{
+    if(String(before)!==String(after))substitutions.push({selector,beforeHash:sha(String(before)),afterHash:sha(String(after)),reason});
+    return after;
+  };
   const declared=[...output.matchAll(/data-hf-slot=["'](text|image|video|data|timing):([A-Za-z0-9_.-]+)["']/gi)].map(row=>({type:row[1].toLowerCase(),key:row[2]}));
+  for(const variable of Array.isArray(declaredVariables)?declaredVariables:[]){
+    if(variable?.role!=="content"||typeof variable.id!=="string")continue;
+    const type=({image:"image",video:"video",audio:"audio",data:"data",timing:"timing"}[String(variable.type||"").toLowerCase()]||"text"),group=slots[type];
+    if((group&&typeof group==="object"&&!Array.isArray(group)&&Object.hasOwn(group,variable.id)&&group[variable.id]!==undefined)||(group!==undefined&&typeof group!=="object"))bound.add(type);
+  }
   const slotValue=(type,key="")=>{
     const group=slots[type];
     if(group===undefined)return undefined;
@@ -326,34 +358,37 @@ export function applyGenericCatalogBindings(html,{slots,brandTokens}={}) {
     return undefined;
   };
   output=output.replace(/\{\{\s*(text|image|video|data|timing)\.([A-Za-z0-9_.-]+)\s*\}\}/g,(match,type,key)=>{
-    const value=slotValue(type,key);if(value===undefined)return match;bound.add(type);return escapeHtml(typeof value==="object"?JSON.stringify(value):value);
+    if(declaredIds.has(key.toLowerCase()))return match;
+    const value=slotValue(type,key);if(value===undefined)return match;bound.add(type);return replacement(`{{${type}.${key}}}`,match,escapeHtml(typeof value==="object"?JSON.stringify(value):value));
   });
   output=output.replace(/\{\{\s*brand\.([A-Za-z0-9_-]+)\s*\}\}/g,(match,key)=>{
-    if(!Object.hasOwn(brandTokens,key))return match;return escapeHtml(brandTokens[key]);
+    if(declaredIds.has(key.toLowerCase())||!Object.hasOwn(brandTokens,key))return match;return replacement(`{{brand.${key}}}`,match,escapeHtml(brandTokens[key]),"brand token has no declared registry variable");
   });
   output=output.replace(/<([A-Za-z][\w:-]*)([^>]*\bdata-hf-slot=["'](text|image|video|data|timing):([A-Za-z0-9_.-]+)["'][^>]*)>([\s\S]*?)<\/\1>/gi,(match,tag,attributes,type,key,content)=>{
+    if(declaredIds.has(key.toLowerCase()))return match;
     const value=slotValue(type.toLowerCase(),key);if(value===undefined)return match;bound.add(type.toLowerCase());
     const rendered=type.toLowerCase()==="text"?escapeHtml(value):JSON.stringify(value);
-    return `<${tag}${attributes}>${rendered}</${tag}>`;
+    return replacement(`data-hf-slot=${type.toLowerCase()}:${key}`,match,`<${tag}${attributes}>${rendered}</${tag}>`);
   });
   output=output.replace(/<(img|video|source)([^>]*\bdata-hf-slot=["'](image|video):([A-Za-z0-9_.-]+)["'][^>]*)\s*\/?>/gi,(match,tag,attributes,type,key)=>{
+    if(declaredIds.has(key.toLowerCase()))return match;
     const value=slotValue(type.toLowerCase(),key);if(value===undefined)return match;bound.add(type.toLowerCase());
     const file=typeof value==="string"?value:value.file;
     if(!file)throw new Error(`catalog-slot-contract-failed: ${type} slot ${key} requires a file path`);
     const attr=tag.toLowerCase()==="video"||tag.toLowerCase()==="source"?"src":"src";
     const clean=attributes.replace(/\s(?:src|poster)=["'][^"']*["']/gi,"");
-    return `<${tag}${clean} ${attr}="${escapeHtml(file)}">`;
+    return replacement(`data-hf-slot=${type.toLowerCase()}:${key}`,match,`<${tag}${clean} ${attr}="${escapeHtml(file)}">`);
   });
-  output=output.replace(/var\(\s*--([A-Za-z0-9_-]+)\s*,\s*(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|[a-zA-Z]+)\s*\)/g,(match,key)=>{const token=key.replace(/^brand-/,"");return Object.hasOwn(brandTokens,token)?`var(--${key}, ${brandTokens[token]})`:match;});
-  const unresolved=[...output.matchAll(/\{\{\s*(?:text|image|video|data|timing|brand)\.[A-Za-z0-9_.-]+\s*\}\}/g)].map(row=>row[0]);
+  output=output.replace(/var\(\s*--([A-Za-z0-9_-]+)\s*,\s*(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|[a-zA-Z]+)\s*\)/g,(match,key)=>{const token=key.replace(/^brand-/,"");return Object.hasOwn(brandTokens,token)?replacement(`var(--${key})`,match,`var(--${key}, ${brandTokens[token]})`,"brand token has no declared registry variable"):match;});
+  const unresolved=[...output.matchAll(/\{\{\s*(?:text|image|video|data|timing|brand)\.([A-Za-z0-9_.-]+)\s*\}\}/g)].map(row=>({match:row[0],id:row[1]})).filter(row=>!declaredIds.has(row.id.toLowerCase())).map(row=>row.match);
   if(unresolved.length)throw new Error(`catalog-slot-contract-failed: unresolved template slots ${unique(unresolved).join(", ")}`);
   for(const need of Object.keys(slots)){
     if(need==="timing")continue; // timing is bound by the HyperFrames host window.
     const group=slots[need],empty=group&&typeof group==="object"&&Object.keys(group).length===0; // an empty group supplies nothing (decorative items)
     if(!bound.has(need)&&group!==undefined&&!empty)throw new Error(`catalog-slot-contract-failed: ${need} input was supplied but the registry markup exposes no generic slot for it`);
   }
-  for(const row of declared)if(slotValue(row.type,row.key)===undefined)throw new Error(`catalog-slot-contract-failed: registry ${row.type} slot ${row.key} has no bound value`);
-  return{html:output,boundSlots:[...bound].sort()};
+  for(const row of declared)if(!declaredIds.has(row.key.toLowerCase())&&slotValue(row.type,row.key)===undefined)throw new Error(`catalog-slot-contract-failed: registry ${row.type} slot ${row.key} has no bound value`);
+  return{html:output,boundSlots:[...bound].sort(),substitutions};
 }
 
 export async function verifyGenericCatalogFixture({root=process.cwd(),item,slots,brandTokens,installed,fixtureCacheKey,renderWrapper,fixtureRoot="build/runtime/catalog-fixtures/projects"}={}) {

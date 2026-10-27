@@ -1,0 +1,19 @@
+{
+    "name":  "animated-bar-chart",
+    "requestedVars":  null,
+    "status":  0,
+    "error":  null,
+    "recipe":  {
+                   "ok":  true,
+                   "name":  "animated-bar-chart",
+                   "type":  "hyperframes:component",
+                   "typeDir":  "components",
+                   "snippet":  "\u003c!-- paste from compositions/components/animated-bar-chart.html into your composition --\u003e",
+                   "variablesApplied":  [
+
+                                        ],
+                   "warnings":  [
+
+                                ]
+               }
+}
