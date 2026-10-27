@@ -205,11 +205,9 @@
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
       "summary": "W785: intermittent MapLibre readiness hang - a fixture map never finishes its style in some fresh sessions; map-common.mjs registers maps before load and awaits load unbounded; HyperFrames maplibre adapter waits load-only with no timeout (0.8.207 same)",
-      "status": "running",
-      "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
-      "order": "W785",
-      "waitingOn": "acceptance task bqg58n271 (5 consecutive fixture runs, NVIDIA browser + QSV encode). Prior attempts: run 1 passed twice (20 and 23 min); each run 2 failed at fixture temp cleanup EPERM caused by a leftover HyperFrames warm-check daemon from the treatment check gate (fixed fc25c1b70), never by map readiness",
-      "job": "render_treatment_fixture.mjs"
+      "status": "done",
+      "resolution": "user approved 2026-10-27; MapLibre bounded readiness 1b6abff31 + warm-check one-shot fc25c1b70; ACCEPTED 5/5 consecutive fixture runs 2026-10-27 (1059/811/842/789/1112 s, NVIDIA browser + QSV encode)",
+      "order": "W785"
     },
     {
       "id": "MAINT-NOAA-USGS",
