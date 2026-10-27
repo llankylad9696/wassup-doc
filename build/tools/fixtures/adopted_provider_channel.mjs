@@ -13,7 +13,7 @@ import {validateProviderContract} from "../lib/provider_contracts.mjs";
 
 const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
 const expectedEligible=["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"];
-const unavailableIds=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
+const unavailableIds=["ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
 const qualificationInputs=["build/config/provider_registry.json","build/config/provider_contracts.json","build/config/provider_docs_audit.json","build/config/provider_qualification_policy.json"];
 export const FIXTURE_SPARSE_PATTERNS=["/*","!/plan/orders/","/plan/orders/W287/","!/archive/"];
 const hashBytes=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");

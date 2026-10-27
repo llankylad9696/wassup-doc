@@ -34,17 +34,16 @@ function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
 
-export function resolveAutomaticRepairRoute(root, {quotaLive = false} = {}) {
+export function resolveAutomaticRepairRoute(root) {
   const engineRoot = resolveEngineRoot(root);
   const orchestration = readJson(path.join(engineRoot, "build/config/worker_orchestration.json"));
   const routing = readJson(path.join(engineRoot, "build/config/llm_routing.json"));
   const local = orchestration?.routingContract?.localLuna;
-  const fallback = local?.fallback;
   const maxOutputTokens = routing?.ceilings?.perCallMaxTokens;
-  const adapter = quotaLive ? fallback?.adapter : local?.primaryAdapter;
-  const model = quotaLive ? fallback?.model : local?.model;
+  const adapter = local?.primaryAdapter;
+  const model = local?.model;
   const reasoningEffort = local?.reasoningEffort;
-  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || !["medium", "high"].includes(reasoningEffort) || model !== "gpt-6-luna" || !["codex-subscription", "agent-space"].includes(adapter) || quotaLive && fallback?.condition !== "codex-quota-exhausted") {
+  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || !["medium", "high"].includes(reasoningEffort) || model !== "gpt-6-luna" || adapter !== "codex-subscription") {
     throw new Error("automatic repair route or per-call ceiling is missing or invalid in the declared routing configuration");
   }
   return {model, adapter, reasoningEffort, maxOutputTokens};
@@ -167,7 +166,7 @@ export function writeAutomaticRepairOrder({
     `- Authority packet: .codex/control-packet.json plus runtime identity .codex/control-packet.runtime.json; bounded authorizing work order: W68-FAILUREPOLICY. Reload the effective packet and order before work; stop if live head, authority mode, order, or delegation does not validate.\n` +
     `- Evidence paths: ${queueRelative}, ${log.source}, and stage-input paths listed above. The Markdown order and final JSON report are the durable lane checkpoint.\n` +
     `- The dispatcher requires the active protected-engineering-repair capability scoped to this episode.\n` +
-    `- Use \`gpt-6-luna\` at \`${repairRoute.reasoningEffort}\` with \`workspace-write\`; use Agent.Space only while the shared Codex quota marker is live.\n` +
+    `- Use \`gpt-6-luna\` at \`${repairRoute.reasoningEffort}\` with \`workspace-write\` through the configured Codex subscription route.\n` +
     `- Do not change gates, validators, policy, delegation, authorization, production state, or the control packet. Never commit or re-pin.\n` +
     `- Explicitly authorized policy-file edits: none. A policy, threshold, rights, or creative policy file is forbidden unless the relevant order section names its exact path.\n` +
     `- Fix only the engine source proven by the test; add the regression fixture under \`os.tmpdir()\`.\n` +

@@ -139,10 +139,10 @@ try {
 {
   // A provider referenced only as one member of a multi-provider pool is optional; a direct route provider stays required.
   const {poolOnlyProviders, splitOptionalCredentialNames} = await import("./run_preflight.mjs");
-  const routing = {tasks: {a: {provider: "gemini"}}, pool: {members: [{id: "x", provider: "codex-subscription"}, {id: "o", provider: "agent-space"}]}};
-  assert.deepEqual([...poolOnlyProviders(routing)], ["codex-subscription", "agent-space"]);
-  const registry = {providers: [{id: "gemini", keys: ["GEMINI_API_KEY"]}, {id: "agent-space", keys: ["AGENT_SPACE_API_KEY"]}]};
-  const split = splitOptionalCredentialNames({names: ["AGENT_SPACE_API_KEY", "GEMINI_API_KEY"], routing, providerRegistry: registry});
-  assert.deepEqual(split, {required: ["GEMINI_API_KEY"], optional: ["AGENT_SPACE_API_KEY"]});
+  const routing = {tasks: {a: {provider: "gemini"}}, pool: {members: [{id: "x", provider: "codex-subscription"}, {id: "y", provider: "claude-local"}]}};
+  assert.deepEqual([...poolOnlyProviders(routing)], ["codex-subscription", "claude-local"]);
+  const registry = {providers: [{id: "gemini", keys: ["GEMINI_API_KEY"]}, {id: "codex-subscription", keys: ["CODEX_API_KEY"]}]};
+  const split = splitOptionalCredentialNames({names: ["CODEX_API_KEY", "GEMINI_API_KEY"], routing, providerRegistry: registry});
+  assert.deepEqual(split, {required: ["GEMINI_API_KEY"], optional: ["CODEX_API_KEY"]});
   console.log("W698c pool-only credentials are optional: PASS");
 }

@@ -891,3 +891,26 @@ User (verbatim): "Approved: make the catalog harness conformant to the official 
 declared role, WebGPU per docs), make qualification resumable per item, install the 13 missing official skills, then rerun the update
 on 0.8.208." Render-failure rule: this is the approved permanent fix for the auto-adopt failure at hyperframes-item-qualification
 (90 min spawn cap, ETIMEDOUT, 2026-10-27). Order W791 carries the harness work with official Design refs (rule upstream-conformance).
+
+## 2026-10-27 HyperFrames catalog search runs on the on-device tier; search-miss reports stay off (user)
+User (verbatim): "Approved: enable the HyperFrames on-device catalog search tier (onDevice true). Keep search-miss reports off."
+Official basis: hyperframes-registry references/search.md ("Offer the offline tier; never enable it silently"): one-time ~33 MB
+bge-small-en-v1.5 ONNX model + catalog vectors cached under ~/.hyperframes/, local, nothing sent. Engine: W793
+build/config/catalog_search_policy.json onDevice:true (wrapper passes --on-device -y), sendSearchMissReports:false (report_gap is
+recorded as evidence, never executed; `hyperframes feedback --search-miss` is the only path that sends a query off the machine).
+
+## 2026-10-27 HyperFrames desktop app: what the engine adopts, hard-codes, or keeps as guidance (director, under rule upstream-conformance)
+User (verbatim): "make sure hyperframes and remotion work exactly as their site and docs say and aincluding anything in the
+hyperframes app that we might want for our agent hard coded". Facts: plan/orders/W795/facts.md (W795 + W795b, app build b491).
+- Authority for our terminal engine: the published seven skills (PR heygen-com/hyperframes#5651: "the same seven the desktop app's
+  Studio already runs"). The app's vendor/ skill copies (pin 6f90ca15, 2026-10-14) predate the retirement and are never installed.
+  Studio copies are app-agent variants; their measured facts are listed in W795 facts and followed where they apply to a terminal agent.
+- App code, lessons, skills and film assets carry no licence grant (package.json has no licence field): guidance only, never copied.
+- HARD-CODED (rule_registry rows + tests via orders): W796 = chapter_audio_id_and_identity (contract 8), media_grading_via_media_treatment
+  (contract 11: no CSS filter grades on img/video), hyperframes_typed_failure, hyperframes_preflight (doctor --json gate on ok);
+  W797 = rendered_beat_timing, narration_mix_window_review, overlay_clearance_rendered, bounded_render_correction.
+- Guidance, not adopted for EP001 (each needs its own user/director decision): G3 Studio-editable chapters, G5 app media routes
+  (credits/consent), G8 STORYBOARD.md projection, G11 the app's local MCP (needs the app running, a bearer, sign-in; agent.run waits
+  for a person), G12 app telemetry (engine never drives the app; its CLI children already set HYPERFRAMES_NO_TELEMETRY=1).
+  G2 captions follow the channel profile's caption ownership.
+- Order: W791 -> W793 -> W796 -> gated 0.8.208 update rerun (one requalification) -> W797 (may overlap the rerun) -> W794.

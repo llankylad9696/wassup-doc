@@ -150,17 +150,18 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   // the merge introduces still blocks.
   for(const scenario of [
     {name:"pre-existing",baseTest:"process.exit(1)\n",expectCollected:true},
-    {name:"passes at base",baseTest:"process.exit(0)\n",expectCollected:false},
+    {name:"regression",baseTest:"process.exit(0)\n",laneTest:"process.exit(1)\n",expectCollected:false},
+    {name:"load-only",baseTest:"process.exit(0)\n",expectCollected:true,loadFlake:true},
   ]){
     const repo=fixture();
     try{
       fs.writeFileSync(path.join(repo,"plan","tools","known_fail.mjs"),scenario.baseTest);git(repo,"add","plan/tools/known_fail.mjs");git(repo,"commit","-m","base test");
-      const sha=laneCommit(repo,{"lane.txt":"lane\n"});
+      const sha=laneCommit(repo,{"lane.txt":"lane\n",...(scenario.laneTest?{"plan/tools/known_fail.mjs":scenario.laneTest}:{})});
       const result=collect(repo,sha,'node -e "console.log(\'FAIL plan/tools/known_fail.mjs exit=1\');process.exit(1)"');
       const gateLog=fs.readFileSync(path.join(repo,"plan/orders/W642/collect_gate.log"),"utf8");
       if(scenario.expectCollected){
         assert.equal(result.status,0,`${scenario.name}: ${result.stderr}${result.stdout}`);
-        assert.match(gateLog,/COLLECT_PREEXISTING_FAILURE plan\/tools\/known_fail\.mjs/);
+        assert.match(gateLog,scenario.loadFlake?/COLLECT_LOAD_FLAKE plan\/tools\/known_fail\.mjs/:/COLLECT_PREEXISTING_FAILURE plan\/tools\/known_fail\.mjs/,"passing alone on base and merged is load-only; failing at base is pre-existing");
         assert.match(fs.readFileSync(path.join(repo,"plan/orders/W642/COLLECTED.md"),"utf8"),/gate=pass-preexisting:1 /,"the collection record names the pre-existing failures");
       }else{
         assert.equal(result.status,66,`${scenario.name}: a failure the base does not have blocks`);

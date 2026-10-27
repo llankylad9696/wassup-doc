@@ -32,10 +32,6 @@ export function selectAutomaticGenerationRoute(profile, options = {}) {
 }
 
 function routeToolAndGenerator(root, routeId) {
-  if (["agent-space-api", "agentspace-api", "agent-space"].includes(routeId)) return {
-    tool: "image:generate:agentspace",
-    generator: path.join(root, "build", "tools", "generate_image_agentspace.mjs"),
-  };
   if (routeId === "codex-in-house") return {
     tool: "image:generate:codex",
     generator: path.join(root, "build", "tools", "generate_image_codex.mjs"),

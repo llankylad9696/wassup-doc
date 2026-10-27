@@ -181,6 +181,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/repository_status.mjs",
   "build/tools/lib/test_input_trace.mjs",
   "build/tools/lib/hardening_test_catalog.mjs",
+  "build/tools/lib/machine_test_budget.mjs",
+  "build/tools/test_machine_test_budget.mjs",
   "build/tools/lib/upstream_conformance.mjs",
   "build/tools/test_upstream_conformance.mjs",
   "build/tools/lib/test_timeouts.mjs",
@@ -252,7 +254,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/asr_timing.mjs",
   "build/tools/test_asr_timing.mjs",
   "build/tools/supervisor_probe.mjs",
-  "build/tools/test_agent_space_route.mjs",
   "build/tools/test_affected_tests_pool.mjs",
   "build/tools/test_affected_tests_pool_identity.mjs",
   "build/tools/test_affected_tests_pool_shared.mjs",
@@ -1089,7 +1090,6 @@ export const GATE_FILES_AUTO = [
   // permanent credential-invalid classification; all other probe outcomes remain eligible.
   "build/tools/probe_gemini_keys.mjs",
   "build/tools/generate_image_codex.mjs",
-  "build/tools/generate_image_agentspace.mjs",
   // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
   // parser are HARDCODED, while this refresh producer is independently consumed and checked.
   "build/tools/refresh_opencode_go_models.mjs",

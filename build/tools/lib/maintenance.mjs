@@ -1,3 +1,4 @@
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli (skills check|update --json; doctor --json) ; skills/hyperframes-registry/SKILL.md
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -43,7 +44,15 @@ function hyperframes(root,args){
   // `skills update` clones the HyperFrames GitHub repository: allow a slow clone to finish (180 s killed one
   // mid-transfer on 2026-09-26 and blocked preflight); other subcommands keep the short bound.
   const timeout=args[0]==="skills"&&args[1]==="update"?600000:180000;
-  return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout,maxBuffer:32*1024*1024,stdio:["ignore","pipe","pipe"]});
+  return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout,maxBuffer:32*1024*1024,stdio:["ignore","pipe","pipe"],env:hyperframesEnv()});
+}
+
+// `hyperframes skills update` installs through npx (2026-10-27 maintenance: "npx not found. Install Node.js and retry." when the
+// caller's PATH lacked the Node directory). npx ships beside the running node, so that directory leads PATH for every CLI child.
+export function hyperframesEnv(env=process.env,execPath=process.execPath){
+  const key=Object.keys(env).find(name=>name.toUpperCase()==="PATH")||"PATH", nodeDir=path.dirname(execPath);
+  const parts=String(env[key]||"").split(path.delimiter).filter(Boolean);
+  return{...env,[key]:[nodeDir,...parts.filter(part=>path.resolve(part)!==path.resolve(nodeDir))].join(path.delimiter)};
 }
 
 const RETRYABLE_SKILLS_TRANSPORT_CODES=new Set(["ETIMEDOUT","ECONNRESET","ECONNREFUSED","EHOSTUNREACH","ENETUNREACH","EAI_AGAIN"]);

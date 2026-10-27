@@ -110,7 +110,6 @@ function fixture() {
     policy: {networkRequired: true},
     providers: [
       {id: "fixture-media", name: "Fixture local media route", route: "fixture-route", enabled: true, required: true, keys: ["FIXTURE_MEDIA_KEY"]},
-      {id: "agent-space", name: "Fixture Agent.Space", route: "fixture-agent", enabled: true, required: true, keys: ["AGENT_SPACE_API_KEY"], models: []},
       {id: "gemini", name: "Fixture Gemini", route: "fixture-gemini", enabled: true, required: true, keys: ["GEMINI_API_KEY"]},
       {id: "claude-local", name: "Fixture Claude Code", route: "fixture-claude", enabled: true, required: true, model: "claude-opus-5-5"},
     ],
@@ -142,7 +141,6 @@ function fixture() {
   fs.mkdirSync(path.dirname(envFile), {recursive: true});
   fs.writeFileSync(envFile, [
     "ASSEMBLYAI_API_KEY=fixture-assembly-secret",
-    "AGENT_SPACE_API_KEY=fixture-agent-secret",
     "GEMINI_API_KEY=fixture-gemini-secret",
     "FIXTURE_MEDIA_KEY=fixture-media-secret",
     "",
@@ -166,7 +164,6 @@ function check(report, stageId, checkId) {
 
 const priorEngineEnvFile = process.env.ENGINE_ENV_FILE;
 const priorAssemblyKey = process.env.ASSEMBLYAI_API_KEY;
-const priorAgentSpaceKey = process.env.AGENT_SPACE_API_KEY;
 delete process.env.ENGINE_ENV_FILE;
 let f;
 try {
@@ -268,7 +265,6 @@ try {
 
   process.env.ASSEMBLYAI_API_KEY = "";
   fs.writeFileSync(f.envFile, [
-    "AGENT_SPACE_API_KEY=fixture-agent-secret",
     "GEMINI_API_KEY=fixture-gemini-secret",
     "FIXTURE_MEDIA_KEY=fixture-media-secret",
     "",
@@ -278,7 +274,6 @@ try {
   assert.match(check(report, "S05", "S05-credentials").message, /ASSEMBLYAI_API_KEY/);
   assert.match(check(report, "S05", "S05-credentials").fix, /configured environment source/);
   if (priorAssemblyKey === undefined) delete process.env.ASSEMBLYAI_API_KEY; else process.env.ASSEMBLYAI_API_KEY = priorAssemblyKey;
-  if (priorAgentSpaceKey === undefined) delete process.env.AGENT_SPACE_API_KEY; else process.env.AGENT_SPACE_API_KEY = priorAgentSpaceKey;
 
   const startupCalls = [];
   const fakeSpawn = (_executable, args) => {

@@ -16,11 +16,7 @@
   "director": {
     "adapter": "codex-subscription",
     "model": "gpt-6-luna",
-    "fallback": {
-      "adapter": "agent-space",
-      "model": "gpt-6-luna",
-      "condition": "codex-quota-exhausted"
-    },
+
     "role": "supervisor-reasoning-worker",
     "canonicalWriter": true,
     "writesCanonicalCheckout": true,
@@ -78,23 +74,18 @@
     "localLuna": {
       "model": "gpt-6-luna",
       "primaryAdapter": "codex-subscription",
-      "fallback": {
-        "adapter": "agent-space",
-        "model": "gpt-6-luna",
-        "condition": "codex-quota-exhausted"
-      },
+
       "reasoningEffort": "high"
     }
   },
   "productionRoutes": {
     "creativeAuthorRoute": {"provider": "claude-local", "model": "claude-opus-5-5", "reasoningEffort": "medium", "mayAccept": false},
-    "independentReviewerRoute": {"provider":"agent-space","model":"gpt-6-luna","reasoningEffort":"high","mayAccept":true,"tasks":["p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"]},
+    "independentReviewerRoute": {"provider":"codex-subscription","model":"gpt-6-luna","reasoningEffort":"high","mayAccept":true,"tasks":["p07-independent-review","p08-independent-review","p09-independent-review","p12-independent-review"]},
     "boundedWorkerRoute": {
       "scope": ["extraction", "scoring", "query-expansion"],
       "routes": [
         {"id": "codex-a", "adapter": "codex-subscription", "model": "gpt-6-luna"},
-        {"id": "codex-b", "adapter": "codex-subscription", "model": "gpt-6-luna"},
-        {"id": "agent-space-overflow", "adapter": "agent-space", "model": "gpt-6-luna"}
+        {"id": "codex-b", "adapter": "codex-subscription", "model": "gpt-6-luna"}
       ],
       "mayAccept": false
     },

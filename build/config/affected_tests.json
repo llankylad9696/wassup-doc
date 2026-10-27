@@ -186,6 +186,10 @@
       "tests": ["build/tools/test_claude_local_direct.mjs"]
     },
     {
+      "path": "build/tools/test_w22c_providers.mjs",
+      "tests": ["build/tools/test_w22c_providers.mjs"]
+    },
+    {
       "path": "build/tools/lib/claude_session_bridge.mjs",
       "tests": [
         "build/tools/test_claude_session_bridge.mjs",
@@ -209,12 +213,6 @@
       "path": "build/tools/test_claude_desktop_only.mjs",
       "tests": [
         "build/tools/test_claude_desktop_only.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/test_w22c_providers.mjs",
-      "tests": [
-        "build/tools/test_w22c_providers.mjs"
       ]
     },
     {
@@ -1369,8 +1367,7 @@
         "build/tools/test_w765_engine_pulse.mjs",
         "build/tools/test_w765_pulse_sidecar.mjs",
         "build/tools/test_p_supervisor.mjs",
-        "build/tools/test_job_revision.mjs",
-        "build/tools/test_agent_space_route.mjs"
+        "build/tools/test_job_revision.mjs"
       ]
     },
     {
@@ -2030,10 +2027,6 @@
     },
     {
       "path": "build/tools/generate_image_pollinations.mjs",
-      "tests": []
-    },
-    {
-      "path": "build/tools/generate_image_agentspace.mjs",
       "tests": []
     },
     {

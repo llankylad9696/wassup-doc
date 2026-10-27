@@ -1928,43 +1928,7 @@
         "credentialKeyName": null
       }
     },
-    "agent-space": {
-      "docsUrls": [
-        "https://docs.agent.space/",
-        "https://docs.agent.space/api-reference"
-      ],
-      "specUrl": "https://api.agent.space/openapi.json",
-      "auth": "Authorization: Bearer AGENT_SPACE_API_KEY",
-      "canary": {
-        "request": {
-          "method": "GET",
-          "url": "https://api.agent.space/v1/models"
-        },
-        "assertions": [
-          {
-            "path": "data",
-            "type": "array"
-          }
-        ],
-        "credentialKeyName": "AGENT_SPACE_API_KEY",
-        "authHeaderName": "authorization",
-        "authPrefix": "Bearer "
-      },
-      "docs": [
-        "https://docs.agent.space/",
-        "https://docs.agent.space/api-reference"
-      ],
-      "specSha256": null,
-      "changelogUrl": null,
-      "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
-      "rules": [
-        "authentication: Authorization: Bearer AGENT_SPACE_API_KEY"
-      ],
-      "knownBlocks": [],
-      "status": "healthy"
-    },
+
     "agentrouter": {
       "docsUrls": [
         "https://agentrouter.org/"
@@ -2340,7 +2304,7 @@
       ],
       "auth": "POLLINATIONS_API_KEY",
       "knownBlocks": [
-        "disabled-for-images-agent-space-only",
+        "image-generation-route-not-registered",
         "provider-blocked-bot-challenge"
       ],
       "docs": [
@@ -2354,11 +2318,11 @@
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: POLLINATIONS_API_KEY",
-        "operational blocks: disabled-for-images-agent-space-only, provider-blocked-bot-challenge"
+        "operational blocks: image-generation-route-not-registered, provider-blocked-bot-challenge"
       ],
       "canary": {
         "enabled": false,
-        "reason": "disabled-for-images-agent-space-only",
+        "reason": "image-generation-route-not-registered",
         "request": null,
         "assertions": []
       },
@@ -2423,53 +2387,7 @@
       ],
       "status": "healthy"
     },
-    "twelve-labs": {
-      "docsUrls": [
-        "https://docs.twelvelabs.io/",
-        "https://docs.twelvelabs.io/reference"
-      ],
-      "specUrl": "https://api.twelvelabs.io/openapi.json",
-      "auth": "x-api-key TWELVELABS_API_KEY",
-      "canary": {
-        "request": {
-          "method": "GET",
-          "url": "https://api.twelvelabs.io/v1.3/models"
-        },
-        "assertions": [
-          {
-            "path": "data",
-            "type": "array"
-          }
-        ],
-        "credentialKeyName": "TWELVELABS_API_KEY",
-        "authHeaderName": "x-api-key"
-      },
-      "docs": [
-        "https://docs.twelvelabs.io/",
-        "https://docs.twelvelabs.io/reference"
-      ],
-      "specSha256": null,
-      "changelogUrl": null,
-      "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
-      "rules": [
-        "authentication: x-api-key TWELVELABS_API_KEY",
-        "operational blocks: provider-blocked-bot-challenge"
-      ],
-      "knownBlocks": [
-        "provider-blocked-bot-challenge"
-      ],
-      "sourceHashes": [
-        {
-          "url": "https://api.twelvelabs.io/openapi.json",
-          "kind": "spec",
-          "sha256": null,
-          "status": "blocked"
-        }
-      ],
-      "status": "degraded"
-    },
+
     "usgs-fdsn": {
       "docsUrls": [
         "https://earthquake.usgs.gov/fdsnws/event/1/"

@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "build/tools/lib/upstream_conformance.mjs",
+      "reason": "Rule upstream-conformance helpers used by director lane dispatch (plan/tools/upstream_order_guard.mjs in lane.sh) and test_upstream_conformance.mjs; no production stage imports it.",
+      "owner": "upstream-conformance"
+    },
+    {
       "path": "build/tools/hyperframes_render_cli.mjs",
       "reason": "Operator CLI over the guarded HyperFrames render wrapper (W760); production renders call the wrapper library directly.",
       "owner": "W760"

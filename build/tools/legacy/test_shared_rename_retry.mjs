@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import {flagValue,readJson,renameWithRetry} from "./lib/files.mjs";
 import {download} from "./lib/http.mjs";
-import {refreshAgentSpace} from "./lib/maintenance_catalogs.mjs";
 const FIXTURE_EP_001 = `EP${"001"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 assert.equal(flagValue(["--input", "file.json", "--out", "out.json"], "--input"), "file.json");
@@ -22,7 +21,7 @@ assert.equal(flagValue(["--stop-before", "--max-stages", "3"], "--stop-before", 
 assert.equal(flagValue(["--offset", "-1"], "--offset"), "-1", "negative numeric values remain valid option arguments");
 
 const helperTargets = [
-  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_agentspace.mjs", "generate_image_codex.mjs",
+  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_codex.mjs",
   "register_generated_image.mjs", "prepare_gpt_image_prompt.mjs", "cutout.mjs", "generate_music_ai33.mjs",
   "author_music_plan.mjs", "verify_music_review.mjs", "generate_ambience_ai33.mjs", "generate_sfx_ai33.mjs",
   "author_sfx_autoplace.mjs", "stock_sfx_kit.mjs", "verify_sfx_review.mjs", "tts_ai33.mjs", "channel_standards.mjs", "episode_diagnosis_bridge.mjs",
@@ -33,7 +32,7 @@ for (const relative of helperTargets) {
   assert.doesNotMatch(source, /(?:const|function)\s+value\s*=?.{0,100}indexOf\(/s, `${relative} does not define a private flag value parser`);
 }
 for (const relative of [
-  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_agentspace.mjs", "generate_image_codex.mjs",
+  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_codex.mjs",
   "register_generated_image.mjs", "prepare_gpt_image_prompt.mjs", "cutout.mjs", "generate_music_ai33.mjs",
   "generate_ambience_ai33.mjs", "generate_sfx_ai33.mjs", "author_sfx_autoplace.mjs", "stock_sfx_kit.mjs",
 ]) {
@@ -49,7 +48,7 @@ for (const relative of new Set(helperTargets)) {
   assert.doesNotMatch(source, /path\.(?:join|resolve)\([^\n]*(?:["']production["']\s*,\s*["']jobs["']|["']production[/\\]jobs["'])[^\n]*jobId/i, `${relative} does not derive a job folder directly from jobId`);
 }
 const noJobLookupTools = [
-  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_agentspace.mjs", "generate_image_codex.mjs",
+  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_codex.mjs",
   "register_generated_image.mjs", "prepare_gpt_image_prompt.mjs", "cutout.mjs", "generate_music_ai33.mjs",
   "author_music_plan.mjs", "verify_music_review.mjs", "generate_ambience_ai33.mjs", "generate_sfx_ai33.mjs",
   "author_sfx_autoplace.mjs", "stock_sfx_kit.mjs", "verify_sfx_review.mjs", "tts_ai33.mjs", "channel_standards.mjs", "episode_diagnosis_bridge.mjs",
@@ -59,7 +58,7 @@ for (const relative of noJobLookupTools) {
   assert.doesNotMatch(source, /production[/\\]jobs["'`].{0,120}jobId|jobId.{0,120}production[/\\]jobs["'`]/i, `${relative} has no jobId-to-folder lookup to bypass job_store`);
 }
 const bomReaderTargets = [
-  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_agentspace.mjs", "generate_image_codex.mjs",
+  "generate_image_ai33.mjs", "generate_image_pollinations.mjs", "generate_image_codex.mjs",
   "register_generated_image.mjs", "prepare_gpt_image_prompt.mjs", "generate_music_ai33.mjs", "author_music_plan.mjs",
   "validate_music_plan.mjs", "verify_music_review.mjs", "generate_ambience_ai33.mjs", "generate_sfx_ai33.mjs",
   "validate_sfx_plan.mjs", "author_sfx_autoplace.mjs", "verify_sfx_review.mjs", "stock_sfx_kit.mjs", "tts_ai33.mjs",
@@ -111,14 +110,6 @@ try {
   }), /aborted/);
   assert.equal(fs.existsSync(timedOut), false, "an HTTP request exceeding its deadline leaves no partial file");
 } finally { fs.rmSync(downloadRoot, {recursive: true, force: true}); }
-
-let bodySignal;
-const bodyTimeout = await refreshAgentSpace({root:process.cwd(),timeoutMs:10,fetchImpl:async(_url,options)=>{
-  bodySignal=options.signal;
-  return {ok:true,status:200,headers:new Headers(),text:()=>new Promise(()=>{})};
-}});
-assert.equal(bodyTimeout.status,"unavailable","a stalled response body is reported as a bounded catalog timeout");
-assert.equal(bodySignal.aborted,true,"a stalled body timeout aborts its request controller");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "shared-rename-retry-"));
 const original = fs.renameSync;

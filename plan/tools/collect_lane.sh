@@ -86,7 +86,15 @@ if [ "${1:-}" = "--merge" ]; then
       for test_file in "${failed_tests[@]}"; do
         if [ ! -f "$base_wt/$test_file" ]; then echo "COLLECT_NEW_FAILURE $test_file (absent at base ${pre:0:12})" >> "$gate_log"; new_failures=1; continue; fi
         if ( cd "$base_wt" && MAIN_WORKTREE_ROOT="$windows_main" node "$test_file" ) > "$gate_log.base.tmp" 2>&1; then
-          echo "COLLECT_NEW_FAILURE $test_file (passes alone at base ${pre:0:12})" >> "$gate_log"; new_failures=1
+          # 2026-10-27 (W786 gate): a pool timeout under load is not a regression. Rerun alone on the merged tree too; a test that
+          # passes alone on both trees failed only in the pool (load/ETIMEDOUT) and is reported, never blocking.
+          if ( cd "$integration" && MAIN_WORKTREE_ROOT="$windows_main" node "$test_file" ) > "$gate_log.merged.tmp" 2>&1; then
+            echo "COLLECT_LOAD_FLAKE $test_file (passes alone at base ${pre:0:12} and on the merged tree)" >> "$gate_log"
+          else
+            echo "COLLECT_NEW_FAILURE $test_file (passes alone at base ${pre:0:12}, fails alone merged)" >> "$gate_log"; new_failures=1
+            { echo "--- merged output: $test_file"; tail -20 "$gate_log.merged.tmp"; } >> "$gate_log"
+          fi
+          rm -f "$gate_log.merged.tmp"
         else
           echo "COLLECT_PREEXISTING_FAILURE $test_file (also fails alone at base ${pre:0:12})" >> "$gate_log"
         fi
@@ -94,7 +102,7 @@ if [ "${1:-}" = "--merge" ]; then
       done
       rm -f "$gate_log.base.tmp"
       bash plan/tools/retire_worktrees.sh "$base_name" >/dev/null
-      if [ "$new_failures" -eq 0 ]; then echo "COLLECT_GATE_PREEXISTING_ONLY ${#failed_tests[@]} test(s) fail identically at base" >> "$gate_log"; gate_status=0; gate_result="pass-preexisting:${#failed_tests[@]}"; fi
+      if [ "$new_failures" -eq 0 ]; then echo "COLLECT_GATE_PREEXISTING_ONLY ${#failed_tests[@]} test(s) pre-existing at base or load-only" >> "$gate_log"; gate_status=0; gate_result="pass-preexisting:${#failed_tests[@]}"; fi
     fi
   fi
   if [ "$gate_status" -eq 0 ] && [ -z "${COLLECT_TEST_CMD+x}" ]; then

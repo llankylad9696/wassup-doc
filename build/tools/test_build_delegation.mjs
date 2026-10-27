@@ -74,7 +74,7 @@ try {
   assert.equal(transmission.userStatement,transmissionStatement,"media authorization records retain their distinct user statement");
   assert.equal(transmission.actor,"agent"); assert.equal(transmission.authority,"delegated-by-user"); assert.equal(transmission.delegationId,state.delegationId);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"gemini"})?.delegationId,state.delegationId,"matching in-scope media transmission resolves without another prompt");
-  assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"agent-space"}),null,"Gemini scope does not authorize Agent.Space");
+  assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"unregistered-provider"}),null,"a provider outside the authorized scope is rejected");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode:otherEpisode,purpose:"candidate-review",provider:"gemini"}),null,"an authorization for another episode remains out of scope");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"media-review",provider:"gemini"}),null,"an authorization for another purpose remains out of scope");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"unapproved"}),null,"a provider outside the user-authorized scope remains a genuine gate");
@@ -132,7 +132,7 @@ try {
       const anyEpisode=["EP","912"].join("");
       assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"gemini"})?.authority,"standing-user-authorization","a standing grant authorizes Gemini review without a per-episode delegation");
       assert.equal(standingMediaReviewAuthority(standingRoot,{purpose:"semantic-frame-review",provider:"gemini"})?.secretsAllowed,false,"standing grants never allow secrets");
-      assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"agent-space"}),null,"a Gemini grant does not authorize other providers");
+      assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"unregistered-provider"}),null,"a grant does not authorize an unregistered provider");
       fs.writeFileSync(file,JSON.stringify({schemaVersion:1,mediaReviewTransmission:[{...grant,userStatement:statement+" and more"}]}));
       assert.equal(standingMediaReviewAuthority(standingRoot,{purpose:"candidate-review",provider:"gemini"}),null,"an edited statement no longer matches its hash and grants nothing");
     } finally { removeTempDirSafe(standingRoot); }

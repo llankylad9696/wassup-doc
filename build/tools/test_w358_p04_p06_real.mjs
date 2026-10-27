@@ -15,7 +15,7 @@ const fixtureEpisode=Array.from({length:1000},(_,index)=>`EP${String(index).padS
 assert.ok(fixtureEpisode);
 assert.equal(assertFixtureEpisode(fixtureEpisode,"validate fixture scope"),fixtureEpisode);
 const expectedEligible=["commons-agency","nasa","nasa-svs","openverse","unsplash","usgs-3dep","wikimedia"];
-const unavailableContracts=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
+const unavailableContracts=["ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
 // Derived, not a literal: every enabled non-fixture provider with a contract (the literal 24 went stale when web-discovery was added).
 function enabledRealCensus(fixture){
   const registry=JSON.parse(fs.readFileSync(path.join(fixture.channelRoot,"build/config/provider_registry.json"),"utf8")),rows=Array.isArray(registry.providers)?registry.providers:Object.entries(registry.providers||{}).map(([id,row])=>({id,...row}));

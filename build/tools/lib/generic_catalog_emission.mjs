@@ -72,7 +72,7 @@ function recordedAssetLicense(registryItem, url) {
 }
 
 // npm-CDN assets carry no per-URL licence row; their licence is read from the npm registry at the exact served version.
-const CDN_ALLOWED_LICENSES = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib"]);
+const CDN_ALLOWED_LICENSES = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib", "Unlicense"]);
 
 function cdnPackageRef(url) {
   let parsed; try { parsed = new URL(url); } catch { return null; }

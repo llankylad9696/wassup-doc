@@ -5,13 +5,13 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import { composeThumbnail } from "./lib/thumbnail_compose.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
-import { generateAgentSpaceImage, imageRequestSha256 } from "./lib/agent_space_client.mjs";
 import { recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 import { generateCodexImage } from "./generate_image_codex.mjs";
 import { packagingPatternsRelativePath, validatePackagingPatterns, validatePatternBoundThumbnailConcepts, validatePatternBoundTitles } from "./lib/youtube_packaging.mjs";
 
 const clean = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const imageRequestSha256 = ({prompt, model, size, quality, background} = {}) => sha256(JSON.stringify({prompt, model, size, quality, background: background ?? null}));
 const valueOf = (args, flag) => { const index = args.indexOf(flag); return index >= 0 ? String(args[index + 1] || "") : ""; };
 
 export class ThumbnailBackgroundRouteError extends Error {
@@ -87,26 +87,17 @@ export function resolveThumbnailLook({ root = process.cwd(), packageData = {} } 
 }
 
 /**
- * Generate a transient thumbnail background through the existing Agent.Space image client.
+ * Generate a transient thumbnail background through the registered Codex image route.
  * The returned bytes are deliberately not usable until the existing generated-image
  * registration and independent-review path attests the registered file.
  */
-export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, patternAnatomy = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate = generateCodexImage, codexLauncher, codexSpawn } = {}) {
+export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, patternAnatomy = null, outputFile, profile, availability, codexGenerate = generateCodexImage, codexLauncher, codexSpawn } = {}) {
   const selected = selectApprovedImageRoute(profile, { mode: "automatic", availability, root });
   const prompt = buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero, patternAnatomy });
   const file = ensureInside(root, outputFile || path.join(".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.png`));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let result;
-  if (selected.id === "agent-space-api") {
-    try {
-      result = await generateAgentSpaceImage({ apiKey, prompt, models: selected.models, size: "1536x1024", quality: "high", requestJsonImpl, requestImpl });
-    } catch (error) {
-      recordApprovedImageRouteFailure({root, routeId: selected.id, error});
-      throw error;
-    }
-    if (!result?.bytes?.length) throw new ThumbnailBackgroundRouteError("THUMBNAIL_AGENT_SPACE_EMPTY", "Agent.Space returned no thumbnail background bytes");
-    fs.writeFileSync(file, result.bytes);
-  } else if (selected.id === "codex-in-house") {
+  if (selected.id === "codex-in-house") {
     const packetFile = path.join(root, ".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.packet.json`);
     fs.mkdirSync(path.dirname(packetFile), {recursive: true});
     fs.writeFileSync(packetFile, `${JSON.stringify({schemaVersion: 1, modelFamily: "gpt-image-2", generationRoute: selected.id, routeProvider: selected.route.provider, generationModels: selected.models, quality: "high", target: {aspectRatio: "16:9", width: 1536, height: 1024}, episode, beatId: "thumbnail-background", intendedUse: "thumbnail", sourceType: "ai-reconstruction", historicalConstraints: ["thumbnail background only"], sourceNotes: ["thumbnail brief"], priorMissEvidence: [{provider: "thumbnail-package", outcome: "candidates-rejected"}], prompt, status: "ready-for-generation"}, null, 2)}\n`);

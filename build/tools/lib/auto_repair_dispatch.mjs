@@ -10,7 +10,7 @@ import {REPAIR_QUEUE_ROOT, resolveAutomaticRepairRoute, validateRepairReport} fr
 import {GATE_FILES_HARDCODED} from "./gate_integrity.mjs";
 import {isEngineOwnedPath} from "./engine_tree.mjs";
 import {readControlPacket, CONTROL_PACKET_RUNTIME_PATH} from "./control_packet.mjs";
-import {credential, loadEnv, resolveEngineRoot} from "./env.mjs";
+import {resolveEngineRoot} from "./env.mjs";
 
 const normalize = value => String(value || "").replaceAll("\\", "/");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -156,12 +156,6 @@ function changedFileEvidence(root, changedPaths) {
   });
 }
 
-function quotaMarkerIsLive(file, nowMs = Date.now()) {
-  let until = NaN;
-  try { until = Date.parse(fs.readFileSync(file, "utf8").trim()); } catch {}
-  return Number.isFinite(until) && until > nowMs;
-}
-
 export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn = spawnSync, getHead = gitHead, requireCapability = requireActiveBuildDelegation, head = null, now = new Date(), route: requestedRoute = null, environment = process.env} = {}) {
   if (!repairId || !/^repair-ep\d{3}-s\d{2}-[a-f0-9]{16}$/i.test(repairId)) throw new Error("--repair-id must name a canonical queued repair");
   const queueRelative = `${REPAIR_QUEUE_ROOT}/${repairId}.json`;
@@ -178,11 +172,10 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
   let quotaUntil = NaN;
   try { quotaUntil = Date.parse(fs.readFileSync(quotaMarker, "utf8").trim()); } catch {}
   const quotaLive = Number.isFinite(quotaUntil) && quotaUntil > Date.now();
-  const normalizedRoute = resolveAutomaticRepairRoute(engineRoot, {quotaLive});
-  if (requestedRoute && JSON.stringify(requestedRoute) !== JSON.stringify(normalizedRoute)) throw new Error("automatic repair requested route differs from the declared route or live quota state");
+  if (quotaLive) return {status: "deferred-rate-limit", repairId, nextEligibleAt: new Date(quotaUntil).toISOString(), reason: "Codex subscription quota is exhausted; automatic repair pauses until the route is eligible"};
+  const normalizedRoute = resolveAutomaticRepairRoute(engineRoot);
+  if (requestedRoute && JSON.stringify(requestedRoute) !== JSON.stringify(normalizedRoute)) throw new Error("automatic repair requested route differs from the declared route");
   const route = normalizedRoute;
-  const agentSpaceKey = String(environment.AGENT_SPACE_API_KEY || credential(loadEnv(engineRoot), "AGENT_SPACE_API_KEY") || "").trim();
-  if (route.adapter === "agent-space" && !agentSpaceKey) throw new Error("Codex quota marker is live but Agent.Space repair credential is unavailable");
   const sourceOrderPath = path.resolve(engineRoot, queue.orderPath);
   for (const file of [sourceOrderPath, path.resolve(engineRoot, queue.reportPath), path.resolve(engineRoot, queue.logPath)]) if (!file.startsWith(`${path.resolve(engineRoot)}${path.sep}`)) throw new Error("repair lane path escaped repository root");
   if (!fs.existsSync(sourceOrderPath)) throw new Error("automatic repair work order is missing");
@@ -225,9 +218,7 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
   const lane = path.join(worktreeRoot, "plan/tools/lane.sh");
   const env = {...environment, LANE_ROUTE: route.adapter, LANE_REPAIR_WORKER: "1", LANE_CODEX_MODEL: route.model, LANE_EFFORT: route.reasoningEffort, LANE_SERVICE_TIER: "priority", LANE_MAX_OUTPUT_TOKENS: String(route.maxOutputTokens), LANE_CODEX_QUOTA_MARKER: sharedQuotaMarker};
   env.PRODUCTION_AGENT = "agent";
-  for (const key of Object.keys(env)) if (/^(?:AGENT_SPACE_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i.test(key)) delete env[key];
-  delete env.AGENT_SPACE_API_KEY;
-  if (route.adapter === "agent-space") env.AGENT_SPACE_API_KEY = agentSpaceKey;
+  for (const key of Object.keys(env)) if (/^(?:ANTHROPIC_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i.test(key)) delete env[key];
   let child;
   try { child = spawn("bash", [lane, isolatedOrderPath, isolatedReportPath, isolatedLogPath, route.model, "0"], {cwd: worktreeRoot, encoding: "utf8", windowsHide: true, shell: false, env}); }
   catch (error) {
@@ -236,7 +227,7 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
     return {status: final.status, repairId, reportPath: queue.reportPath, isolatedWorktree: worktreeRoot, blocker: final.blocker, dispatchId};
   }
   const laneOutput = fs.existsSync(isolatedLogPath) ? fs.readFileSync(isolatedLogPath, "utf8") : "";
-  const actualRoute = [...laneOutput.matchAll(/^\[lane\] route=(codex-subscription|agent-space)\b/gm)].at(-1)?.[1] || route.adapter;
+  const actualRoute = [...laneOutput.matchAll(/^\[lane\] route=(codex-subscription)\b/gm)].at(-1)?.[1] || route.adapter;
   const actualAdapter = actualRoute;
   let report = null;
   try { report = readJson(isolatedReportPath); } catch { /* missing or malformed report is a typed blocker below */ }
@@ -269,7 +260,7 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
     final = {...dispatching, status: "report-invalid", outcomeHistory: [...dispatching.outcomeHistory, {status: "report-invalid", reason: changedPathError || reportCheck.reason, at: now.toISOString()}], blocker: {classification: "repair-report-invalid", message: changedPathError || reportCheck.reason, recordedAt: now.toISOString()}};
   } else if (report.completionStatus !== "completed" || report.unresolvedBlockers.length || !report.changedPaths.length) {
     final = {...dispatching, status: "blocked", outcomeHistory: [...dispatching.outcomeHistory, {status: "report-invalid", reason: report.unresolvedBlockers.join("; ") || "repair lane reported no verified source changes", at: now.toISOString()}], blocker: {classification: "repair-lane-blocked", message: report.unresolvedBlockers.join("; ") || "repair lane reported no verified source changes", recordedAt: now.toISOString()}, reportSha256: sha(fs.readFileSync(isolatedReportPath))};
-  } else if (report.sourceRevision !== queue.sourceRevision || report.requestedModel !== route.model || report.returnedModel !== route.model || report.requestedEffort !== route.reasoningEffort || report.returnedEffort !== route.reasoningEffort || report.protocol !== actualRoute || (actualRoute === "agent-space" && !quotaMarkerIsLive(sharedQuotaMarker)) || report.authorityMode !== mode) {
+  } else if (report.sourceRevision !== queue.sourceRevision || report.requestedModel !== route.model || report.returnedModel !== route.model || report.requestedEffort !== route.reasoningEffort || report.returnedEffort !== route.reasoningEffort || report.protocol !== actualRoute || report.authorityMode !== mode) {
     final = {...dispatching, status: "report-invalid", outcomeHistory: [...dispatching.outcomeHistory, {status: "report-invalid", reason: "repair report model, effort, protocol, or authority mode differs from current policy", at: now.toISOString()}], blocker: {classification: "repair-route-mismatch", message: "repair report model, effort, protocol, or authority mode differs from current policy", recordedAt: now.toISOString()}};
   } else if (actualDiffFiles.some(relative => !isEngineOwnedPath(relative, worktreeRoot))) {
     final = {...dispatching, status: "report-invalid", outcomeHistory: [...dispatching.outcomeHistory, {status: "report-invalid", reason: "repair diff includes channel-owned or runtime paths", at: now.toISOString()}], blocker: {classification: "repair-path-invalid", message: "repair diff includes channel-owned or runtime paths", recordedAt: now.toISOString()}};

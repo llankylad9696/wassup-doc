@@ -69,7 +69,7 @@ try {
     "W545 Gemini review model selection follows the task kind");
   const imageProfile=JSON.parse(fs.readFileSync(path.join(process.cwd(),"build/config/generated_image_profile.json"),"utf8"));
   const background=await generateThumbnailBackground({root,episode:first,title:"A measured story",hook:"Evidence",look:{},
-    profile:imageProfile,availability:{"agent-space-api":false,"codex-in-house":true},
+    profile:imageProfile,availability:{"codex-in-house":true},
     codexGenerate:async ({outputFile})=>{fs.writeFileSync(outputFile,Buffer.from("fixture image"));return {ok:true,modelUsed:"gpt-image-2",requestId:"fixture"};}});
   assert.equal(background.route,"codex-in-house","W545 optional generated thumbnail uses the registered Codex image route");
   console.log("test_w545_engine_rules: PASS");

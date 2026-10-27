@@ -246,29 +246,126 @@
       "source": "user 2026-10-27: measure/fix GPU speed-ups now, before the render stages",
       "summary": "remaining measurements: HyperFrames fast capture (drawElementImage, disabled by W760 for determinism) vs screenshot, 1 vs 2 capture workers, with render-a/render-b determinism; then local P11 chapter time vs Modal cloud render",
       "status": "waiting",
-      "waitingOn": "5x map acceptance (bcmjhzg5c) finishes so benchmark renders do not contend; then director runs the matrix and proposes any determinism-affecting change to the user"
+      "waitingOn": "map acceptance PASSED 5/5; run after release #1 when the machine is free (fast capture vs screenshot with determinism check, workers 1 vs 2, local P11 vs Modal)"
     },
     {
       "id": "HF-UPDATE-0.8.207",
       "source": "director 2026-10-27 (map fix ACCEPTED 5/5; user approval: then resume the update)",
       "summary": "gated HyperFrames update FAILED at hyperframes-item-qualification: qualify_catalog_items.mjs exceeded its 90 min spawn cap (ETIMEDOUT) on a saturated host; latest is now 0.8.208. Failure order plan/orders/auto/auto-adopt-20261027-4.md. User approved the fix (11c0d5fd5). Official CLI + repo: the 13 app-bundled skills are retired upstream (688229314), not installed. Sequence: W792 gap map -> W791 harness conformance + resumable qualification -> rerun update on 0.8.208.",
       "status": "ordered",
-      "order": "W792"
+      "order": "W791"
     },
     {
       "id": "CATALOG-COMPONENT-MOUNT-SIZE",
       "source": "director review of bridge request 063b45098bfe (aurora-drift requalification, 2026-10-27)",
       "summary": "installed component aurora-drift renders only a 427x240 field top-left then fades to blank by 90% on the #fcfcfd ground: suspected component mount sizing in the catalog qualification harness (not full-frame). Item already FAIL at HEAD (slot checks). Check whether other components show the same crop once the update finishes. More evidence: avatar-group-hover renders top-left only; caption-clip-wipe 10/50/90% samples are byte-identical (frame 7020fb6d...: the component never moved). All three were FAIL at HEAD.",
       "status": "ordered",
-      "order": "W792"
+      "order": "W791"
     },
     {
       "id": "COLLECT-W781-GATE",
       "source": "director 2026-10-27",
-      "summary": "W781 collect gate affected suite (collect-W781 worktree) on a saturated host",
-      "status": "running",
-      "job": "affected_tests.mjs --base 55b77874c",
-      "budgetMin": 180
+      "summary": "W781 collect gate FAILED with 3 real regressions (fail alone on the W781 tree): test_p12_gemini_integration (review schema copies lost oneOf parity: one copy gained a description), test_p_supervisor G11 (quota marker classified provider-retryable, expected credential-blocked), test_retention_thumbnail (validation false)",
+      "status": "waiting",
+      "waitingOn": "fixed forward e7e58ce10; re-collect in the serial chain W789 -> W781 -> W786 -> W791"
+    },
+    {
+      "id": "W792-G01",
+      "source": "W792 facts.md#G01",
+      "summary": "zero current catalog/Remotion PASS: generic catalog rows unavailable to P07 until requalification",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G02",
+      "source": "W792 facts.md#G02",
+      "summary": "component fixture mounted by HTML id regex instead of registry type (components must be pasted)",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G03",
+      "source": "W792 facts.md#G03",
+      "summary": "style/timing variables become content slots; 133 decorative items fail factual-data rule",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G04",
+      "source": "W792 facts.md#G04",
+      "summary": "catalog selection by inferred word overlap; official catalog --query intent search, tier, job/variable constraints unused in P07",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793 (catalog selection + director skill access, G04/G10/G12)"
+    },
+    {
+      "id": "W792-G05",
+      "source": "W792 facts.md#G05",
+      "summary": "check JSON PASS ignores ok, exit code, browserSkipped",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G06",
+      "source": "W792 facts.md#G06",
+      "summary": "WebGPU probe stops at adapter; device creation required",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G07",
+      "source": "W792 facts.md#G07",
+      "summary": "fixture vs P11 mount recipes may differ; compare add --json per item with emitted markup",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: fold into W793 audit or W791 follow-up"
+    },
+    {
+      "id": "W792-G08",
+      "source": "W792 facts.md#G08",
+      "summary": "Remotion catalogue breadth: 4 indexed items, 0 current rows reach allocation",
+      "status": "waiting",
+      "waitingOn": "after W782b collected: order W794 (Remotion breadth + remotion-to-hyperframes, G08/G09)"
+    },
+    {
+      "id": "W792-G09",
+      "source": "W792 facts.md#G09",
+      "summary": "Remotion always MP4 sidecar (Media level); official remotion-to-hyperframes Native/Hosted levels unused",
+      "status": "waiting",
+      "waitingOn": "after W782b collected: order W794"
+    },
+    {
+      "id": "W792-G10",
+      "source": "W792 facts.md#G10",
+      "summary": "director/production agents get no official skill text; Remotion agent skills absent from .agents/skills",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793"
+    },
+    {
+      "id": "W792-G11",
+      "source": "W792 facts.md#G11",
+      "summary": "generic slot substitution into copied source instead of declared variables + data-variable-values",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793 or W795"
+    },
+    {
+      "id": "W792-G12",
+      "source": "W792 facts.md#G12",
+      "summary": "no stage uses snapshot --review, registry preview or media-use resolution where an episode needs them",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793"
+    },
+    {
+      "id": "W792-G13",
+      "source": "W792 facts.md#G13",
+      "summary": "regex parsing of item contracts; official Core extractCompositionMetadata/validateVariables available",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W795 (typed contract helpers)"
+    },
+    {
+      "id": "W792-G14",
+      "source": "W792 facts.md#G14",
+      "summary": "Lambda path incompatible with the --gpu hard rule (official surface, not a defect)",
+      "status": "done",
+      "resolution": "recorded as an incompatible official surface; no change"
     }
   ]
 }
