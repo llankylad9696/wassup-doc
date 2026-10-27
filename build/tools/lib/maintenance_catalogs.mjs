@@ -98,14 +98,6 @@ async function digest(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex").slice(0, 16);
 }
 
-export async function refreshAgentSpace({ root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, timeoutMs = 12000 } = {}) {
-  const env = { ...loadEnv(root), ...process.env };
-  const key = credential(env, "AGENT_SPACE_API_KEY");
-  const base = String(env.AGENT_SPACE_BASE_URL || "https://api.agent.space/v1").replace(/\/$/, "");
-  const result = key ? await getJson(`${base}/models`, { fetchImpl, timeoutMs, headers: { authorization: `Bearer ${key}`, accept: "application/json" }, secrets: [key] }) : { ok: false, status: 0, payload: null, headers: {}, error: "AGENT_SPACE_API_KEY is missing or PENDING" };
-  return baseSnapshot({ provider: "agent-space", endpoint: `${base}/models`, checkedAt: now.toISOString(), result, models: modelIds(result.payload), extra: { credentialPresent: Boolean(key) } });
-}
-
 export async function refreshAi33({ root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, timeoutMs = 12000 } = {}) {
   const env = { ...loadEnv(root), ...process.env };
   const key = credential(env, "AI33_API_KEY");
@@ -140,11 +132,11 @@ export function refreshClaudeLocal({ root = process.cwd(), now = new Date(), reg
 }
 
 export async function refreshCatalogs(options = {}) {
-  const [gemini, agentSpace, ai33, assemblyai, omniroute] = await Promise.all([
-    refreshGemini(options), refreshAgentSpace(options), refreshAi33(options), refreshAssemblyAi(options), refreshOmniRoute(options),
+  const [gemini, ai33, assemblyai, omniroute] = await Promise.all([
+    refreshGemini(options), refreshAi33(options), refreshAssemblyAi(options), refreshOmniRoute(options),
   ]);
   const claudeLocal = (options.refreshClaudeLocal || refreshClaudeLocal)(options);
-  return { schemaVersion: 1, checkedAt: (options.now || new Date()).toISOString(), providers: { gemini, "agent-space": agentSpace, ai33, assemblyai, omniroute, "claude-local": claudeLocal } };
+  return { schemaVersion: 1, checkedAt: (options.now || new Date()).toISOString(), providers: { gemini, ai33, assemblyai, omniroute, "claude-local": claudeLocal } };
 }
 
 export function writeCatalogSnapshots(root, catalogs, writeJson) {

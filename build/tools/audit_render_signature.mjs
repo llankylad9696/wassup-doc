@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Render-signature audit — Phase 4 (2026-07-21, TwelveLabs competitor-parity gate). Measures
+// Render-signature audit — Phase 4 (2026-07-21, competitor-parity gate). Measures
 // episode-wide cut rhythm and pacing, rejects renderer-owned automatic accents/transitions, and
 // binds any rendered catalog transition to its current authored storyboard decision and policy.
 // Usage: node build/tools/audit_render_signature.mjs videos/EPxxx/chapters
@@ -25,7 +25,7 @@ const ROOT = process.cwd();
 // the channel was trying to replace.
 //
 // Competitor-derived ceilings (production/BRAND_SYSTEM.md "Competitor-derived contract",
-// 2026-07-20 TwelveLabs Pegasus analysis of 5 reference channels). Ceilings, not floors/targets.
+// 2026-07-20 analysis of 5 reference channels). Ceilings, not floors/targets.
 const DEFAULT_CUT_PACING = {
   bodyMedianMaxSec: 4.2,   // measured range 1.8-4.2s; the upper bound is the ceiling to enforce
   coldOpenFloorSec: 1.2,   // fastest observed reference cold-open median; nothing may cut faster

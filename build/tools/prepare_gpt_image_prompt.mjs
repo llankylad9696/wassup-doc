@@ -22,7 +22,7 @@ if(!Array.isArray(brief.priorMissEvidence)||brief.priorMissEvidence.length<2) th
 const profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
 const transparentPolicy=loadTransparentImagePolicy(ROOT);
 const agent=process.env.PRODUCTION_AGENT||"unknown";
-const route=value("--route") || "agent-space-api";
+const route=value("--route") || "codex-in-house";
 assertApprovedImageRoute({profile, routeId: route, mode: "automatic"});
 const transparent=isTransparentImageArtifact(brief);
 if(transparent) assertTransparentRouteSupported(route,transparentPolicy);
@@ -66,4 +66,4 @@ const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${s
 writeJson(out,packet);
 fs.writeFileSync(out.replace(/\.json$/, ".txt"),`${prompt}\n`);
 console.log(`Prompt packet: ${path.relative(ROOT,out)}`);
-console.log("NEXT: run the existing Agent.Space GPT Image generator (gpt-image-2.5-flare, then gpt-image-2), then image:register and independent generated-media review.");
+console.log("NEXT: run the registered Codex GPT Image 2 route, then image:register and independent generated-media review.");

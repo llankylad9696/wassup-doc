@@ -68,7 +68,6 @@ export const PRE_DISPATCH_FAILURE_CLASSES = Object.freeze(new Set([
   "credential-blocked",
   "provider-credential-missing",
   "auth-failed",
-  "agent-space-auth-required",
   "claude-auth-required",
 ]));
 

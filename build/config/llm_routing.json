@@ -19,18 +19,7 @@
         "gemini-3.5-transcribe"
       ],
       "idsMustBeObserved": true
-    },
-    "agentSpace": {
-      "endpoint": "https://api.agent.space/v1/models",
-      "verifiedAt": "2026-09-23",
-      "observedImageModelIds": [
-        "gpt-image-2",
-        "gpt-image-2.5-flare",
-        "gpt-image-2.5-sunburst"
-      ],
-      "idsMustBeObserved": true
-    }
-  },
+    }  },
   "geminiKeyPool": {
     "independentProjectQuota": true,
     "keyEnvNames": [
@@ -350,11 +339,6 @@
         "id": "codex-c",
         "provider": "codex-subscription",
         "model": "gpt-6-luna"
-      },
-      {
-        "id": "agent-space-overflow",
-        "provider": "agent-space",
-        "model": "gpt-6-luna"
       }
     ],
     "mayAccept": false
@@ -379,7 +363,7 @@
       "codex-c"
     ],
     "timeoutMs": 900000,
-    "agentSpaceEnabled": false,
+
     "onExhausted": "PAUSE_CHECKPOINT"
   },
   "claudeDesktop": {"maxInputTokensPerRequest": 90000, "haikuModel": "claude-haiku-5-5"},
@@ -1066,7 +1050,7 @@
     "reasoningEffort": "high",
     "transport": "operator-host",
     "timeoutMs": 900000,
-    "agentSpaceEnabled": false,
+
     "onExhausted": "PAUSE_CHECKPOINT"
   },
   "pActualMediaReview": {

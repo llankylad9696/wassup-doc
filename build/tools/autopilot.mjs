@@ -15,7 +15,7 @@ import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./lib/workflow_resume_preflight.mjs";
 import {channelDoctorIdentity} from "./channel_doctor.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
-import {loadEnv, credential, resolveEngineRoot} from "./lib/env.mjs";
+import {resolveEngineRoot} from "./lib/env.mjs";
 import {creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
@@ -86,20 +86,12 @@ const runPackage=(script,argv,step,extraEnv={})=>{
 }
 const isLunaModel = model => /(?:^|[-./])gpt-6-luna(?:$|[-./])/i.test(String(model || ""));
 const isAstraModel = model => /(?:^|[-./])gpt-6-astra(?:$|[-./])/i.test(String(model || ""));
-// Agent.Space is a Luna fallback only while the Codex subscription quota marker is active.
-// The key is passed only in the child environment, never logged.
 const CODEX_QUOTA_MARKER=".tmp/codex_quota_exhausted_until";
-function codexQuotaExhausted(root){
-  for(const base of [root,resolveEngineRoot(root)]){try{const until=Date.parse(fs.readFileSync(path.join(base,CODEX_QUOTA_MARKER),"utf8").trim());if(Number.isFinite(until)&&until>Date.now())return true;}catch{}}
-  return false;
+function codexQuotaUntil(root){
+  for(const base of [root,resolveEngineRoot(root)]){try{const until=Date.parse(fs.readFileSync(path.join(base,CODEX_QUOTA_MARKER),"utf8").trim());if(Number.isFinite(until)&&until>Date.now())return new Date(until).toISOString();}catch{}}
+  return null;
 }
-function agentSpaceFallback(root,env=process.env){
-  // The key normally lives in the Windows user environment (lanes use it the same way); .env is the fallback.
-  const key=String(env?.AGENT_SPACE_API_KEY||credential(loadEnv(root),"AGENT_SPACE_API_KEY")||"").trim();
-  if(!key||/^PENDING$/i.test(key))return null;
-  return codexQuotaExhausted(root)?{key,reason:"codex-quota-exhausted"}:null;
-}
-// A Codex usage-limit exit records the marker (lanes and the supervisor share it) so the retry goes to Agent.Space.
+// A Codex usage-limit exit records a bounded cooldown so the supervisor can defer until eligible.
 export function codexUsageLimited(stderr){ return /usage limit|hit your usage|rate limit reached|insufficient_quota|quota (?:exceeded|exhausted)|plan limit/i.test(String(stderr||"")); }
 function recordCodexExhausted(root,stderr){
   const stated=String(stderr||"").match(/try again (?:at|after) ([^.\n]+)/i)?.[1], at=Date.parse(stated||"");
@@ -111,10 +103,8 @@ function recordCodexExhausted(root,stderr){
 // (authorized by the job lease and task contract) instead of holding for control-packet identity (S06, 2026-09-26).
 // The worker's own last ERROR line (a provider rejection such as "The model request could not be completed")
 // becomes the step's recorded cause instead of a generic exit (2026-09-26).
-// Agent.Space drops that a fresh session survives (lanes retry the same way, plan/tools/lane.sh). "The model request
-// could not be completed" (invalid_request) hit a lane at 24K tokens and the S06 author twice (2026-09-26): it is a
-// service drop, not a bad request, so the step is deferred and re-run in a fresh session instead of failing S06.
-export function agentSpaceTransient(stderr){
+// Transient session drops are deferred and retried in a fresh Codex session.
+export function transientWorkerDisconnect(stderr){
   return /Reconnecting\.\.\. 5\/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|The request result could not be confirmed|The model request could not be completed/.test(String(stderr||""));
 }
 export function workerErrorLine(stderr,status){
@@ -153,8 +143,8 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
     fs.writeFileSync(resultFile,`${JSON.stringify(redacted,null,2)}\n`);
     return redacted;
   }
-  if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra authority calls must use Agent.Space; the local Codex worker cannot dispatch gpt-6-astra"};
-  if (localLuna && task.model?.adapter && task.model.adapter !== "codex-subscription") return {ok:false,classification:"routing-policy-violation",error:"gpt-6-luna uses the Codex subscription; Agent.Space is available only through the quota-gated fallback"};
+  if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra decision calls must use their explicitly authorized session route; the supervisor worker cannot dispatch gpt-6-astra"};
+  if (localLuna && task.model?.adapter && task.model.adapter !== "codex-subscription") return {ok:false,classification:"routing-policy-violation",error:"gpt-6-luna uses the Codex subscription route"};
   if (task.model?.adapter === "opencode-go") return {ok:false,classification:"routing-policy-violation",error:"OpenCode catalog models are restricted to isolated engineering diagnostics and cannot produce episode artifacts"};
   // W309 v2 section 1: no unresolved or unsupported production worker fallback.
   if (!localLuna) return {ok:false,classification:"routing-policy-violation",error:"production workers must use the configured gpt-6-luna route"};
@@ -162,20 +152,17 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   if (!codex.found) return {ok:false,classification:"credential-blocked",error:codex.error};
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};
   const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(redactPersistedSecrets(task,{root,env}),null,2)}\n`);
-  // Direct Codex subscription is primary. Agent.Space is selected only while its shared quota marker is active.
-  const agentSpace=localLuna?agentSpaceFallback(root,env):null;
-  if(localLuna&&codexQuotaExhausted(root)&&!agentSpace)return {ok:false,classification:"credential-blocked",error:"Codex subscription quota is exhausted and the Agent.Space fallback is unavailable"};
-  const codexDirect=localLuna&&!agentSpace;
+  const quotaUntil=localLuna?codexQuotaUntil(root):null;
+  if(quotaUntil)return {ok:false,classification:"provider-retryable",status:"deferred-rate-limit",provider:"codex",nextEligibleAt:quotaUntil,reason:`Codex quota cooldown is active until ${quotaUntil}`};
+  const codexDirect=localLuna;
   const codexDirectArgs=["-c",'model_provider="openai"',"-c",'service_tier="priority"',"-c",'model_reasoning_effort="high"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`,"-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false"];
-  const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-c",'model_reasoning_effort="high"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
-  const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]
-    :codexDirect?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...codexDirectArgs,"--model","gpt-6-luna","-"]
+  const argv=codexDirect?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...codexDirectArgs,"--model","gpt-6-luna","-"]
     :[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...(localLuna?["-c",'model_provider="openai"']:[]),"exec","--model",task.model.model,"-"];
-  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024,shell:false});
-  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codexDirect?"codex-subscription/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};if(!result.ok&&!launchError&&agentSpace&&agentSpaceTransient(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="agent-space";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Agent.Space transient drop; a fresh session retries: ${result.error}`;}
-  if(!result.ok&&!launchError&&!agentSpace&&localLuna&&codexUsageLimited(child.stderr)){const until=recordCodexExhausted(root,child.stderr);result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=new Date(Date.now()+60*1000).toISOString();result.reason=`Codex quota exhausted until ${until}; the retry runs on Agent.Space`;}
-  else if(!result.ok&&!launchError&&codexDirect&&agentSpaceTransient(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Codex transient drop; a fresh session retries: ${result.error}`;}
+  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024,shell:false});
+  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codexDirect?"codex-subscription/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
+  if(!result.ok&&!launchError&&codexDirect&&codexUsageLimited(child.stderr)){const until=recordCodexExhausted(root,child.stderr);result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=until;result.reason=`Codex quota is exhausted until ${until}; execution pauses until the route is eligible`;}
+  else if(!result.ok&&!launchError&&transientWorkerDisconnect(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="codex";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Codex session transient drop; a fresh session retries: ${result.error}`;}
   const redacted=redactPersistedSecrets(result,{root,env});
   fs.writeFileSync(resultFile,`${JSON.stringify(redacted,null,2)}\n`);return redacted;
 } }; }

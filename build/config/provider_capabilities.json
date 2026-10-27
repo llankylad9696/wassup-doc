@@ -5,7 +5,7 @@
   "maxAgeFailDays": 30,
   "catalogEvidence": {
     "geminiModelsEndpoint": "https://generativelanguage.googleapis.com/v1beta/models",
-    "agentSpaceModelsEndpoint": "https://api.agent.space/v1/models",
+
     "verifiedAt": "2026-09-23"
   },
   "models": {
@@ -24,11 +24,7 @@
       "gemini-3.5-transcribe": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true}
     },
     "claude-local": {"claude-opus-5-5": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false}},
-    "agent-space": {
-      "gpt-6-astra": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false},
-      "gpt-image-2.5-flare": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false},
-      "gpt-image-2": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false}
-    },
+
     "deepseek": {"deprecated": true, "status": "provider-deprecated"},
     "alibaba": {"deprecated": true, "status": "provider-deprecated"}
   },

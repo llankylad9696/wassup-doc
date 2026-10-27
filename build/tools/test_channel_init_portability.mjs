@@ -77,7 +77,7 @@ try {
   const review = loadReviewGatewayPolicy(tempRoot);
   assert.deepEqual(Object.keys(review.gateways).sort(), ["agentrouter", "bluesminds", "omniroute", "orcarouter"]);
   const imageProfile = readJson(tempRoot, "build/config/generated_image_profile.json");
-  assert.deepEqual(validateGeneratedImageProfile(imageProfile).routeOrder, ["agent-space-api", "codex-in-house"]);
+  assert.deepEqual(validateGeneratedImageProfile(imageProfile).routeOrder, ["codex-in-house"]);
   assert.equal(readJson(tempRoot, "production/OWNED_SFX_LIBRARY.json").status, "empty-bootstrap-kit");
   assert.equal(readJson(tempRoot, "build/episode_cursor.json").episode, null, "fresh channel stays idle");
 

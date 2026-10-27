@@ -13,7 +13,7 @@ dns.setDefaultResultOrder("ipv4first");
 
 // Node's global fetch (built on undici) defaults headersTimeout to 300s regardless of the
 // AbortController timeoutMs passed to request() below -- confirmed live 2026-07-20 against
-// TwelveLabs' /tasks endpoint, which blocks synchronously on large remote video_url files
+// Some remote media endpoints block synchronously on large video URL requests
 // (a ~44min/570MB file exceeded 300s before ever returning response headers) and threw
 // UND_ERR_HEADERS_TIMEOUT well before our own longer per-call timeout ever got a chance to
 // fire. Raise the ceiling globally; a call's own timeoutMs bounds the wait for response HEADERS

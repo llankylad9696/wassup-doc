@@ -108,7 +108,6 @@
             "transport",
             "accounts",
             "timeoutMs",
-            "agentSpaceEnabled",
             "onExhausted"
           ],
           "properties": {
@@ -139,9 +138,6 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 900000
-            },
-            "agentSpaceEnabled": {
-              "type": "boolean"
             },
             "onExhausted": {
               "const": "PAUSE_CHECKPOINT"
@@ -188,7 +184,6 @@
             "reasoningEffort",
             "transport",
             "timeoutMs",
-            "agentSpaceEnabled",
             "onExhausted"
           ]
         },

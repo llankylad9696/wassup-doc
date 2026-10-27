@@ -709,7 +709,7 @@ if (epMatch) ok = run("CROSS-REFERENCE", "node", [path.join(here, "audit_crossre
 // tested check in the suite — inline-style heuristic only, no full cascade resolution. Watch
 // the first few real runs for false positives and tighten the patterns if any surface.
 ok = run("CSS ANTI-PATTERN RISK", "node", [path.join(here, "audit_css_risk.mjs"), chaptersDir]) && ok;
-// RENDER SIGNATURE (2026-07-21, Phase 4 TwelveLabs competitor-parity gate): cut pacing,
+// RENDER SIGNATURE (2026-07-21, Phase 4 competitor-parity gate): cut pacing,
 // cold-open pacing, and transition-accent firing volume against the measured 5-channel ceilings.
 ok = run("RENDER SIGNATURE", "node", [path.join(here, "audit_render_signature.mjs"), chaptersDir]) && ok;
 

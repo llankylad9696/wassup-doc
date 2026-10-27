@@ -613,19 +613,6 @@
       "model": "claude-opus-5-5"
     },
     {
-      "id": "agent-space",
-      "name": "Agent.Space GPT Astra",
-      "host": "api.agent.space",
-      "keys": ["AGENT_SPACE_API_KEY"],
-      "enabled": true,
-      "required": true,
-      "route": "https://api.agent.space/v1",
-      "capabilities": ["text", "image", "script-critique", "generated-image"],
-      "tier": "authoring",
-      "priority": 20,
-      "models": ["gpt-6-astra", "gpt-image-2.5-flare", "gpt-image-2"]
-    },
-    {
       "id": "gemini",
       "name": "Gemini (vision/audio/video review)",
       "host": "generativelanguage.googleapis.com",

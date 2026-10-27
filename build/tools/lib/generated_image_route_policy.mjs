@@ -4,7 +4,7 @@ import path from "node:path";
 import {readJson} from "./files.mjs";
 
 export const APPROVED_IMAGE_MODELS = Object.freeze(["gpt-image-2.5-flare", "gpt-image-2"]);
-export const APPROVED_IMAGE_ROUTES = Object.freeze(["agent-space-api", "codex-in-house"]);
+export const APPROVED_IMAGE_ROUTES = Object.freeze(["codex-in-house"]);
 export const IMAGE_ROUTE_FAILURE_CODES = Object.freeze(["auth", "quota", "5xx", "timeout"]);
 export const IMAGE_ROUTE_HEALTH_FILE = path.join("build", "runtime", "image_route_health.json");
 export const IMAGE_ROUTE_HEALTH_TTL_MS = 30 * 60 * 1000;
@@ -48,7 +48,7 @@ export function validateGeneratedImageProfile(profile) {
   if (!routes) throw new GeneratedImageRoutePolicyError("generated_image_route_policy_invalid", "generated image profile has no routes");
   const order = profile?.routeOrder;
   if (!Array.isArray(order) || JSON.stringify(order) !== JSON.stringify(APPROVED_IMAGE_ROUTES)) {
-    throw new GeneratedImageRoutePolicyError("generated_image_route_policy_invalid", "routeOrder must be agent-space-api then codex-in-house", {routeOrder: order, expected: [...APPROVED_IMAGE_ROUTES]});
+    throw new GeneratedImageRoutePolicyError("generated_image_route_policy_invalid", "routeOrder must contain only codex-in-house", {routeOrder: order, expected: [...APPROVED_IMAGE_ROUTES]});
   }
   for (const routeId of APPROVED_IMAGE_ROUTES) {
     const route = routes[routeId];
@@ -105,7 +105,6 @@ export function codexSubscriptionAvailable({env = process.env, homeDir = os.home
 
 export function defaultImageRouteAvailability(routeId, {root = process.cwd(), env = process.env, now = Date.now(), ttlMs = IMAGE_ROUTE_HEALTH_TTL_MS, healthFile = IMAGE_ROUTE_HEALTH_FILE} = {}) {
   if (freshFailure(root, routeId, {now, ttlMs, healthFile})) return false;
-  if (routeId === "agent-space-api") return Boolean(clean(env.AGENT_SPACE_API_KEY) && !/^PENDING$/i.test(clean(env.AGENT_SPACE_API_KEY)));
   if (routeId === "codex-in-house") return codexSubscriptionAvailable({env});
   return false;
 }

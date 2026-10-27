@@ -1901,8 +1901,7 @@ export function buildChapter(ch){
     // ("takeover or takeover-on-top-of-b-roll the entire time" — the exact viewer complaint).
     // Phase A [0, holdA]         — full branded takeover (product, name, stat/store, source).
     //                              holdA capped at 5s (2026-07-20: was 8s/default 6-7s, but
-    //                              TwelveLabs Pegasus analysis of all 5 reference channels
-    //                              (build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md) puts every
+    //                              The competitor analysis of the five reference channels puts every
     //                              observed item/section takeover at 1.5-5s, clustering 2-3s --
     //                              production/BRAND_SYSTEM.md's competitor contract documents
     //                              this as a hard 2-5s ceiling. EP001's own data.mjs already sets

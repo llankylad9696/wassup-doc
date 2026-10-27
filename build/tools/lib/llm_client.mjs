@@ -24,7 +24,6 @@ import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid,
 import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 import {creativeAuthorRouteRevision} from "./creative_reuse_identity.mjs";
 import {callClaudeLocal} from "./claude_local_client.mjs";
-import {callAgentSpaceText} from "./agent_space_client.mjs";
 import {P_LUNA_TASKS,validateProductionLunaPolicy,runLunaCompletion} from "./p_luna_routes.mjs";
 import {createGeminiAdmission} from "./gemini_admission.mjs";
 import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
@@ -151,7 +150,7 @@ function resolveTask(root, taskName) {
     return {routing, spec, editorialOptions: true};
   }
   const provider = String(spec.provider || "").trim().toLowerCase();
-  const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider) || (provider==="codex-subscription"&&Object.hasOwn(P_LUNA_TASKS,taskName)&&spec.model==="gpt-6-luna");
+  const activeProvider = ["gemini", "claude-local"].includes(provider) || (provider==="codex-subscription"&&Object.hasOwn(P_LUNA_TASKS,taskName)&&spec.model==="gpt-6-luna");
   const retiredProvider = routing.deprecatedProviders?.[provider] === "provider-deprecated";
   if (!activeProvider && !retiredProvider) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
   if (!spec.model) throw new Error(`llm_client: task "${taskName}" has no model configured`);
@@ -510,7 +509,7 @@ export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
   if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
-  if (/agent-space-quota-exhausted|claude-auth-required|claude-usage-limit|claude-desktop-unavailable|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
+  if (/claude-auth-required|claude-usage-limit|claude-desktop-unavailable|claude-timeout|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
     return String(error?.errorClass || error?.code || "provider-error").trim();
   }
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
@@ -1916,9 +1915,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
     provider: resolvedRoute.requestedProvider,
     model: resolvedRoute.requestedModel,
-    reservationControl: resolvedRoute.requestedProvider === "gemini"
-      ? "maxOutputTokens"
-      : resolvedRoute.requestedProvider === "agent-space" ? "max_output_tokens" : "max_tokens",
+    reservationControl: resolvedRoute.requestedProvider === "gemini" ? "maxOutputTokens" : "max_tokens",
     capacitySource: input.providerMaxOutputTokens != null
       ? "caller-authoritative"
       : resolvedRoute.providerMaxOutputTokens != null
@@ -2088,12 +2085,6 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: Boolean(input.jsonMode), imageAttachments: input.imageAttachments || [], maxOutputTokens: outputBudget.providerOutputTokens,
         timeoutMs: input.timeoutMs,
       });
-    } else if (spec.provider === "agent-space") {
-      result = await callAgentSpaceText({
-        model: resolvedRoute.requestedModel, systemText: input.systemText, userText: input.userText,
-        jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
-        responseFormat: structured.responseFormat, timeoutMs: input.timeoutMs,
-      });
     } else if (spec.provider === "gemini") {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list
       // (deduped) -- see build/config/llm_routing.json's geminiModelFallback for why one model
@@ -2206,7 +2197,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   } catch (error) {
     // A creative call the model never received (credential missing / provider rate-limited before dispatch) must not
     // consume the episode's authorized calls: pre-dispatch failures are released for every allowlisted route.
-    if (creativeReservation?.ok && ["claude-auth-required", "claude-usage-limit", "claude-desktop-unavailable", "agent-space-auth-required", "agent-space-rate-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
+    if (creativeReservation?.ok && ["claude-auth-required", "claude-usage-limit", "claude-desktop-unavailable"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
     // FAILURES ARE LEDGERED TOO (2026-08-07, Phase 2.3). A failed call still consumed quota, still
     // took wall-clock time, and is the single most useful thing to count when asking why a run was
     // slow or why a key is exhausted -- and until now it left no trace in llm_spend.json at all, so

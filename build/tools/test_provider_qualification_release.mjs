@@ -223,7 +223,7 @@ test("exporter emits an authenticated successor with exact unavailable-contract 
   assert.equal(candidate.schemaVersion,4,"new exporter emits the v4 identity-bound projection");
   assert.ok(candidate.rows.filter(row=>row.status==="qualified").every(row=>Object.hasOwn(row,"protectedContext")),"qualified v3 rows explicitly carry null when no capability is authorized");
   assert.deepEqual(candidate.predecessor,{generation:predecessor.generation,digest:predecessor.digest,adoptionDigest:predecessor.adoptionDigest});
-  const unavailableIds=["agent-space","ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
+  const unavailableIds=["ai33","alibaba","claude-local","deepseek","gemini","gpt-image-2-codex"];
   const unavailableRows=candidate.rows.filter(row=>row.contractHash===null);
   assert.deepEqual(unavailableRows.map(row=>row.providerId).sort(),unavailableIds);
   for(const row of unavailableRows)assert.deepEqual(row,{providerId:row.providerId,status:"unqualified",contractHash:null,reason:"contract-unavailable"});
