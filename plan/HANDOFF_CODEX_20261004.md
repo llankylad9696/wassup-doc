@@ -8686,3 +8686,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - collect_lane.sh now treats failures that also fail alone at the base as pre-existing (981f96805). W782 re-collecting (bun.lock was
   excluded by .git/info/exclude; force-added 61f8ca4a1). Then W782b, W786, W788, W789-collect, W790, W787 (after W781+W786).
 - Next measurements (ledger RENDER-SPEED-MATRIX): fast capture vs screenshot, workers 1 vs 2, then local vs Modal P11.
+
+## UPDATE 669 (2026-10-27 11:55) - W782 collected; W782b dispatched; acceptance attempt 4 at run 3
+- W782 COLLECT_OK a87d02393 (gate pass-preexisting:5, baseline rule). W782b hold released 6f3061997 and dispatched
+  (`bash plan/tools/lane.sh plan/orders/W782b/W782b.md plan/orders/W782b/report.md plan/orders/W782b/lane.log`); collect with
+  `bash plan/tools/collect_lane.sh --merge W782b <sha>`.
+- Acceptance attempt 4 (after warm-check daemon fix fc25c1b70): runs 1-2 pass (1059 s, 811 s); run 3 running. Summary at
+  .tmp/map_acceptance/summary.txt. On ACCEPTED 5/5 -> `node build/tools/maintenance_daily.mjs` (gated update), then collect_auto_adopt.
+- Running lanes: W781, W789, W782b. Held (HELD.md): W786, W788, W790 (machine capacity; dispatch one at a time when <=1 suite and
+  >=3 GB free), W787 (after W781 + W786 collected).
+- Usage: 5-hour 95% (resets 12:00Z), weekly 90%.
