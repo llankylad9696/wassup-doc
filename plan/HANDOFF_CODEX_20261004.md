@@ -8628,3 +8628,10 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   (gated adopt to 0.8.206; candidate requalifies catalog + treatments with credentials via ENGINE_ENV_FILE), collect via
   plan/tools/collect_auto_adopt.sh, then ship #1.
 - Watchers stopped deliberately while paused (pulse, bridge watch, heartbeat): nothing can proceed without the render decision. Restart on resume: `node plan/tools/work_pulse.mjs --watch` and `node plan/tools/claude_bridge.mjs watch --interval 30 --max-minutes 300`.
+
+## UPDATE 663 (2026-10-27) - user approved the render budget; update resumed
+- User (verbatim): "Yes: set PRODUCER_PLAYER_READY_TIMEOUT_MS to 180000 in the render wrapper as proposed, then resume the update and
+  release #1." Implemented on all three wrapper paths + test + DECISIONS row (a9921ad4b).
+- Running: gated update attempt 7 (.tmp/maint/daily_20261027g.*, task bcyyy84j5); bridge watcher (b04n8lvxq); pulse (bhnk92k0t).
+  Rule: no concurrent renders/tests while the candidate renders.
+- Next: candidate gates green -> plan/tools/collect_auto_adopt.sh -> ship #1 (W611 train) -> channel sync/adopt -> verify E1-E3.
