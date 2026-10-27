@@ -13,6 +13,8 @@ function git(repo,...args){
   return result.stdout.trim();
 }
 function fixture(){
+  // A fresh collect integration worktree has no .tmp/ (untracked), so create it before mkdtemp.
+  fs.mkdirSync(path.join(root,".tmp"),{recursive:true});
   const repo=fs.mkdtempSync(path.join(root,".tmp","collect-lane-"));
   fs.mkdirSync(path.join(repo,"plan","tools"),{recursive:true});
   fs.mkdirSync(path.join(repo,"plan","orders","W642"),{recursive:true});
