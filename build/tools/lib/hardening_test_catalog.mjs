@@ -70,6 +70,7 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_w593_lineage_incremental.mjs": "git-heavy",
   "test_release_marker.mjs": "git-heavy",
   "test_w358_p04_p06_real.mjs": "git-heavy",
+  "test_w761_auto_adopt.mjs": "git-heavy", // builds an auto-adopt candidate worktree (`git worktree add`, 2026-10-27)
   // fs-heavy = own serial lane + release-train bound; each recovery resolve censuses build/tools + build/schemas.
   "test_p_recovery_memo.mjs": "fs-heavy",
   "test_p_recovery_memo_inputs.mjs": "fs-heavy",
@@ -89,15 +90,53 @@ export function hardeningTestArguments(name) {
 const RESOURCE_LANE_WORKERS = Object.freeze({"git-heavy": 3, "fs-heavy": 2});
 export const resourceLaneWorkers = resource => RESOURCE_LANE_WORKERS[resource] || 1;
 
-export function poolWorkerBudget({cpuCount, requestedGeneral, resourceQueues}) {
+export function poolWorkerBudget({cpuCount, requestedGeneral, resourceQueues, machineGranted = null, generalQueueLength = null}) {
   if (!Number.isInteger(cpuCount) || cpuCount <= 0) throw new TypeError("cpuCount must be a positive integer");
   if (!Number.isInteger(requestedGeneral) || requestedGeneral <= 0) throw new TypeError("requestedGeneral must be a positive integer");
+  if (machineGranted !== null && (!Number.isInteger(machineGranted) || machineGranted <= 0)) throw new TypeError("machineGranted must be a positive integer");
+  if (generalQueueLength !== null && (!Number.isInteger(generalQueueLength) || generalQueueLength < 0)) throw new TypeError("generalQueueLength must be a nonnegative integer");
+  const machineTotal = Math.max(2, cpuCount - 1);
+  if (machineGranted === null) {
+    const resources = Object.fromEntries(Object.entries(resourceQueues).map(([resource, queueLength]) => [
+      resource,
+      Math.min(resourceLaneWorkers(resource), queueLength),
+    ]));
+    const general = Math.max(2, Math.min(requestedGeneral, machineTotal - Object.values(resources).reduce((sum, workers) => sum + workers, 0)));
+    return {total: machineTotal, general, resources};
+  }
+  const total = Math.min(machineTotal, machineGranted);
+  const hasGeneral = generalQueueLength === null || generalQueueLength > 0;
+  const generalTarget = hasGeneral ? Math.min(requestedGeneral, generalQueueLength ?? requestedGeneral) : 0;
   const resources = Object.fromEntries(Object.entries(resourceQueues).map(([resource, queueLength]) => [
     resource,
-    Math.min(resourceLaneWorkers(resource), queueLength),
+    Math.max(0, Math.min(resourceLaneWorkers(resource), queueLength)),
   ]));
-  const total = Math.max(2, cpuCount - 1);
-  const general = Math.max(2, Math.min(requestedGeneral, total - Object.values(resources).reduce((sum, workers) => sum + workers, 0)));
+  const activeResources = Object.keys(resources).filter(resource => resourceQueues[resource] > 0);
+  const activeCount = activeResources.length + (generalTarget > 0 ? 1 : 0);
+  let general = 0;
+  for (const resource of Object.keys(resources)) resources[resource] = 0;
+  let remaining = total;
+  if (activeCount <= total) {
+    for (const resource of activeResources) { resources[resource] = 1; remaining -= 1; }
+    if (generalTarget > 0) { general = 1; remaining -= 1; }
+    // Keep the established resource lane caps, then give leftover workers to general tests.
+    for (const resource of activeResources) {
+      const extra = Math.min(remaining, Math.max(0, Math.min(resourceLaneWorkers(resource), resourceQueues[resource]) - resources[resource]));
+      resources[resource] += extra; remaining -= extra;
+    }
+    if (generalTarget > 0 && remaining > 0) {
+      const extra = Math.min(remaining, generalTarget - general);
+      general += extra; remaining -= extra;
+    }
+  } else {
+    // When the grant is narrower than the lane count, poolLanePlan folds unassigned queues
+    // into a one-worker lane so no test is skipped and the global cap remains exact.
+    if (generalTarget > 0) { general = 1; remaining -= 1; }
+    for (const resource of activeResources) {
+      if (remaining <= 0) break;
+      resources[resource] = 1; remaining -= 1;
+    }
+  }
   return {total, general, resources};
 }
 
