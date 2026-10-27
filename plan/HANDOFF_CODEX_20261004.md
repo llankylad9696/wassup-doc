@@ -8635,3 +8635,11 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Running: gated update attempt 7 (.tmp/maint/daily_20261027g.*, task bcyyy84j5); bridge watcher (b04n8lvxq); pulse (bhnk92k0t).
   Rule: no concurrent renders/tests while the candidate renders.
 - Next: candidate gates green -> plan/tools/collect_auto_adopt.sh -> ship #1 (W611 train) -> channel sync/adopt -> verify E1-E3.
+
+## UPDATE 664 (2026-10-27) - user decisions: remocn approved, Agent.Space + Twelve Labs removed; 3 lanes + update in parallel
+- User (verbatim): "Do what needs to be done for remocn i approve. You can remove agent space entirely its no longer applicable.
+  Twelve labs can also be removed entirely. I thought we said we can get NOAA photos and USGS from common or internet archive direct".
+  DECISIONS row f9eb54116. Bun 1.4.3 (MIT) installed project-local at build/runtime/tools/bun (@oven/bun-windows-x64, verified).
+- Dispatched (d93de1d39): W781 remove Agent.Space + Twelve Labs (build/ side; plan/tools lane-script references are director-owned),
+  W782 remocn deps via pinned Bun / npm ci with licence evidence, W783 facts NOAA/USGS via Commons/IA.
+- Still running: gated update attempt 7 (bcyyy84j5), bridge watcher, pulse.

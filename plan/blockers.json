@@ -117,16 +117,16 @@
     {
       "id": "MAINT-PCD-5",
       "source": "maintenance 2026-10-26 providerDocsWatch",
-      "summary": "agent-space plan expired; twelve-labs 403; noaa-photo and usgs sciencebase bot challenges; assemblyai spec change without free probe",
-      "status": "waiting",
-      "waitingOn": "after W778: live re-probe in main with credentials; record provider-blocked in a director order where there is no bypass (rule: fix providers, never remove)"
+      "summary": "agent-space + twelve-labs removed by user decision (W781); noaa-photo + usgs coverage via Commons/IA checked by W783; assemblyai still degraded (no free probe)",
+      "status": "ordered",
+      "order": "W781"
     },
     {
       "id": "W769c-REMOCN-DEPS",
       "source": "W769c report.md (offline intake counts)",
       "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
-      "status": "waiting",
-      "waitingOn": "USER DECISION (ask-before-integrating rule): remocn pins a Bun lockfile (bun.lock v1, 957 descriptors); Bun is not installed. Options: install Bun (new runtime) so intake can bun install --frozen-lockfile --ignore-scripts, or keep the 11 entries as a typed exclusion requires-bun-runtime. remotion-bits stays a typed upstream exclusion (missing src/components/MotionTransition at the pinned = latest upstream ref). W779 facts.md"
+      "status": "ordered",
+      "order": "W782"
     },
     {
       "id": "W769c-REQUAL",
@@ -160,8 +160,8 @@
       "id": "W779-BUN",
       "source": "W779 facts.md (remocn)",
       "summary": "remocn pins bun.lock; Bun runtime absent, so its 11 registerRoot entries cannot install their dependencies",
-      "status": "waiting",
-      "waitingOn": "USER DECISION: install Bun or keep the typed exclusion (same as W769c-REMOCN-DEPS)"
+      "status": "ordered",
+      "order": "W782"
     },
     {
       "id": "W779-BITS",
@@ -204,6 +204,13 @@
       "summary": "0.8.200 treatment fixture misses the 45 s player-ready timeout about half the time on this machine (readiness ~47-50 s); blocks the gated hyperframes 0.8.206 adopt baseline, likely also P11 chapters",
       "status": "done",
       "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths"
+    },
+    {
+      "id": "MAINT-NOAA-USGS",
+      "source": "user 2026-10-27 + maintenance providerDocsWatch",
+      "summary": "noaa-photo and usgs routes behind bot challenges; user expects Commons/IA cover them",
+      "status": "ordered",
+      "order": "W783"
     }
   ]
 }
