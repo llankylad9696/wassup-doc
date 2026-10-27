@@ -33,6 +33,7 @@ import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archival_sources.json"), "utf8"));
 const recordedArchiveAdapters = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archive_adapter_contracts.json"), "utf8"));
+const commonsW786Fixtures = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/tools/fixtures/w786/commons_api_responses.json"), "utf8"));
 const assertTyped = async (task, code) => {
   await assert.rejects(task, error => error instanceof ProviderAdapterError && error.code === code);
 };
@@ -418,6 +419,58 @@ const genericCommons = await searchCommonsAgency("Hoover Dam construction", {lim
   return fixture["commons-agency"].info;
 }});
 assert.equal(genericCommons.candidates.length, 1, "generic agency queries can use item-level PD-USGov evidence");
+const commonsRecordedResults = new Map();
+for (const record of commonsW786Fixtures.cases) {
+  const requestUrls = [];
+  const result = await searchCommonsAgency(record.query, {limit: 1, requestJson: async url => {
+    requestUrls.push(String(url));
+    return new URL(url).searchParams.has("list") ? record.search : record.info;
+  }});
+  assert.equal(result.candidates.length, 1, `recorded Commons candidate is retained: ${record.pageTitle}`);
+  const candidate = result.candidates[0];
+  assert.equal(candidate.title, record.pageTitle.replace(/^File:/, ""));
+  for (const field of ["licenseTemplate", "originatingAgency", "licenseCategories", "upstreamSourceUrl", "upstreamSourceId"]) {
+    assert.ok(Object.hasOwn(candidate, field), `Commons candidate always exposes ${field}`);
+  }
+  assert.equal(requestUrls.length, 2, "Commons batches imageinfo, hidden categories, and templates in one info request per query");
+  const infoUrl = new URL(requestUrls.find(value => new URL(value).searchParams.has("prop")));
+  assert.deepEqual(infoUrl.searchParams.get("prop").split("|"), ["imageinfo", "categories", "templates"]);
+  assert.equal(infoUrl.searchParams.get("clshow"), "hidden");
+  assert.equal(infoUrl.searchParams.get("cllimit"), "max");
+  assert.equal(infoUrl.searchParams.get("tlnamespace"), "10");
+  assert.equal(infoUrl.searchParams.get("tllimit"), "max");
+  commonsRecordedResults.set(record.pageTitle, candidate);
+}
+const droughtCommons = commonsRecordedResults.get("File:Drought on Lake Mead (11171485533).jpg");
+assert.equal(droughtCommons.licenseTemplate, "PD-USGov-USGS");
+assert.equal(droughtCommons.originatingAgency, "USGS");
+assert.ok(droughtCommons.licenseCategories.includes("PD USGS"));
+assert.ok(droughtCommons.licenseCategories.some(value => /Flickr stream/i.test(value)), "hidden agency categories are retained alongside license categories");
+assert.equal(droughtCommons.upstreamSourceUrl, "https://www.flickr.com/photos/usgeologicalsurvey/11171485533/");
+assert.equal(droughtCommons.upstreamSourceId, "11171485533");
+assert.match(droughtCommons.attribution, /USGS.*11171485533/);
+const springCommons = commonsRecordedResults.get("File:Spring c reservoir.jpg");
+assert.equal(springCommons.licenseTemplate, "PD-USGov-DOC-NOAA");
+assert.equal(springCommons.originatingAgency, "NOAA", "the bureau suffix resolves to NOAA from the page template");
+assert.ok(springCommons.licenseCategories.includes("PD US NOAA"));
+assert.equal(springCommons.upstreamSourceUrl, "http://www.photolib.noaa.gov/htmls/r00imm61.htm");
+assert.equal(springCommons.upstreamSourceId, "r00imm61");
+assert.match(springCommons.attribution, /NOAA.*r00imm61/);
+const floodCommons = commonsRecordedResults.get("File:1927 Mississippi Flood Greenville Mississippi.jpg");
+assert.equal(floodCommons.licenseTemplate, "PD-USGov-NOAA");
+assert.equal(floodCommons.upstreamSourceUrl, "http://www.photolib.noaa.gov/historic/nws/wea00741.htm");
+assert.equal(floodCommons.upstreamSourceId, "wea00741");
+assert.match(floodCommons.attribution, /NOAA.*wea00741/);
+assert.equal(commonsRecordedResults.get("File:USGS aerial photograph of the Prairie Chapel Ranch.jpg").upstreamSourceUrl, null, "Wikipedia credit links are not mistaken for upstream agency sources");
+assert.equal(commonsRecordedResults.get("File:NASA Worldwind, USGS imagery map, Tinsley Island, California.png").upstreamSourceUrl, null);
+assert.deepEqual(commonsRecordedResults.get("File:Reservoir Filling Behind the Grand Ethiopian Renaissance Dam (CIRA 2025-09-15 - 20200).png").licenseCategories, ["PD US NOAA"]);
+const sparseCommons = await searchCommonsAgency("untitled image", {limit: 1, requestJson: async url => new URL(url).searchParams.has("list")
+  ? {query: {searchinfo: {totalhits: 1}, search: [{title: "File:Untitled image (12345678901).jpg"}]}}
+  : {query: {pages: {17: {pageid: 17, title: "File:Untitled image (12345678901).jpg", imageinfo: [{url: "https://upload.wikimedia.org/wikipedia/commons/example.jpg", mime: "image/jpeg", extmetadata: {UsageTerms: {value: "Public domain"}}}]}}}}});
+assert.equal(sparseCommons.candidates.length, 1);
+for (const field of ["licenseTemplate", "originatingAgency", "licenseCategories", "upstreamSourceUrl", "upstreamSourceId"]) {
+  assert.equal(sparseCommons.candidates[0][field], null, `missing Commons provenance is null: ${field}`);
+}
 let commonsFallbackSearches = 0;
 const commonsFallback = await searchCommonsAgency("Hoover Dam high scalers ropes USBR", {limit: 5, env, requestJson: async url => {
   const requestUrl = new URL(url);
@@ -450,4 +503,4 @@ assert.ok(Date.parse(loc429State.cooldown.until) >= Date.now() + 2 * 60 * 60 * 1
 await assertTyped(() => searchNoaaPhoto("blocked", {requestHtml: async () => "<!doctype html><title>Just a moment...</title>"}), "provider-blocked-bot-challenge");
 await assertTyped(() => searchUsgs("blocked", {requestJson: async () => ({responseBody: "Checking your browser before accessing"})}), "provider-blocked-bot-challenge");
 
-console.log(`test_archival_sources: PASS (${ARCHIVAL_PROVIDER_IDS.length} adapters, rights mapping/rejection, normalization, detail resolution, pagination bounds, missing-key and typed transport errors)`);
+console.log(`test_archival_sources: PASS (${ARCHIVAL_PROVIDER_IDS.length} adapters, Commons provenance, rights mapping/rejection, normalization, detail resolution, pagination bounds, missing-key and typed transport errors)`);
