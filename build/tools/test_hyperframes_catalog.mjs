@@ -170,6 +170,7 @@ const run=async()=>{
   assert.match(isolatedCliSource,/--proxy-server=http:\/\/127\.0\.0\.1:9/);
   assert.match(isolatedCliSource,/--proxy-bypass-list=localhost;127\.0\.0\.1;\[::1\]/);
   assert.match(isolatedCliSource,/--disable-webrtc/);
+  assert.match(isolatedCliSource,/--force_high_performance_gpu/,"the isolated CLI's Chrome renders on the high-performance GPU (NVIDIA), leaving the Iris for Quick Sync encoding");
   assert.ok(isolatedCliSource.includes(`var GPU_PROBE_TIMEOUT_MS2 = ${HYPERFRAMES_GPU_PROBE_TIMEOUT_MS};`)&&!isolatedCliSource.includes(HYPERFRAMES_GPU_PROBE_ANCHOR),"the isolated CLI gives the hardware encoder probe its measured Quick Sync start-up budget");
   write("node_modules/hyperframes/dist/cli.js",`${browserLaunchAnchor}\n${browserLaunchAnchor}\n`);
   assert.throws(()=>createNetworkIsolatedHyperFramesCli(root),/GPU encoder probe timeout anchor/,"a HyperFrames bundle without the probe anchor fails closed");

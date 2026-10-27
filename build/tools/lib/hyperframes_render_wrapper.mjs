@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import net from "node:net";
-import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
+import { HYPERFRAMES_BROWSER_GPU_ARGS, HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
 import { killTree, spawnTree } from "./process_tree.mjs";
 
@@ -95,7 +95,7 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
     const matches = original.split(browserAnchor).length - 1;
     browserAnchorCount += matches;
     gpuProbeAnchorCount += original.split(HYPERFRAMES_GPU_PROBE_ANCHOR).length - 1;
-    const patched = original.replaceAll(browserAnchor, `args: withHyperframesBrowserMarker([...((options.args) || []), ${HYPERFRAMES_NETWORK_ISOLATION_ARGS.map(value => JSON.stringify(value)).join(", ")}]),`)
+    const patched = original.replaceAll(browserAnchor, `args: withHyperframesBrowserMarker([...((options.args) || []), ${[...HYPERFRAMES_NETWORK_ISOLATION_ARGS, ...HYPERFRAMES_BROWSER_GPU_ARGS].map(value => JSON.stringify(value)).join(", ")}]),`)
       .replaceAll(HYPERFRAMES_GPU_PROBE_ANCHOR, `var GPU_PROBE_TIMEOUT_MS2 = ${HYPERFRAMES_GPU_PROBE_TIMEOUT_MS};`);
     if (original.includes(serverAnchor)) {
       if (serverEntrySource) throw new Error("hyperframes-render-wrapper: producer-server entry anchor is ambiguous");
