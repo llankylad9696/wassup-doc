@@ -3,12 +3,13 @@
 #   Luna implements once -> director-side acceptance + global guards ->
 #   pass: commit in the worktree and cherry-pick to main (plan/orders/<ID>/<ID>.MERGED)
 #   fail: retain verify0 evidence and stop with <ID>.BLOCKED.
-# Usage: plan/tools/lane_build.sh <WNNN> <codex|agent-space>
+# Usage: plan/tools/lane_build.sh <WNNN> <codex>
 set -u
 # Run from a private snapshot so editing this file while it runs cannot corrupt it (bash reads incrementally).
 if [ -z "${SCRIPT_SNAPSHOT:-}" ]; then snap="$(mktemp "${TMPDIR:-/tmp}/$(basename "$0").XXXXXX")"; cp "$0" "$snap"; SCRIPT_SNAPSHOT="$snap" SCRIPT_ORIGIN="$0" exec bash "$snap" "$@"; fi
 trap 'rm -f "$SCRIPT_SNAPSHOT"' EXIT; export -n SCRIPT_SNAPSHOT SCRIPT_ORIGIN
 id="$1"; route="$2"; root="$(cd "$(dirname "${SCRIPT_ORIGIN:-$0}")/../.." && pwd)"; cd "$root" || exit 2
+case "$route" in codex) ;; *) echo "route must be codex" >&2; exit 2 ;; esac
 d="plan/orders/$id"; wt=".worktrees/$id"; report="$d/$id.report.md"
 schem="plan/orders/W270/SCHEMATICS/$id.astra.md"; index="plan/orders/W270/SCHEMATICS/INDEX.md"
 [ -s "$schem" ] || { echo "no schematic $schem" > "$d/$id.BLOCKED"; exit 2; }
@@ -40,7 +41,6 @@ NODE
 
 run_luna() { # $1 = order file
   rm -f "$report"
-  case "$route" in agent-space) export LANE_ROUTE=agent-space ;; *) export LANE_ROUTE= ;; esac
   plan/tools/lane.sh "$1" "$report" "$d/$id.log" "${LANE_BUILD_MODEL:-gpt-6-luna}" 1 >/dev/null 2>&1
 }
 write_order() { # $1 = order path, $2 = extra text file (may be empty)

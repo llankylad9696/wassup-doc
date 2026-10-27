@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Close the Astra-decides / Luna-implements loop: when a Luna lane stops on a spec gap or contradiction, send its report,
 # the spec, the order and the code files it cites to Astra, append Astra's amendment to the spec, commit, and rerun Luna.
-# Usage: plan/tools/spec_amend.sh <WNNN> <codex|agent-space> [rounds=2]
+# Usage: plan/tools/spec_amend.sh <WNNN> <codex> [rounds=2]
 set -u
 id="$1"; route="$2"; rounds="${3:-2}"; root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
+case "$route" in codex) ;; *) echo "route must be codex" >&2; exit 2 ;; esac
+[ -f plan/tools/ask_astra.mjs ] || { echo "spec amendment stopped: independent review tool is unavailable" >&2; exit 64; }
 spec="plan/orders/$id/$id-DESIGN.astra.md"; report="plan/orders/$id/$id.report.md"; luna="plan/orders/$id/$id-LUNA.md"
 for round in $(seq 1 "$rounds"); do
   grep -qE "$id-READY-TO-SHIP: yes" "$report" 2>/dev/null && { echo "$id ready"; exit 0; }

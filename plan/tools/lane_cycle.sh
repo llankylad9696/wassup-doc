@@ -3,13 +3,15 @@
 # director-side suites run outside the sandbox -> Astra reviews diff + results -> CHANGES: Luna applies them -> repeat.
 # Ends with the worktree change committed on a detached commit and plan/orders/<ID>/<ID>.MERGE_READY holding its SHA,
 # or <ID>.BLOCKED with the reason. The director only merges MERGE_READY commits.
-# Usage: plan/tools/lane_cycle.sh <WNNN> <codex|agent-space> [max_rounds=4]
+# Usage: plan/tools/lane_cycle.sh <WNNN> <codex> [max_rounds=4]
 set -u
 id="$1"; route="$2"; max="${3:-4}"; root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
+case "$route" in codex) ;; *) echo "route must be codex" >&2; exit 2 ;; esac
 d="plan/orders/$id"; wt=".worktrees/$id"; report="$d/$id.report.md"; spec="$d/$id-DESIGN.astra.md"
+[ -f plan/tools/ask_astra.mjs ] || { echo "lane cycle stopped: independent review tool is unavailable" >&2; exit 64; }
 suites=(build/tools/test_architecture_regressions.mjs build/tools/test_execution_blueprint.mjs build/tools/test_rule_registry.mjs build/tools/test_production_model_routes.mjs)
 run_luna() { # $1 = order file
-  rm -f "$report"; case "$route" in agent-space) export LANE_ROUTE=agent-space ;; *) export LANE_ROUTE= ;; esac
+  rm -f "$report"
   plan/tools/lane_retry.sh "$1" "$report" "$d/$id.log" gpt-6-luna 1 >/dev/null 2>&1; }
 [ -s "$report" ] || plan/tools/luna_from_spec.sh "$id" "$route" >/dev/null 2>&1
 for round in $(seq 1 "$max"); do
