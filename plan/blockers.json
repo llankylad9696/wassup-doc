@@ -228,8 +228,8 @@
       "id": "AUTOPILOT-WATCH-CPU",
       "source": "2026-10-27 process scan",
       "summary": "titanic-works production autopilot watcher (pid 11160, since 10-25) burns ~0.6 CPU cores continuously (52,500 CPU-s): a supervisor pass every 15 s when no nextEligibleAt is set (watchDelayFor)",
-      "status": "open",
-      "waitingOn": "director: profile one pass after W789; fix the idle cadence (no blind kill of the channel supervisor)"
+      "status": "waiting",
+      "waitingOn": "director profiles one watcher pass once at most one test suite runs (task bmj10j2xo); fix the idle cadence by order; never kill the channel supervisor blindly"
     }
   ]
 }
