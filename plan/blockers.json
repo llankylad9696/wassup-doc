@@ -176,6 +176,27 @@
       "summary": "Remotion packages report SEE LICENSE IN LICENSE.md / Remotion License outside the SPDX allow-list",
       "status": "done",
       "resolution": "covered by the existing Remotion Free License handling in the Remotion intake (remotion_library_intake.json licence fields); no new package enters without that check"
+    },
+    {
+      "id": "W780-R1",
+      "source": "W780 facts.md#R1",
+      "summary": "A-stage route qualification identity not established for the unreleased HEAD",
+      "status": "waiting",
+      "waitingOn": "release #1 + channel adopt (same as W772-R1)"
+    },
+    {
+      "id": "W780-R2R4R6",
+      "source": "W780 facts.md#R2-R4,R6",
+      "summary": "A01-A03 and A05 retained outputs are not current for the new upstream identities; A02/A03/A05 need live retrieval, Gemini, Opus and AI33 calls",
+      "status": "waiting",
+      "waitingOn": "the A01-A05 rerun after the draft P04->P13 (stale state regenerates live; no engine defect)"
+    },
+    {
+      "id": "W780-R5",
+      "source": "W780 facts.md#R5",
+      "summary": "A04 requires the approved ChannelProfileV3; the channel is still on V2 until release #1 syncs",
+      "status": "waiting",
+      "waitingOn": "release #1 sync brings the V3 profile (53ebca348); then confirm the A04 profile gate passes in the channel"
     }
   ]
 }

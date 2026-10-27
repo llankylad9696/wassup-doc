@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "W780AuthoringOfflineResponsesV1",
+  "label": "SYNTHETIC",
+  "episode": "EP001",
+  "network": "blocked",
+  "responses": {
+    "A01": {},
+    "A02": {},
+    "A03": {},
+    "A04": {},
+    "A05": {}
+  },
+  "note": "Intentionally empty: no synthetic model/provider answer is supplied, so rehearsal records the first would-call boundary instead of inventing production evidence."
+}
