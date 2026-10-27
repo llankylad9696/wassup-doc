@@ -70,6 +70,33 @@ if [ "${1:-}" = "--merge" ]; then
     eval "$test_cmd" ) > "$root/plan/orders/$id/collect_gate.log" 2>&1
   gate_status=$?
   set -e
+  # Same rule as engine:release (2026-10-27): a test that also fails at the base commit is pre-existing, reported and never blocking;
+  # only a failure the merge introduces blocks. Each FAIL test reruns alone in a base worktree; any test that passes there is new.
+  gate_log="$root/plan/orders/$id/collect_gate.log"
+  if [ "$gate_status" -ne 0 ]; then
+    mapfile -t failed_tests < <(grep -oE '^FAIL [^ ]+' "$gate_log" | cut -d' ' -f2 | sort -u)
+    if [ "${#failed_tests[@]}" -gt 0 ]; then
+      base_name="collect-$id-base"; base_wt="$root/.worktrees/$base_name"
+      [ -e "$base_wt" ] && bash plan/tools/retire_worktrees.sh "$base_name"
+      git worktree add --detach "$base_wt" "$pre" >/dev/null
+      if [ -d "$main_root/node_modules" ] && [ ! -e "$base_wt/node_modules" ] && node -e 'require("fs").symlinkSync(process.argv[1], process.argv[2], "junction")' "$(cygpath -w "$main_root/node_modules")" "$(cygpath -w "$base_wt")\\node_modules" >/dev/null 2>&1; then
+        printf '%s\n' node_modules >> "$base_wt/.lane_links"
+      fi
+      new_failures=0
+      for test_file in "${failed_tests[@]}"; do
+        if [ ! -f "$base_wt/$test_file" ]; then echo "COLLECT_NEW_FAILURE $test_file (absent at base ${pre:0:12})" >> "$gate_log"; new_failures=1; continue; fi
+        if ( cd "$base_wt" && MAIN_WORKTREE_ROOT="$windows_main" node "$test_file" ) > "$gate_log.base.tmp" 2>&1; then
+          echo "COLLECT_NEW_FAILURE $test_file (passes alone at base ${pre:0:12})" >> "$gate_log"; new_failures=1
+        else
+          echo "COLLECT_PREEXISTING_FAILURE $test_file (also fails alone at base ${pre:0:12})" >> "$gate_log"
+        fi
+        { echo "--- base output: $test_file"; tail -20 "$gate_log.base.tmp"; } >> "$gate_log"
+      done
+      rm -f "$gate_log.base.tmp"
+      bash plan/tools/retire_worktrees.sh "$base_name" >/dev/null
+      if [ "$new_failures" -eq 0 ]; then echo "COLLECT_GATE_PREEXISTING_ONLY ${#failed_tests[@]} test(s) fail identically at base" >> "$gate_log"; gate_status=0; gate_result="pass-preexisting:${#failed_tests[@]}"; fi
+    fi
+  fi
   if [ "$gate_status" -eq 0 ] && [ -z "${COLLECT_TEST_CMD+x}" ]; then
     # The generic affected-test discovery currently covers build/tools only. Also run
     # plan/tools tests changed by this merge or that directly name a changed plan tool.
@@ -124,7 +151,7 @@ if [ "${1:-}" = "--merge" ]; then
   fi
 
   final_merge="$(git rev-parse HEAD)"
-  printf 'COLLECTED %s merge=%s lane=%s gate=pass base=%s integration=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$final_merge" "$lane_commit" "$pre" "$merge_commit" > "plan/orders/$id/COLLECTED.md"
+  printf 'COLLECTED %s merge=%s lane=%s gate=%s base=%s integration=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$final_merge" "$lane_commit" "${gate_result:-pass}" "$pre" "$merge_commit" > "plan/orders/$id/COLLECTED.md"
   git add -f "plan/orders/$id/COLLECTED.md"
   git commit -m "$id COLLECTED"
   if [ -d ".worktrees/$id" ]; then bash plan/tools/retire_worktrees.sh "$id"; else echo "$id: no worktree"; fi

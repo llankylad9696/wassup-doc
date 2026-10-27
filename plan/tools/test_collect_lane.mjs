@@ -146,4 +146,27 @@ runEngineOnly(root,"lane-collect-merges-through-affected-gate engine-only merge 
   // lane-codex-listed-accounts-first (DECISIONS "Overnight 2026-10-18"): listed homes (B, C) rotate first; the default home is last.
   const homes=laneSource.match(/codex_all_homes\(\) \{\n([\s\S]*?)\n\}/)?.[1]?.split("\n").map(line=>line.trim())||[];
   assert.deepEqual(homes.map(line=>line.startsWith("[ -f")?"listed":line),["listed",'echo "default"'],"lane.sh lists the extra Codex homes before the default home");
+  // 2026-10-27: like engine:release, a test that also fails alone at the base commit is pre-existing (collected, recorded); a failure
+  // the merge introduces still blocks.
+  for(const scenario of [
+    {name:"pre-existing",baseTest:"process.exit(1)\n",expectCollected:true},
+    {name:"passes at base",baseTest:"process.exit(0)\n",expectCollected:false},
+  ]){
+    const repo=fixture();
+    try{
+      fs.writeFileSync(path.join(repo,"plan","tools","known_fail.mjs"),scenario.baseTest);git(repo,"add","plan/tools/known_fail.mjs");git(repo,"commit","-m","base test");
+      const sha=laneCommit(repo,{"lane.txt":"lane\n"});
+      const result=collect(repo,sha,'node -e "console.log(\'FAIL plan/tools/known_fail.mjs exit=1\');process.exit(1)"');
+      const gateLog=fs.readFileSync(path.join(repo,"plan/orders/W642/collect_gate.log"),"utf8");
+      if(scenario.expectCollected){
+        assert.equal(result.status,0,`${scenario.name}: ${result.stderr}${result.stdout}`);
+        assert.match(gateLog,/COLLECT_PREEXISTING_FAILURE plan\/tools\/known_fail\.mjs/);
+        assert.match(fs.readFileSync(path.join(repo,"plan/orders/W642/COLLECTED.md"),"utf8"),/gate=pass-preexisting:1 /,"the collection record names the pre-existing failures");
+      }else{
+        assert.equal(result.status,66,`${scenario.name}: a failure the base does not have blocks`);
+        assert.match(gateLog,/COLLECT_NEW_FAILURE plan\/tools\/known_fail\.mjs/);
+      }
+      assert.ok(!fs.existsSync(path.join(repo,".worktrees/collect-W642-base")),`${scenario.name}: the base worktree is retired`);
+    }finally{remove(repo);}
+  }
 });
