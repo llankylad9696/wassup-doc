@@ -36,6 +36,7 @@ import {caseContentSha256, claimFixtureRoot, fixtureEvidenceKey, readFixtureEvid
 import {treatmentGateToolSha} from "./lib/treatment_check_gate.mjs";
 import {readSemanticReviewRouting, reviewerFingerprint} from "./lib/treatment_qa_review.mjs";
 import {adaptEvidenceCardTreatment, createEvidenceCardSpec} from "./lib/evidence_card.mjs";
+import {removeTempDirSafe} from "./lib/test_temp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
@@ -628,7 +629,9 @@ export function legacyVideoFragment(item, beat) {
 export async function buildTreatmentFixtureComposition({fast = false, hoover = false, buildOnly = false, only = null} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   claimFixtureRoot(FIXTURE_ROOT);
-  fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
+  // A just-finished render can leave Windows file handles (browser children exiting, antivirus scanning new MP4s) for a moment:
+  // bounded retries with backoff and link refusal (2026-10-27 acceptance run 2 hit EPERM here 3 s after run 1).
+  removeTempDirSafe(FIXTURE_ROOT);
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
