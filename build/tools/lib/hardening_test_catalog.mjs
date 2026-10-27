@@ -71,6 +71,7 @@ const RESOURCE_BY_TEST = Object.freeze({ // hashes the engine tree via git ls-fi
   "test_release_marker.mjs": "git-heavy",
   "test_w358_p04_p06_real.mjs": "git-heavy",
   "test_w761_auto_adopt.mjs": "git-heavy", // builds an auto-adopt candidate worktree (`git worktree add`, 2026-10-27)
+  "test_upstream_conformance.mjs": "fs-heavy", // reads every integration source; its uncited list names channel_init.mjs, which the git-heavy source pattern matches (2026-10-27)
   // fs-heavy = own serial lane + release-train bound; each recovery resolve censuses build/tools + build/schemas.
   "test_p_recovery_memo.mjs": "fs-heavy",
   "test_p_recovery_memo_inputs.mjs": "fs-heavy",
