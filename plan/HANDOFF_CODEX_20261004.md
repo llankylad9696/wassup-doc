@@ -8768,3 +8768,9 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Collect chain (serial): W786 d259607cc (running, task b7utfw5sz) -> W782b 074ce861f (task bxtksqv7l) -> W789 7f692b7cf ->
   W781 e7e58ce10 (task for both: see newest collect background task). W791 lane running (watcher b82h8dg61).
 - Note: the integration branch is codex/astra (not main) - merge THAT into lane worktrees when resolving conflicts.
+
+## UPDATE 678 (2026-10-27 19:05) - collect gate learns load-only failures; W786 re-collect queued last
+- W786 gate flagged test_w769_remotion_catalog (ETIMEDOUT in the pool; W786 never touches Remotion). Root cause in collect_lane.sh:
+  a pool failure that passes alone at base was called new without rerunning alone on the merged tree. Fixed 387f3939f:
+  COLLECT_LOAD_FLAKE when it passes alone on both trees (non-blocking); a real regression still blocks (test_collect_lane covers both).
+- Collect chain now: W782b (running) -> W789 7f692b7cf -> W781 e7e58ce10 (task biehryu82) -> W786 d259607cc (task byzhiy6di).
