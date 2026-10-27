@@ -10,5 +10,7 @@ saturated by the gated update. Director stopped the lane and finished it:
   test_affected_tests_pool, test_pool_memory_gate, test_preship_single_pool: all exit 0. `git diff --check` clean.
 - Affected suite: run by the collect gate (collect_lane.sh baseline rule classifies pre-existing failures).
 
-Files: build/tools/lib/machine_test_budget.mjs (new), build/tools/test_machine_test_budget.mjs (new), build/tools/affected_tests.mjs,
+- Registered both new files in build/tools/lib/gate_file_tiers.mjs (HARDCODED, beside hardening_test_catalog); test_architecture_regressions passes.
+
+Files: build/tools/lib/gate_file_tiers.mjs, build/tools/lib/machine_test_budget.mjs (new), build/tools/test_machine_test_budget.mjs (new), build/tools/affected_tests.mjs,
 build/tools/lib/hardening_test_catalog.mjs, build/tools/test_pool_worker_budget.mjs.
