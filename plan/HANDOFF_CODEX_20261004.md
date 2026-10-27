@@ -8742,3 +8742,11 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   host; latest now 0.8.208. Ledger HF-UPDATE-0.8.207 waiting on user approval (render-failure rule; no blind retry).
 - Lanes: W781 collect gate running; W789 collect queued (b9k38vdxa); W782b + W786 SUSPENDED (resume x3 via lane_pause.ps1; W786
   auto-resumes on W789 COLLECTED.md, task b78llrdm5). Usage weekly 94%.
+
+## UPDATE 675 (2026-10-27 17:55) - user approved harness conformance; 13 skills are retired upstream; W792 dispatched; W786 resumed
+- Correction to UPDATE 674 (time 17:45 local, not 19:45): the 13 "missing" skills are RETIRED upstream (heygen-com/hyperframes
+  688229314, 2026-10-21; CLI 0.8.200 reports them retired; 0.8.208's set = hyperframes, -cli, -registry, media-use,
+  remotion-to-hyperframes, slideshow, figma). The app vendors an older sha. Not installed (rule upstream-conformance).
+- W792 (Sol diagnosis, a5362db31) dispatched: official-usage gap map for skills, catalogues (HF registry + Remotion), remotion-to-
+  hyperframes, and the W791 harness facts. Next: freeze W791 from facts.md, then rerun the update on 0.8.208.
+- W786 resumed early (machine idle: W781 collect in serial reruns, CPU 8%); PAUSED.md removed. W782b still suspended.
