@@ -8986,3 +8986,11 @@ Sequence:
 - W797 now also owns the P12 reviewer adapter handoff W793 left open (p_delivery_adapters.mjs).
 - Background bx3n6f2gk: collect --merge W793 602464ba3 -> on OK removes W796 HELD.md and dispatches the W796 lane. By hand:
   `bash plan/tools/collect_lane.sh --merge W793 602464ba31bbe6136cc9e1b989df5c2e35700151`, then lane.sh for W796.
+
+## UPDATE 690 (2026-10-28 01:55 local) - W793 COLLECT_OK; W796 built; W796b fix-forward running
+- W793 COLLECT_OK. W796 lane done (8 acceptance tests pass; 2 s GPU proof: graded frame hash differs, AAC audio present).
+  Its stricter contract broke 6 out-of-scope tests (fixtures lack bound mix receipt; CSS-blur assertions) and failure_policy.json
+  could not take the retry table without a schema change.
+- W796b (Luna, LANE_WORKTREE=.worktrees/W796, task in this session) fixes those 6 tests forward, adds the schema-authorized
+  hyperframes retry table, and applies W796's proposed registry/tier/affected rows. On finish: review report, commit the W796
+  worktree, `bash plan/tools/collect_lane.sh --merge W796 <sha>`, then the gated 0.8.208 update rerun (UPDATE 681 s4 step 2).
