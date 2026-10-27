@@ -8801,3 +8801,12 @@ Next, in order:
    data-variable-values; ledger W792-G04/G07/G10/G11/G12) and W794 (Remotion breadth + remotion-to-hyperframes Native/Hosted/Media
    per-item decision; W792-G08/G09) from plan/orders/W792/facts.md, each with official Design refs (guard enforces).
 4. Then W787 (after W781+W786 collected), W788, W790 one lane at a time; then draft P04->P13.
+
+## UPDATE 680 (2026-10-27 20:05) - W791 finished; collect queued last; supersedes UPDATE 679 "OPEN" item
+- W791 open item fixed: w751d overlay fixture writes the mount evidence and declares its registry type. W791's six required tests
+  pass on the final tree. Final W791 commit 5228a0cac (worktree .worktrees/W791).
+- Collect chain (serial, background in this session): W789 7f692b7cf -> W781 e7e58ce10 (biehryu82) -> W786 d259607cc (byzhiy6di)
+  -> W791 5228a0cac (newest task). Outputs: .tmp/collect_<ID>.out; gate logs plan/orders/<ID>/collect_gate.log. If the session is
+  gone, rerun each `bash plan/tools/collect_lane.sh --merge <ID> <sha>` in that order (each ~1-2 h).
+- Next step after W791 COLLECT_OK: UPDATE 679 "Next" items 2-4 (rerun the gated update on 0.8.208, then W793/W794 orders, then
+  W787/W788/W790, then draft P04->P13).
