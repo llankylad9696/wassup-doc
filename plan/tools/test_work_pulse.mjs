@@ -25,10 +25,11 @@ try {
   order("W3", "facts", {log: "[lane] Codex account: c\n", silentMin: 1});
   order("W4", "implementation", {log: "[lane] Codex account: c\n" + "npm.cmd run test:affected -- --base HEAD\n".repeat(9), silentMin: 1});
   order("W5", "implementation", {log: "[lane] Codex account: c\n" + "Error: getaddrinfo ENOTFOUND fonts.googleapis.com\n".repeat(20), silentMin: 1});
+  order("W11", "implementation", {log: "[lane] Codex account: b\n" + "+  catch (error) { if (!new Set([\"EPERM\", \"EACCES\"]).has(error.code)) throw error; }\n".repeat(20), silentMin: 1});
   order("W6", "implementation", {log: "[lane] Codex quota exhausted; waiting until 2026-10-26 23:30 to resume on Codex (wait 1)\n", silentMin: 40});
   order("W7", "implementation", {startFrom: "after W1"});
   order("W8", "implementation", {markers: ["COLLECTED"]});
-  const processes = [proc("W1", 30), {...proc("W1", 29), pid: 999}, proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
+  const processes = [proc("W1", 30), {...proc("W1", 29), pid: 999}, proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60), proc("W11", 60),
     {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base 1a2b3c4d"}];
   const report = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
   const keys = report.alerts.map(alert => alert.key);
@@ -39,6 +40,7 @@ try {
   assert.ok(keys.includes("overrun:W3"), "a facts lane past its 120 min budget is an overrun");
   assert.ok(keys.includes("loop:W4"), "nine affected-suite runs is a non-converging loop");
   assert.ok(keys.includes("env:W5"), "repeated network failures mark results as environmental");
+  assert.ok(!keys.includes("env:W11"), "error codes quoted in a diff line are not environment failures");
   assert.ok(keys.includes("job:77"), "a 120 min director suite run is reported");
   assert.deepEqual(report.undispatched.map(row => row.id), ["W7"], "a recent undispatched order is listed; a collected one is not");
   assert.ok(!keys.some(key => key.startsWith("occupancy:")), "no occupancy alert when all six lane slots are busy");

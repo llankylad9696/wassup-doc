@@ -96,7 +96,8 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const fullLog = stat && stat.size < 200_000_000 ? readText(log) : logTail;
     // Executed suite commands only (Codex exec lines or a bare command line); report/diff text that quotes the command is not a run.
     const suiteRuns = countMatches(fullLog, /^(?:(?:"[^"\n]*"|\S+)\s+-(?:Command|lc|c)\s+'[^'\n]*|(?:\$\s*)?)npm(?:\.cmd)? run test:affected/gm);
-    const envHits = countMatches(logTail, policy.envFailurePattern);
+    // Diff/patch lines (+/- prefixed) quote source code (e.g. an EACCES error-code set), not failures the lane hit.
+    const envHits = countMatches(logTail.split("\n").filter(line => !/^[+-](?![+-])/.test(line)).join("\n"), policy.envFailurePattern);
     const waitUntil = quotaWaitUntil(logTail);
     const silentMin = stat ? minutes(now - stat.mtimeMs) : minutes(now - startedAt);
     const lane = {id, pid: proc.pid, kind, elapsedMin: minutes(now - startedAt), budgetMin: budget, logBytes: stat?.size ?? 0, silentMin, suiteRuns, envHits,
