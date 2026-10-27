@@ -1,0 +1,816 @@
+{
+  "recordedAt": "2026-10-27",
+  "source": "Compact Commons MediaWiki API response excerpts; no media bytes",
+  "cases": [
+    {
+      "query": "NOAA dam reservoir",
+      "pageTitle": "File:Reservoir Filling Behind the Grand Ethiopian Renaissance Dam (CIRA 2025-09-15 - 20200).png",
+      "recordedFrom": "W786 live Commons API response",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 12
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:Reservoir Filling Behind the Grand Ethiopian Renaissance Dam (CIRA 2025-09-15 - 20200).png",
+              "pageid": 176934337
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "176934337": {
+              "pageid": 176934337,
+              "ns": 6,
+              "title": "File:Reservoir Filling Behind the Grand Ethiopian Renaissance Dam (CIRA 2025-09-15 - 20200).png",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:CIRA files uploaded by OptimusPrimeBot"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:PD US NOAA"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Photographs taken on 2025-09-15"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-NOAA"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Reservoir_Filling_Behind_the_Grand_Ethiopian_Renaissance_Dam_%28CIRA_2025-09-15_-_20200%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Reservoir_Filling_Behind_the_Grand_Ethiopian_Renaissance_Dam_(CIRA_2025-09-15_-_20200).png",
+                  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Reservoir_Filling_Behind_the_Grand_Ethiopian_Renaissance_Dam_%28CIRA_2025-09-15_-_20200%29.png/960px-Reservoir_Filling_Behind_the_Grand_Ethiopian_Renaissance_Dam_%28CIRA_2025-09-15_-_20200%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                  "mime": "image/png",
+                  "width": 1920,
+                  "height": 1080,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates",
+                      "hidden": ""
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://satlib.cira.colostate.edu/weather_media/reservoir-filling-behind-the-grand-ethiopian-renaissance-dam\">Reservoir Filling Behind the Grand Ethiopian Renaissance Dam</a>",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Artist": {
+                      "value": "JPSS imagery: CSU/CIRA &amp; NOAA/NESDIS",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTimeOriginal": {
+                      "value": "Taken on 15 September 2025, 11:06:00",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTime": {
+                      "value": "2025-10-18 09:47:04",
+                      "source": "mediawiki-metadata",
+                      "hidden": ""
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "USGS aerial survey river",
+      "pageTitle": "File:USGS employee prepares unmanned aerial vehicle for takeoff.jpg",
+      "recordedFrom": "W786 live Commons API response",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 215,
+            "suggestion": "usfs aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap",
+            "suggestionsnippet": "<em>usfs</em> aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap"
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:USGS employee prepares unmanned aerial vehicle for takeoff.jpg",
+              "pageid": 89248598
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "89248598": {
+              "pageid": 89248598,
+              "ns": 6,
+              "title": "File:USGS employee prepares unmanned aerial vehicle for takeoff.jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:PD USGS"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-USGS"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/3/33/USGS_employee_prepares_unmanned_aerial_vehicle_for_takeoff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:USGS_employee_prepares_unmanned_aerial_vehicle_for_takeoff.jpg",
+                  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/USGS_employee_prepares_unmanned_aerial_vehicle_for_takeoff.jpg/960px-USGS_employee_prepares_unmanned_aerial_vehicle_for_takeoff.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                  "mime": "image/jpeg",
+                  "width": 4000,
+                  "height": 6000,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates",
+                      "hidden": ""
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.usgs.gov/media/images/usgs-employee-prepares-unmanned-aerial-vehicle-takeoff\">U.S. Geological Survey</a>",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Artist": {
+                      "value": "Public domain.",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTimeOriginal": {
+                      "value": "circa 2019<div style=\"display: none;\">date QS:P,+2019-00-00T00:00:00Z/9,P1480,Q5727902</div>",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTime": {
+                      "value": "2020-04-19 00:35:21",
+                      "source": "mediawiki-metadata",
+                      "hidden": ""
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "USGS aerial survey river",
+      "pageTitle": "File:NASA Worldwind, USGS imagery map, Tinsley Island, California.png",
+      "recordedFrom": "W786 live Commons API response",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 215,
+            "suggestion": "usfs aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap",
+            "suggestionsnippet": "<em>usfs</em> aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap"
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:NASA Worldwind, USGS imagery map, Tinsley Island, California.png",
+              "pageid": 100190513
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "100190513": {
+              "pageid": 100190513,
+              "ns": 6,
+              "title": "File:NASA Worldwind, USGS imagery map, Tinsley Island, California.png",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:PD USGS"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-USGS"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/NASA_Worldwind%2C_USGS_imagery_map%2C_Tinsley_Island%2C_California.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:NASA_Worldwind,_USGS_imagery_map,_Tinsley_Island,_California.png",
+                  "thumburl": "https://upload.wikimedia.org/wikipedia/commons/6/6c/NASA_Worldwind%2C_USGS_imagery_map%2C_Tinsley_Island%2C_California.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+                  "mime": "image/png",
+                  "width": 650,
+                  "height": 650,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates",
+                      "hidden": ""
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Credit": {
+                      "value": "NASA tool at worldwind.earth, USGS Topo Imagery map layer",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Artist": {
+                      "value": "Self",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTime": {
+                      "value": "2021-02-22 00:09:22",
+                      "source": "mediawiki-metadata",
+                      "hidden": ""
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "USGS aerial survey river",
+      "pageTitle": "File:USGS aerial photograph of the Prairie Chapel Ranch.jpg",
+      "recordedFrom": "W786 live Commons API response",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 215,
+            "suggestion": "usfs aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap",
+            "suggestionsnippet": "<em>usfs</em> aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap"
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:USGS aerial photograph of the Prairie Chapel Ranch.jpg",
+              "pageid": 101259009
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "101259009": {
+              "pageid": 101259009,
+              "ns": 6,
+              "title": "File:USGS aerial photograph of the Prairie Chapel Ranch.jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:PD USGS"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-USGS"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/5/59/USGS_aerial_photograph_of_the_Prairie_Chapel_Ranch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:USGS_aerial_photograph_of_the_Prairie_Chapel_Ranch.jpg",
+                  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/USGS_aerial_photograph_of_the_Prairie_Chapel_Ranch.jpg/960px-USGS_aerial_photograph_of_the_Prairie_Chapel_Ranch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                  "mime": "image/jpeg",
+                  "width": 1100,
+                  "height": 1352,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates",
+                      "hidden": ""
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Credit": {
+                      "value": "<a href=\"https://en.wikipedia.org/wiki/USGS\" class=\"extiw\" title=\"w:USGS\">USGS</a> aerial photograph",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Artist": {
+                      "value": "United States Geological Survey (USGS)",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTime": {
+                      "value": "2007-08-27 20:26:35",
+                      "source": "mediawiki-metadata",
+                      "hidden": ""
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "USGS aerial survey river",
+      "pageTitle": "File:Mississippi River at Pointe a La Hache, Louisiana 1997 - aerial view.jpg",
+      "recordedFrom": "W786 live Commons API response",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 215,
+            "suggestion": "usfs aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap",
+            "suggestionsnippet": "<em>usfs</em> aerial survey river hastemplate:PD-USGov-USGS filetype:bitmap"
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:Mississippi River at Pointe a La Hache, Louisiana 1997 - aerial view.jpg",
+              "pageid": 149716293
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "149716293": {
+              "pageid": 149716293,
+              "ns": 6,
+              "title": "File:Mississippi River at Pointe a La Hache, Louisiana 1997 - aerial view.jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:Images with annotations"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:PD USGS"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-USGS"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Mississippi_River_at_Pointe_a_La_Hache%2C_Louisiana_1997_-_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Mississippi_River_at_Pointe_a_La_Hache,_Louisiana_1997_-_aerial_view.jpg",
+                  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Mississippi_River_at_Pointe_a_La_Hache%2C_Louisiana_1997_-_aerial_view.jpg/960px-Mississippi_River_at_Pointe_a_La_Hache%2C_Louisiana_1997_-_aerial_view.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+                  "mime": "image/jpeg",
+                  "width": 2028,
+                  "height": 1320,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates",
+                      "hidden": ""
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"mw:ExtLink nofollow\" href=\"https://www.umesc.usgs.gov/aerial_photos/b/bs1e7_1997ob.html\" class=\"external free\">https://www.umesc.usgs.gov/aerial_photos/b/bs1e7_1997ob.html</a>  AP03",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page",
+                      "hidden": ""
+                    },
+                    "Artist": {
+                      "value": "photographer not credited",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTimeOriginal": {
+                      "value": "1997",
+                      "source": "commons-desc-page"
+                    },
+                    "DateTime": {
+                      "value": "2024-06-25 23:26:52",
+                      "source": "mediawiki-metadata",
+                      "hidden": ""
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "NOAA dam reservoir",
+      "pageTitle": "File:Spring c reservoir.jpg",
+      "recordedFrom": "W783 Commons API evidence: commons_provenance.json and live_adapters.json",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 1
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:Spring c reservoir.jpg",
+              "pageid": 47880138
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "47880138": {
+              "pageid": 47880138,
+              "ns": 6,
+              "title": "File:Spring c reservoir.jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:PD US NOAA"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Spring Creek Debris Dam"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Spring Creek (California)"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Spring Creek Reservoir"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-DOC-NOAA"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Spring_c_reservoir.jpg",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Spring_c_reservoir.jpg",
+                  "mime": "image/jpeg",
+                  "width": 700,
+                  "height": 462,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates"
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page"
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"nofollow\" class=\"external autonumber\" href=\"http://www.photolib.noaa.gov/htmls/r00imm61.htm\">[1]</a>",
+                      "source": "commons-desc-page"
+                    },
+                    "Source": {
+                      "value": "[http://www.photolib.noaa.gov/htmls/r00imm61.htm]",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page"
+                    },
+                    "Artist": {
+                      "value": "NOAA",
+                      "source": "commons-desc-page"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "1927 Mississippi flood Greenville",
+      "pageTitle": "File:1927 Mississippi Flood Greenville Mississippi.jpg",
+      "recordedFrom": "W783 Commons API evidence: commons_provenance.json and live_adapters.json",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 1
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:1927 Mississippi Flood Greenville Mississippi.jpg",
+              "pageid": 1506607
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "1506607": {
+              "pageid": 1506607,
+              "ns": 6,
+              "title": "File:1927 Mississippi Flood Greenville Mississippi.jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:PD US NOAA"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Retouched pictures"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Great Mississippi Flood of 1927"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Aerial photographs of Mississippi (state)"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:1927 in Mississippi"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:History of Greenville, Mississippi"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-NOAA"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/8/81/1927_Mississippi_Flood_Greenville_Mississippi.jpg",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:1927_Mississippi_Flood_Greenville_Mississippi.jpg",
+                  "mime": "image/jpeg",
+                  "width": 1621,
+                  "height": 1193,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates"
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page"
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"http://www.photolib.noaa.gov/historic/nws/wea00741.htm\">wea00741, Historic NWS Collection</a>, <a rel=\"nofollow\" class=\"external autonumber\" href=\"http://www.photolib.noaa.gov/historic/nws/images/big/wea00741.jpg\">[1]</a>",
+                      "source": "commons-desc-page"
+                    },
+                    "Source": {
+                      "value": "[http://www.photolib.noaa.gov/historic/nws/wea00741.htm wea00741, Historic NWS Collection], [http://www.photolib.noaa.gov/historic/nws/images/big/wea00741.jpg]",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page"
+                    },
+                    "Artist": {
+                      "value": "Archival Photography by Steve Nicklas, NOS, NGS",
+                      "source": "commons-desc-page"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "query": "Drought on Lake Mead",
+      "pageTitle": "File:Drought on Lake Mead (11171485533).jpg",
+      "recordedFrom": "W783 Commons API evidence: commons_provenance.json and live_adapters.json",
+      "search": {
+        "query": {
+          "searchinfo": {
+            "totalhits": 1
+          },
+          "search": [
+            {
+              "ns": 6,
+              "title": "File:Drought on Lake Mead (11171485533).jpg",
+              "pageid": 65657779
+            }
+          ]
+        }
+      },
+      "info": {
+        "query": {
+          "pages": {
+            "65657779": {
+              "pageid": 65657779,
+              "ns": 6,
+              "title": "File:Drought on Lake Mead (11171485533).jpg",
+              "categories": [
+                {
+                  "ns": 14,
+                  "title": "Category:CC-Zero"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Flickr images reviewed by FlickreviewR 2"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:PD USGS"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Files uploaded by Artix Kreiger"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Images from the United States Geologic Survey Flickr stream"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Lake Mead"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Drought in Nevada"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:2010 droughts"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:June 2010 in Nevada"
+                },
+                {
+                  "ns": 14,
+                  "title": "Category:Lakes during drought"
+                }
+              ],
+              "templates": [
+                {
+                  "ns": 10,
+                  "title": "Template:PD-USGov-USGS"
+                }
+              ],
+              "imageinfo": [
+                {
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/f/fd/Drought_on_Lake_Mead_(11171485533).jpg",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Drought_on_Lake_Mead_(11171485533).jpg",
+                  "mime": "image/jpeg",
+                  "width": 4368,
+                  "height": 2912,
+                  "extmetadata": {
+                    "License": {
+                      "value": "pd",
+                      "source": "commons-templates"
+                    },
+                    "LicenseShortName": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "UsageTerms": {
+                      "value": "Public domain",
+                      "source": "commons-desc-page"
+                    },
+                    "Copyrighted": {
+                      "value": "False",
+                      "source": "commons-desc-page"
+                    },
+                    "Credit": {
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/photos/usgeologicalsurvey/11171485533/\">Drought on Lake Mead</a>",
+                      "source": "commons-desc-page"
+                    },
+                    "Source": {
+                      "value": "[https://www.flickr.com/photos/usgeologicalsurvey/11171485533/ Drought on Lake Mead]",
+                      "source": "commons-desc-page"
+                    },
+                    "AttributionRequired": {
+                      "value": "false",
+                      "source": "commons-desc-page"
+                    },
+                    "Artist": {
+                      "value": "[https://www.flickr.com/people/27784370@N05 U.S. Geological Survey] from Reston, VA, USA",
+                      "source": "commons-desc-page"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
