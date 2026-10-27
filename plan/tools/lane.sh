@@ -121,6 +121,8 @@ if [ ! -d "$wt" ]; then
   fi
   # Non-blocking (2026-10-26): the lane reads the last measurement (<= 6 h) and starts one detached refresh when it is older
   # than 30 min; the 60 s cap of 2026-10-21 killed every walk, so the guard had silently never run. Over budget is a warning.
+  # Rule upstream-conformance (user 2026-10-27): an order changing HyperFrames/Remotion integration code cites official sources.
+  node "$root/plan/tools/upstream_order_guard.mjs" "$order" >&2 || { rmdir "$lock" 2>/dev/null; echo "lane refused: upstream-conformance (see above)" >&2; exit 69; }
   timeout 20 node "$root/plan/tools/storage_guard.mjs" --lane >> "$root/.tmp/storage_guard.log" 2>&1 || echo "lane warning: storage over budget or storage check failed (see .tmp/storage_guard.log)" >&2
   added=0; git -C "$root" worktree add --no-checkout --detach "$wt" HEAD >/dev/null 2>&1 && added=1
   rmdir "$lock" 2>/dev/null

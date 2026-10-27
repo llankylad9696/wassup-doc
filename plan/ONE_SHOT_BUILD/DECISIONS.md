@@ -868,3 +868,20 @@ late registration, map-specific error, 5x fixture acceptance), then resume the u
 registered maps in window.__hfMaplibre before load and awaited `load` unbounded; HyperFrames' maplibre adapter waits load-only with no
 timeout. The fix lives in our treatment code only; HyperFrames is not patched. Acceptance: five consecutive treatment-fixture runs
 (render-a + render-b each) with zero readiness failures, map treatments requalified; fallback (bake map scenes) needs the user again.
+
+## 2026-10-27 HyperFrames, the HyperFrames app and Remotion are used exactly as their official docs, sites and skills say (user, hard rule)
+User (verbatim): "so as a hard rule from here on out for this project build and for the agent when it is running it should be done
+exactly how hyperframes hyperframes app hyperframes remotion and thier docs and sites say not what we guess or think stop guessing
+they should be done as intended and as advised by their sites that goes for how we handle their catalogues and templates and
+everything about them hwo we install how we use each thing I thought this was already a hard rule why are we still facing the same
+issues"; then: "also i said to check how things work here [C:\Users\munya\AppData\Local\Programs\HyperFrames] and to take skills etc
+that will improve and make our system work exactly as intended these are hard rules"; then: "and any skills/docs from their official
+sites for hyperframes and remotion the docs and sites should've had full information for our integration so we do not guess or try
+fix things already sorted for us by their teams and their skills".
+Decision: official sources are the authority for every HyperFrames / HyperFrames app / Remotion behaviour we integrate: their docs
+sites, the official skills (installed and published), the HyperFrames app's bundled guidance and the CLI's own --json output (e.g.
+`hyperframes add <name> --json` mount snippet). Design and diagnosis start there; an engine choice that differs from them is a defect.
+Enforcement (rule upstream-conformance): test_upstream_conformance.mjs (every integration file cites the official source it follows;
+the 2026-10-27 uncited inventory of 89 files only shrinks) and plan/tools/upstream_order_guard.mjs in lane.sh (orders from W791 that
+change integration code are refused without official Design refs). Trigger case: the catalog qualification harness mounted
+components as sub-compositions; the registry skill (wiring-components.md) and `add --json` say components are pasted into the host.
