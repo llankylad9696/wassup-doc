@@ -128,7 +128,10 @@ assert.throws(() => caseContentSha256({markup: "<a/>", timeline: "t", css: "", a
   fs.rmSync(base, {recursive: true, force: true});
   for (const file of ["build/tools/render_catalog_adopted_fixture.mjs", "build/tools/render_treatment_fixture.mjs"]) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
-    assert.ok(source.indexOf("claimFixtureRoot(") > 0 && source.indexOf("claimFixtureRoot(") < source.indexOf("fs.rmSync(", source.indexOf("claimFixtureRoot(") - 400), `${file} claims its root before wiping it`);
+    // The wipe is fs.rmSync or the EPERM-tolerant removeTempDirSafe (f70bcb17a); either must follow the claim.
+    const claimAt = source.indexOf("claimFixtureRoot("), wipeFrom = claimAt - 400;
+    const wipeAt = Math.min(...["fs.rmSync(", "removeTempDirSafe("].map(call => source.indexOf(call, wipeFrom)).filter(index => index >= 0));
+    assert.ok(claimAt > 0 && Number.isFinite(wipeAt) && claimAt < wipeAt, `${file} claims its root before wiping it`);
   }
 }
 
