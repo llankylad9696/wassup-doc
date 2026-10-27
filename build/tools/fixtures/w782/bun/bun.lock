@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "w782-bun-fixture",
+      "dependencies": {
+        "fixture-bun-dep": "1.2.3"
+      }
+    }
+  },
+  "packages": {
+    "fixture-bun-dep": ["fixture-bun-dep@1.2.3", "", {}, "sha512-fixture"]
+  }
+}
