@@ -210,10 +210,10 @@
     {
       "id": "MAINT-NOAA-USGS",
       "source": "user 2026-10-27 + maintenance providerDocsWatch",
-      "summary": "noaa-photo and usgs routes behind bot challenges; user expects Commons/IA cover them",
-      "status": "waiting",
-      "order": "W783",
-      "waitingOn": "user decision: W783 facts (a350521a7) show NOAA and USGS imagery only partly covered by Commons/IA; recommendation remove noaa-photo + usgs ScienceBase search routes (both bot-challenged, never bypassed), keep usgs-3dep elevation, and make the Commons adapter keep agency template + upstream source id for credits"
+      "summary": "user 2026-10-27: remove noaa-photo + usgs ScienceBase routes (usgs-3dep stays); Commons adapter keeps agency PD template + upstream source id",
+      "status": "ordered",
+      "order": "W786",
+      "waitingOn": "W786 (Commons provenance, running) then W787 (route removal, held until W781 + W786 collected)"
     }
   ]
 }

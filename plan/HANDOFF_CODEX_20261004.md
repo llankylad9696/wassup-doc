@@ -8654,3 +8654,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   Awaiting user: remove noaa-photo + usgs (ScienceBase) routes? usgs-3dep elevation stays regardless.
 - W784 lane done; director fixed its stale test expectation (LANE_ROUTE unset); collecting after tests pass.
 - Running: W781, W782 (lanes), W785, bridge watcher b04n8lvxq, pulse bioorbt82.
+
+## UPDATE 666 (2026-10-27 10:25) - user: remove noaa-photo + usgs; W786 running, W787 held; pulse knows held orders
+- User (verbatim): "Yes: remove the noaa-photo and usgs (ScienceBase) search routes, keep usgs-3dep elevation, and make the Commons
+  adapter keep the agency PD template and original source id for credits." DECISIONS e59663096.
+- User: "don't pace work to last until it resets I will do an account change so you can conintue working" -> full speed; at 100%
+  weekly commit + UPDATE so the next account resumes here.
+- W786 (Commons provenance, Luna) running; W787 (route removal) order 8ed8d491f, dispatch after W781 + W786 are COLLECTED.
+- Pulse fix 8ed8d491f: "START FROM: ... after Wx ... collected" holds an order while those lanes run (no false occupancy alert).
+- Collect fix 4be8c8978 (test_collect_lane needs .tmp). W784 collection retry running (.tmp/collect_W784.out).
+- Running: W781, W782, W785 (Sol diagnosis of the render readiness hang), W786; bridge watcher b04n8lvxq; pulse b95jvohwh.
