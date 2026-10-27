@@ -8750,3 +8750,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - W792 (Sol diagnosis, a5362db31) dispatched: official-usage gap map for skills, catalogues (HF registry + Remotion), remotion-to-
   hyperframes, and the W791 harness facts. Next: freeze W791 from facts.md, then rerun the update on 0.8.208.
 - W786 resumed early (machine idle: W781 collect in serial reruns, CPU 8%); PAUSED.md removed. W782b still suspended.
+
+## UPDATE 676 (2026-10-27 18:15) - W792 collected; W791 dispatched; W786 + W782b done, collects queued
+- W792 facts collected (e621514bc): 14 cited gaps; zero current catalog PASS. Ledger rows W792-G01..G14 (ca2f96e7b): G01-G03,
+  G05, G06 -> W791; G04/G07/G10/G11/G12 -> W793 (catalog selection by official intent search + director/production skill access,
+  write after W791); G08/G09 -> W794 (Remotion breadth + remotion-to-hyperframes Native/Hosted/Media decision, after W782b);
+  G13 -> W795 (official Core typed helpers). G14 done.
+- W791 (Luna, spec W791.opus.md) running; watcher task b82h8dg61. Collect when done; then rerun `node build/tools/maintenance_daily.mjs`
+  (gated update to 0.8.208; qualification now resumable in batches).
+- Collect chain: W781 (gate running) -> W789 (b9k38vdxa) -> W786 d259607cc (b7utfw5sz) -> W782b 074ce861f (queued after W786).
+- Held: W787 (after W781+W786), W788, W790 (one lane at a time after W791). Weekly usage 95%.
