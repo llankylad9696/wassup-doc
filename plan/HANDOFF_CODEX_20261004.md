@@ -8774,3 +8774,30 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   a pool failure that passes alone at base was called new without rerunning alone on the merged tree. Fixed 387f3939f:
   COLLECT_LOAD_FLAKE when it passes alone on both trees (non-blocking); a real regression still blocks (test_collect_lane covers both).
 - Collect chain now: W782b (running) -> W789 7f692b7cf -> W781 e7e58ce10 (task biehryu82) -> W786 d259607cc (task byzhiy6di).
+
+## UPDATE 679 (2026-10-27 19:45) - ACCOUNT STOP (weekly 97%, user limit 99%): exact state and next steps
+State:
+- Hard rule upstream-conformance live (4ef838c8a): HyperFrames/app/Remotion used exactly as official docs/skills/CLI say; 89-file
+  citation ratchet; lane.sh refuses W791+ orders changing integration code without official Design refs.
+- W782b COLLECT_OK (worktree retired; its 1.2 GB Remotion cache removed safely; build/cache/ now gitignored d06e2e787).
+- Director fixes on main: d1553e1f0 (treatment fixture claim-before-wipe accepts removeTempDirSafe; wiring census allowlists
+  upstream_conformance.mjs), 387f3939f (collect gate: COLLECT_LOAD_FLAKE when a failure passes alone on base AND merged trees).
+- W791 lane DONE but NOT collected: worktree .worktrees/W791 commit f19684deeba0 (lane work + director fixture fixes). Its required
+  6 tests pass. OPEN before collect: `node build/tools/test_w751d_catalog_classes.mjs` fails on the W791 tree only: the
+  alpha-overlay fixture project has no catalog-mount.json (W791's harness writes it in createCatalogFixtureProject and the overlay
+  render path reads it). Fix in .worktrees/W791 (make the fixture build its project through createCatalogFixtureProject, or have
+  the reader fall back fail-closed with a typed error the test expects), rerun w751d, commit, then
+  `bash plan/tools/collect_lane.sh --merge W791 <sha>`. Remaining W791 suite failures are pending-requalification or load-only.
+Running (background, this session; if gone after the switch, rerun by hand):
+- Collect chain task biehryu82: W789 7f692b7cf -> W781 e7e58ce10 (outputs .tmp/collect_W789.out, .tmp/collect_W781.out).
+- Task byzhiy6di: after W781 -> re-collect W786 d259607cc (.tmp/collect_W786.out).
+- Pulse + bridge watcher.
+Next, in order:
+1. Finish W791 (above) and collect it.
+2. Rerun the gated update: `node build/tools/maintenance_daily.mjs > .tmp/maint/daily_0208.json 2> .tmp/maint/daily_0208.err`
+   (targets hyperframes 0.8.208; qualification now resumes in batches of 25). Answer bridge tie-breaks with bridge-haiku agents,
+   then `node plan/tools/claude_bridge.mjs submit-answers`. On success: collect_auto_adopt.sh -> release #1 -> titanic-works adopt.
+3. Write W793 (catalog selection via official `catalog --query` intent search + director/production skill access + variables via
+   data-variable-values; ledger W792-G04/G07/G10/G11/G12) and W794 (Remotion breadth + remotion-to-hyperframes Native/Hosted/Media
+   per-item decision; W792-G08/G09) from plan/orders/W792/facts.md, each with official Design refs (guard enforces).
+4. Then W787 (after W781+W786 collected), W788, W790 one lane at a time; then draft P04->P13.
