@@ -251,10 +251,9 @@
     {
       "id": "HF-UPDATE-0.8.207",
       "source": "director 2026-10-27 (map fix ACCEPTED 5/5; user approval: then resume the update)",
-      "summary": "gated HyperFrames 0.8.207 update: catalog build + item requalification, remotion intake, audit, fixture render regression, treatment requalification, affected tests; then collect_auto_adopt -> release #1",
-      "status": "running",
-      "job": "maintenance_daily.mjs",
-      "budgetMin": 330
+      "summary": "gated HyperFrames update FAILED at hyperframes-item-qualification: qualify_catalog_items.mjs exceeded its 90 min spawn cap (ETIMEDOUT) on a saturated host; latest is now 0.8.208. Failure order plan/orders/auto/auto-adopt-20261027-4.md.",
+      "status": "waiting",
+      "waitingOn": "user approval of the render-failure proposal (conformant catalog harness per official docs, resumable per-item qualification, then rerun on 0.8.208); no blind retry"
     },
     {
       "id": "CATALOG-COMPONENT-MOUNT-SIZE",
