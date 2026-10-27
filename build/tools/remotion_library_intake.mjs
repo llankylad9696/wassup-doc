@@ -1,12 +1,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import {builtinModules, createRequire} from "node:module";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import JSON5 from "json5";
-import {bundle} from "@remotion/bundler";
-import {getCompositions, openBrowser, selectComposition} from "@remotion/renderer";
-import {cdnPackageLicense} from "./lib/generic_catalog_emission.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 
 const DEFAULT_CONFIG = "build/config/remotion_library_intake.json";
@@ -155,7 +153,7 @@ const NPM_DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDepen
 const LOCKED_PACKAGE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const BUN_VERSION = "1.4.3";
 // Keep in step with cdnPackageLicense; compound OR expressions are accepted only when every choice is on this same allow-list.
-const NPM_PACKAGE_LICENSE_ALLOWLIST = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib"]);
+const NPM_PACKAGE_LICENSE_ALLOWLIST = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib", "Unlicense"]);
 
 function allowedLicenseChoices(declaredLicense) {
   const expression = String(declaredLicense || "").trim().replace(/^\((.*)\)$/, "$1");
@@ -247,6 +245,22 @@ async function defaultFetchJson(url) {
   return {json: JSON.parse(bytes.toString("utf8")), sha256: sha256(bytes)};
 }
 
+function matchingNpmLicenseGrant(grants, dependency, declaredLicense) {
+  return grants.find(grant => {
+    if (!Array.isArray(grant.npmPackages) || !grant.npmPackages.includes(dependency.name)
+        || !grant.licenseId || typeof grant.licenseFieldPattern !== "string") return false;
+    if (Object.hasOwn(grant, "npmVersions")
+        && (!Array.isArray(grant.npmVersions) || !grant.npmVersions.includes(dependency.version))) return false;
+    try { return new RegExp(grant.licenseFieldPattern).test(declaredLicense); }
+    catch { return false; }
+  }) || null;
+}
+
+function unverifiedDependency(dependency, detail = null) {
+  return {...dependency, license: null, licenseVerified: false, licenseVerificationPending: false,
+    reason: `licence-unverified:${dependency.name}`, ...(detail ? {licenseDecisionDetail: detail} : {})};
+}
+
 async function auditDirectDependencyLicenses(root, dependencies, fetchJson) {
   let grants = [];
   try {
@@ -254,7 +268,7 @@ async function auditDirectDependencyLicenses(root, dependencies, fetchJson) {
     if (!Array.isArray(registry.grants)) throw new Error("licence grant rows are missing");
     grants = registry.grants;
   } catch {
-    return dependencies.map(row => ({...row, declaredLicense: null, license: null, licenseVerified: false, licenseEvidence: null, reason: "licence-unverified:licence-grant-registry"}));
+      return dependencies.map(row => ({...unverifiedDependency(row, "licence-grant-registry-unavailable"), declaredLicense: null, licenseEvidence: null}));
   }
   const metadata = new Map();
   const results = new Array(dependencies.length);
@@ -263,31 +277,75 @@ async function auditDirectDependencyLicenses(root, dependencies, fetchJson) {
     while (cursor < dependencies.length) {
       const index = cursor++;
       const dependency = dependencies[index];
-      const exactUrl = `https://cdn.jsdelivr.net/npm/${dependency.name}@${dependency.version}/package.json`;
+      const registryUrl = `https://registry.npmjs.org/${dependency.name}/${dependency.version}`;
       const cachedFetchJson = async url => {
         const response = await fetchJson(url);
         if (response && typeof response === "object") metadata.set(url, response);
         return response;
       };
-      let decision;
-      try { decision = await cdnPackageLicense(exactUrl, {grants, fetchJson: cachedFetchJson}); }
-      catch { decision = {error: "npm registry licence metadata could not be verified"}; }
-      const registryUrl = `https://registry.npmjs.org/${dependency.name}/${dependency.version}`;
-      const record = metadata.get(registryUrl);
+      let record;
+      try { record = await cachedFetchJson(registryUrl); }
+      catch { record = null; }
+      if (record?.json?.name !== dependency.name || record?.json?.version !== dependency.version) {
+        results[index] = {...unverifiedDependency(dependency, "npm-registry-metadata-mismatch"), declaredLicense: null, licenseEvidence: null};
+        continue;
+      }
       const packageLicense = record?.json?.license;
       const declaredLicense = String(typeof packageLicense === "string" ? packageLicense : packageLicense?.type || "").trim() || null;
-      const licenseEvidence = record?.sha256
-        ? `${registryUrl}#license=${encodeURIComponent(declaredLicense || "")}#sha256=${record.sha256}${decision?.licenseEvidence?.includes("#grant=") ? decision.licenseEvidence.slice(decision.licenseEvidence.indexOf("#grant=")) : ""}`
-        : null;
-      const compoundLicense = allowedLicenseChoices(declaredLicense);
-      const acceptedLicense = decision?.license && !decision?.error ? decision.license : compoundLicense;
-      const licenseVerified = Boolean(acceptedLicense);
-      results[index] = {...dependency, declaredLicense, license: licenseVerified ? acceptedLicense : null,
-        licenseVerified, licenseEvidence, ...(licenseVerified ? {} : {reason: `licence-unverified:${dependency.name}`})};
+      const licenseEvidenceBase = record?.sha256
+        ? `${registryUrl}#license=${encodeURIComponent(declaredLicense || "")}#sha256=${record.sha256}` : null;
+      const allowlisted = declaredLicense && (NPM_PACKAGE_LICENSE_ALLOWLIST.has(declaredLicense) || allowedLicenseChoices(declaredLicense));
+      const grant = !allowlisted && declaredLicense ? matchingNpmLicenseGrant(grants, dependency, declaredLicense) : null;
+      if (allowlisted) {
+        results[index] = {...dependency, declaredLicense, license: declaredLicense, licenseVerified: true,
+          licenseEvidence: licenseEvidenceBase, licenseGrantId: null, licenseVerificationPending: false};
+      } else if (grant) {
+        const expectedTextHash = grant.licenseTextSha256 || null;
+        if (expectedTextHash && !/^[a-f0-9]{64}$/i.test(expectedTextHash)) {
+          results[index] = {...unverifiedDependency(dependency, "licence-grant-text-hash-invalid"), declaredLicense,
+            licenseEvidence: licenseEvidenceBase, licenseGrantId: grant.id};
+          continue;
+        }
+        results[index] = {...dependency, declaredLicense, license: grant.licenseId,
+          licenseVerified: !expectedTextHash, licenseEvidence: licenseEvidenceBase ? `${licenseEvidenceBase}#grant=${grant.id}` : null,
+          licenseGrantId: grant.id, ...(expectedTextHash ? {licenseTextExpectedSha256: expectedTextHash, licenseVerificationPending: true} : {licenseVerificationPending: false})};
+      } else {
+        results[index] = {...unverifiedDependency(dependency, "no-exact-package-license-allowance"), declaredLicense,
+          licenseEvidence: licenseEvidenceBase};
+      }
     }
   };
   await Promise.all(Array.from({length: Math.min(8, dependencies.length)}, () => worker()));
   return results;
+}
+
+function verifyInstalledDependencyLicenses(sourceRoot, dependencies) {
+  return dependencies.map(dependency => {
+    if (!dependency.licenseVerified && !dependency.licenseVerificationPending) return dependency;
+    const installedRoot = packageRoot(sourceRoot, dependency.name);
+    const manifestFile = path.join(installedRoot, "package.json");
+    if (!fs.existsSync(manifestFile)) return unverifiedDependency(dependency, "installed-package-manifest-missing");
+    let installedPackage;
+    try { installedPackage = readJson(manifestFile, `${dependency.name} installed package`); }
+    catch { return unverifiedDependency(dependency, "installed-package-manifest-malformed"); }
+    if (installedPackage.version !== dependency.version) return unverifiedDependency(dependency, "installed-package-version-mismatch");
+    if (dependency.licenseGrantId && dependency.licenseTextExpectedSha256) {
+      const candidates = ["LICENSE", "LICENSE.md", "LICENSE.txt"].map(name => ({name, file: path.join(installedRoot, name)}))
+        .filter(row => {
+          try { const stat = fs.lstatSync(row.file); return stat.isFile() && !stat.isSymbolicLink(); }
+          catch { return false; }
+        });
+      if (!candidates.length) return unverifiedDependency({...dependency, licenseTextEvidence: null}, "installed-license-text-missing");
+      const evidence = candidates.map(row => ({...row, sha256: sha256(fs.readFileSync(row.file))}));
+      const match = evidence.find(row => row.sha256.toLowerCase() === dependency.licenseTextExpectedSha256.toLowerCase());
+      if (!match) return unverifiedDependency({...dependency,
+        licenseTextEvidence: evidence.map(row => `${row.name}#sha256=${row.sha256}`)}, "installed-license-text-hash-mismatch");
+      const {licenseVerificationPending, ...verified} = dependency;
+      return {...verified, licenseVerified: true, licenseTextEvidence: `${match.name}#sha256=${match.sha256}`};
+    }
+    const {licenseVerificationPending, ...verified} = dependency;
+    return {...verified, licenseVerified: true};
+  });
 }
 
 function engineCheckoutRoot(root) {
@@ -349,16 +407,11 @@ export async function prepareRemotionSourceDependencies({
       record: {sourceId: source?.id, status: "excluded", reasonCode: error.code || "dependency-lockfile-invalid"}};
   }
   const directDependencies = await auditDirectDependencyLicenses(root, lock.dependencies, fetchJson);
-  const unverified = directDependencies.filter(row => !row.licenseVerified);
   const installer = lock.kind === "bun.lock" ? "bun" : "npm";
   const installIdentity = sha256(`${String(source?.repoUrl || source?.id || "") }\n${String(source?.pinnedRef || "")}`);
   const stateFile = path.join(installStateRoot, `${installIdentity}.json`);
   const baseRecord = {sourceId: source?.id || null, lockfileKind: lock.kind, lockfileSha256: lock.sha256,
     directDependencies, installer, installerVersion: null, installedSizeBytes: 0, reused: false};
-  if (unverified.length) {
-    return {status: "excluded", reasonCode: "licence-unverified", reason: unverified.map(row => row.reason).join(", "),
-      record: {...baseRecord, status: "excluded", reasonCode: "licence-unverified"}};
-  }
   let executable, versionArgs, installArgs, runtimeVersion;
   if (installer === "bun") {
     executable = resolvePinnedBun(root, bunPath);
@@ -391,9 +444,12 @@ export async function prepareRemotionSourceDependencies({
     try {
       const prior = readJson(stateFile, "Remotion dependency install state");
       if (prior.lockfileSha256 === lock.sha256 && prior.installer === installer && prior.installerVersion === runtimeVersion) {
-        return {status: "ready", dependencyInstall: {...baseRecord, installerVersion: runtimeVersion,
-          installedSizeBytes: installedTreeSize(nodeModules), reused: true}, record: {...baseRecord, status: "installed",
-          installerVersion: runtimeVersion, installedSizeBytes: installedTreeSize(nodeModules), reused: true}};
+        const installedDependencies = verifyInstalledDependencyLicenses(sourceRoot, directDependencies);
+        const installedSizeBytes = installedTreeSize(nodeModules);
+        const record = {...baseRecord, directDependencies: installedDependencies, status: "installed",
+          installerVersion: runtimeVersion, installedSizeBytes, reused: true};
+        return {status: "ready", dependencyInstall: {lockfileKind: lock.kind, lockfileSha256: lock.sha256,
+          installer, installerVersion: runtimeVersion, installedSizeBytes, reused: true, directDependencies: installedDependencies}, record};
       }
     } catch { /* A missing or malformed reuse marker is repaired by a fresh locked install. */ }
   }
@@ -407,11 +463,13 @@ export async function prepareRemotionSourceDependencies({
       record: {...baseRecord, status: "excluded", reasonCode: "dependency-install-failed", installerVersion: runtimeVersion}};
   }
   const installedSizeBytes = installedTreeSize(nodeModules);
-  const record = {...baseRecord, status: "installed", installerVersion: runtimeVersion, installedSizeBytes, reused: false};
+  const installedDependencies = verifyInstalledDependencyLicenses(sourceRoot, directDependencies);
+  const record = {...baseRecord, directDependencies: installedDependencies, status: "installed", installerVersion: runtimeVersion,
+    installedSizeBytes, reused: false};
   atomicJson(stateFile, {schemaVersion: 1, sourceId: source?.id || null, lockfileSha256: lock.sha256,
-    installer, installerVersion: runtimeVersion, installedSizeBytes});
+    installer, installerVersion: runtimeVersion, installedSizeBytes, directDependencies: installedDependencies});
   return {status: "ready", dependencyInstall: {lockfileKind: lock.kind, lockfileSha256: lock.sha256,
-    installer, installerVersion: runtimeVersion}, record};
+    installer, installerVersion: runtimeVersion, installedSizeBytes, directDependencies: installedDependencies}, record};
 }
 
 function hashSourceFiles(sourceRoot, files) {
@@ -575,9 +633,11 @@ function moduleImports(source) {
 }
 
 function resolveLocalModule(sourceRoot, importer, specifier) {
-  const base = path.resolve(path.dirname(importer), specifier);
-  const candidates = [base, ...[".tsx", ".ts", ".jsx", ".js", ".mjs", ".css", ".d.ts", ".d.mts"].map(extension => `${base}${extension}`),
-    ...["index.tsx", "index.ts", "index.jsx", "index.js", "index.d.ts", "index.d.mts"].map(name => path.join(base, name))];
+  const cleanSpecifier = String(specifier).replace(/[?#].*$/, "");
+  const base = path.resolve(path.dirname(importer), cleanSpecifier);
+  const extensions = [".tsx", ".ts", ".jsx", ".js", ".mjs", ".mts", ".cjs", ".cts", ".css", ".json", ".svg", ".d.ts", ".d.mts"];
+  const candidates = [base, ...extensions.map(extension => `${base}${extension}`),
+    ...extensions.map(extension => path.join(base, `index${extension}`))];
   return candidates.find(candidate => candidate.startsWith(`${path.resolve(sourceRoot)}${path.sep}`) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) || null;
 }
 
@@ -597,6 +657,181 @@ function sourceClosure(sourceRoot, entryFiles) {
     }
   }
   return [...seen].sort().map(file => path.relative(sourceRoot, file).replaceAll("\\", "/"));
+}
+
+const NODE_BUILTIN_NAMES = new Set([...builtinModules, ...builtinModules.map(name => name.replace(/^node:/, ""))]);
+
+function tokenizeModuleImports(source) {
+  const text = String(source || ""), tokens = [];
+  let index = 0, lineBreak = false;
+  while (index < text.length) {
+    const char = text[index];
+    if (/\s/.test(char)) { if (char === "\n" || char === "\r") lineBreak = true; index++; continue; }
+    if (char === "/" && text[index + 1] === "/") {
+      index += 2; while (index < text.length && text[index] !== "\n" && text[index] !== "\r") index++;
+      continue;
+    }
+    if (char === "/" && text[index + 1] === "*") {
+      index += 2;
+      while (index < text.length && !(text[index] === "*" && text[index + 1] === "/")) {
+        if (text[index] === "\n" || text[index] === "\r") lineBreak = true;
+        index++;
+      }
+      index = Math.min(text.length, index + 2);
+      continue;
+    }
+    const beforeLineBreak = lineBreak;
+    lineBreak = false;
+    if (char === "'" || char === '"') {
+      const quote = char, start = index++;
+      let value = "", closed = false;
+      while (index < text.length) {
+        const current = text[index++];
+        if (current === quote) { closed = true; break; }
+        if (current === "\\" && index < text.length) {
+          const escaped = text[index++];
+          value += escaped === "n" ? "\n" : escaped === "r" ? "\r" : escaped === "t" ? "\t" : escaped;
+        } else value += current;
+      }
+      tokens.push({kind: closed ? "string" : "invalid-string", value, raw: text.slice(start, index), lineBreakBefore: beforeLineBreak});
+      continue;
+    }
+    if (char === "`") {
+      const start = index++;
+      let value = "", interpolated = false, closed = false;
+      while (index < text.length) {
+        const current = text[index++];
+        if (current === "`") { closed = true; break; }
+        if (current === "\\" && index < text.length) { value += text[index++]; continue; }
+        if (current === "$" && text[index] === "{") interpolated = true;
+        value += current;
+      }
+      tokens.push({kind: closed && !interpolated ? "template-string" : "template-expression", value, raw: text.slice(start, index), lineBreakBefore: beforeLineBreak});
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(char)) {
+      const start = index++;
+      while (index < text.length && /[\w$]/.test(text[index])) index++;
+      tokens.push({kind: "identifier", value: text.slice(start, index), raw: text.slice(start, index), lineBreakBefore: beforeLineBreak});
+      continue;
+    }
+    tokens.push({kind: "punctuation", value: char, raw: char, lineBreakBefore: beforeLineBreak});
+    index++;
+  }
+  return tokens;
+}
+
+function onlyTypeNamedBindings(tokens) {
+  if (tokens[0]?.value !== "{") return false;
+  const close = tokens.findLastIndex(token => token.value === "}");
+  if (close <= 0) return false;
+  const body = tokens.slice(1, close), segments = [];
+  let current = [];
+  for (const token of body) {
+    if (token.value === ",") { if (current.length) segments.push(current); current = []; }
+    else current.push(token);
+  }
+  if (current.length) segments.push(current);
+  return segments.length > 0 && segments.every(segment => segment[0]?.value === "type");
+}
+
+function importDeclarationSpecifier(tokens, start) {
+  if (tokens[start + 1]?.kind === "string") return {specifier: tokens[start + 1].value, typeOnly: false};
+  let from = -1;
+  const end = Math.min(tokens.length, start + 256);
+  for (let index = start + 1; index < end; index++) {
+    const token = tokens[index];
+    if (token.value === ";") break;
+    if (index > start + 1 && token.lineBreakBefore && ["import", "export", "const", "let", "var", "function", "class", "return"].includes(token.value)) break;
+    if (token.value === "from" && tokens[index + 1]?.kind === "string") { from = index; break; }
+  }
+  if (from < 0) return null;
+  const clause = tokens.slice(start + 1, from);
+  const typePrefix = clause[0]?.value === "type" && clause.length > 1 && !["from", ",", "="].includes(clause[1]?.value);
+  const typeBindings = onlyTypeNamedBindings(clause);
+  return {specifier: tokens[from + 1].value, typeOnly: typePrefix || typeBindings};
+}
+
+function packageNameFromSpecifier(specifier) {
+  const value = String(specifier || "");
+  if (!value || value.startsWith(".") || value.startsWith("/") || path.win32.isAbsolute(value)) return null;
+  if (value.startsWith("node:") || NODE_BUILTIN_NAMES.has(value)) return null;
+  if (value.startsWith("#") || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) return {unsupported: true};
+  const parts = value.split("/").filter(Boolean);
+  if (!parts.length) return {unsupported: true};
+  return {name: parts[0].startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]};
+}
+
+function collectModuleSpecifiers(sourceRoot, source, file) {
+  const tokens = tokenizeModuleImports(source), specifiers = [];
+  let unscoped = false;
+  const add = specifier => {
+    if (String(specifier).startsWith(".")) {
+      const resolved = resolveLocalModule(sourceRoot, file, specifier);
+      if (!resolved) unscoped = true;
+      else specifiers.push({kind: "local", file: resolved});
+      return;
+    }
+    const packageRef = packageNameFromSpecifier(specifier);
+    if (packageRef?.unsupported) unscoped = true;
+    else if (packageRef?.name) specifiers.push({kind: "package", name: packageRef.name});
+  };
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.value === "import" && tokens[index - 1]?.value === "@") {
+      if (tokens[index + 1]?.kind === "string") add(tokens[index + 1].value);
+      else if (tokens[index + 1]?.value === "url" && tokens[index + 2]?.value === "(" && tokens[index + 3]?.kind === "string") add(tokens[index + 3].value);
+      else unscoped = true;
+      continue;
+    }
+    if (token.value === "import" && tokens[index + 1]?.value === "(" ) {
+      const argument = tokens[index + 2];
+      if (argument?.kind === "string") add(argument.value);
+      else unscoped = true;
+      continue;
+    }
+    if (token.value === "require" && tokens[index + 1]?.value === "(") {
+      const argument = tokens[index + 2];
+      if (argument?.kind === "string") add(argument.value);
+      else unscoped = true;
+      continue;
+    }
+    if (token.value === "import" && tokens[index + 1]?.value !== ".") {
+      const row = importDeclarationSpecifier(tokens, index);
+      if (row && !row.typeOnly) add(row.specifier);
+      continue;
+    }
+    if (token.value === "export") {
+      const row = importDeclarationSpecifier(tokens, index);
+      if (row && !row.typeOnly) add(row.specifier);
+      continue;
+    }
+  }
+  return {specifiers, unscoped};
+}
+
+export function entrypointImportClosure(sourceRoot, entryPoint) {
+  const root = path.resolve(sourceRoot), initial = path.isAbsolute(entryPoint) ? path.resolve(entryPoint) : path.resolve(root, entryPoint);
+  if (!initial.startsWith(`${root}${path.sep}`) || !fs.existsSync(initial) || !fs.statSync(initial).isFile()) {
+    return {files: [], packages: [], unscoped: true, reason: "entrypoint-outside-or-missing"};
+  }
+  const seen = new Set(), packages = new Set(), pending = [initial];
+  let unscoped = false;
+  while (pending.length) {
+    const file = pending.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!/\.[cm]?[jt]sx?$|\.css$/i.test(file)) continue;
+    let imports;
+    try { imports = collectModuleSpecifiers(root, fs.readFileSync(file, "utf8"), file); }
+    catch { unscoped = true; continue; }
+    if (imports.unscoped) unscoped = true;
+    for (const row of imports.specifiers) {
+      if (row.kind === "local") pending.push(row.file);
+      else packages.add(row.name);
+    }
+  }
+  return {files: [...seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), packages: [...packages].sort(), unscoped};
 }
 
 function typeDeclaration(sourceRoot, typeName, files, visited = new Set()) {
@@ -808,13 +1043,52 @@ function registrationSchema(sourceRoot, entryFile, id) {
   };
 }
 
-async function findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance) {
+function exposedBundleModules(result) {
+  if (Array.isArray(result?.modules)) return result.modules;
+  if (Array.isArray(result?.stats?.modules)) return result.stats.modules;
+  if (Array.isArray(result?.webpackStats?.modules)) return result.webpackStats.modules;
+  try {
+    const modules = result?.stats?.toJson?.({modules: true})?.modules;
+    if (Array.isArray(modules)) return modules;
+  } catch { /* Remotion's bundle result may not expose Webpack module stats. */ }
+  return null;
+}
+
+function bundleModuleReferencesPackage(module, packageName) {
+  const values = typeof module === "string" ? [module]
+    : object(module) ? [module.identifier, module.name, module.resource, module.request, module.id].filter(value => typeof value === "string") : [];
+  const escaped = packageName.split("/").map(part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[/\\]");
+  const packagePath = new RegExp(`(?:^|[/\\])node_modules[/\\]${escaped}(?:[/\\]|$)`);
+  return values.some(value => packagePath.test(value) || value.includes(`external \"${packageName}\"`) || value.includes(`external '${packageName}'`));
+}
+
+export function unverifiedDependencyReachedByEntry(sourceRoot, entry, dependencyAudit) {
+  const directDependencies = Array.isArray(dependencyAudit?.directDependencies) ? dependencyAudit.directDependencies : [];
+  const unverified = directDependencies.filter(row => !row.licenseVerified);
+  if (!unverified.length) return {scope: entrypointImportClosure(sourceRoot, entry), blockedDependency: null};
+  const scope = entrypointImportClosure(sourceRoot, entry);
+  const blockedDependency = scope.unscoped ? unverified[0] : unverified.find(row => scope.packages.includes(row.name)) || null;
+  return {scope, blockedDependency};
+}
+
+async function findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance,
+  dependencyAudit = null, remotionRuntime) {
   const entries = findRegisteredRootEntries(sourceRoot);
   if (!entries.length) return {compositions: [], excluded: [{id: source.id, sourceId: source.id, title: source.id,
     reasonCode: "no-register-root-entrypoint", reason: "pinned Remotion repository contains no executable registerRoot entrypoint"}]};
   const compositions = [], excluded = [];
   for (const entry of entries) {
     const entryPoint = path.relative(sourceRoot, entry).replaceAll("\\", "/");
+    const {scope, blockedDependency} = unverifiedDependencyReachedByEntry(sourceRoot, entry, dependencyAudit);
+    if (blockedDependency) {
+      excluded.push({id: `${source.id}:${entryPoint}`, sourceId: source.id, title: entryPoint,
+        reasonCode: "licence-unverified", reason: `licence-unverified:${blockedDependency.name}`, entryPoint,
+        licenseDependencyScope: {files: scope.files, packages: scope.packages, unscoped: scope.unscoped}});
+      continue;
+    }
+    const unverified = (dependencyAudit?.directDependencies || []).filter(row => !row.licenseVerified);
+    const reachedUnverified = scope.unscoped ? unverified : unverified.filter(row => scope.packages.includes(row.name));
+    if (reachedUnverified.length) throw new Error(`licence-unverified:${reachedUnverified[0].name}`);
     const bundleId = sha256(`${source.id}\n${entryPoint}\n${process.pid}\n${crypto.randomUUID()}`);
     const bundleRoot = path.join(workspaceRoot, "build/runtime/remotion-intake-bundles", bundleId);
     const serveUrl = path.join(bundleRoot, "bundle");
@@ -823,11 +1097,16 @@ async function findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browse
       const tsconfigAliases = tsconfigWebpackAliases(sourceRoot);
       const webpackOverride = config => ({...config, resolve: {...config.resolve,
         alias: {...tsconfigAliases, ...(object(config.resolve?.alias) ? config.resolve.alias : {})},
-        modules: [path.join(workspaceRoot, "node_modules"), ...(Array.isArray(config.resolve?.modules) ? config.resolve.modules : [])]}});
+        modules: [path.join(sourceRoot, "node_modules"), path.join(workspaceRoot, "node_modules"), ...(Array.isArray(config.resolve?.modules) ? config.resolve.modules : [])]}});
       const publicDir = path.join(sourceRoot, "public");
-      await bundle({entryPoint: entry, rootDir: sourceRoot, publicDir: fs.existsSync(publicDir) ? publicDir : null,
+      const bundleResult = await remotionRuntime.bundle({entryPoint: entry, rootDir: sourceRoot, publicDir: fs.existsSync(publicDir) ? publicDir : null,
         outDir: serveUrl, enableCaching: false, logLevel: "error", webpackOverride});
-      const registered = await getCompositions({serveUrl, browserExecutable, puppeteerInstance, logLevel: "error"});
+      const modules = exposedBundleModules(bundleResult);
+      if (modules) {
+        const bundledUnverified = unverified.find(row => modules.some(module => bundleModuleReferencesPackage(module, row.name)));
+        if (bundledUnverified) throw Object.assign(new Error(`licence-unverified:${bundledUnverified.name}`), {code: "licence-unverified"});
+      }
+      const registered = await remotionRuntime.getCompositions({serveUrl, browserExecutable, puppeteerInstance, logLevel: "error"});
       if (!registered.length) {
         excluded.push({id: `${source.id}:${entryPoint}`, sourceId: source.id, title: entryPoint,
           reasonCode: "no-compositions-registered-in-entrypoint", reason: "evaluated registerRoot entrypoint registered no compositions", entryPoint});
@@ -842,7 +1121,7 @@ async function findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browse
         }
         let selected;
         try {
-          selected = await selectComposition({serveUrl, id, inputProps: object(registration.defaultProps) ? registration.defaultProps : {},
+          selected = await remotionRuntime.selectComposition({serveUrl, id, inputProps: object(registration.defaultProps) ? registration.defaultProps : {},
             browserExecutable, puppeteerInstance, logLevel: "error"});
         } catch (error) {
           excluded.push({id, sourceId: source.id, title: id, reasonCode: "select-composition-failed",
@@ -968,8 +1247,36 @@ function officialPackageCompositions(source, sourceRoot, sourceFiles) {
   }), excluded};
 }
 
-function sourceManifest(sourceRoot, source = {}, {workspaceRoot, browserExecutable, puppeteerInstance} = {}) {
-  if (source.kind === "git-repository") return findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance);
+async function loadSourceRemotionRuntime(sourceRoot) {
+  const requireFromSource = createRequire(path.join(sourceRoot, "package.json"));
+  const load = async packageName => import(pathToFileURL(requireFromSource.resolve(packageName)).href);
+  const [bundler, renderer] = await Promise.all([load("@remotion/bundler"), load("@remotion/renderer")]);
+  if (typeof bundler.bundle !== "function" || typeof renderer.openBrowser !== "function"
+      || typeof renderer.getCompositions !== "function" || typeof renderer.selectComposition !== "function") {
+    throw new Error("locked source Remotion runtime does not expose the required bundle and renderer functions");
+  }
+  return {bundle: bundler.bundle, openBrowser: renderer.openBrowser, getCompositions: renderer.getCompositions, selectComposition: renderer.selectComposition};
+}
+
+async function loadEngineRemotionRuntime() {
+  const [bundler, renderer] = await Promise.all([import("@remotion/bundler"), import("@remotion/renderer")]);
+  return {bundle: bundler.bundle, openBrowser: renderer.openBrowser,
+    getCompositions: renderer.getCompositions, selectComposition: renderer.selectComposition};
+}
+
+async function sourceManifest(sourceRoot, source = {}, {workspaceRoot, dependencyAudit, fixtureMode = false} = {}) {
+  if (source.kind === "git-repository") {
+    const hasLockedToolchain = ["@remotion/bundler", "@remotion/renderer"].every(name => fs.existsSync(path.join(packageRoot(sourceRoot, name), "package.json")));
+    const remotionRuntime = hasLockedToolchain ? await loadSourceRemotionRuntime(sourceRoot)
+      : fixtureMode ? await loadEngineRemotionRuntime()
+        : (() => { throw new Error("locked source Remotion bundler or renderer is not installed"); })();
+    const browserExecutable = process.env.HYPERFRAMES_BROWSER_PATH || resolveHyperframesBinaries().browserPath;
+    if (!browserExecutable || !fs.existsSync(browserExecutable)) throw Object.assign(new Error("Remotion intake requires the explicitly installed local browser"), {code: "REMOTION_BROWSER_UNAVAILABLE"});
+    const puppeteerInstance = await remotionRuntime.openBrowser("chrome", {browserExecutable, logLevel: "error"});
+    try {
+      return await findRegisteredRootEntry(sourceRoot, workspaceRoot, source, browserExecutable, puppeteerInstance, dependencyAudit, remotionRuntime);
+    } finally { await puppeteerInstance.close({silent: true}); }
+  }
   for (const name of [".remotion-catalog.json", "remotion-catalog.json"]) {
     const file = path.join(sourceRoot, name);
     if (fs.existsSync(file)) {
@@ -1119,14 +1426,6 @@ export async function intakeRemotionLibrary({
     || (source.compositionExports || []).some(name => selected.has(`${source.id}-${String(name).toLowerCase()}`))) : config.sources;
   if (selected.size && !sources.length) throw new Error(`no configured Remotion source matched ${[...selected].join(", ")}`);
   const items = [], excluded = [], dependencyInstalls = [];
-  const needsBrowser = sources.some(source => source.kind === "git-repository" && !source.excludedReason);
-  let browserExecutable = null, puppeteerInstance = null;
-  if (needsBrowser) {
-    browserExecutable = process.env.HYPERFRAMES_BROWSER_PATH || resolveHyperframesBinaries().browserPath;
-    if (!browserExecutable || !fs.existsSync(browserExecutable)) throw Object.assign(new Error("Remotion intake requires the explicitly installed local browser"), {code: "REMOTION_BROWSER_UNAVAILABLE"});
-    puppeteerInstance = await openBrowser("chrome", {browserExecutable, logLevel: "error"});
-  }
-  try {
     for (const source of sources) {
     if (!safeId(source.id)) throw new TypeError("Remotion source id must be a safe identifier");
     if (source.excludedReason) {
@@ -1168,6 +1467,7 @@ export async function intakeRemotionLibrary({
       continue;
     }
     let dependencyInstall = null;
+    let dependencyAudit = null;
     if (source.kind === "git-repository") {
       const hasSupportedLock = fs.existsSync(path.join(sourceRoot, "bun.lock")) || fs.existsSync(path.join(sourceRoot, "package-lock.json"));
       // Legacy offline fixtures without a lockfile model intake parsing only; W782 fixtures exercise the install gate.
@@ -1186,13 +1486,14 @@ export async function intakeRemotionLibrary({
           continue;
         }
         dependencyInstall = prepared.dependencyInstall;
+        dependencyAudit = prepared.record;
       }
     }
     const observed = source.kind === "official-package" ? source.declaredLicense : observedLicense(sourceRoot);
     let manifest;
     try {
       if (source.kind === "git-repository" || source.kind === "official-package" || !Array.isArray(source.compositions)) {
-        manifest = await sourceManifest(sourceRoot, source, {workspaceRoot: root, browserExecutable, puppeteerInstance});
+        manifest = await sourceManifest(sourceRoot, source, {workspaceRoot: root, dependencyAudit, fixtureMode});
       } else manifest = {compositions: source.compositions, excluded: []};
     }
     catch (error) { excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: `${error.code || "composition-extraction-failed"}: ${error.message}`, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null}); continue; }
@@ -1218,9 +1519,6 @@ export async function intakeRemotionLibrary({
           entryPoint: composition.entryPoint || null, license: observed || source.declaredLicense || "NONE"});
       }
     }
-    }
-  } finally {
-    if (puppeteerInstance) await puppeteerInstance.close({silent: true});
   }
   namespaceDuplicateCompositionIds(items);
   const configRelative = path.isAbsolute(configPath) ? path.relative(root, configFile).replaceAll("\\", "/") : String(configPath).replaceAll("\\", "/");
