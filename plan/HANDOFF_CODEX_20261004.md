@@ -8673,3 +8673,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Waiting task bmj10j2xo exits when <=1 suite runs; then dispatch W789, W786, W788 (in that order, at most one new suite at a time).
 - Ledger: MACHINE-TEST-OVERSUBSCRIPTION (W789), AUTOPILOT-WATCH-CPU (channel watcher pid 11160 ~0.6 cores idle; profile, no blind kill).
 - Running: W781, W782, W785; bridge watcher; pulse b7l1t5nx4. W787 held for W781 + W786.
+
+## UPDATE 668 (2026-10-27 13:30) - map fix + GPU split landed; acceptance running; collect baseline rule
+- User approved the MapLibre readiness fix (DECISIONS 64815ae54); implemented 1b6abff31 (bounded readiness, late adapter registration,
+  map-specific __hfStartupError, rule map-readiness-bounded + test). Fixture temp-root EPERM fix f70bcb17a.
+- User: "why can't we use quick sync or the nvidia gpu? or combination? ... Measure/fix them now". Measured: libx264 slow 15.3 s wall
+  / 77 s CPU vs h264_qsv 7.1 s / 9.6 s at equal SSIM; Chrome defaulted to Iris; --force_high_performance_gpu moves it to the NVIDIA
+  (349/286 vs 386/395 ms per captured frame). Landed: QSV probe deadline 20 s in the isolated CLI (0fb17510f), NVIDIA browser flag
+  on every launch (1d28f3801). Remotion has no Windows hardware encoder (VideoToolbox only); its Chrome gets the NVIDIA flag.
+- Acceptance: task bcmjhzg5c, 5 consecutive fixture runs on the final config (.tmp/map_acceptance/summary.txt). On ACCEPTED 5/5 ->
+  resume the gated update (`node build/tools/maintenance_daily.mjs`), collect via plan/tools/collect_auto_adopt.sh, release #1.
+- collect_lane.sh now treats failures that also fail alone at the base as pre-existing (981f96805). W782 re-collecting (bun.lock was
+  excluded by .git/info/exclude; force-added 61f8ca4a1). Then W782b, W786, W788, W789-collect, W790, W787 (after W781+W786).
+- Next measurements (ledger RENDER-SPEED-MATRIX): fast capture vs screenshot, workers 1 vs 2, then local vs Modal P11.

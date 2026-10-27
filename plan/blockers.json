@@ -205,10 +205,10 @@
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
       "summary": "W785: intermittent MapLibre readiness hang - a fixture map never finishes its style in some fresh sessions; map-common.mjs registers maps before load and awaits load unbounded; HyperFrames maplibre adapter waits load-only with no timeout (0.8.207 same)",
-      "status": "waiting",
+      "status": "running",
       "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
       "order": "W785",
-      "waitingOn": "user approval of plan/RENDER_FAILURE_PROPOSAL_20261027b.md (bounded map readiness + late registration + 5x fixture acceptance)"
+      "waitingOn": "map fix 1b6abff31 (user-approved); acceptance task bcmjhzg5c: 5 consecutive fixture runs on the final config (NVIDIA browser + QSV encode); attempt 1 run 1 passed (20 min), run 2 hit a fixture temp-root EPERM fixed by f70bcb17a"
     },
     {
       "id": "MAINT-NOAA-USGS",
@@ -238,8 +238,16 @@
       "id": "GPU-ENCODER-PROBE-TIMEOUT",
       "source": "2026-10-27 render logs + direct probe",
       "summary": "HyperFrames gpuEncoder probe (chunk-UUFY6A7I.js canUseGpuEncoder, GPU_PROBE_TIMEOUT_MS2=2000) times out on Intel QSV here (h264_qsv init 2.3-6.4 s, exit 0), so --gpu renders fall back to CPU libx264; MX570 A has no NVENC (OpenEncodeSessionEx unsupported device). No env override exists; we do not patch node_modules",
+      "status": "done",
+      "waitingOn": "user: approve an upstream report via npx hyperframes feedback (outward-facing); plus browser-GPU A/B timing (Iris vs MX570) once renders resume",
+      "resolution": "user 2026-10-27 \"Measure/fix them now\": wrapper patches the isolated HyperFrames CLI probe deadline to 20 s (0fb17510f); real --gpu render verified on h264_qsv (no libx264 fallback, no x264 SEI). Browser on NVIDIA via --force_high_performance_gpu (1d28f3801). Upstream report still optional (outward-facing, needs a yes)"
+    },
+    {
+      "id": "RENDER-SPEED-MATRIX",
+      "source": "user 2026-10-27: measure/fix GPU speed-ups now, before the render stages",
+      "summary": "remaining measurements: HyperFrames fast capture (drawElementImage, disabled by W760 for determinism) vs screenshot, 1 vs 2 capture workers, with render-a/render-b determinism; then local P11 chapter time vs Modal cloud render",
       "status": "waiting",
-      "waitingOn": "user: approve an upstream report via npx hyperframes feedback (outward-facing); plus browser-GPU A/B timing (Iris vs MX570) once renders resume"
+      "waitingOn": "5x map acceptance (bcmjhzg5c) finishes so benchmark renders do not contend; then director runs the matrix and proposes any determinism-affecting change to the user"
     }
   ]
 }
