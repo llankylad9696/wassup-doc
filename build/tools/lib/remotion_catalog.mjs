@@ -94,6 +94,7 @@ export function remotionCatalogRow(item) {
       width: item.width, height: item.height, fps: item.fps, durationInFrames: item.durationInFrames, calculateMetadata: false,
     }),
     compositionSource: structuredClone(item.compositionSource || {}),
+    ...(object(item.dependencyInstall) ? {dependencyInstall: structuredClone(item.dependencyInstall)} : {}),
     title: text(item.title) || item.id,
     description: text(item.description),
     whenToUse: text(item.description),

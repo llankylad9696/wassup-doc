@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {openBrowser} from "@remotion/renderer";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
-import {intakeRemotionLibrary, parseZodFields} from "./remotion_library_intake.mjs";
+import {intakeRemotionLibrary, parseZodFields, prepareRemotionSourceDependencies} from "./remotion_library_intake.mjs";
 import {qualifyRemotionItem, scanRemotionDeterminism} from "./qualify_remotion_items.mjs";
 import {remotionCatalogRow, REMOTION_CATALOG_INDEX_REL, REMOTION_QUALIFIER_FILES, REMOTION_QUALIFICATION_DIR_REL, remotionPackageLockHash, remotionQualifierImplementationHash} from "./lib/remotion_catalog.mjs";
 import {catalogTreatmentRows} from "./lib/catalog_treatments.mjs";
@@ -204,4 +204,79 @@ try {
   process.stdout.write("W769c evaluated defaults, schema-less composition, multi-entry enumeration, entry metadata, and helper classification passed.\n");
 } finally {
   removeTempDirSafe(w769cTemp);
+}
+
+const w782Temp = makeTestTempDir("w782-remotion-install-");
+try {
+  const fixtureRoot = path.join(projectRoot, "build/tools/fixtures/w782");
+  const bunSourceRoot = path.join(w782Temp, "bun-source");
+  const npmSourceRoot = path.join(w782Temp, "npm-source");
+  fs.cpSync(path.join(fixtureRoot, "bun"), bunSourceRoot, {recursive: true});
+  fs.cpSync(path.join(fixtureRoot, "npm"), npmSourceRoot, {recursive: true});
+  const bunPath = path.join(w782Temp, "bun.exe");
+  fs.writeFileSync(bunPath, "fixture executable placeholder");
+  const stateRoot = path.join(w782Temp, "install-state");
+  const metadataFetch = license => async url => {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    const version = parts.at(-1);
+    const name = parts.at(-2);
+    return {json: {name, version, license}, sha256: "a".repeat(64)};
+  };
+  const source = (id, manager) => ({id, repoUrl: `https://github.com/fixture/${id}`, pinnedRef: `fixture-${manager}`});
+  const spawnCalls = [];
+  const injectedSpawn = (command, args, options) => {
+    spawnCalls.push({command, args: [...args], cwd: options.cwd, shell: options.shell});
+    assert.equal(options.shell, false, "dependency installers are invoked without a shell");
+    if (args.includes("--version")) return {status: 0, stdout: command === bunPath ? "1.4.3\n" : "11.6.2\n", stderr: ""};
+    if (args[0] === "install") assert.deepEqual(args, ["install", "--frozen-lockfile", "--ignore-scripts"]);
+    else assert.deepEqual(args.slice(-2), ["ci", "--ignore-scripts"]);
+    fs.mkdirSync(path.join(options.cwd, "node_modules", "fixture-installed"), {recursive: true});
+    fs.writeFileSync(path.join(options.cwd, "node_modules", "fixture-installed", "installed.txt"), "installed");
+    return {status: 0, stdout: "", stderr: ""};
+  };
+
+  const bunResult = await prepareRemotionSourceDependencies({root: projectRoot, source: source("w782-bun", "bun"),
+    sourceRoot: bunSourceRoot, bunPath, spawn: injectedSpawn, fetchJson: metadataFetch("MIT"), installStateRoot: stateRoot});
+  assert.equal(bunResult.status, "ready");
+  assert.equal(bunResult.dependencyInstall.lockfileKind, "bun.lock");
+  assert.equal(bunResult.dependencyInstall.installer, "bun");
+  assert.equal(bunResult.dependencyInstall.installerVersion, "1.4.3");
+  assert.equal(bunResult.record.directDependencies[0].licenseVerified, true);
+  assert.equal(bunResult.record.installedSizeBytes, 9);
+  const bunInstallCalls = spawnCalls.filter(call => call.command === bunPath && call.args[0] === "install");
+  assert.equal(bunInstallCalls.length, 1, "bun.lock sources run one frozen install with lifecycle scripts disabled");
+
+  const reusedBun = await prepareRemotionSourceDependencies({root: projectRoot, source: source("w782-bun", "bun"),
+    sourceRoot: bunSourceRoot, bunPath, spawn: injectedSpawn, fetchJson: metadataFetch("MIT"), installStateRoot: stateRoot});
+  assert.equal(reusedBun.status, "ready");
+  assert.equal(reusedBun.dependencyInstall.reused, true, "an unchanged lockfile reuses its completed install");
+  assert.equal(spawnCalls.filter(call => call.command === bunPath && call.args[0] === "install").length, 1);
+
+  const npmResult = await prepareRemotionSourceDependencies({root: projectRoot, source: source("w782-npm", "npm"),
+    sourceRoot: npmSourceRoot, spawn: injectedSpawn, fetchJson: metadataFetch("(MIT OR Apache-2.0)"), installStateRoot: stateRoot});
+  assert.equal(npmResult.status, "ready");
+  assert.equal(npmResult.dependencyInstall.lockfileKind, "package-lock.json");
+  assert.equal(npmResult.dependencyInstall.installer, "npm");
+  assert.equal(npmResult.record.directDependencies[0].licenseVerified, true, "a compound OR expression is allowed when each choice is allow-listed");
+  const npmInstallCall = spawnCalls.find(call => call.args.includes("ci"));
+  assert.ok(npmInstallCall, "package-lock sources use npm ci");
+  assert.deepEqual(npmInstallCall.args.slice(-2), ["ci", "--ignore-scripts"]);
+
+  const missingBun = await prepareRemotionSourceDependencies({root: projectRoot, source: source("w782-no-bun", "bun"),
+    sourceRoot: bunSourceRoot, bunPath: null, spawn: () => { throw new Error("spawn must not run without Bun"); },
+    fetchJson: metadataFetch("MIT"), installStateRoot: stateRoot});
+  assert.equal(missingBun.reasonCode, "requires-bun-runtime");
+
+  const disallowed = await prepareRemotionSourceDependencies({root: projectRoot, source: source("w782-disallowed", "npm"),
+    sourceRoot: npmSourceRoot, spawn: () => { throw new Error("install must not run for an unverified licence"); },
+    fetchJson: metadataFetch("UNLICENSED"), installStateRoot: stateRoot});
+  assert.equal(disallowed.reasonCode, "licence-unverified");
+  assert.equal(disallowed.record.directDependencies[0].reason, "licence-unverified:fixture-npm-dep");
+
+  const provenance = {lockfileKind: "bun.lock", lockfileSha256: "b".repeat(64), installer: "bun", installerVersion: "1.4.3"};
+  assert.deepEqual(remotionCatalogRow({id: "w782-provenance", kind: "remotion-sidecar", propsSchema: {properties: {}}, dependencyInstall: provenance}).dependencyInstall, provenance,
+    "catalog rows retain dependency install provenance");
+  process.stdout.write("W782 Bun/npm lockfile installs, disabled lifecycle scripts, direct dependency licence gate, missing-Bun exclusion, and lock-hash reuse passed.\n");
+} finally {
+  removeTempDirSafe(w782Temp);
 }
