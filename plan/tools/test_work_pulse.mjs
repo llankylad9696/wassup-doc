@@ -57,6 +57,16 @@ try {
   assert.ok(partial.alerts.some(alert => alert.key === "occupancy:W7"), "W7 waits on W1, which is neither running nor collected: still an alert");
   assert.ok(!partial.alerts.some(alert => /W10/.test(alert.key)), "an order held by a running lane raises no occupancy alert");
   fs.rmSync(path.join(root, "plan", "orders", "W10"), {recursive: true});
+  // A director hold marker suppresses the occupancy alert for 6 h, then the order alerts again.
+  order("W12", "implementation", {});
+  fs.writeFileSync(path.join(root, "plan", "orders", "W12", "HELD.md"), "machine capacity: wait for <=1 suite\n");
+  const atNow = new Date(now); fs.utimesSync(path.join(root, "plan", "orders", "W12", "HELD.md"), atNow, atNow);
+  const heldNow = runWorkPulse({root, now, processes: [proc("W2", 20)], lastCommitAt: now - 10 * minute});
+  assert.match(heldNow.undispatched.find(row => row.id === "W12").heldBy[0], /^director-hold: machine capacity/, "the hold reason is shown");
+  assert.ok(!heldNow.alerts.some(alert => /W12/.test(alert.key)), "a fresh director hold raises no occupancy alert");
+  const stale = new Date(now - 7 * 3_600_000); fs.utimesSync(path.join(root, "plan", "orders", "W12", "HELD.md"), stale, stale);
+  assert.ok(runWorkPulse({root, now, processes: [proc("W2", 20)], lastCommitAt: now - 10 * minute}).alerts.some(alert => /W12/.test(alert.key)), "a hold older than 6 h alerts again");
+  fs.rmSync(path.join(root, "plan", "orders", "W12"), {recursive: true});
 
   // Blocker ledger: absent fails closed; every named blocker needs an owner; a collected facts report must be transcribed.
   assert.ok(keys.includes("blockers-ledger"), "a missing blocker ledger is an alert, never a silent pass");

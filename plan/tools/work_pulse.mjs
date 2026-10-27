@@ -130,7 +130,10 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const after = /\bafter\b/i.test(startFrom) ? [...new Set(startFrom.match(/\bW\d+[a-z]*\b/g) || [])].filter(dep => dep !== id) : [];
     const pendingDeps = after.filter(dep => !fs.existsSync(path.join(ordersDir, dep, "COLLECTED")));
     const held = pendingDeps.length > 0 && pendingDeps.every(dep => running.has(dep));
-    undispatched.push({id, startFrom: startFrom.slice(0, 200), ...(held ? {heldBy: pendingDeps} : {})});
+    // A director hold (plan/orders/<id>/HELD.md, first line = reason, e.g. machine capacity) is respected for 6 h, then alerts again.
+    const holdFile = path.join(dir, "HELD.md"), holdAgeH = fs.existsSync(holdFile) ? (now - fs.statSync(holdFile).mtimeMs) / 3_600_000 : null;
+    const directorHold = holdAgeH !== null && holdAgeH < 6 ? [`director-hold: ${readText(holdFile).split("\n")[0].slice(0, 120)}`] : null;
+    undispatched.push({id, startFrom: startFrom.slice(0, 200), ...(held ? {heldBy: pendingDeps} : directorHold ? {heldBy: directorHold} : {})});
   }
   const waitingOrders = undispatched.filter(row => !row.heldBy);
   if (waitingOrders.length && lanes.length < policy.maxLanes)
