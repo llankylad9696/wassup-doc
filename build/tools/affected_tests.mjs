@@ -9,6 +9,7 @@ import {removeTempDirSafe} from "./lib/test_temp.mjs";
 import os from "node:os";
 import {testInputDigest, canonicalTestInputManifest, validateCanonicalTestInputManifest} from "./lib/canonical_test_cache_inputs.mjs";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {acquireMachineTestBudget} from "./lib/machine_test_budget.mjs";
 import {TRACE_DIR_ENV, TRACE_IGNORED_DIRS_ENV, TRACE_PRELOAD_RELATIVE, TRACE_ROOT_ENV, VOLATILE_RUNTIME_INPUT, materializeTraceJournals, traceImportFlag, verifiedCacheIgnoreDirectories} from "./lib/test_input_trace.mjs";
 import {CRITICAL_TESTS, declaredUntraceableTest, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, planHardeningSuite, poolWorkerBudget, quietTestEnvironment, resourceLaneWorkers} from "./lib/hardening_test_catalog.mjs";
 import {computeCurrentEngineTreeHash, computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
@@ -58,6 +59,7 @@ function localImports(source) {
 // require a clean committed tree, so file contents cannot change underneath one process.
 const isFileMemo = new Map(), textMemo = new Map(), closureMemo = new Map();
 const directoryMemo = new Map(), literalMemo = new Map(), sourceFlagsMemo = new Map();
+let lastMachineTestBudget = null;
 // The static source closure excludes runtime state. Actual runtime reads are bound by the observed trace;
 // an incomplete trace retains only a fresh candidate execution receipt and cannot authorize reuse.
 export {VOLATILE_RUNTIME_INPUT};
@@ -1194,11 +1196,17 @@ export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
 // mutation is checked for the whole batch; on a mutation the batch is re-run serially for exact attribution.
 function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency, earlyTests = null}) {
   const before = status(root);
-  const child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(concurrency), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
-    cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
-    env: {...testChildEnvironment(), TQP_EARLY_TESTS: JSON.stringify([...(earlyTests || [])])},
-    stdio: ["ignore", "pipe", earlyTests ? "inherit" : "pipe"],
-  });
+  const lease = acquireMachineTestBudget({requested: concurrency, root});
+  const budgetSummary = {requested: lease.requested, granted: lease.granted, others: lease.others, memCap: lease.memCap};
+  lastMachineTestBudget = budgetSummary;
+  let child;
+  try {
+    child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(lease.granted), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
+      cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
+      env: {...testChildEnvironment(), TQP_EARLY_TESTS: JSON.stringify([...(earlyTests || [])])},
+      stdio: ["ignore", "pipe", earlyTests ? "inherit" : "pipe"],
+    });
+  } finally { lease.release(); }
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
@@ -1225,6 +1233,7 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
     if (earlyTests?.has(normalize(tests[index])) && rerun.status === "passed") console.log(`EARLY_PASS ${tests[index]} solo-rerun`);
     if (classifyPoolFailure(false, rerun.status === "passed") === "FLAKY_UNDER_LOAD" && !timedOut) console.error(`FLAKY_UNDER_LOAD ${tests[index]} failed in the pool and passed alone`);
   }
+  lastMachineTestBudget = budgetSummary;
   // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
   const failures = rows.filter(row => row.status !== "passed");
   if (failures.length && !continueOnFailure) throw new Error(failures.map(failed => `affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`).join("\n"));
@@ -1278,16 +1287,28 @@ export function poolLanePlan(root, tests, concurrency, options = {}) {
     queue.push(index); lanes.set(resource, queue);
   }
   const resourceQueues = Object.fromEntries([...lanes.entries()].filter(([resource]) => resource !== "general").map(([resource, queue]) => [resource, queue.length]));
-  const budget = poolWorkerBudget({cpuCount: os.cpus().length, requestedGeneral: concurrency, resourceQueues});
+  const generalQueueLength = lanes.get("general")?.length || 0;
+  const budget = poolWorkerBudget({cpuCount: os.cpus().length, requestedGeneral: concurrency, resourceQueues,
+    ...(options.machineGranted === undefined || options.machineGranted === null ? {} : {machineGranted: options.machineGranted, generalQueueLength})});
   console.error(`PRESHIP_WORKER_BUDGET total=${budget.total} general=${budget.general}${Object.entries(budget.resources).map(([resource, workers]) => ` ${resource}=${workers}`).join("")}`);
-  return [...lanes.entries()].map(([resource, queue]) => ({resource,
-    queue: (() => {
-      const remaining = [...queue];
-      return orderSerialLaneTests(root, queue.map(index => tests[index]), options).map(test => {
-        const position = remaining.findIndex(index => tests[index] === test);
-        return remaining.splice(position, 1)[0];
-      });
-    })(), workers: resource === "general" ? Math.min(budget.general, queue.length) : budget.resources[resource]}));
+  const orderIndexes = indexes => {
+    const remaining = [...indexes];
+    return orderSerialLaneTests(root, indexes.map(index => tests[index]), options).map(test => {
+      const position = remaining.findIndex(index => tests[index] === test);
+      return remaining.splice(position, 1)[0];
+    });
+  };
+  const planned = [...lanes.entries()].map(([resource, queue]) => ({resource, queue: orderIndexes(queue),
+    workers: resource === "general" ? budget.general : budget.resources[resource]}));
+  const unassigned = planned.filter(lane => lane.queue.length && lane.workers === 0);
+  if (unassigned.length) {
+    const recipient = planned.find(lane => lane.workers > 0 && lane.resource !== "general")
+      || planned.find(lane => lane.workers > 0);
+    if (!recipient) throw new Error("machine worker budget could not assign any test worker");
+    recipient.queue = orderIndexes([...recipient.queue, ...unassigned.flatMap(lane => lane.queue)]);
+    for (const lane of unassigned) lane.queue = [];
+  }
+  return planned.filter(lane => lane.queue.length && lane.workers > 0);
 }
 
 // Memory-gated admission. On the 17 GB / 15 W laptop the pool plus the live pipeline drove the page file to 9.9 GB and
@@ -1372,7 +1393,7 @@ async function poolMain(args) {
     }));
   };
   let memoryWaits = 0;
-  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests}), runOne, {onWait: () => { memoryWaits += 1; }});
+  await runPoolLanes(poolLanePlan(root, tests, concurrency, {changedTests: earlyTests, machineGranted: concurrency}), runOne, {onWait: () => { memoryWaits += 1; }});
   process.stderr.write(`PRESHIP_MEMORY_WAITS ${memoryWaits}
 `);
   console.log(JSON.stringify(rows));
@@ -1429,8 +1450,8 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       return results;
     }
   }
-  const poolSize = releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length));
-  if (run === spawnSync && poolSize > 1 && tests.length > 1) {
+  const poolSize = Math.min(tests.length || 1, releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length)));
+  if (run === spawnSync && tests.length > 1) {
     const rows = runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure: true, concurrency: poolSize, earlyTests});
     let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
     try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
@@ -1440,6 +1461,11 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     return rows;
   }
   const results = [];
+  const serialLease = run === spawnSync && tests.length
+    ? acquireMachineTestBudget({requested: poolSize, root}) : null;
+  if (serialLease) lastMachineTestBudget = {requested: serialLease.requested, granted: serialLease.granted,
+    others: serialLease.others, memCap: serialLease.memCap};
+  try {
   for (const test of tests) {
     const before = status(root);
     const startedAt = new Date(), startedClock = Date.now();
@@ -1488,6 +1514,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
   try { candidateTreeHash ||= currentTestCandidateTreeHash(root, status); } catch { candidateTreeHash = null; }
   if (recordLedger && candidateTreeHash) recordTestReuse(root, tests, results, candidateTreeHash, priorPassingTraces);
   return results;
+  } finally { serialLease?.release(); }
 }
 
 function main() {
@@ -1543,6 +1570,7 @@ function main() {
       process.stdout.write(`${row.status === "passed" ? "PASS" : "FAIL"} ${row.test} outputBytes=${row.outputBytes ?? Buffer.byteLength(row.output || "")}${row.status === "passed" ? "" : ` exit=${row.exitCode ?? "null"}${row.error ? ` error=${row.error}` : ""}`}\n`);
     }
     console.log(`AFFECTED_TESTS_SUMMARY passed=${results.filter(row => row.status === "passed").length} failed=${results.filter(row => row.status !== "passed").length}`);
+    if (lastMachineTestBudget) console.log(`AFFECTED_TESTS_BUDGET requested=${lastMachineTestBudget.requested} granted=${lastMachineTestBudget.granted} others=${lastMachineTestBudget.others} memCap=${lastMachineTestBudget.memCap}`);
     console.log(`AFFECTED_TESTS_CACHE_SCOPES ${summarizeTestCacheScopes(results)}`);
     const drift = environmentDriftKeys(root); if (drift.length) console.log(`CACHE_ENV_DRIFT keys=${drift.join(",")}`);
     if (results.some(row => row.status !== "passed")) throw new Error("one or more affected tests failed");
