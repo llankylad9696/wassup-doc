@@ -839,3 +839,11 @@ not be necessary anymore." This is an explicit user exception to "fix providers,
 remocn pins bun.lock: Bun 1.4.3 (MIT, @oven/bun-windows-x64) is installed project-local under build/runtime/tools/bun (never global),
 and intake installs a pinned source's dependencies with --frozen-lockfile --ignore-scripts under the existing licence evidence rules.
 NOAA Photo Library and USGS ScienceBase: verify coverage through Wikimedia Commons and Internet Archive (W783 facts) before deciding.
+
+## 2026-10-27 NOAA Photo Library and USGS ScienceBase search routes removed; usgs-3dep stays; Commons keeps agency provenance (user)
+User (verbatim): "Yes: remove the noaa-photo and usgs (ScienceBase) search routes, keep usgs-3dep elevation, and make the Commons adapter
+keep the agency PD template and original source id for credits." Basis: W783 facts (a350521a7): both routes sit behind bot-challenge
+pages (never bypassed); Commons/IA partly cover their imagery with machine-readable PD-USGov-* templates and source links. Second explicit
+user exception to "fix providers, never remove" (noaa-photo, usgs ScienceBase only). usgs-3dep (TNM Access elevation) is unaffected.
+The commons-agency adapter must retain the specific PD-USGov-* template, its categories evidence and the upstream agency source URL / id
+on every candidate so credits name the agency and original record. Orders: W786 (Commons provenance), W787 (route removal, after W781).
