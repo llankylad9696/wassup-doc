@@ -8702,3 +8702,10 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   window: 90% now; 5-hour 1%, resets 17:10Z). At 99%: commit, append UPDATE, end turn saying it is safe to switch.
 - Map acceptance attempt 4: runs 1-4 pass (1059/811/842/789 s); run 5 running. W781 past 300 min budget, converging (13 failures,
   isolated retries; collect gate baseline rule will classify pre-existing). W789 and W782b in their final test passes.
+
+## UPDATE 671 (2026-10-27 12:40) - map fixture ACCEPTED 5/5; gated update resumed
+- Acceptance ACCEPTED 5/5 (1059/811/842/789/1112 s); ledger RENDER-READY-TIMEOUT done b805721ee.
+- Running: `node build/tools/maintenance_daily.mjs` (gated HyperFrames 0.8.207 update + requalification) -> .tmp/maint/daily_20261027b.json/.err.
+  Next on success: `bash plan/tools/collect_auto_adopt.sh` -> release #1 (W611 train) -> titanic-works sync/adopt -> W772/W780 checks
+  -> draft P04->P13. On failure: classify per render rule, no blind retry.
+- Lanes running: W781 (over budget, converging), W789, W782b. Held: W786, W788, W790 (capacity), W787 (after W781+W786).
