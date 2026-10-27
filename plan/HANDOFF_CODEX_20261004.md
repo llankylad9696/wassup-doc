@@ -8954,3 +8954,15 @@ Sequence:
   Next on its result: collect W795 facts (copy facts.md + reports, commit), director decisions, then one conformance build order
   (G0 audio id + accepted hard-code rows) queued after W793 in the one-lane-at-a-time sequence.
 - Chain blc302g54: W781 COLLECT_OK; W786 gate running.
+
+## UPDATE 687 (2026-10-27 ~22:00 local) - app inventory collected; W796/W797 written; NEW ORDER of the main path
+- W795+W795b collected (0a863213d): plan/orders/W795/facts.md (gaps G0-G12, Studio-vs-published diffs, app lessons, MCP inventory,
+  licence + outbound data). Worktree W795 retired (it held the sanitized proprietary app copy; nothing of it is committed).
+- Director found contract-11 violations: CSS filter grades on media in atmosphere/callout/catalog_adopted/stat-callout/still-motion;
+  the engine never uses `hyperframes media-treatment`.
+- DECISIONS row "HyperFrames desktop app: what the engine adopts..." = adoption policy (published seven authoritative; app code
+  guidance only; hard-coded rows; guidance-only G3/G5/G8/G11/G12).
+- Orders (HELD): W796 (audio id + decoded mix identity, media-treatment grading replaces CSS filters on img/video, typed CLI failure
+  causes, doctor --json preflight) and W797 (rendered beat timing, narration masking windows, overlay clearance, bounded correction).
+- MAIN PATH NOW: chain W786 -> W791 -> W793 -> W796 -> gated 0.8.208 update rerun (one requalification: W793 and W796 both touch
+  qualification-identity files) -> release #1 -> W797 (may overlap the rerun) -> W794 -> W787/W788/W790 -> draft P04->P13.
