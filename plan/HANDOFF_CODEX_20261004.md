@@ -8966,3 +8966,12 @@ Sequence:
   causes, doctor --json preflight) and W797 (rendered beat timing, narration masking windows, overlay clearance, bounded correction).
 - MAIN PATH NOW: chain W786 -> W791 -> W793 -> W796 -> gated 0.8.208 update rerun (one requalification: W793 and W796 both touch
   qualification-identity files) -> release #1 -> W797 (may overlap the rerun) -> W794 -> W787/W788/W790 -> draft P04->P13.
+
+## UPDATE 688 (2026-10-27 ~22:00 local) - W786 COLLECT_OK; W791 conflict resolved; W791 collect -> W793 dispatch chained
+- W786 COLLECT_OK (7a460b4dd). W791 hit COLLECT_CONFLICT on test_upstream_conformance.mjs (both sides removed one uncited-baseline
+  row: maintenance.mjs vs maintenance_auto_adopt.mjs); merged codex/astra into .worktrees/W791 keeping both removals, tests pass
+  (upstream_conformance 81/81, w791, maintenance). New W791 sha c6f52fde5.
+- Background task bb12vqc48: collect --merge W791 c6f52fde5 -> on COLLECT_OK removes W793 HELD.md, commits, dispatches the W793 lane
+  (plan/orders/W793/{dispatch.out,lane.log,report.md}). If the session is gone: rerun that collect, then
+  `bash plan/tools/lane.sh plan/orders/W793/W793.md plan/orders/W793/report.md plan/orders/W793/lane.log`.
+- Wake heartbeat bnpxllv54 (~02:56). Weekly 83%.
