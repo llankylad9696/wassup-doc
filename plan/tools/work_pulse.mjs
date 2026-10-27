@@ -103,6 +103,10 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const lane = {id, pid: proc.pid, kind, elapsedMin: minutes(now - startedAt), budgetMin: budget, logBytes: stat?.size ?? 0, silentMin, suiteRuns, envHits,
       quotaWaitUntil: waitUntil ? new Date(waitUntil).toISOString() : null};
     lanes.push(lane);
+    // A director pause (plan/orders/<id>/PAUSED.md: process tree suspended so another lane gets the machine) mutes stall and
+    // overrun for 6 h; the elapsed time it reports still includes the pause.
+    const pauseFile = path.join(ordersDir, id, "PAUSED.md"), pauseAgeH = fs.existsSync(pauseFile) ? (now - fs.statSync(pauseFile).mtimeMs) / 3_600_000 : null;
+    if (pauseAgeH !== null && pauseAgeH < 6) { lane.pausedBy = readText(pauseFile).split("\n")[0].slice(0, 120); continue; }
     const waiting = waitUntil && waitUntil > now;
     if (!waiting && silentMin >= policy.stallMinutes) alerts.push({key: `stall:${id}`, severity: "high", lane: id, message: `lane ${id} has written nothing for ${silentMin} min (stall threshold ${policy.stallMinutes})`});
     if (lane.elapsedMin >= budget) alerts.push({key: `overrun:${id}`, severity: "high", lane: id, message: `lane ${id} (${kind || "unknown kind"}) has run ${lane.elapsedMin} min, over its ${budget} min budget: check it is converging or take it over`});

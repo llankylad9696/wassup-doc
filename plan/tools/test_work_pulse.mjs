@@ -36,6 +36,12 @@ try {
   assert.ok(!keys.some(key => key.endsWith(":W1")), "a healthy lane raises nothing");
   assert.equal(report.lanes.filter(lane => lane.id === "W1").length, 1, "a lane with two matching processes is reported once");
   assert.ok(keys.includes("stall:W2"), "35 silent minutes is a stall");
+  fs.writeFileSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"), "paused for W789 machine budget\n");
+  const pausedAt = new Date(now); fs.utimesSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"), pausedAt, pausedAt);
+  const paused = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
+  assert.ok(!paused.alerts.some(alert => alert.key === "stall:W2"), "a director-paused lane is not a stall");
+  assert.match(paused.lanes.find(lane => lane.id === "W2").pausedBy, /^paused for W789/, "the pause reason is reported");
+  fs.rmSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"));
   assert.ok(!keys.includes("stall:W6"), "a declared Codex quota wait in the future is not a stall");
   assert.ok(keys.includes("overrun:W3"), "a facts lane past its 120 min budget is an overrun");
   assert.ok(keys.includes("loop:W4"), "nine affected-suite runs is a non-converging loop");
