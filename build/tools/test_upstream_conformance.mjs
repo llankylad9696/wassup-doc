@@ -54,7 +54,6 @@ const UNCITED_BASELINE = Object.freeze([
   "build/tools/lib/hyperframes_render_wrapper.mjs",
   "build/tools/lib/hyperframes_version.mjs",
   "build/tools/lib/image_treatment.mjs",
-  "build/tools/lib/maintenance.mjs",
   "build/tools/lib/maintenance_auto_adopt.mjs",
   "build/tools/lib/maintenance_dependencies.mjs",
   "build/tools/lib/maintenance_digest.mjs",

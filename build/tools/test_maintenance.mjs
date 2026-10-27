@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { activeBatchHashes, ensureMaintenance, inspectSkills, refreshSkills, skillsRefreshFailureWithinGrace, sweepExpiredMediaReviewCache } from "./lib/maintenance.mjs";
+import { activeBatchHashes, ensureMaintenance, hyperframesEnv, inspectSkills, refreshSkills, skillsRefreshFailureWithinGrace, sweepExpiredMediaReviewCache } from "./lib/maintenance.mjs";
 import {jobWorkOrderFile} from "./lib/job_store.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 const FIXTURE_EP_901 = `EP${"901"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
@@ -81,4 +81,11 @@ assert.equal(fs.existsSync(path.join(agents,"old-skill")),false,"the removed ski
 assert.ok(fs.existsSync(path.join(agents,"guarded")),"a folder holding a link is kept for review");
 assert.equal(fs.readFileSync(path.join(outside,"keep.txt"),"utf8"),"keep","nothing behind a link is touched");
 assert.ok(result.kept.includes(path.join(agents,"guarded")));}
+{// 2026-10-27 skills refresh failed "npx not found": the CLI child's PATH must lead with the running node's directory (npx beside it)
+const nodeDir=path.join(root,"node-bin"),execPath=path.join(nodeDir,"node.exe");
+const env=hyperframesEnv({Path:["other",nodeDir].join(path.delimiter),KEEP:"1"},execPath),parts=env.Path.split(path.delimiter);
+assert.equal(parts[0],nodeDir,"the node directory leads the child PATH");
+assert.equal(parts.filter(part=>part===nodeDir).length,1,"the node directory is not duplicated");
+assert.equal(env.KEEP,"1");assert.equal(Object.hasOwn(env,"PATH"),false,"the existing PATH key spelling is kept (Windows Path)");
+assert.equal(hyperframesEnv({},execPath).PATH,nodeDir,"an empty PATH still gets the node directory");}
 removeTempDirSafe(root);removeTempDirSafe(mediaRoot);console.log("test_maintenance: PASS (stale-only refresh, bounded provider/media-cache cleanup, runtime stamps, source binding, gate fail-closed, no production work)");
