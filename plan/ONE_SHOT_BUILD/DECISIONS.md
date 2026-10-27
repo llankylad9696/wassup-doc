@@ -847,3 +847,10 @@ pages (never bypassed); Commons/IA partly cover their imagery with machine-reada
 user exception to "fix providers, never remove" (noaa-photo, usgs ScienceBase only). usgs-3dep (TNM Access elevation) is unaffected.
 The commons-agency adapter must retain the specific PD-USGov-* template, its categories evidence and the upstream agency source URL / id
 on every candidate so credits name the agency and original record. Orders: W786 (Commons provenance), W787 (route removal, after W781).
+
+## 2026-10-27 Package licence allow-list gains The Unlicense; the Remotion grant is matched by exact official package names (director, under the user's remocn approval)
+User (verbatim): "Do what needs to be done for remocn i approve." W782 live intake: ogl (a remocn dependency) declares "Unlicense", an
+OSI-approved public-domain dedication at least as permissive as the already allowed MIT-0 and 0BSD, so it joins the npm package licence
+allow-list. The existing remotion-free-license grant (2026-10-25) is made machine-matchable for the exact official package names and their
+registry licence strings ("SEE LICENSE IN LICENSE.md", "Remotion License", "UNLICENSED"). NOT decided here: @paper-design/shaders-react
+0.0.76 is PolyForm Shield 1.0.0 (non-standard); it stays unverified and its entry points excluded until the user decides (order W782b).
