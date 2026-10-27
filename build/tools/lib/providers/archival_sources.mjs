@@ -1216,6 +1216,71 @@ function commonsBroadFallbackQuery(query) {
   return compactProviderQuery(cleaned, 4);
 }
 
+function commonsPdGovTemplate(page) {
+  for (const template of asArray(page?.templates)) {
+    const title = String(template?.title || "").replace(/^Template:/i, "");
+    if (template?.ns != null && Number(template.ns) !== 10) continue;
+    if (/^PD-USGov-[A-Za-z0-9-]+$/.test(title)) return title;
+  }
+  return "";
+}
+
+function commonsTemplateAgency(templateName) {
+  const suffix = String(templateName || "").match(/^PD-USGov-(.+)$/)?.[1] || "";
+  if (!suffix) return "";
+  const agencies = ["USGS", "NOAA", "NASA", "USACE", "USBR", "USDA", "USAF", "USN", "USCG", "USFWS", "FWS", "NARA", "NPS", "NIST", "NIH", "CDC", "EPA", "FEMA", "GPO", "LOC", "DOE", "DOT", "DOI", "DOD", "DOC"];
+  for (const agency of agencies) if (new RegExp(`(?:^|-)${agency}(?:-|$)`, "i").test(suffix)) return agency;
+  return suffix.split("-").filter(part => part && !/^DOC$/i.test(part)).at(-1)?.toUpperCase() || "";
+}
+
+function commonsHiddenCategories(page) {
+  const relevant = /\b(?:PD|public[ -]?domain|CC(?:[ -]?(?:BY|0|ZERO|BY-SA|BY-NC|BY-ND))?|copyright|licen[cs]e|rights|no known restrictions|NOAA|USGS|NASA|USACE|USBR|USDA|NARA|NPS|USAF|USN|USCG|USFWS|NWS|LOC|FEMA|EPA|US\.? Geological Survey|United States Geologic(?:al)? Survey|National Oceanic|National Aeronautics|National Weather Service|National Archives|National Park Service|Army Corps of Engineers|Bureau of Reclamation|Department of Commerce|U\.?S\.? government|United States government)\b/i;
+  return [...new Set(asArray(page?.categories)
+    .map(category => String(category?.title || "").replace(/^Category:/i, "").replaceAll("_", " ").trim())
+    .filter(name => name && relevant.test(name)))];
+}
+
+function commonsExternalSourceUrl(...values) {
+  for (const value of values) {
+    const html = String(value ?? "").replace(/&amp;|&#0*38;|&#x0*26;/gi, "&");
+    for (const match of html.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+      const candidate = match[0].replace(/[),.;]+$/g, "");
+      try {
+        const parsed = new URL(candidate);
+        const host = parsed.hostname.toLowerCase();
+        if (!/^https?:$/.test(parsed.protocol)
+          || host === "wikimedia.org" || host.endsWith(".wikimedia.org")
+          || host === "wikipedia.org" || host.endsWith(".wikipedia.org")) continue;
+        return parsed.toString();
+      } catch { /* Ignore malformed or relative links. */ }
+    }
+  }
+  return "";
+}
+
+function commonsUpstreamSourceId(sourceUrl, fileTitle, sourceContext) {
+  const noaaId = value => String(value || "").match(/\b(?:wea\d{4,}|r\d{2}[a-z]{3}\d{2})\b/i)?.[0] || "";
+  const title = String(fileTitle || "");
+  let parsedUrl = null;
+  try { parsedUrl = sourceUrl ? new URL(sourceUrl) : null; } catch { /* URL was already filtered; stay conservative. */ }
+  if (parsedUrl && /(?:^|\.)noaa\.gov$/i.test(parsedUrl.hostname)) {
+    const fromUrl = noaaId(parsedUrl.pathname);
+    if (fromUrl) return fromUrl;
+  }
+  const fromTitle = noaaId(title);
+  if (fromTitle) return fromTitle;
+  const isFlickrSource = Boolean(parsedUrl && /(?:^|\.)flickr\.com$/i.test(parsedUrl.hostname))
+    || /flickr(?:\.com| stream)/i.test(String(sourceContext || ""));
+  if (parsedUrl && /(?:^|\.)flickr\.com$/i.test(parsedUrl.hostname)) {
+    const fromFlickrUrl = parsedUrl.pathname.match(/\/photos\/[^/]+\/(\d+)/i)?.[1]
+      || parsedUrl.searchParams.get("id")
+      || parsedUrl.pathname.match(/^\/p\/([A-Za-z0-9]+)(?:\/|$)/)?.[1];
+    if (fromFlickrUrl) return fromFlickrUrl;
+  }
+  if (isFlickrSource) return title.match(/\((\d{8,20})\)(?=\.[^.]+$|$)/)?.[1] || "";
+  return "";
+}
+
 export async function searchCommonsAgency(query, {limit = 10, mediaType = "image", agency = "", env = {}, nativeQuery = null, requestJson: request = null} = {}) {
   const count = limitOf(limit, 25);
   const origin = commonsAgencyForQuery(query, agency);
@@ -1241,10 +1306,11 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   }
   if (!titles.length) {
     reject(diagnostics, "no-search-results", "commons-search");
-    return providerResult([], {totalAvailable: Number(search.query?.searchinfo?.totalhits || 0), diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; PD-USGov template search"});
+    return providerResult([], {totalAvailable: Number(search.query?.searchinfo?.totalhits || 0), diagnostics, responseShape: "Commons query.search[] + batched imageinfo.extmetadata/categories/templates; PD-USGov template search"});
   }
   const info = await json("commons-agency", asUrl("https://commons.wikimedia.org/w/api.php", {
-    action: "query", prop: "imageinfo", titles: titles.join("|"), iiprop: "url|size|mime|extmetadata", iiurlwidth: 960, format: "json", origin: "*"
+    action: "query", prop: "imageinfo|categories|templates", titles: titles.join("|"), iiprop: "url|size|mime|extmetadata", iiurlwidth: 960,
+    clshow: "hidden", cllimit: "max", tlnamespace: 10, tllimit: "max", format: "json", origin: "*"
   }), {requestJson: request, requestOptions: {headers}});
   const output = [];
   for (const page of Object.values(info.query?.pages || {})) {
@@ -1261,20 +1327,36 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
     const templateEvidence = /PD-USGov-|Library of Congress/i.test(licenseEvidence) ? licenseEvidence : "";
     const itemRights = normalizeArchivalRights("commons-agency", rightsFields);
     if (!itemRights.usable) { reject(diagnostics, "rights-not-usable", page.pageid); continue; }
-    const itemAgency = templateEvidence.match(/PD-USGov-([A-Z0-9-]+)/i)?.[1] || (/Library of Congress/i.test(templateEvidence) ? "LOC" : origin);
-    const licenseTemplate = templateEvidence;
-    const rightsEvidence = [templateEvidence, rightsFields].filter(Boolean).join(" | ");
+    const pageTemplate = commonsPdGovTemplate(page);
+    const itemAgency = commonsTemplateAgency(pageTemplate || templateEvidence)
+      || (/Library of Congress/i.test(templateEvidence) ? "LOC" : origin);
+    const licenseTemplate = pageTemplate || templateEvidence;
+    const rightsEvidence = [pageTemplate, templateEvidence, rightsFields].filter(Boolean).join(" | ");
     const filePage = ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`;
+    const licenseCategories = commonsHiddenCategories(page);
+    const sourceContext = [meta.Credit?.value, meta.Source?.value].filter(Boolean).join(" ");
+    const upstreamSourceUrl = commonsExternalSourceUrl(meta.Credit?.value, meta.Source?.value);
+    const upstreamSourceId = commonsUpstreamSourceId(upstreamSourceUrl, page.title, `${sourceContext} ${licenseCategories.join(" ")}`);
+    const attributionMetadata = firstText(meta.AttributionRequired?.value);
+    const attributionParts = [/^(?:true|false|yes|no|0|1)$/i.test(attributionMetadata) ? "" : attributionMetadata, itemAgency, upstreamSourceId ? `upstream source ID ${upstreamSourceId}` : ""].filter(Boolean);
+    const priorLength = output.length;
     addCandidate(output, "commons-agency", query, {
       providerId: page.pageid, title: page.title.replace(/^File:/, ""), description: meta.ImageDescription?.value,
       mediaType: String(ii.mime).startsWith("video/") ? "video" : "image", previewUrl: ii.thumburl || ii.url, downloadUrl: ii.url,
       recordUrl: filePage, creator: meta.Artist?.value || meta.Credit?.value, date: meta.DateTimeOriginal?.value || meta.DateTime?.value,
       width: ii.width, height: ii.height, rawRights: rightsEvidence, rights: itemRights,
       originatingAgency: itemAgency, commonsFilePageUrl: filePage, licenseTemplate,
-      attribution: firstText(meta.AttributionRequired?.value, `${itemAgency}; Wikimedia Commons file page and license template retained.`),
+      attribution: attributionParts.join("; ") || "Wikimedia Commons file page and license template retained.",
+    });
+    if (output.length > priorLength) Object.assign(output.at(-1), {
+      originatingAgency: itemAgency || null,
+      licenseTemplate: licenseTemplate || null,
+      licenseCategories: licenseCategories.length ? licenseCategories : null,
+      upstreamSourceUrl: upstreamSourceUrl || null,
+      upstreamSourceId: upstreamSourceId || null,
     });
   }
-  return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; explicit item-level usable rights required"});
+  return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + batched imageinfo.extmetadata/categories/templates; explicit item-level usable rights required"});
 }
 
 const NOAA_PHOTO_SEARCH = "https://www.noaa.gov/noaa-collections/search/photo-library";
