@@ -854,3 +854,10 @@ OSI-approved public-domain dedication at least as permissive as the already allo
 allow-list. The existing remotion-free-license grant (2026-10-25) is made machine-matchable for the exact official package names and their
 registry licence strings ("SEE LICENSE IN LICENSE.md", "Remotion License", "UNLICENSED"). NOT decided here: @paper-design/shaders-react
 0.0.76 is PolyForm Shield 1.0.0 (non-standard); it stays unverified and its entry points excluded until the user decides (order W782b).
+
+## 2026-10-27 PolyForm Shield 1.0.0 accepted for @paper-design/shaders-react 0.0.76, scoped to rendering our own videos (user)
+User (verbatim): "Accept PolyForm Shield 1.0.0 for @paper-design/shaders-react 0.0.76, scoped to rendering our own videos (we never offer
+a competing product); add it as a licence grant like GSAP." Grant row paper-shaders-polyform-shield in build/config/licence_grants.json:
+exact package and version (0.0.76 only), the registry licence string, and the SHA-256 of the tarball LICENSE text (PolyForm Shield 1.0.0).
+Any other version, or a changed licence text, is unverified again. Recheck if the engine or its output is ever offered to third parties as
+a design or shader product.
