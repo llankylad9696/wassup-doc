@@ -928,5 +928,21 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
   const retiredMediaProviderTerm=[["q","wen"].join("")];
   for(const symbol of [["media-review-",retiredMediaProviderTerm[0]].join(""),["Q","WEN","_MEDIA_ENABLED"].join(""),[retiredMediaProviderTerm[0],"Backoff"].join(""),["standing","Q","wen","TransmissionAuthority"].join("")])assert(!mediaReviewSource.toLowerCase().includes(symbol.toLowerCase()),`retired media dispatch path remains: ${symbol}`);
 }
+{
+  const searchPolicy=JSON.parse(read("build/config/catalog_search_policy.json"));
+  const intentSearch=read("build/tools/lib/catalog_intent_search.mjs"),hyperframesCatalog=read("build/tools/lib/hyperframes_catalog.mjs");
+  const p07Base=read("build/tools/p07_base_allocation.mjs"),p07Allocate=read("build/tools/p07_allocate.mjs");
+  const genericEmission=read("build/tools/lib/generic_catalog_emission.mjs"),p11Render=read("build/tools/p11_render_chapters.mjs"),p12Supplier=read("build/tools/lib/p12_delivery_supplier.mjs");
+  assert.equal(searchPolicy.onDevice,true);assert.equal(searchPolicy.sendSearchMissReports,false);assert.equal(searchPolicy.maxResultsPerQuery,24);
+  assert(/--query[\s\S]{0,80}--type[\s\S]{0,80}--json/.test(intentSearch)&&/--on-device/.test(intentSearch),"catalog selection must use the official structured CLI search");
+  assert(!/feedback\s+--search-miss[^\n]*spawn|spawn[^\n]*feedback\s+--search-miss/i.test(intentSearch),"catalog search gap suggestions are evidence, never executed");
+  assert(/searchCatalogFn/.test(hyperframesCatalog)&&/rankSource/.test(hyperframesCatalog),"word overlap is labelled as a fallback behind official catalog rank");
+  assert(/catalogTierLine/.test(p07Base)&&/officialSkills\.text/.test(p07Base)&&/officialSkillSectionsHash/.test(p07Allocate),"P07 prompt tier and official skill sections participate in prompt reuse identity");
+  assert(/data-variable-values/.test(genericEmission)&&/sourceSubstitutions/.test(genericEmission),"catalog mounts carry variable JSON and hash evidence for source substitutions");
+  assert(/snapshotCatalogChapterReview/.test(p11Render)&&/snapshot[\s\S]{0,80}--review/.test(p11Render),"P11 records snapshot review evidence for catalog chapters");
+  assert(/reviewerEvidence:\{scope:"P12_CHAPTERS",catalogReviewSnapshots:catalogReviewEvidence\}/.test(p12Supplier),"P12 package input carries the recorded chapter contact-sheet evidence");
+  for(const relative of ["build/tools/lib/catalog_intent_search.mjs","build/tools/lib/official_skill_sections.mjs","build/tools/lib/hyperframes_catalog.mjs","build/tools/p07_base_allocation.mjs","build/tools/p07_allocate.mjs","build/tools/lib/generic_catalog_emission.mjs","build/tools/p11_render_chapters.mjs","build/tools/lib/p12_delivery_supplier.mjs"])
+    assert(/^\/\/ UPSTREAM-DOCS:/m.test(read(relative)),`${relative} must cite its upstream HyperFrames contract`);
+}
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
 }

@@ -247,5 +247,11 @@
     "youtube-metadata": "claude",
     "generated-image": "agent-owning-storyboard-or-media-fulfillment",
     "all-other-stages": "claude-or-codex"
+  },
+  "officialSkillSections": {
+    "P07": [
+      {"skill": "hyperframes-registry", "file": "SKILL.md", "headings": ["Find and install", "Wiring"]},
+      {"skill": "hyperframes-registry", "file": "references/search.md", "headings": ["Search tiers"]}
+    ]
   }
 }

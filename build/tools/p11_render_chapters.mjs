@@ -23,6 +23,8 @@ import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from 
 import {renderGraphNeedsDataValues,verifyDataValueBindings} from "./lib/p_data_values.mjs";
 import {resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_oracle.mjs";
 
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — snapshot --review --composition --json produces the composition review sheets.
+
 const HASH = /^[a-f0-9]{64}$/;
 const P11_NON_GPU_CONCURRENCY=3;
 // W583: Node codes (ETIMEDOUT, EPERM, ENOSPC...) or any other non-CommonErrorV1 code reaching the stage were classified
@@ -31,6 +33,74 @@ const DOMAIN_CODES=new Set(JSON.parse(fs.readFileSync(path.join(path.dirname(fil
 export const p11RenderErrorCode=code=>DOMAIN_CODES.has(code)?code:"RENDER_FAILURE";
 async function mapChapters(rows,produce){const results=new Array(rows.length);let next=0,firstError=null;await Promise.all(Array.from({length:Math.min(P11_NON_GPU_CONCURRENCY,rows.length)},async()=>{while(!firstError&&next<rows.length){const index=next++;try{results[index]=await produce(rows[index],index);}catch(error){firstError??=error;}}}));if(firstError)throw firstError;return results;}
 function probeChapter(file,args,options){return new Promise(resolve=>{const child=spawn(file,args,{cwd:options.cwd,shell:false,windowsHide:true,timeout:options.timeout});let stdout="",stderr="";child.stdout?.on("data",chunk=>{stdout+=chunk;});child.stderr?.on("data",chunk=>{stderr+=chunk;});child.on("error",error=>resolve({status:null,error,stdout,stderr}));child.on("close",status=>resolve({status,stdout,stderr}));});}
+
+function chapterHasCatalogItem(renderGraph, chapterInput) {
+  const start = Number(chapterInput?.presentationStartMs), end = Number(chapterInput?.presentationEndMs);
+  return (renderGraph?.nodes || []).some(node => {
+    if (node?.kind !== "visual" || !(Number(node.wordStartMs) < end && Number(node.wordEndMs) > start)) return false;
+    const parameters = node.treatmentParameters || {};
+    return String(node.treatmentId || "").startsWith("catalog:") || Boolean(
+      parameters.catalogItemId || parameters.catalogItem?.id || parameters.catalogItem?.registry ||
+      parameters.remotionSidecarLayer?.item?.id || parameters.remotionSidecarLayer?.item?.catalogItemId
+    );
+  });
+}
+
+function snapshotSheetPaths(root, envelope) {
+  const rows = [
+    ...(Array.isArray(envelope?.contactSheets) ? envelope.contactSheets : []),
+    ...(Array.isArray(envelope?.review?.sheets?.beats) ? envelope.review.sheets.beats : []),
+    ...(Array.isArray(envelope?.review?.sheets?.phone) ? envelope.review.sheets.phone : []),
+    ...(Array.isArray(envelope?.review?.sheets?.seams) ? envelope.review.sheets.seams : []),
+  ].map(value => typeof value === "string" ? value : value?.path || value?.sheet).filter(value => typeof value === "string");
+  const safe = [];
+  for (const value of [...new Set(rows)]) {
+    const absolute = path.resolve(root, value), relative = path.relative(root, absolute);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) continue;
+    safe.push(relative.replaceAll("\\", "/"));
+  }
+  return safe;
+}
+
+export function snapshotCatalogChapterReview({context, chapterInput, renderGraph, composition = null, run = spawnSync} = {}) {
+  if (!context?.root || !context.episode || !chapterInput?.chapterId) throw new TypeError("P11 catalog snapshot requires current chapter identity");
+  if (!chapterHasCatalogItem(renderGraph, chapterInput)) return {status:"SKIPPED",reason:"no-catalog-item",sheetPaths:[]};
+  const root = path.resolve(context.root), chapterDir = path.join(root,"videos",context.episode,"chapters",chapterInput.chapterId);
+  const outputDir = path.join(chapterDir,".hyperframes","catalog-review"), evidencePath = path.join(chapterDir,"catalog-review.snapshot.json");
+  const compositionId = composition?.compositionId || `p11-${context.episode}-${chapterInput.chapterId}`;
+  let evidence = {schemaVersion:"CatalogReviewSnapshotV1",episodeId:context.episode,runId:context.runId||null,chapterId:chapterInput.chapterId,compositionId,status:"FAILED",sheetPaths:[]};
+  try {
+    const packageFile = path.join(root,"node_modules","hyperframes","package.json"), packageDoc = readJson(packageFile);
+    const expectedVersion = JSON.parse(fs.readFileSync(path.join(root,"build/config/hyperframes_registry_hashes.json"),"utf8")).pinnedHyperFramesVersion;
+    if (!expectedVersion || packageDoc.version !== expectedVersion) throw new Error("catalog-snapshot-cli-version-mismatch");
+    const bin = typeof packageDoc.bin === "string" ? packageDoc.bin : packageDoc.bin?.hyperframes || "bin/hyperframes.mjs";
+    const cli = path.resolve(root,"node_modules","hyperframes",bin);
+    fs.mkdirSync(outputDir,{recursive:true});
+    const result = run(process.execPath,[cli,"snapshot","--review","--composition",compositionId,"--json","--output",outputDir,chapterDir],{
+      cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:180000,maxBuffer:16*1024*1024,
+      env:{...process.env,CI:"1",GEMINI_API_KEY:"",HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}
+    });
+    if (result?.error || result?.status !== 0) throw new Error(result?.error ? "catalog-snapshot-cli-start-failed" : `catalog-snapshot-cli-exit-${Number.isInteger(result?.status)?result.status:"unknown"}`);
+    let envelope;
+    try { envelope = JSON.parse(result.stdout || ""); } catch { throw new Error("catalog-snapshot-json-invalid"); }
+    if (envelope?.ok !== true) throw new Error("catalog-snapshot-review-failed");
+    const sheetPaths = snapshotSheetPaths(root,envelope);
+    if (!sheetPaths.length) throw new Error("catalog-snapshot-sheets-missing");
+    for (const relative of sheetPaths) {
+      const sheet = path.resolve(root,relative), withinRoot = path.relative(root,sheet);
+      if (!withinRoot || withinRoot.startsWith("..") || path.isAbsolute(withinRoot) || !fs.existsSync(sheet) || !fs.lstatSync(sheet).isFile() || fs.lstatSync(sheet).isSymbolicLink())
+        throw new Error("catalog-snapshot-sheet-missing-or-unsafe");
+    }
+    evidence = {...evidence,status:"PASS",envelope,sheetPaths};
+  } catch (error) {
+    evidence.error = String(error?.message || "catalog-snapshot-failed").replace(/[^a-zA-Z0-9:_-]/g,"-").slice(0,120);
+  }
+  try {
+    fs.mkdirSync(path.dirname(evidencePath),{recursive:true});
+    fs.writeFileSync(evidencePath,`${JSON.stringify(evidence,null,2)}\n`);
+  } catch { evidence.recordError = "catalog-snapshot-evidence-write-failed"; }
+  return {...evidence,evidencePath:path.relative(root,evidencePath).replaceAll("\\","/")};
+}
 export function verifyReusableChapterOutput({file,prior,identitySha256,hashFile=sha256File}){
   if(prior?.renderIdentity?.identitySha256!==identitySha256||!HASH.test(prior.outputSha256||""))return {reusable:false};
   const stat=fs.lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||!stat.size)return {reusable:false};
@@ -216,7 +286,8 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
     const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
     const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check,...chapterCrossref(chapterInput)});
     if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
-    return {composition,mix,audit};
+    const catalogSnapshot=snapshotCatalogChapterReview({context,chapterInput,renderGraph:graph,composition,run:context.services?.snapshotCatalogReview||spawnSync});
+    return {composition,mix,audit,catalogSnapshot};
   });
   const compositions=prepared.map(row=>row.composition),mixes=prepared.map(row=>row.mix);
   const durations=targets.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};

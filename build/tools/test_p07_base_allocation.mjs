@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {allocateBaseAndSignature as allocateBaseAndSignatureWithRhythm, foldedRuleOutcomes, projectBaseAllocationInputs, validateStoryboardAllocation} from "./p07_base_allocation.mjs";
-import {allocateWithSeparateCheckpoints as allocateWithSeparateCheckpointsWithRhythm,buildP07GapSlots} from "./p07_allocate.mjs";
+import {allocateWithSeparateCheckpoints as allocateWithSeparateCheckpointsWithRhythm,buildP07GapSlots,p07CatalogReuseIdentity} from "./p07_allocate.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {canonicalizeForHash,sha256Hex} from "./lib/stage_input_fingerprint.mjs";
 import {validateEditorialReceipt} from "./lib/p_editorial_options.mjs";
@@ -129,6 +129,10 @@ assert.notEqual(changedCaptionRequest.requestId,visualRequest.requestId,"caption
 const projectedVisual=projectBaseAllocationInputs({inventory:visualInventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,checks:visualChecks});
 const projectedChanged=projectBaseAllocationInputs({inventory:visualInventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,candidates:visualCandidates,
   checks:[{...visualChecks[0],visualAssessment:{...visualChecks[0].visualAssessment,caption:"An empty modern office"}}]});
+const catalogSearchEvidence=[{opportunityId:"op-base",query:"visual intent",type:"block",tier:"words",dropped:0,unindexed:0,shown:1,total:1,report_gap:null}];
+const projectedCatalog=projectBaseAllocationInputs({inventory:visualInventory,opportunities:[visualOpportunities.requirements[0]],wordAlignment,catalogSearchEvidence});
+assert.deepEqual(projectedCatalog.catalogSearchEvidence,catalogSearchEvidence,"per-unit official search evidence survives P07 projection");
+assert.notEqual(p07CatalogReuseIdentity({base:{fixture:"same"},officialSkillSectionsHash:"a".repeat(64)}),p07CatalogReuseIdentity({base:{fixture:"same"},officialSkillSectionsHash:"b".repeat(64)}),"official skill section changes invalidate P07 reuse");
 assert.deepEqual(projectedVisual.candidates.map(row=>row.candidateId),["candidate-base"]);
 assert.deepEqual(projectedVisual.checks.map(row=>row.requirementId),["op-base"]);
 assert.notEqual(projectedVisual.inventory.candidateHash,projectedChanged.inventory.candidateHash,"caption changes must invalidate the chapter checkpoint input");
@@ -167,6 +171,8 @@ const noGapInventory = {...inventory, terminalGap: [{code: "CAPABILITY_SNAPSHOT_
 await assert.rejects(allocateBaseAndSignature({inventory: noGapInventory, opportunities, wordAlignment, opusClient: clientFor(decision(choices)), opusBudget: budget}), /terminal gaps/);
 
 const checkpointRoot=makeTestTempDir("p07-allocation-checkpoint-");
+fs.mkdirSync(path.join(checkpointRoot,"build/config"),{recursive:true});
+fs.copyFileSync(path.join(process.cwd(),"build/config/skill_routing.json"),path.join(checkpointRoot,"build/config/skill_routing.json"));
 const lunaFixture=createLunaTransportFixture({taskName:"p07-independent-review",base:process.cwd()}),lunaContext={...lunaFixture.context,root:checkpointRoot,episode:episodeId,runId:"run-v1-"+"f".repeat(64),stageId:"P07"};
 try {
   const inventoryWithCapability={...inventory,capabilitySnapshot:capabilities};
@@ -195,7 +201,7 @@ try {
   const mixLuna=createLunaTransportFixture({taskName:"p07-independent-review",base:process.cwd()}),runId="run-v1-"+"e".repeat(64),mixContext0={...mixLuna.context,root:mixRoot,episode:episodeId,runId,stageId:"P07"};
   try{
     fs.mkdirSync(path.join(mixRoot,"build/config"),{recursive:true});
-    for(const name of ["treatment_registry.json","treatment_categories.json"])fs.copyFileSync(path.join(process.cwd(),"build/config",name),path.join(mixRoot,"build/config",name));
+    for(const name of ["treatment_registry.json","treatment_categories.json","skill_routing.json"])fs.copyFileSync(path.join(process.cwd(),"build/config",name),path.join(mixRoot,"build/config",name));
     const policy={visualMixTargets:{defaults:{minimumRealVisualShare:0,minimumMovingFootageShare:0,maximumDesignedShare:0.4,maximumGeneratedShare:1},byFormat:{},byChannel:{"fixture-channel":{maximumDesignedShare:0.4}}},visualFillPriority:{maxConsecutiveHeavy:2,noConsecutiveSameTreatment:true,preferVideoAtSameRung:true,schemaVersion:1,order:["real-footage","reviewed-still","catalog-treatment","generated-illustration"]}};
     fs.writeFileSync(path.join(mixRoot,"build/config/media_review_policy.json"),JSON.stringify(policy));
     const targets=resolveVisualMixTargets(policy,{channelId:"fixture-channel"});

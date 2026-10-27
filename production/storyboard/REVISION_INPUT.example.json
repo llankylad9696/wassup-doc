@@ -4,6 +4,6 @@
   "authorRunId": "unique-run-id-at-least-12-chars",
   "revisionSummary": "Describe the sequence, coverage, pacing, and media changes made in this actual scene-graph pass.",
   "resolvesFindingIds": [],
-  "skillsInvoked": ["hyperframes-creative:house-style", "hyperframes-creative:video-composition", "hyperframes-creative:beat-direction", "hyperframes-creative:story-spine", "media-use"],
+  "skillsInvoked": ["hyperframes", "hyperframes-cli", "hyperframes-registry", "remotion-to-hyperframes", "media-use"],
   "scenes": []
 }

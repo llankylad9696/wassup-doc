@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/config/catalog_search_policy.json","tests":["build/tools/test_w793_catalog_selection.mjs","build/tools/test_hyperframes_catalog.mjs","build/tools/test_p07_base_allocation.mjs"]},
+    {"path":"build/tools/lib/catalog_intent_search.mjs","tests":["build/tools/test_w793_catalog_selection.mjs","build/tools/test_hyperframes_catalog.mjs","build/tools/test_p07_base_allocation.mjs","build/tools/test_p08_gap_resolution.mjs"]},
+    {"path":"build/tools/lib/official_skill_sections.mjs","tests":["build/tools/test_w793_catalog_selection.mjs","build/tools/test_p07_base_allocation.mjs","build/tools/test_w473_unit_reuse.mjs","build/tools/test_w583_p07_p08_unit_errors.mjs"]},
+    {"path":"build/tools/lib/p12_delivery_supplier.mjs","tests":["build/tools/test_w793_catalog_selection.mjs","build/tools/test_p12_supplier_contract.mjs"]},
     {"path":"build/treatments/map-common.mjs","tests":["build/tools/test_map_readiness_bounded.mjs","build/tools/test_maps_globe_treatments.mjs"]},
     {"path":"build/tools/lib/maintenance_dependencies.mjs","tests":["build/tools/test_maintenance_dependencies.mjs","build/tools/test_maintenance.mjs","build/tools/test_w761_auto_adopt.mjs"]},
     {"path":"build/tools/lib/process_tree.mjs","tests":["build/tools/test_process_tree.mjs","build/tools/test_architecture_regressions.mjs"]},

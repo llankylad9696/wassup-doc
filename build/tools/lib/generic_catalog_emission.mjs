@@ -4,7 +4,7 @@ import path from "node:path";
 import {applyGenericCatalogBindings, resolveGenericCatalogEmission, verifyCatalogRegistryFiles} from "./hyperframes_catalog.mjs";
 import {renameWithRetry} from "./files.mjs";
 
-// UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-components.md — registry components are pasted into their host scene.
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables, https://hyperframes.heygen.com/packages/cli, and https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/SKILL.md — mounts carry declared values as data-variable-values and components are pasted into their host scene.
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const normalize = value => String(value).replaceAll("\\", "/");
@@ -457,8 +457,51 @@ function catalogCacheFiles(root, media) {
   return {item, id, version, itemHash, type, cacheDir, html, files: verified};
 }
 
+function compatibleOption(variable, value) {
+  const options = Array.isArray(variable?.options) ? variable.options.map(option => option?.value ?? option) : null;
+  return value !== undefined && (!options || options.some(option => String(option) === String(value)));
+}
+
+function brandValueForVariable(variable, brandTokens) {
+  const id = String(variable?.id || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const type = String(variable?.type || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const tokenEntries = Object.entries(brandTokens || {});
+  const exact = tokenEntries.find(([key]) => key.toLowerCase() === String(variable?.id || "").toLowerCase());
+  if (exact) return exact[1];
+  const token = type === "font" || type === "fontfamily" || /font|typeface/.test(id) ? "fontFamily"
+    : /background|backdrop|ground|canvas/.test(id) ? "background"
+    : /foreground|textcolor|paper/.test(id) ? "foreground"
+    : id === "ink" || id.startsWith("ink") ? "ink"
+    : type === "color" || type === "colour" || /accent|signal|primary/.test(id) ? "accent"
+    : null;
+  if (!token) return undefined;
+  return tokenEntries.find(([key]) => key.toLowerCase() === token.toLowerCase())?.[1];
+}
+
+export function buildCatalogVariableValues({variables = [], slots = {}, brandTokens = {}, suppliedVariableValues = null} = {}) {
+  const values = {...(suppliedVariableValues || {})};
+  const typeForVariable = variable => ({image:"image",video:"video",audio:"audio",data:"data",timing:"timing"}[String(variable?.type || "").toLowerCase()] || "text");
+  for (const variable of Array.isArray(variables) ? variables : []) {
+    if (!variable || typeof variable.id !== "string" || Object.hasOwn(values, variable.id)) continue;
+    let selected;
+    if (variable.role === "content") {
+      const group = slots?.[typeForVariable(variable)];
+      selected = group && typeof group === "object" && !Array.isArray(group) ? group[variable.id] : group;
+    } else if (variable.role === "style") selected = brandValueForVariable(variable, brandTokens);
+    if (!compatibleOption(variable, selected)) selected = variable.default;
+    if (selected !== undefined) values[variable.id] = selected;
+  }
+  return values;
+}
+
+function variableValuesAttribute(values) {
+  if (!values || !Object.keys(values).length) return "";
+  const json = JSON.stringify(values).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;");
+  return ` data-variable-values='${json}'`;
+}
+
 export function registryComponentMarkup({sourceHtml, id, beatId, version, itemHash, slots, brandTokens, startSec, durationSec, track, width, height, variables = [], variableValues: suppliedVariableValues = null} = {}) {
-  const bound = applyGenericCatalogBindings(sourceHtml, {slots, brandTokens});
+  const bound = applyGenericCatalogBindings(sourceHtml, {slots, brandTokens, declaredVariables:variables});
   const safeInstance = `${id}-${sha(beatId).slice(0, 12)}`;
   let content = bound.html;
   const styles = [], scripts = [];
@@ -474,23 +517,7 @@ export function registryComponentMarkup({sourceHtml, id, beatId, version, itemHa
   content = content.replace(/\bid\s*=\s*(["'])root\1/i, `id="${safeInstance}"`);
   content = content.replace(/data-composition-id\s*=\s*(["'])[^"']+\1/i, `data-composition-id="${safeInstance}"`);
   content = content.replace(/data-duration\s*=\s*(["'])[^"']+\1/i, `data-duration="${Number(durationSec)}"`);
-  const controlTokens = new Map(Object.entries(brandTokens || {}).map(([key, value]) => [key.toLowerCase(), value]));
-  const variableValues = {...(suppliedVariableValues || {})};
-  const variableSlotType = variable => ({image:"image",video:"video",audio:"audio",data:"data",timing:"timing"}[variable.type] || "text");
-  for (const variable of Array.isArray(variables) ? variables : []) {
-    if (!variable || typeof variable.id !== "string" || Object.hasOwn(variableValues, variable.id)) continue;
-    if (variable.role === "content") {
-      const slot = slots?.[variableSlotType(variable)];
-      const value = slot && typeof slot === "object" && !Array.isArray(slot) ? slot[variable.id] : slot;
-      if (value !== undefined) variableValues[variable.id] = value;
-      else if (variable.default !== undefined) variableValues[variable.id] = variable.default;
-      continue;
-    }
-    const brandValue = variable.role === "style" ? controlTokens.get(variable.id.toLowerCase()) : undefined;
-    const options = Array.isArray(variable.options) ? variable.options.map(option => option?.value ?? option) : null;
-    const selected = brandValue !== undefined && (!options || options.some(option => String(option) === String(brandValue))) ? brandValue : variable.default;
-    if (selected !== undefined) variableValues[variable.id] = selected;
-  }
+  const variableValues = buildCatalogVariableValues({variables,slots,brandTokens,suppliedVariableValues});
   const instanceVars = JSON.stringify(variableValues);
   const timelineKey = `${safeInstance}-timeline`;
   const css = styles.join("\n").replaceAll("#root", `#${safeInstance}`);
@@ -507,7 +534,7 @@ export function registryComponentMarkup({sourceHtml, id, beatId, version, itemHa
   const rootStyle = Object.entries(brandTokens || {}).filter(([key, value]) => /^[a-zA-Z][\w-]{0,50}$/.test(key) && typeof value === "string" && value.length <= 200 && !/[<>";]/.test(value))
     .map(([key, value]) => `--brand-${key}:${value}`).join(";");
   const child = `${content}<style>${css}</style>`;
-  const markup = `<div class="clip generic-catalog-component" data-generic-catalog="true" data-catalog-type="component" data-storyboard-beat="${escape(beatId)}" data-catalog-item-id="${escape(id)}" data-catalog-item-version="${escape(version)}" data-catalog-item-hash="${itemHash}" data-catalog-timeline-key="${escape(timelineKey)}" data-start="${Number(startSec).toFixed(4)}" data-duration="${Number(durationSec).toFixed(4)}" data-track-index="${Number(track)}" data-width="${Number(width)}" data-height="${Number(height)}" style="position:absolute;inset:0;overflow:hidden;${rootStyle}">${child}</div>`;
+  const markup = `<div class="clip generic-catalog-component" data-generic-catalog="true" data-catalog-type="component" data-storyboard-beat="${escape(beatId)}" data-catalog-item-id="${escape(id)}" data-catalog-item-version="${escape(version)}" data-catalog-item-hash="${itemHash}" data-catalog-timeline-key="${escape(timelineKey)}"${variableValuesAttribute(variableValues)} data-start="${Number(startSec).toFixed(4)}" data-duration="${Number(durationSec).toFixed(4)}" data-track-index="${Number(track)}" data-width="${Number(width)}" data-height="${Number(height)}" style="position:absolute;inset:0;overflow:hidden;${rootStyle}">${child}</div>`;
   const timelineSuffix = sha(beatId).slice(0, 8);
   const hasTimeline = scripts.some(script => /window\.__timelines/.test(script));
   const hook = hasTimeline ? `const catalogTimeline_${timelineSuffix}=window.__timelines&&window.__timelines[${JSON.stringify(timelineKey)}];if(catalogTimeline_${timelineSuffix}){const catalogDriver_${timelineSuffix}={progress:0};tl.call(()=>catalogTimeline_${timelineSuffix}.progress(0),[],t0);tl.to(catalogDriver_${timelineSuffix},{progress:1,duration:${Number(durationSec).toFixed(4)},ease:"none",onUpdate:()=>catalogTimeline_${timelineSuffix}.progress(catalogDriver_${timelineSuffix}.progress)},t0);}` : "";
@@ -521,39 +548,60 @@ function materializeCatalogCacheEmission({root, media, episodeRoot, chapterDir, 
   if (!brandTokens || typeof brandTokens !== "object" || Array.isArray(brandTokens)) throw new Error("catalog-generic emission is missing channel identity brand tokens");
   const slots = media.catalogBindings?.slots || item.slots || media.treatmentParams || media.params || {};
   if (!slots || typeof slots !== "object" || Array.isArray(slots)) throw new Error("catalog-generic emission slot values must be an object");
+  const registryRecord = files.find(row => row.path.toLowerCase() === "registry-item.json");
+  let registryItem = null;
+  if (registryRecord) { try { registryItem = JSON.parse(fs.readFileSync(registryRecord.file, "utf8")); } catch { throw new Error(`catalog-generic item ${id} has malformed pinned variable declarations`); } }
+  const variables = Array.isArray(item.variables) ? item.variables : Array.isArray(registryItem?.variables) ? registryItem.variables : [];
+  const variableValues = buildCatalogVariableValues({variables, slots, brandTokens});
   const rootPath = fs.realpathSync(root), episodePath = assertNoSymlinkPath(rootPath, episodeRoot), chapterPath = assertNoSymlinkPath(rootPath, chapterDir);
   if (!within(episodePath, chapterPath)) throw new Error("generic catalog chapter must be inside its episode output directory");
   const emittedRoot = ensureDirectory(rootPath, path.join(episodePath, "catalog", `${id}@${itemHash}`));
-  const emittedFiles = [];
-  let emittedHtml = null;
+  const emittedFiles = [], chapterMountedFiles = [];
+  let emittedHtml = null, sourceSubstitutions = [];
   for (const record of files) {
     const target = assertNoSymlinkPath(rootPath, path.resolve(emittedRoot, record.path));
     ensureDirectory(rootPath, path.dirname(target));
     const bytes = fs.readFileSync(record.file);
     let outputBytes = bytes;
     if (record.path === current.path) {
-      const bound = applyGenericCatalogBindings(bytes.toString("utf8"), {slots, brandTokens});
+      const bound = applyGenericCatalogBindings(bytes.toString("utf8"), {slots, brandTokens, declaredVariables:variables});
       outputBytes = Buffer.from(addCatalogCsp(bound.html), "utf8");
+      sourceSubstitutions = bound.substitutions;
       emittedHtml = target;
     }
     atomicWrite(target, outputBytes);
     emittedFiles.push({path: record.path, sourceSha256: record.sha256, emittedSha256: sha(outputBytes)});
   }
   if (!emittedHtml) throw new Error(`catalog-generic item ${id} did not materialize its verified HTML`);
+  for (const record of files) {
+    if (record.path.toLowerCase() === "registry-item.json") continue;
+    const target = assertNoSymlinkPath(rootPath, path.resolve(chapterPath, record.path));
+    if (!within(chapterPath, target)) throw new Error(`catalog-generic CLI mount path escaped chapter: ${record.path}`);
+    ensureDirectory(rootPath, path.dirname(target));
+    const bytes = fs.readFileSync(path.resolve(emittedRoot, record.path));
+    atomicWrite(target, bytes);
+    chapterMountedFiles.push({path:normalize(path.relative(chapterPath,target)),sha256:sha(bytes)});
+  }
   const htmlSource = fs.readFileSync(current.file, "utf8");
-  const component = type === "component" ? registryComponentMarkup({sourceHtml: htmlSource, id, beatId, version, itemHash, slots, brandTokens, startSec, durationSec, track, width, height}) : null;
-  const src = normalize(path.relative(chapterPath, emittedHtml));
-  const identity = {schemaVersion: 1, episode: path.basename(episodePath), beatId, itemId: id, itemVersion: version, itemHash, type, sourceHtmlPath: current.path, sourceHtmlSha256: current.sha256, emittedHtmlPath: path.relative(rootPath, emittedHtml).replaceAll("\\", "/"), emittedHtmlSha256: sha(fs.readFileSync(emittedHtml)), slotBindingsHash: sha(JSON.stringify(slots)), brandTokensHash: sha(JSON.stringify(brandTokens)), installedFiles: emittedFiles};
+  const component = type === "component" ? registryComponentMarkup({sourceHtml: htmlSource, id, beatId, version, itemHash, slots, brandTokens, startSec, durationSec, track, width, height, variables, variableValues}) : null;
+  // A pre-CLI cached registry row without a registry-item manifest has no
+  // declared variable contract. Preserve its historical episode-cache mount;
+  // current CLI installs (including empty-variable manifests) use add's paste
+  // path copied into the chapter project.
+  const legacyCacheMount = !registryRecord && variables.length === 0;
+  const src = legacyCacheMount ? normalize(path.relative(chapterPath, emittedHtml)) : current.path;
+  const identity = {schemaVersion: 1, episode: path.basename(episodePath), beatId, itemId: id, itemVersion: version, itemHash, type, sourceHtmlPath: current.path, sourceHtmlSha256: current.sha256, emittedHtmlPath: path.relative(rootPath, emittedHtml).replaceAll("\\", "/"), emittedHtmlSha256: sha(fs.readFileSync(emittedHtml)), slotBindingsHash: sha(JSON.stringify(slots)), brandTokensHash: sha(JSON.stringify(brandTokens)), variableValuesHash: sha(JSON.stringify(variableValues)), sourceSubstitutions, installedFiles: emittedFiles, chapterMountedFiles};
   const sidecarPath = assertNoSymlinkPath(rootPath, path.join(emittedRoot, "catalog-emission.json"));
   atomicWrite(sidecarPath, `${JSON.stringify(identity, null, 2)}\n`);
   const timing = absoluteStartSec != null && absoluteEndSec != null && Number.isFinite(Number(absoluteStartSec)) && Number.isFinite(Number(absoluteEndSec)) ? ` data-catalog-absolute-start="${Number(absoluteStartSec).toFixed(4)}" data-catalog-absolute-end="${Number(absoluteEndSec).toFixed(4)}"` : "";
   let markup;
   if (type === "block") {
-    markup = `<div class="clip generic-catalog-block" data-generic-catalog="true" data-catalog-type="block" data-storyboard-beat="${escape(beatId)}" data-catalog-item-id="${escape(id)}" data-catalog-item-version="${escape(version)}" data-catalog-item-hash="${itemHash}" data-catalog-source-sha256="${current.sha256}" data-catalog-emission-sha256="${identity.emittedHtmlSha256}"${timing} data-composition-id="${escape(id)}" data-composition-src="${escape(src)}" data-start="${Number(startSec).toFixed(4)}" data-duration="${Number(durationSec).toFixed(4)}" data-track-index="${Number(track)}" data-width="${Number(width)}" data-height="${Number(height)}"></div>`;
+    const mountWidth=Number(registryItem?.dimensions?.width)||Number(width),mountHeight=Number(registryItem?.dimensions?.height)||Number(height);
+    markup = `<div class="clip generic-catalog-block" data-generic-catalog="true" data-catalog-type="block" data-storyboard-beat="${escape(beatId)}" data-catalog-item-id="${escape(id)}" data-catalog-item-version="${escape(version)}" data-catalog-item-hash="${itemHash}" data-catalog-source-sha256="${current.sha256}" data-catalog-emission-sha256="${identity.emittedHtmlSha256}"${timing} data-composition-id="${escape(id)}" data-composition-src="${escape(src)}"${variableValuesAttribute(variableValues)} data-start="${Number(startSec).toFixed(4)}" data-duration="${Number(durationSec).toFixed(4)}" data-track-index="${Number(track)}" data-width="${mountWidth}" data-height="${mountHeight}"></div>`;
   } else {
     markup = component.markup.replace('data-catalog-item-version="', `data-catalog-source-sha256="${current.sha256}" data-catalog-emission-sha256="${identity.emittedHtmlSha256}"${timing} data-catalog-item-version="`);
   }
-  return {...identity, emittedHtml, sidecarPath, src, markup, timeline: component?.timeline || "", frameId: `catalog_${sha(`${beatId}\n${id}\n${itemHash}`).slice(0, 20)}`, type, componentCss: component?.css || ""};
+  return {...identity, emittedHtml, sidecarPath, src, markup, variableValues, timeline: component?.timeline || "", frameId: `catalog_${sha(`${beatId}\n${id}\n${itemHash}`).slice(0, 20)}`, type, componentCss: component?.css || ""};
 }
 
 export function materializeGenericCatalogEmission(input = {}) {
@@ -569,11 +617,17 @@ export function verifyMaterializedGenericCatalogEmission({root = process.cwd(), 
     const binding = catalogCacheFiles(root, media), {id, version, itemHash, type, html: current, files} = binding;
     const rootPath = fs.realpathSync(root), episodePath = assertNoSymlinkPath(rootPath, episodeRoot), chapterPath = assertNoSymlinkPath(rootPath, chapterDir);
     const expectedHtml = path.resolve(episodePath, "catalog", `${id}@${itemHash}`, current.path);
-    const expectedSrc = normalize(path.relative(chapterPath, expectedHtml));
+    const registryRecord = files.find(row => row.path.toLowerCase() === "registry-item.json");
+    let registryItem = null;
+    if (registryRecord) { try { registryItem = JSON.parse(fs.readFileSync(registryRecord.file, "utf8")); } catch { throw new Error(`generic catalog item ${id} has malformed pinned variable declarations`); } }
+    const variables = Array.isArray(item.variables) ? item.variables : Array.isArray(registryItem?.variables) ? registryItem.variables : [];
+    const expectedSrc = !registryRecord && variables.length === 0 ? normalize(path.relative(chapterPath, expectedHtml)) : current.path;
     if (type === "block" && src !== expectedSrc) throw new Error(`generic catalog block path differs from its locked cache emission (${src})`);
     const htmlPath = assertNoSymlinkPath(rootPath, expectedHtml), emittedBytes = fs.readFileSync(htmlPath), sourceBytes = fs.readFileSync(current.file);
     const slots = media.catalogBindings?.slots || item.slots || media.treatmentParams || media.params || {}, brandTokens = media.brandTokens || item.brandTokens;
-    const expectedBytes = Buffer.from(addCatalogCsp(applyGenericCatalogBindings(sourceBytes.toString("utf8"), {slots, brandTokens}).html), "utf8");
+    const variableValues = buildCatalogVariableValues({variables,slots,brandTokens});
+    const bound = applyGenericCatalogBindings(sourceBytes.toString("utf8"), {slots, brandTokens, declaredVariables:variables});
+    const expectedBytes = Buffer.from(addCatalogCsp(bound.html), "utf8");
     if (!emittedBytes.equals(expectedBytes)) throw new Error(`generic catalog emission for ${id} differs from its pinned cache HTML and bindings`);
     for (const record of files) {
       const emittedFile = assertNoSymlinkPath(rootPath, path.resolve(episodePath, "catalog", `${id}@${itemHash}`, record.path));
@@ -584,7 +638,14 @@ export function verifyMaterializedGenericCatalogEmission({root = process.cwd(), 
     let sidecar;
     try { sidecar = JSON.parse(fs.readFileSync(sidecarPath, "utf8")); } catch { throw new Error(`generic catalog item ${id} has no materialized emission record`); }
     const installedFiles = files.map(row => ({path: row.path, sourceSha256: row.sha256, emittedSha256: row.path === current.path ? sha(expectedBytes) : row.sha256}));
-    const expected = {schemaVersion: 1, episode: path.basename(episodePath), beatId, itemId: id, itemVersion: version, itemHash, type, sourceHtmlPath: current.path, sourceHtmlSha256: current.sha256, emittedHtmlPath: path.relative(rootPath, htmlPath).replaceAll("\\", "/"), emittedHtmlSha256: sha(expectedBytes), slotBindingsHash: sha(JSON.stringify(slots)), brandTokensHash: sha(JSON.stringify(brandTokens)), installedFiles};
+    const chapterMountedFiles = files.filter(record => record.path.toLowerCase() !== "registry-item.json").map(record => {
+      const mountedPath = normalize(record.path), mountedFile = assertNoSymlinkPath(rootPath, path.resolve(chapterPath, record.path));
+      if (!within(chapterPath, mountedFile)) throw new Error(`generic catalog mount path escaped chapter: ${record.path}`);
+      const bytes = fs.readFileSync(mountedFile), expectedHash = record.path === current.path ? sha(expectedBytes) : record.sha256;
+      if (sha(bytes) !== expectedHash) throw new Error(`generic catalog CLI mount copy differs from pinned cache: ${record.path}`);
+      return {path:mountedPath,sha256:expectedHash};
+    });
+    const expected = {schemaVersion: 1, episode: path.basename(episodePath), beatId, itemId: id, itemVersion: version, itemHash, type, sourceHtmlPath: current.path, sourceHtmlSha256: current.sha256, emittedHtmlPath: path.relative(rootPath, htmlPath).replaceAll("\\", "/"), emittedHtmlSha256: sha(expectedBytes), slotBindingsHash: sha(JSON.stringify(slots)), brandTokensHash: sha(JSON.stringify(brandTokens)), variableValuesHash: sha(JSON.stringify(variableValues)), sourceSubstitutions:bound.substitutions, installedFiles, chapterMountedFiles};
     if (JSON.stringify(sidecar) !== JSON.stringify(expected)) throw new Error(`generic catalog sidecar differs from current cache bindings for beat ${beatId}`);
     return {status: "verified", beatId, itemId: id, itemVersion: version, itemHash, type, sourceSha256: current.sha256, emittedSha256: sha(expectedBytes), installedFileCount: files.length};
   }
