@@ -58,8 +58,6 @@ if (fs.existsSync(envFile)) {
     const missing = keys.filter((k) => !names.has(k) && !process.env[k]);
     add("credentials", what, missing.length ? "FAIL" : "OK", missing.length ? `missing ${missing.join(", ")}` : keys.join(", "));
   }
-  add("credentials", "Agent.Space (lanes/images)", process.env.AGENT_SPACE_API_KEY ? "OK" : "WARN",
-    process.env.AGENT_SPACE_API_KEY ? "AGENT_SPACE_API_KEY in user env" : "AGENT_SPACE_API_KEY not in env; lanes use the Codex subscription");
 } else add("credentials", ".env", "FAIL", "missing");
 
 const codexAuth = path.join(os.homedir(), ".codex", "auth.json");

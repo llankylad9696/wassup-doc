@@ -101,6 +101,7 @@ function run(t, {mode="success", route="codex", acceptFail=false, guardFail=fals
   t.after(() => f.cleanup());
   const env = {
     ...process.env,
+    LANE_ROUTE:undefined,
     FIXTURE_ROOT:f.root,
     LANE_TEST_MODE:mode,
     LANE_TEST_ACCEPT_FAIL:acceptFail ? "1" : "",
@@ -137,19 +138,16 @@ function assertBlockedOnce(result, expected) {
   assert.equal(fs.existsSync(path.join(result.orderDir, "W999.verify2.txt")), false);
 }
 
-test("one direct dispatch passes director checks and integrates for both existing routes", async t => {
-  for (const [route, expectedRoute] of [["codex", ""], ["agent-space", "agent-space"]]) {
-    await t.test(`${route} route`, t2 => {
-      const result = run(t2, {route});
-      assert.equal(result.result.status, 0, result.result.stderr || result.result.stdout);
-      assert.equal(result.dispatches, 1);
-      assert.equal(result.observedRoute, expectedRoute);
-      assert.match(fs.readFileSync(path.join(result.orderDir, "W999.verify0.txt"), "utf8"), /\[0\] node plan\/tools\/accept\.mjs/);
-      assert.ok(fs.existsSync(path.join(result.orderDir, "W999.MERGED")));
-      assert.equal(git(result.root, ["show", "HEAD:change.txt"]), "lane result");
-      assert.equal(fs.existsSync(path.join(result.root, ".tmp/retry-invoked")), false);
-    });
-  }
+test("one direct Codex dispatch passes director checks and integrates", t => {
+  const result = run(t, {route:"codex"});
+  assert.equal(result.result.status, 0, result.result.stderr || result.result.stdout);
+  assert.equal(result.dispatches, 1);
+  // W784: lane_build.sh sets no route override; lane.sh runs the Codex subscription by default.
+  assert.equal(result.observedRoute, "unset");
+  assert.match(fs.readFileSync(path.join(result.orderDir, "W999.verify0.txt"), "utf8"), /\[0\] node plan\/tools\/accept\.mjs/);
+  assert.ok(fs.existsSync(path.join(result.orderDir, "W999.MERGED")));
+  assert.equal(git(result.root, ["show", "HEAD:change.txt"]), "lane result");
+  assert.equal(fs.existsSync(path.join(result.root, ".tmp/retry-invoked")), false);
 });
 
 for (const mode of ["dispatch-fail", "report-missing", "report-unready"]) {
@@ -188,6 +186,11 @@ test("build flow invokes lane.sh directly, never lane_retry.sh, and contains no 
   assert.match(source, /plan\/tools\/lane\.sh "\$1" "\$report" "\$d\/\$id\.log" "\$\{LANE_BUILD_MODEL:-gpt-6-luna\}" 1 >\/dev\/null 2>&1/);
   assert.doesNotMatch(source, /lane_retry\.sh|for round in 0 1 2|FIX\$\(/);
   assert.match(source, /verify0\.txt/);
+});
+
+test("lane build exposes no removed provider route", () => {
+  const laneBuild = fs.readFileSync(sourceBuild, "utf8");
+  assert.doesNotMatch(laneBuild, /agent[-_.]?space/i);
 });
 
 // 2026-10-09: lanes run the preship affected-test selector before merging, and wait on this repo's ship_release

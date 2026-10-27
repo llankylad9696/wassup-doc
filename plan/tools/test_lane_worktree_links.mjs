@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
 import {runEngineOnly} from "../../build/tools/lib/director_tooling.mjs";
@@ -10,6 +11,15 @@ const lane=fs.readFileSync(path.join(root,"plan/tools/lane.sh"),"utf8");
 const retire=fs.readFileSync(path.join(root,"plan/tools/retire_worktrees.sh"),"utf8");
 
 runEngineOnly(root,"lane-worktree-dependency-junction source assertions",()=>{
+  assert.doesNotMatch(lane,/agent[-_.]?space/i,"lane.sh contains no removed provider route");
+  assert.match(lane,/Codex subscription is Luna\/Sol only; refusing model/,"unsupported models receive a typed refusal");
+  assert.match(lane,/Astra on Codex needs LANE_ASTRA_ON_CODEX=1/,"Astra stays behind its explicit Codex opt-in");
+  assert.match(lane,/route=codex-subscription; run_codex_accounts_with_wait/,"ordinary lane dispatch uses Codex and preserves quota waits");
+  const functionStart=lane.indexOf("validate_codex_model() {");
+  const functionEnd=lane.indexOf("\n}",functionStart)+2;
+  assert.ok(functionStart>=0 && functionEnd>functionStart,"Codex model gate is present");
+  const refusal=spawnSync(process.env.BASH || "bash",["-c",`${lane.slice(functionStart,functionEnd)}\nmodel=gpt-6-unsupported\nLANE_CODEX_MODEL=$model\nlog=/dev/null\nvalidate_codex_model`],{encoding:"utf8"});
+  assert.equal(refusal.status,64,refusal.stderr);
   // W768b: lane worktrees are added without checkout, then sparse-checked-out (build/releases/*.json excluded).
   const add=lane.indexOf('git -C "$root" worktree add --no-checkout --detach "$wt" HEAD');
   const added=lane.indexOf('added=1',add);
