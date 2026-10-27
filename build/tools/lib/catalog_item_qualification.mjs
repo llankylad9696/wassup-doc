@@ -7,7 +7,7 @@ import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {verifyGenericCatalogFixture,renderGenericCatalogFixture,validateCatalogSlots,genericFixtureCacheKey} from "./hyperframes_catalog.mjs";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
-import {hyperframesBrowserLaunchArgs,resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
+import {hyperframesBrowserLaunchArgs,oneShotCheckEnv,resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {catalogIsolationCsp} from "./generic_catalog_emission.mjs";
 import {catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
 import {catalogMechanicalCriteria, fixtureContentVariableValues, itemGround, itemShape} from "./catalog_mount_harness.mjs";
@@ -626,7 +626,7 @@ function collectConsoleErrors(value,out=[]){
 function checkFixture(root,projectDir){
   const installed=JSON.parse(fs.readFileSync(path.join(root,"node_modules/hyperframes/package.json"),"utf8"));
   const cli=path.resolve(root,"node_modules/hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
-  const result=spawnSync(process.execPath,[cli,"check",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:180000,maxBuffer:12*1024*1024,shell:false,windowsHide:true,env:{...process.env,HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+  const result=spawnSync(process.execPath,[cli,"check",projectDir,"--json"],{cwd:root,encoding:"utf8",timeout:180000,maxBuffer:12*1024*1024,shell:false,windowsHide:true,env:{...oneShotCheckEnv(process.env),HYPERFRAMES_NO_TELEMETRY:"1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
   if(result.error)return{pass:false,reason:"hyperframes-check-process-failed",exitCode:null,consoleErrors:[],layoutFindings:[],detail:String(result.error.message).slice(0,1000),stderrTail:String(result.stderr||"").slice(-4000)};
   let payload=parseCliJson(result.stdout);
   if(!payload)return{pass:false,reason:"hyperframes-check-output-invalid",exitCode:result.status,consoleErrors:[],layoutFindings:[],detail:String(result.stdout||result.stderr||"").slice(0,1600),stderrTail:String(result.stderr||"").slice(-4000)};

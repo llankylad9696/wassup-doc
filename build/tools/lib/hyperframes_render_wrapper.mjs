@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import net from "node:net";
-import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
+import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
 import { killTree, spawnTree } from "./process_tree.mjs";
 
@@ -134,7 +134,7 @@ export function runHyperFramesCheck(projectRoot, projectDir, {timeoutMs = 120_00
   const checked = spawnSync(process.execPath, [isolated.cli, "check", composition], withHyperframesSpawnOptions({
     cwd: root, shell: false, windowsHide: true, encoding: "utf8", timeout: timeoutMs, maxBuffer,
     env: withProjectRuntimeHome(root, {
-      ...env,
+      ...oneShotCheckEnv(env),
       HYPERFRAMES_NO_TELEMETRY: "1",
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",

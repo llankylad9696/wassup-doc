@@ -65,6 +65,14 @@ export function withHyperframesBinaryEnv(env = process.env) {
   };
 }
 
+// `hyperframes check` run without a TTY starts a warm-check daemon (dist/warmCheckClient.js warmCheckEligible: non-TTY and not CI)
+// that keeps Chrome alive for 5 minutes. Engine checks run once per throwaway project, each with its own isolated CLI copy, so the
+// daemon is never reused: it only holds the project open (temp cleanup EPERM, leftover render roots) and leaves Chrome running.
+// CI=1 is the CLI's own opt-out; every engine check is one-shot (2026-10-27).
+export function oneShotCheckEnv(env = process.env) {
+  return { ...env, CI: "1" };
+}
+
 export function withHyperframesSpawnOptions(options = {}) {
   return { ...options, env: withHyperframesBinaryEnv(options.env || process.env) };
 }

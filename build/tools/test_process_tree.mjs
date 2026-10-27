@@ -174,4 +174,14 @@ try {
   assert.ok(ran.stdout.includes(pinned), `local bin reports the pinned version ${pinned}`);
 }
 
+// 2026-10-27: every engine `hyperframes check` is one-shot (CI=1, the CLI's own warm-daemon opt-out); a non-TTY check otherwise leaves
+// a 5-minute warm Chrome holding its throwaway project. Any file that spawns `check` must route its env through oneShotCheckEnv.
+{
+  const checkSpawners = scriptFiles(path.join(ROOT, "build/tools"))
+    .filter(file => !/(^|[\\/])test_[^\\/]+\.mjs$/.test(file) && /\.mjs$/.test(file))
+    .filter(file => { const text = fs.readFileSync(file, "utf8"); return /spawnSync\([^)]*\bcli\b[^)]*,\s*["']check["']/.test(text) || /runHyperFrames\([^)]*\[\s*["']check["']/.test(text); });
+  for (const file of checkSpawners) assert.match(fs.readFileSync(file, "utf8"), /oneShotCheckEnv\(/, `${path.relative(ROOT, file)} spawns hyperframes check without oneShotCheckEnv`);
+  assert.ok(checkSpawners.length >= 4, `the check-spawn scan still finds the engine's check sites (found ${checkSpawners.length})`);
+}
+
 console.log(`PASS process-tree helper; raw kill sites ${currentRawKillers.length}/${RAW_KILL_BASELINE.length}`);

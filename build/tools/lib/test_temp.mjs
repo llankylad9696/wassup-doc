@@ -41,7 +41,9 @@ function assertNoLinks(directory) {
   for (const entry of fs.readdirSync(directory)) assertNoLinks(path.join(directory, entry));
 }
 
-export function removeTempDirSafe(dir, {maxRetries = 3, retryDelay = 50, allowedRoot = process.env.TQP_TEST_TEMP_ROOT || os.tmpdir()} = {}) {
+// Windows keeps files locked for a second or two after headless Chrome exits (2026-10-27: title-safe EPERM after a pinned
+// HyperFrames check), so a lock gets a backoff of about 6 s in total before cleanup reports failure.
+export function removeTempDirSafe(dir, {maxRetries = 8, retryDelay = 50, allowedRoot = process.env.TQP_TEST_TEMP_ROOT || os.tmpdir()} = {}) {
   let resolved;
   try { resolved = assertInsideOsTemp(dir, allowedRoot); }
   catch (error) { throw new Error(`TEMP_CLEANUP_FAILED ${dir} ${error.message}`); }
@@ -70,7 +72,7 @@ export function removeTempDirSafe(dir, {maxRetries = 3, retryDelay = 50, allowed
       // Safety refusals and non-lock failures remain fatal.
       if (/refusing recursive removal|refusing to remove/.test(error.message)) throw new Error(`TEMP_CLEANUP_FAILED ${resolved} ${error.message}`);
       lastError = error;
-      if (attempt < maxRetries) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, retryDelay);
+      if (attempt < maxRetries) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(retryDelay * 2 ** attempt, 2000));
     }
   }
   throw new Error(`TEMP_CLEANUP_FAILED ${resolved} ${lastError?.message || "unknown error"}`);

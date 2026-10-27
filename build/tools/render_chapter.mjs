@@ -16,7 +16,7 @@ import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
-import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
+import { oneShotCheckEnv, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import {createNetworkIsolatedHyperFramesCli, runHyperFramesCheck, startHyperFramesRenderSession} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
@@ -52,7 +52,7 @@ if (P_MODE) {
     const timeline=readJson(timelineFile);if(timeline.schemaVersion!=="PChapterTimelineV1"||!Array.isArray(timeline.items)||timeline.items.some(row=>!Number.isInteger(row.startMs)||!Number.isInteger(row.durationMs)||row.durationMs<0))throw new Error("PChapter timeline is malformed");
     const durationMs=Number(timeline.durationMs),out=path.join(dir,"render.mp4"),profile=loadDeliveryProfile(ROOT),fps=String(profile.profile.video.frameRate),quality=profile.profile.renderQuality||profile.profile.quality?.renderQuality||"delivery";
     if(!Number.isFinite(durationMs)||durationMs<1||!/^\d+(?:\.\d+)?$/.test(fps))throw new Error("PChapter timing or frozen delivery fps is invalid");
-    const isolated=createNetworkIsolatedHyperFramesCli(ROOT),check=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...process.env,HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
+    const isolated=createNetworkIsolatedHyperFramesCli(ROOT),check=spawnSync(process.execPath,[isolated.cli,"check",dir],{cwd:ROOT,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:16*1024*1024,env:{...oneShotCheckEnv(process.env),HTTP_PROXY:"http://127.0.0.1:9",HTTPS_PROXY:"http://127.0.0.1:9",ALL_PROXY:"http://127.0.0.1:9",NO_PROXY:"localhost,127.0.0.1,::1",npm_config_offline:"true",npm_config_ignore_scripts:"true"}});
     if(check.error||check.status!==0)throw new Error(`P-mode pinned HyperFrames check failed: ${check.error?.message||check.stderr||check.status}`);
     const session=await startHyperFramesRenderSession(ROOT,{maxDurationSeconds:durationMs/1000,env:process.env});
     try{await session.render({projectDir:dir,outputPath:out,fps,quality,timeoutMs:Math.max(900000,Math.round(durationMs*5))});}
@@ -111,7 +111,7 @@ function runHyperFrames(chDir, commandArgs, options = {}) {
   if (commandArgs[0] === "render") runHyperFramesCheck(ROOT, chDir, {env: options.env || process.env});
   const isolated = createNetworkIsolatedHyperFramesCli(ROOT);
   const spawnOptions = withHyperframesSpawnOptions(options);
-  const baseEnv = spawnOptions.env || process.env;
+  const baseEnv = commandArgs[0] === "check" ? oneShotCheckEnv(spawnOptions.env || process.env) : (spawnOptions.env || process.env);
   const env = {
     ...baseEnv,
     HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
