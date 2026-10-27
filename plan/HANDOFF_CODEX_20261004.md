@@ -8975,3 +8975,14 @@ Sequence:
   (plan/orders/W793/{dispatch.out,lane.log,report.md}). If the session is gone: rerun that collect, then
   `bash plan/tools/lane.sh plan/orders/W793/W793.md plan/orders/W793/report.md plan/orders/W793/lane.log`.
 - Wake heartbeat bnpxllv54 (~02:56). Weekly 83%.
+
+## UPDATE 689 (2026-10-28 ~00:20 local) - W791 COLLECT_OK; W793 built + director rows; W793 collect -> W796 dispatch chained
+- W791 COLLECT_OK. W793 lane done (focused tests pass; remaining affected failures = pending requalification / ETIMEDOUT).
+  Director added in .worktrees/W793: rule_registry rows catalog-intent-search-evidence, catalog-declared-variable-mounts,
+  p07-official-skill-reuse-identity, config-policy-catalog-search-policy + configCoverage; affected_tests rows; HARDCODED tier rows;
+  repointed preship-pool-cpu-bounded-budget assertion (W789 removed the old locator; test_rule_registry was failing on main).
+  W793 sha 602464ba3.
+- Main: test_upstream_conformance classified fs-heavy (pattern false positive) -> test_affected_tests_pool passes again.
+- W797 now also owns the P12 reviewer adapter handoff W793 left open (p_delivery_adapters.mjs).
+- Background bx3n6f2gk: collect --merge W793 602464ba3 -> on OK removes W796 HELD.md and dispatches the W796 lane. By hand:
+  `bash plan/tools/collect_lane.sh --merge W793 602464ba31bbe6136cc9e1b989df5c2e35700151`, then lane.sh for W796.
