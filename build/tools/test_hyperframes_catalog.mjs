@@ -46,7 +46,11 @@ const run=async()=>{
   assert.equal(index.counts.genericCatalogItems,3);
   assert.equal(index.items.find(row=>row.id==="open-chart").license,"MIT");
   assert(index.items.find(row=>row.id==="social-post").factualSafetyNotes.some(row=>row.includes("illustrative")));
-  assert.deepEqual(index.items.find(row=>row.id==="open-chart").slots.map(row=>row.type).sort(),["data","text","timing"]);
+  assert.deepEqual(index.items.find(row=>row.id==="open-chart").slots.map(row=>row.type).sort(),["data","timing"],"an inventory variable count without a declared content role does not create a text slot");
+  const styleVariables=[{id:"accent",type:"enum",role:"style",default:"violet",options:[{value:"violet"},{value:"amber"}]},{id:"mood",type:"enum",role:"style",default:"calm",options:[{value:"calm"},{value:"bright"}]}];
+  const roleIndex=buildHyperFramesCatalogIndex({registryItems:[{name:"aurora-drift-fixture",type:"component",title:"Aurora drift",description:"Decorative aurora lighting",tags:["aurora"],variables:styleVariables}],inventoryRecords:[],adopted:{items:[]},pinnedVersion:HYPERFRAMES_VERSION,now:new Date("2026-09-25T12:00:00Z")});
+  assert.deepEqual(roleIndex.items[0].variables,styleVariables,"declared control ids, types, roles, defaults, and options stay in the index");
+  assert.equal(roleIndex.items[0].slots.some(row=>row.type==="text"||row.type==="data"),false,"style enum controls never create content or factual-data slots");
 
   const profile={channel_id:"titanic-works",domain_strategy:"engineering-megaprojects",lookProfile:{palette:{signal:"#dca64b",ink:"#101319",paper:"#f5f2e8"},typography:{body:"Inter"}},catalogPolicy:{allowCategories:["*"],avoidCategories:["product / UI showcase"],avoidItems:["whip-pan-cut"],preferItems:["source-panel"],notes:"source-led channel"}};
   write("build/intelligence/channel_profile.json",profile);
@@ -96,7 +100,9 @@ const run=async()=>{
   const verifyFixture=async({item,slots,brandTokens,installed,fixtureCacheKey})=>{renderCalls++;assert.equal(installed.status,"installed");const result=applyGenericCatalogBindings(catalogHtml,{slots,brandTokens});assert(result.boundSlots.includes("text"));const render=write(`build/runtime/catalog-fixtures/${fixtureCacheKey}.mp4`,Buffer.alloc(2048,7));return{status:"passed",cacheKey:fixtureCacheKey,renderPath:path.relative(root,render).replaceAll("\\","/"),renderSha256:sha(fs.readFileSync(render)),renderBytes:2048,gpu:true};};
   const binding=await bindGenericCatalogItem({root,item,slots:itemSlots,evidenceBinding,brandTokens,install,verifyFixture});
   assert.equal(binding.fixtureStatus,"passed");assert.equal(installCalls,1);assert.equal(renderCalls,1);
-  const catalogProject=createCatalogFixtureProject({root,item,slots:itemSlots,brandTokens,installedFiles:binding.installedFiles});
+  write("registry-item.json",{name:item.id,type:"hyperframes:component",duration:5,dimensions:{width:1920,height:1080},variables:[],files:[{target:"compositions/components/open-chart.html"},{target:"compositions/components/open-chart.js"}]});
+  const fixtureFiles=[...binding.installedFiles,{path:"registry-item.json",sourcePath:"registry-item.json"}];
+  const catalogProject=createCatalogFixtureProject({root,item,slots:itemSlots,brandTokens,installedFiles:fixtureFiles});
   const catalogProjectHtml=fs.readFileSync(path.join(catalogProject,"index.html"),"utf8");
   assert.match(catalogProjectHtml,/Content-Security-Policy[\s\S]*connect-src 'none'[\s\S]*font-src 'self' file: data:/,"catalog fixture HTML blocks external requests and permits only cached local fonts");
   let fixtureIsolation=null;

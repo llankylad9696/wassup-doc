@@ -143,14 +143,18 @@ try{
   assert.equal(validateCatalogSlots(decorative.item,decorative.slots).valid,true,"decoration passes without factual data slots");
   const fullDocumentPath=`${decorativeCache}/compositions/full-document.html`;
   write(fullDocumentPath,'<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'"></head><body><div>Full document component</div></body></html>');
-  const fullDocumentProject=createCatalogFixtureProject({root:temp,item:{id:"full-document-component",type:"component",itemHash:decorativeHash,version:"fixture",durationSec:4,flags:{},integratedTreatment:{dimensions:{width:640,height:360}}},slots:{timing:{durationSec:4}},brandTokens:{background:"#111318",foreground:"#f4f4f1"},installedFiles:[{path:"compositions/full-document.html",sourcePath:fullDocumentPath}]});
+  // W791: the harness routes by the declared registry type (fail closed), so the fixture ships its registry-item.json like a real cache.
+  const fullDocumentRegistryPath=`${decorativeCache}/registry-item.json`;
+  write(fullDocumentRegistryPath,JSON.stringify({name:"full-document-component",type:"hyperframes:component",files:[{path:"full-document.html",target:"compositions/full-document.html",type:"hyperframes:snippet"}]}));
+  const fullDocumentProject=createCatalogFixtureProject({root:temp,item:{id:"full-document-component",type:"component",itemHash:decorativeHash,version:"fixture",durationSec:4,flags:{},integratedTreatment:{dimensions:{width:640,height:360}}},slots:{timing:{durationSec:4}},brandTokens:{background:"#111318",foreground:"#f4f4f1"},installedFiles:[{path:"compositions/full-document.html",sourcePath:fullDocumentPath},{path:"registry-item.json",sourcePath:fullDocumentRegistryPath}]});
   const fixtureDocument=fs.readFileSync(path.join(fullDocumentProject,"index.html"),"utf8");
   assert.match(fixtureDocument,/connect-src 'none'/,"the fixture host continues to block all outbound connections");
   // Official registry shape rule (W771): no data-composition-id after stripping comments means a snippet, pasted inline into
   // a class="clip" host (component-quality-bar.md "The mount harness"); it is never mounted through data-composition-src.
   assert.equal((fixtureDocument.match(/<!doctype/gi)||[]).length,1,"an inlined snippet never nests a second document in the host");
   assert(!fixtureDocument.includes('data-composition-src="compositions/full-document.html"'),"a snippet is not mounted as a sub-composition");
-  assert(fixtureDocument.includes("Full document component")&&/class="clip"/.test(fixtureDocument),"the snippet markup is inlined inside a clip");
+  // W791: components paste through the shared production helper, whose host is class="clip generic-catalog-component".
+  assert(fixtureDocument.includes("Full document component")&&/class="clip(?:\s[^"]*)?"/.test(fixtureDocument),`the snippet markup is inlined inside a clip: ${fixtureDocument.includes("Full document component")} ${(fixtureDocument.match(/class="[^"]*"/g)||[]).slice(0,4).join(" ")}`);
   const factRows=[{label:"Verified value",value:1}];
   const carrier=validateCatalogSlots(decorative.item,{...decorative.slots,data:{sourceId:"source-one",claimKey:"claim-one",rows:factRows}},{claims:{"claim-one":{sourceId:"source-one",value:{rows:factRows}}},beatSourceIds:["source-one"],sourceIds:["source-one"],censusAsset:{evidenceSources:["source-one"]}});
   assert.equal(carrier.valid,false,"decorative catalog items are rejected as data carriers");
@@ -218,12 +222,14 @@ try{
   const alphaOverlay=await qualifyCatalogItem({
     root:temp,
     item:{id:"alpha-overlay",itemHash:overlayHash,type:"component",durationSec:4,slots:[],factualSafetyNotes:["Decorative treatment only."],tags:["overlay"],category:["decorative overlay"],flags:{}},
-    registryItem:{files:[{target:"compositions/alpha-overlay.html"}]},
+    registryItem:{type:"hyperframes:component",files:[{target:"compositions/alpha-overlay.html"}]},
     installedFiles:[{path:`${overlayCache}/compositions/alpha-overlay.html`}],
     implementationHash:"0".repeat(64),
     verifyFixture:async({root})=>{
       fs.mkdirSync(overlayProject,{recursive:true});
       fs.writeFileSync(path.join(overlayProject,"index.html"),overlayIndex);
+      // W791: the harness records how it mounted the item; this stand-in records the documented component paste.
+      fs.writeFileSync(path.join(overlayProject,"catalog-mount.json"),JSON.stringify({registryType:"hyperframes:component",shape:"pasted-component"}));
       const output=path.join(overlayProject,"fixture.mp4");const rendered=renderBlack(output);
       return{status:"passed",fixtureProject:path.relative(root,overlayProject).replaceAll("\\","/"),renderPath:path.relative(root,output).replaceAll("\\","/"),renderBytes:rendered.bytes,gpu:true,browserGpu:true};
     },

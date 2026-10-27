@@ -2,6 +2,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {registryComponentMarkup} from "./generic_catalog_emission.mjs";
+
+// UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-components.md ; https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-blocks.md ; https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/component-quality-bar.md — mount components by pasting and blocks by composition source.
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 // Escapes both quote kinds: variable JSON is written into single-quoted attributes (an apostrophe in "What's" ended the attribute).
@@ -157,11 +160,38 @@ export function fixtureContentVariableValues(variables = []) {
   return values;
 }
 
-function rootDocument({item, duration, width, height, ground, requiresWebGpu, body, head = "", rootVariables = ""}) {
+function valueFitsDeclaration(variable, value) {
+  if (value === undefined || value === null) return false;
+  if (variable.type === "enum") return !Array.isArray(variable.options) || variable.options.some(option => String(option?.value ?? option) === String(value));
+  if (variable.type === "number") {
+    const number = Number(value);
+    return Number.isFinite(number) && (!Number.isFinite(Number(variable.min)) || number >= Number(variable.min)) && (!Number.isFinite(Number(variable.max)) || number <= Number(variable.max));
+  }
+  if (variable.type === "string") return typeof value === "string" && (!Number.isFinite(Number(variable.maxLength)) || value.length <= Number(variable.maxLength));
+  return true;
+}
+
+/** Bind declared control variables from matching brand tokens or their registry defaults. */
+export function registryFixtureVariableValues(variables = [], brandTokens = {}, contentValues = fixtureContentVariableValues(variables)) {
+  const values = {...contentValues};
+  const tokens = new Map(Object.entries(brandTokens || {}).map(([key, value]) => [key.toLowerCase(), value]));
+  for (const variable of Array.isArray(variables) ? variables : []) {
+    if (!variable || typeof variable.id !== "string" || variable.role === "content") continue;
+    const brand = variable.role === "style" ? tokens.get(variable.id.toLowerCase()) : undefined;
+    const candidate = valueFitsDeclaration(variable, brand) ? brand : variable.default;
+    if (valueFitsDeclaration(variable, candidate)) values[variable.id] = candidate;
+  }
+  return values;
+}
+
+function rootDocument({item, duration, width, height, ground, requiresWebGpu, body, head = "", rootVariables = "", hostTimeline = ""}) {
   const rootId = "catalog-fixture-root";
   const background = ground.color;
   const foreground = ground.inkColor || "#18181b";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground}}.brand-fixture{position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground};--hf-ui-canvas:${background};--_hf-ui-canvas:${background};${item?.flags?.webgpu?"" : ""}}</style>${head}</head><body><main class="brand-fixture" id="${rootId}" data-composition-id="${rootId}" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}"${requiresWebGpu?" data-requires-webgpu":""}${rootVariables}><div class="catalog-ground" style="position:absolute;inset:0;background:${background};pointer-events:none;z-index:0"></div>${body}</main><script>window.__timelines=window.__timelines||{};window.__timelines[${JSON.stringify(rootId)}]=window.__timelines[${JSON.stringify(rootId)}]||gsap.timeline({paused:true});</script><script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body></html>`;
+  const timeline = hostTimeline
+    ? `const tl=gsap.timeline({paused:true}),startTime=0,endTime=${duration},t0=0;${hostTimeline};window.__timelines[${JSON.stringify(rootId)}]=tl;`
+    : `window.__timelines[${JSON.stringify(rootId)}]=window.__timelines[${JSON.stringify(rootId)}]||gsap.timeline({paused:true});`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground}}.brand-fixture{position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground};--hf-ui-canvas:${background};--_hf-ui-canvas:${background};${item?.flags?.webgpu?"" : ""}}</style>${head}</head><body><main class="brand-fixture" id="${rootId}" data-composition-id="${rootId}" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}"${requiresWebGpu?" data-requires-webgpu":""}${rootVariables}><div class="catalog-ground" style="position:absolute;inset:0;background:${background};pointer-events:none;z-index:0"></div>${body}</main><script>window.__timelines=window.__timelines||{};${timeline}</script><script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body></html>`;
 }
 
 export function buildSubcompositionHost({item, sourcePath, durationSec, width, height, ground, variableValues = {}, requiresWebGpu = false, variables = [], hostRootId = null} = {}) {
@@ -267,18 +297,23 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
   const htmlRelative = normalize(typeof htmlRow === "string" ? htmlRow : htmlRow.path);
   const htmlFile = path.join(projectRoot,...htmlRelative.split("/"));
   let html = fs.readFileSync(htmlFile,"utf8");
-  const shape = itemShape(html);
-  const declared = shape.kind === "subcomposition" ? declaredRootDimensions(html) : {};
-  const width = validDimension(declared.width,1920), height = validDimension(declared.height,1080);
+  const sourceShape = itemShape(html);
+  const registryType = String(registryItem?.type || "").toLowerCase().replace(/^hyperframes:/, "");
+  if (!new Set(["block", "component"]).has(registryType)) throw new Error(`catalog-fixture-project: registry type is missing or unsupported (${registryItem?.type || "missing"})`);
+  const shape = registryType === "component"
+    ? {kind:"pasted-component",compositionId:sourceShape.compositionId}
+    : {kind:"subcomposition",compositionId:sourceShape.compositionId || String(item.id)};
+  const declared = registryType === "block" ? declaredRootDimensions(html) : {};
+  const width = validDimension(declared.width ?? registryItem.dimensions?.width ?? item.dimensions?.width,1920), height = validDimension(declared.height ?? registryItem.dimensions?.height ?? item.dimensions?.height,1080);
   const duration = boundedDuration(item,registryItem);
   const ground = itemGround(item,html,item.posterGround,registryItem);
   const variableDefinitions = declaredVariables(html,registryItem);
-  const variableValues = item.fixtureVariableValues || fixtureContentVariableValues(variableDefinitions);
+  const variableValues = item.fixtureVariableValues || registryFixtureVariableValues(variableDefinitions,brandTokens);
   const needsGsap = true;
   const gsapPath = needsGsap ? localGsap(root,projectRoot) : null;
   const pluginPaths = localGsapPlugins(root,projectRoot,html);
   let indexHtml;
-  if (shape.kind === "subcomposition") {
+  if (registryType === "block") {
     if(variableDefinitions.length&&!/\bdata-composition-variables\s*=/.test(html)){
       const rootPattern=new RegExp(`<([a-z][\\w:-]*)([^>]*\\bdata-composition-id\\s*=\\s*(?:["'][^"']*["']|[^\\s>]+)[^>]*)>`,"i");
       const found=rootPattern.exec(html);
@@ -286,18 +321,17 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
     }
     indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions,hostRootId:shape.compositionId});
   } else {
-    const snippet = extractSnippet(html,htmlRelative,duration);
-    const wrapper = `<div id="catalog-item-mount" class="clip" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${width}" data-height="${height}"${valuesAttribute(variableValues)}${variablesAttribute(variableDefinitions)}>${snippet.markup}</div>`;
-    indexHtml = rootDocument({item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:wrapper});
+    const component = registryComponentMarkup({sourceHtml:html,id:String(item.id),beatId:`catalog-fixture-${item.id}`,version:String(item.version||item.itemHash||"fixture"),itemHash:String(item.itemHash||"0".repeat(64)),slots,brandTokens,startSec:0,durationSec:duration,track:1,width,height,variables:variableDefinitions,variableValues});
+    indexHtml = rootDocument({item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:component.markup,hostTimeline:component.timeline});
   }
   const pluginTags = pluginPaths.map(row=>`<script src="${row.path}"></script>`).join("");
   const register = pluginPaths.length ? `<script>gsap.registerPlugin(${pluginPaths.map(row=>row.name).join(",")});</script>` : "";
   indexHtml = indexHtml.replace("</head>",`<script src="${gsapPath}"></script>${pluginTags}${register}</head>`);
   fs.writeFileSync(path.join(projectRoot,"index.html"),indexHtml);
   fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width,height,fps:30,duration},null,2));
-  const evidence = {schemaVersion:1,itemId:item.id,shape:shape.kind,compositionId:shape.compositionId,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:shape.kind==="snippet"?extractTimelineRecipe(html):null,sourcePath:htmlRelative};
+  const evidence = {schemaVersion:1,itemId:item.id,registryType:`hyperframes:${registryType}`,shape:shape.kind,sourceShape,compositionId:shape.compositionId,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:registryType==="component"?null:extractTimelineRecipe(html),sourcePath:htmlRelative};
   fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify(evidence,null,2)}\n`);
-  return {projectRoot,indexHtml,shape,ground,variableDefinitions,variableValues,duration,width,height,recipe:evidence.recipe,sourcePath:htmlRelative};
+  return {projectRoot,indexHtml,shape,sourceShape,registryType:`hyperframes:${registryType}`,ground,variableDefinitions,variableValues,duration,width,height,recipe:evidence.recipe,sourcePath:htmlRelative};
 }
 
 export function catalogMechanicalCriteria({item,html,registryItem = {},sourceFiles = []} = {}) {

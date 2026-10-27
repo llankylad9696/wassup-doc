@@ -4,6 +4,8 @@ import path from "node:path";
 import {applyGenericCatalogBindings, resolveGenericCatalogEmission, verifyCatalogRegistryFiles} from "./hyperframes_catalog.mjs";
 import {renameWithRetry} from "./files.mjs";
 
+// UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-components.md — registry components are pasted into their host scene.
+
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const normalize = value => String(value).replaceAll("\\", "/");
 const within = (parent, child) => {
@@ -455,7 +457,7 @@ function catalogCacheFiles(root, media) {
   return {item, id, version, itemHash, type, cacheDir, html, files: verified};
 }
 
-function registryComponentMarkup({sourceHtml, id, beatId, version, itemHash, slots, brandTokens, startSec, durationSec, track, width, height} = {}) {
+export function registryComponentMarkup({sourceHtml, id, beatId, version, itemHash, slots, brandTokens, startSec, durationSec, track, width, height, variables = [], variableValues: suppliedVariableValues = null} = {}) {
   const bound = applyGenericCatalogBindings(sourceHtml, {slots, brandTokens});
   const safeInstance = `${id}-${sha(beatId).slice(0, 12)}`;
   let content = bound.html;
@@ -472,7 +474,24 @@ function registryComponentMarkup({sourceHtml, id, beatId, version, itemHash, slo
   content = content.replace(/\bid\s*=\s*(["'])root\1/i, `id="${safeInstance}"`);
   content = content.replace(/data-composition-id\s*=\s*(["'])[^"']+\1/i, `data-composition-id="${safeInstance}"`);
   content = content.replace(/data-duration\s*=\s*(["'])[^"']+\1/i, `data-duration="${Number(durationSec)}"`);
-  const instanceVars = JSON.stringify(slots || {});
+  const controlTokens = new Map(Object.entries(brandTokens || {}).map(([key, value]) => [key.toLowerCase(), value]));
+  const variableValues = {...(suppliedVariableValues || {})};
+  const variableSlotType = variable => ({image:"image",video:"video",audio:"audio",data:"data",timing:"timing"}[variable.type] || "text");
+  for (const variable of Array.isArray(variables) ? variables : []) {
+    if (!variable || typeof variable.id !== "string" || Object.hasOwn(variableValues, variable.id)) continue;
+    if (variable.role === "content") {
+      const slot = slots?.[variableSlotType(variable)];
+      const value = slot && typeof slot === "object" && !Array.isArray(slot) ? slot[variable.id] : slot;
+      if (value !== undefined) variableValues[variable.id] = value;
+      else if (variable.default !== undefined) variableValues[variable.id] = variable.default;
+      continue;
+    }
+    const brandValue = variable.role === "style" ? controlTokens.get(variable.id.toLowerCase()) : undefined;
+    const options = Array.isArray(variable.options) ? variable.options.map(option => option?.value ?? option) : null;
+    const selected = brandValue !== undefined && (!options || options.some(option => String(option) === String(brandValue))) ? brandValue : variable.default;
+    if (selected !== undefined) variableValues[variable.id] = selected;
+  }
+  const instanceVars = JSON.stringify(variableValues);
   const timelineKey = `${safeInstance}-timeline`;
   const css = styles.join("\n").replaceAll("#root", `#${safeInstance}`);
   const js = scripts.map(script => {
@@ -492,7 +511,7 @@ function registryComponentMarkup({sourceHtml, id, beatId, version, itemHash, slo
   const timelineSuffix = sha(beatId).slice(0, 8);
   const hasTimeline = scripts.some(script => /window\.__timelines/.test(script));
   const hook = hasTimeline ? `const catalogTimeline_${timelineSuffix}=window.__timelines&&window.__timelines[${JSON.stringify(timelineKey)}];if(catalogTimeline_${timelineSuffix}){const catalogDriver_${timelineSuffix}={progress:0};tl.call(()=>catalogTimeline_${timelineSuffix}.progress(0),[],t0);tl.to(catalogDriver_${timelineSuffix},{progress:1,duration:${Number(durationSec).toFixed(4)},ease:"none",onUpdate:()=>catalogTimeline_${timelineSuffix}.progress(catalogDriver_${timelineSuffix}.progress)},t0);}` : "";
-  return {markup, timeline: [js, hook].filter(Boolean).join("\n"), css, sourceHtml: bound.html, timelineKey};
+  return {markup, timeline: [js, hook].filter(Boolean).join("\n"), css, sourceHtml: bound.html, timelineKey, variableValues};
 }
 
 function materializeCatalogCacheEmission({root, media, episodeRoot, chapterDir, beatId, startSec, durationSec, absoluteStartSec, absoluteEndSec, track, width, height} = {}) {

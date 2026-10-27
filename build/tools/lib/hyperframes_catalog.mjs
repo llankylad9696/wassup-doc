@@ -4,7 +4,9 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
 import {renameWithRetry} from "./files.mjs";
-import {itemShape, writeCatalogMountProject} from "./catalog_mount_harness.mjs";
+import {writeCatalogMountProject} from "./catalog_mount_harness.mjs";
+
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables and https://hyperframes.heygen.com/schema/registry-item.json — variables retain their declared role and only content roles create content-slot needs.
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const text = value => String(value ?? "").trim();
@@ -28,7 +30,13 @@ function slotNeeds(item) {
   const categories = (item.category || []).join(" ").toLowerCase();
   const decorativeOnly = (item.factualSafetyNotes || []).some(note => /decorative treatment only/i.test(note));
   const needs = [];
-  if (Number(item.variableCount) > 0 || [...tokenSet].some(word => ["title","text","headline","label","caption","quote","copy","name"].includes(word))) needs.push({type:"text",required:true,reason:"registry variables or text fields"});
+  const typeForVariable = variable => variable.type === "image" ? "image" : variable.type === "video" ? "video" : variable.type === "audio" ? "audio" : variable.type === "data" ? "data" : "text";
+  for (const variable of Array.isArray(item.variables) ? item.variables : []) {
+    if (!variable || variable.role !== "content" || typeof variable.id !== "string") continue;
+    const type = typeForVariable(variable);
+    if (decorativeOnly && type === "data") continue;
+    needs.push({type,required:true,reason:`declared content variable: ${variable.id}`});
+  }
   if (/image|photo|gallery|picture|thumbnail|showcase/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"image",required:true,reason:"item presents image/media slots"});
   if (/video|footage|clip|reel/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"video",required:true,reason:"item presents video/media slots"});
   if (!decorativeOnly && /data|chart|graph|stat|number|counter|finance/.test(`${categories} ${[...tokenSet].join(" ")}`)) needs.push({type:"data",required:true,reason:"item presents factual data slots; bind cited values"});
@@ -76,7 +84,7 @@ function makeRegistryItem(row, inventoryRecords, ports, pinnedVersion) {
   const item = {
     id:String(row.name),type:String(row.type).toLowerCase(),title:text(row.title || row.name),description:text(row.description || source.description),
     category:unique(source.category || [String(row.type).toLowerCase()]),tags:unique([...(row.tags || []),...(source.tags || [])]),
-    slots:[],tone:[],energy:"medium",nicheSuitabilityHints:[],factualSafetyNotes:[],compatibility:{},license:"",licenseEvidence:"",
+    slots:[],variables:Array.isArray(row.variables)?JSON.parse(JSON.stringify(row.variables)):[],tone:[],energy:"medium",nicheSuitabilityHints:[],factualSafetyNotes:[],compatibility:{},license:"",licenseEvidence:"",
     tier:port?"integrated":"catalog",integratedTreatment:port || null,
   };
   item.factualSafetyNotes=factualSafety(item,source);
@@ -461,15 +469,15 @@ export function createCatalogFixtureProject({root=process.cwd(),item,slots,brand
   const bound=applyGenericCatalogBindings(html,{slots,brandTokens:brandTokens||{}});html=bound.html;
   const registryPath=path.join(projectRoot,"registry-item.json");
   let registryItem={};try{registryItem=readJson(registryPath);}catch{}
-  const shape=itemShape(html);
-  if(shape.kind==="subcomposition"){
+  const registryType=String(registryItem?.type||item.type||"").toLowerCase().replace(/^hyperframes:/,"");
+  if(registryType==="block"){
     const dimensions=registryItem.dimensions||item.dimensions||item.integratedTreatment?.dimensions||{};
     html=ensureCatalogFixtureSubcomposition(html,item,dimensions.width||1920,dimensions.height||1080,registryItem.variables||[]);
     fs.writeFileSync(fixtureHtmlPath,html);
   }
   const mount=writeCatalogMountProject({root,projectRoot,item,registryItem,slots:slots||{},brandTokens:brandTokens||{},installedFiles:installedFiles.map(row=>typeof row==="string"?{path:row}:{...row,path:row.path||row.file})});
   fs.writeFileSync(path.join(projectRoot,"catalog-binding.json"),JSON.stringify({schemaVersion:1,itemId:item.id,itemVersion:item.version,slots,brandTokens,boundSlots:bound.boundSlots},null,2));
-  fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify({shape:mount.shape.kind,compositionId:mount.shape.compositionId,ground:mount.ground,variables:{definitions:mount.variableDefinitions,boundValues:mount.variableValues},durationSec:mount.duration,width:mount.width,height:mount.height,recipe:mount.recipe},null,2)}\n`);
+  fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify({registryType:mount.registryType,shape:mount.shape.kind,compositionId:mount.shape.compositionId,sourceShape:mount.sourceShape,sourceProbe:{name:"standalone-source-probe",shape:mount.sourceShape},ground:mount.ground,variables:{definitions:mount.variableDefinitions,boundValues:mount.variableValues},durationSec:mount.duration,width:mount.width,height:mount.height,recipe:mount.recipe},null,2)}\n`);
   return projectRoot;
 }
 
