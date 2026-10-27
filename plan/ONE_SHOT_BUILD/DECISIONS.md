@@ -831,3 +831,11 @@ duration / Runtime ready: false". build/tools/lib/hyperframes_render_wrapper.mjs
 on the check, producer-session (P11) and CLI render paths; test_treatment_hyperframes_binaries asserts it. Evidence and alternatives:
 plan/RENDER_FAILURE_PROPOSAL_20261027.md. The render-failure rule stands: no blind retries; a new render-failure class gets a
 classified, approved fix.
+
+## 2026-10-27 Agent.Space and Twelve Labs removed entirely; remocn dependencies installed with a pinned project-local Bun (user)
+User (verbatim): "Do what needs to be done for remocn i approve. You can remove agent space entirely its no longer applicable. Twelve
+labs can also be removed entirely. I thought we said we can get NOAA photos and USGS from common or internet archive direct so they may
+not be necessary anymore." This is an explicit user exception to "fix providers, never remove" for agent-space and twelve-labs only.
+remocn pins bun.lock: Bun 1.4.3 (MIT, @oven/bun-windows-x64) is installed project-local under build/runtime/tools/bun (never global),
+and intake installs a pinned source's dependencies with --frozen-lockfile --ignore-scripts under the existing licence evidence rules.
+NOAA Photo Library and USGS ScienceBase: verify coverage through Wikimedia Commons and Internet Archive (W783 facts) before deciding.
