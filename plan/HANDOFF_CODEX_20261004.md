@@ -8664,3 +8664,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Pulse fix 8ed8d491f: "START FROM: ... after Wx ... collected" holds an order while those lanes run (no false occupancy alert).
 - Collect fix 4be8c8978 (test_collect_lane needs .tmp). W784 collection retry running (.tmp/collect_W784.out).
 - Running: W781, W782, W785 (Sol diagnosis of the render readiness hang), W786; bridge watcher b04n8lvxq; pulse b95jvohwh.
+
+## UPDATE 667 (2026-10-27 10:50) - W784 collected; machine oversubscription stalled W786 + W788; W789 ordered
+- W784 COLLECTED (c3ffb2046) after collect-test fix 4be8c8978.
+- W786 and W788 lanes stalled at start (every sandbox shell call hung): CPU 100%, 2 GB free, three affected suites at once (W781 pool,
+  W782, W784 collect gate), each sized to CPUs-1. Attempt evidence kept in plan/orders/W786/attempt1, W788/attempt1 (W788 found
+  provisional sourced thresholds). W789 order (c5f34bc71): machine-wide lease budget for test workers.
+- Waiting task bmj10j2xo exits when <=1 suite runs; then dispatch W789, W786, W788 (in that order, at most one new suite at a time).
+- Ledger: MACHINE-TEST-OVERSUBSCRIPTION (W789), AUTOPILOT-WATCH-CPU (channel watcher pid 11160 ~0.6 cores idle; profile, no blind kill).
+- Running: W781, W782, W785; bridge watcher; pulse b7l1t5nx4. W787 held for W781 + W786.
