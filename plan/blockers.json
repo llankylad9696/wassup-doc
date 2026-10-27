@@ -227,9 +227,10 @@
     {
       "id": "AUTOPILOT-WATCH-CPU",
       "source": "2026-10-27 process scan",
-      "summary": "titanic-works production autopilot watcher (pid 11160, since 10-25) burns ~0.6 CPU cores continuously (52,500 CPU-s): a supervisor pass every 15 s when no nextEligibleAt is set (watchDelayFor)",
-      "status": "waiting",
-      "waitingOn": "director profiles one watcher pass once at most one test suite runs (task bmj10j2xo); fix the idle cadence by order; never kill the channel supervisor blindly"
+      "summary": "titanic-works watcher (pid 11160) returns engine-not-ready with no nextEligibleAt, so it re-runs full readiness every 15 s (~0.6 cores) and logs 46 KB per pass (autopilot_watch.stdout.log 279 MB)",
+      "status": "ordered",
+      "waitingOn": "W790 (fingerprint backoff 15 s->15 min + one-line repeat log); then release #1 syncs it to the channel and the watcher restarts on adoption. Log file reclaim after W790 lands via the channel stale-state sweep, never by hand",
+      "order": "W790"
     }
   ]
 }
