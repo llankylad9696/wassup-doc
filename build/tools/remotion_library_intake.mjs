@@ -3,8 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
+import JSON5 from "json5";
 import {bundle} from "@remotion/bundler";
 import {getCompositions, openBrowser, selectComposition} from "@remotion/renderer";
+import {cdnPackageLicense} from "./lib/generic_catalog_emission.mjs";
 import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 
 const DEFAULT_CONFIG = "build/config/remotion_library_intake.json";
@@ -74,7 +76,7 @@ function gitSourceRoot({root, source, cacheRoot, offlineFixture, fixtureRoot}) {
   const repoUrl = normalizeRepoUrl(source.repoUrl), ref = pinnedRef(source.pinnedRef);
   const cacheKey = sha256(`${repoUrl}\n${ref}`), destination = path.join(root, ...cacheRoot.split("/"), cacheKey);
   if (fs.existsSync(path.join(destination, ".git"))) {
-    const checked = spawnSync("git", ["-C", destination, "rev-parse", "HEAD"], {encoding: "utf8", windowsHide: true, shell: false});
+    const checked = spawnSync("git", ["-c", `safe.directory=${destination}`, "-C", destination, "rev-parse", "HEAD"], {encoding: "utf8", windowsHide: true, shell: false});
     if (checked.status === 0 && String(checked.stdout || "").trim().toLowerCase() === ref.toLowerCase()) return destination;
     const isCommit = /^[a-f0-9]{40}$/i.test(ref);
     if (!isCommit && checked.status === 0) return destination;
@@ -147,6 +149,269 @@ function verifyLicense(root, source, sourceRoot) {
   if (!actual || actual.toUpperCase() !== declared) return {verified: false, reason: "pinned-source-license-does-not-match-declaration", actualLicense: actual};
   if (!evidence || !fs.existsSync(evidence) || !String(source.licenseEvidenceUrl || "").startsWith("https://")) return {verified: false, reason: "license-evidence-path-or-url-missing"};
   return {verified: true, license: declared, basis: "verified-pinned-repository-license", evidencePath: source.licenseEvidencePath, evidenceUrl: source.licenseEvidenceUrl};
+}
+
+const NPM_DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
+const LOCKED_PACKAGE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const BUN_VERSION = "1.4.3";
+// Keep in step with cdnPackageLicense; compound OR expressions are accepted only when every choice is on this same allow-list.
+const NPM_PACKAGE_LICENSE_ALLOWLIST = new Set(["MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "OFL-1.1", "BSL-1.0", "Zlib"]);
+
+function allowedLicenseChoices(declaredLicense) {
+  const expression = String(declaredLicense || "").trim().replace(/^\((.*)\)$/, "$1");
+  const choices = expression.split(/\s+OR\s+/i).map(value => value.trim());
+  return choices.length > 1 && choices.every(value => NPM_PACKAGE_LICENSE_ALLOWLIST.has(value)) ? declaredLicense : null;
+}
+
+function dependencyEntries(groups, label) {
+  const entries = new Map();
+  for (const group of NPM_DEPENDENCY_GROUPS) {
+    const values = groups?.[group];
+    if (values === undefined) continue;
+    if (!object(values)) throw Object.assign(new Error(`${label} ${group} must be an object`), {code: "dependency-lockfile-invalid"});
+    for (const [name, spec] of Object.entries(values)) {
+      if (!name || typeof spec !== "string" || !spec.trim()) throw Object.assign(new Error(`${label} has a malformed direct dependency`), {code: "dependency-lockfile-invalid"});
+      if (entries.has(name) && entries.get(name) !== spec) throw Object.assign(new Error(`${label} declares conflicting direct dependency specs`), {code: "dependency-lockfile-invalid"});
+      entries.set(name, spec);
+    }
+  }
+  return entries;
+}
+
+function sameDependencySpecs(expected, actual) {
+  if (expected.size !== actual.size) return false;
+  for (const [name, spec] of expected) if (actual.get(name) !== spec) return false;
+  return true;
+}
+
+function lockedVersionFromDescriptor(name, descriptor) {
+  if (typeof descriptor !== "string") return null;
+  const marker = descriptor.lastIndexOf("@");
+  if (marker <= 0 || descriptor.slice(0, marker) !== name) return null;
+  const version = descriptor.slice(marker + 1);
+  return LOCKED_PACKAGE_VERSION.test(version) ? version : null;
+}
+
+function readDependencyLock(sourceRoot) {
+  const manifestFile = path.join(sourceRoot, "package.json");
+  if (!fs.existsSync(manifestFile)) throw Object.assign(new Error("pinned source package.json is missing"), {code: "dependency-lockfile-invalid"});
+  const manifest = readJson(manifestFile, "pinned source package.json");
+  const manifestDependencies = dependencyEntries(manifest, "package.json");
+  const bunLock = path.join(sourceRoot, "bun.lock");
+  const npmLock = path.join(sourceRoot, "package-lock.json");
+  let lockFile, lock, kind, lockedDependencies;
+  if (fs.existsSync(bunLock)) {
+    lockFile = bunLock;
+    kind = "bun.lock";
+    try { lock = JSON5.parse(fs.readFileSync(lockFile, "utf8")); }
+    catch { throw Object.assign(new Error("bun.lock is missing or malformed"), {code: "dependency-lockfile-invalid"}); }
+    if (lock.lockfileVersion !== 1 || !object(lock.workspaces?.[""]) || !object(lock.packages)) {
+      throw Object.assign(new Error("bun.lock format is unsupported"), {code: "dependency-lockfile-invalid"});
+    }
+    lockedDependencies = dependencyEntries(lock.workspaces[""], "bun.lock root workspace");
+  } else if (fs.existsSync(npmLock)) {
+    lockFile = npmLock;
+    kind = "package-lock.json";
+    try { lock = readJson(lockFile, "pinned source package-lock.json"); }
+    catch { throw Object.assign(new Error("package-lock.json is missing or malformed"), {code: "dependency-lockfile-invalid"}); }
+    if (!Number.isInteger(lock.lockfileVersion) || lock.lockfileVersion < 2 || !object(lock.packages?.[""]) || !object(lock.packages)) {
+      throw Object.assign(new Error("package-lock.json format is unsupported"), {code: "dependency-lockfile-invalid"});
+    }
+    lockedDependencies = dependencyEntries(lock.packages[""], "package-lock.json root package");
+  } else {
+    throw Object.assign(new Error("pinned source has no supported dependency lockfile"), {code: "dependency-lockfile-missing"});
+  }
+  if (!sameDependencySpecs(manifestDependencies, lockedDependencies)) {
+    throw Object.assign(new Error("package.json direct dependencies do not match the selected lockfile"), {code: "dependency-lockfile-invalid"});
+  }
+  const locked = [];
+  for (const [name, spec] of [...manifestDependencies].sort(([left], [right]) => left.localeCompare(right))) {
+    let version = null;
+    if (kind === "package-lock.json") {
+      const entry = lock.packages[`node_modules/${name}`];
+      if (object(entry) && !entry.link) version = LOCKED_PACKAGE_VERSION.test(String(entry.version || "")) ? entry.version : null;
+    } else {
+      const row = lock.packages[name];
+      if (Array.isArray(row)) version = lockedVersionFromDescriptor(name, row[0]);
+    }
+    if (!version) throw Object.assign(new Error(`direct dependency ${name} has no exact registry version in the lockfile`), {code: "dependency-lockfile-invalid"});
+    locked.push({name, spec, version});
+  }
+  return {kind, file: lockFile, sha256: sha256(fs.readFileSync(lockFile)), dependencies: locked};
+}
+
+async function defaultFetchJson(url) {
+  const response = await fetch(url, {redirect: "error", signal: AbortSignal.timeout(30_000)});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return {json: JSON.parse(bytes.toString("utf8")), sha256: sha256(bytes)};
+}
+
+async function auditDirectDependencyLicenses(root, dependencies, fetchJson) {
+  let grants = [];
+  try {
+    const registry = readJson(path.join(root, "build/config/licence_grants.json"), "licence grant registry");
+    if (!Array.isArray(registry.grants)) throw new Error("licence grant rows are missing");
+    grants = registry.grants;
+  } catch {
+    return dependencies.map(row => ({...row, declaredLicense: null, license: null, licenseVerified: false, licenseEvidence: null, reason: "licence-unverified:licence-grant-registry"}));
+  }
+  const metadata = new Map();
+  const results = new Array(dependencies.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < dependencies.length) {
+      const index = cursor++;
+      const dependency = dependencies[index];
+      const exactUrl = `https://cdn.jsdelivr.net/npm/${dependency.name}@${dependency.version}/package.json`;
+      const cachedFetchJson = async url => {
+        const response = await fetchJson(url);
+        if (response && typeof response === "object") metadata.set(url, response);
+        return response;
+      };
+      let decision;
+      try { decision = await cdnPackageLicense(exactUrl, {grants, fetchJson: cachedFetchJson}); }
+      catch { decision = {error: "npm registry licence metadata could not be verified"}; }
+      const registryUrl = `https://registry.npmjs.org/${dependency.name}/${dependency.version}`;
+      const record = metadata.get(registryUrl);
+      const packageLicense = record?.json?.license;
+      const declaredLicense = String(typeof packageLicense === "string" ? packageLicense : packageLicense?.type || "").trim() || null;
+      const licenseEvidence = record?.sha256
+        ? `${registryUrl}#license=${encodeURIComponent(declaredLicense || "")}#sha256=${record.sha256}${decision?.licenseEvidence?.includes("#grant=") ? decision.licenseEvidence.slice(decision.licenseEvidence.indexOf("#grant=")) : ""}`
+        : null;
+      const compoundLicense = allowedLicenseChoices(declaredLicense);
+      const acceptedLicense = decision?.license && !decision?.error ? decision.license : compoundLicense;
+      const licenseVerified = Boolean(acceptedLicense);
+      results[index] = {...dependency, declaredLicense, license: licenseVerified ? acceptedLicense : null,
+        licenseVerified, licenseEvidence, ...(licenseVerified ? {} : {reason: `licence-unverified:${dependency.name}`})};
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(8, dependencies.length)}, () => worker()));
+  return results;
+}
+
+function engineCheckoutRoot(root) {
+  const gitPath = path.join(root, ".git");
+  try {
+    if (fs.statSync(gitPath).isDirectory()) return root;
+    const match = fs.readFileSync(gitPath, "utf8").match(/^gitdir:\s*(.+)\s*$/m);
+    if (!match) return root;
+    const gitDir = path.resolve(root, match[1]);
+    const commonFile = path.join(gitDir, "commondir");
+    const commonDir = fs.existsSync(commonFile) ? path.resolve(gitDir, fs.readFileSync(commonFile, "utf8").trim()) : gitDir;
+    return path.dirname(commonDir);
+  } catch { return root; }
+}
+
+function resolvePinnedBun(root, bunPath) {
+  if (bunPath !== undefined) return typeof bunPath === "string" && fs.existsSync(bunPath) ? path.resolve(bunPath) : null;
+  const relative = path.join("build", "runtime", "tools", "bun", "node_modules", "@oven", "bun-windows-x64", "bin", "bun.exe");
+  for (const checkout of [...new Set([root, engineCheckoutRoot(root)])]) {
+    const candidate = path.join(checkout, relative);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function resolveNpmCli() {
+  const candidates = [];
+  if (process.env.npm_execpath && /\.m?js$/i.test(process.env.npm_execpath)) candidates.push(process.env.npm_execpath);
+  const nodeDirectory = path.dirname(process.execPath);
+  candidates.push(path.join(nodeDirectory, "node_modules", "npm", "bin", "npm-cli.js"));
+  candidates.push(path.resolve(nodeDirectory, "../lib/node_modules/npm/bin/npm-cli.js"));
+  for (const candidate of candidates) if (fs.existsSync(candidate)) return path.resolve(candidate);
+  return null;
+}
+
+function installedTreeSize(directory) {
+  if (!fs.existsSync(directory)) return 0;
+  let bytes = 0;
+  const visit = current => {
+    for (const entry of fs.readdirSync(current, {withFileTypes: true})) {
+      const file = path.join(current, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) visit(file);
+      else if (entry.isFile()) bytes += fs.statSync(file).size;
+    }
+  };
+  visit(directory);
+  return bytes;
+}
+
+export async function prepareRemotionSourceDependencies({
+  root = process.cwd(), source, sourceRoot, bunPath, spawn = spawnSync, fetchJson = defaultFetchJson,
+  installStateRoot = path.join(root, "build/runtime/remotion_dependency_installs"),
+} = {}) {
+  let lock;
+  try { lock = readDependencyLock(sourceRoot); }
+  catch (error) {
+    return {status: "excluded", reasonCode: error.code || "dependency-lockfile-invalid", reason: error.message,
+      record: {sourceId: source?.id, status: "excluded", reasonCode: error.code || "dependency-lockfile-invalid"}};
+  }
+  const directDependencies = await auditDirectDependencyLicenses(root, lock.dependencies, fetchJson);
+  const unverified = directDependencies.filter(row => !row.licenseVerified);
+  const installer = lock.kind === "bun.lock" ? "bun" : "npm";
+  const installIdentity = sha256(`${String(source?.repoUrl || source?.id || "") }\n${String(source?.pinnedRef || "")}`);
+  const stateFile = path.join(installStateRoot, `${installIdentity}.json`);
+  const baseRecord = {sourceId: source?.id || null, lockfileKind: lock.kind, lockfileSha256: lock.sha256,
+    directDependencies, installer, installerVersion: null, installedSizeBytes: 0, reused: false};
+  if (unverified.length) {
+    return {status: "excluded", reasonCode: "licence-unverified", reason: unverified.map(row => row.reason).join(", "),
+      record: {...baseRecord, status: "excluded", reasonCode: "licence-unverified"}};
+  }
+  let executable, versionArgs, installArgs, runtimeVersion;
+  if (installer === "bun") {
+    executable = resolvePinnedBun(root, bunPath);
+    if (!executable) return {status: "excluded", reasonCode: "requires-bun-runtime", reason: "requires-bun-runtime",
+      record: {...baseRecord, status: "excluded", reasonCode: "requires-bun-runtime"}};
+    versionArgs = ["--version"];
+    installArgs = ["install", "--frozen-lockfile", "--ignore-scripts"];
+    const version = spawn(executable, versionArgs, {cwd: sourceRoot, encoding: "utf8", windowsHide: true, shell: false, timeout: 30_000});
+    runtimeVersion = String(version?.stdout || "").trim();
+    if (version?.status !== 0 || runtimeVersion !== BUN_VERSION) {
+      return {status: "excluded", reasonCode: "requires-bun-runtime", reason: `requires-bun-runtime:pinned Bun ${BUN_VERSION}`,
+        record: {...baseRecord, status: "excluded", reasonCode: "requires-bun-runtime", observedInstallerVersion: runtimeVersion || null}};
+    }
+  } else {
+    const npmCli = resolveNpmCli();
+    if (!npmCli) return {status: "excluded", reasonCode: "requires-npm-runtime", reason: "requires-npm-runtime",
+      record: {...baseRecord, status: "excluded", reasonCode: "requires-npm-runtime"}};
+    executable = process.execPath;
+    versionArgs = [npmCli, "--version"];
+    installArgs = [npmCli, "ci", "--ignore-scripts"];
+    const version = spawn(executable, versionArgs, {cwd: sourceRoot, encoding: "utf8", windowsHide: true, shell: false, timeout: 30_000});
+    runtimeVersion = String(version?.stdout || "").trim();
+    if (version?.status !== 0 || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(runtimeVersion)) {
+      return {status: "excluded", reasonCode: "requires-npm-runtime", reason: "requires-npm-runtime",
+        record: {...baseRecord, status: "excluded", reasonCode: "requires-npm-runtime"}};
+    }
+  }
+  const nodeModules = path.join(sourceRoot, "node_modules");
+  if (fs.existsSync(nodeModules) && fs.existsSync(stateFile)) {
+    try {
+      const prior = readJson(stateFile, "Remotion dependency install state");
+      if (prior.lockfileSha256 === lock.sha256 && prior.installer === installer && prior.installerVersion === runtimeVersion) {
+        return {status: "ready", dependencyInstall: {...baseRecord, installerVersion: runtimeVersion,
+          installedSizeBytes: installedTreeSize(nodeModules), reused: true}, record: {...baseRecord, status: "installed",
+          installerVersion: runtimeVersion, installedSizeBytes: installedTreeSize(nodeModules), reused: true}};
+      }
+    } catch { /* A missing or malformed reuse marker is repaired by a fresh locked install. */ }
+  }
+  const install = spawn(executable, installArgs, {cwd: sourceRoot, encoding: "utf8", windowsHide: true, shell: false, timeout: 1_200_000});
+  if (install?.status !== 0 || install?.error) {
+    return {status: "excluded", reasonCode: "dependency-install-failed", reason: `dependency-install-failed:${installer}`,
+      record: {...baseRecord, status: "excluded", reasonCode: "dependency-install-failed", installerVersion: runtimeVersion}};
+  }
+  if (sha256(fs.readFileSync(lock.file)) !== lock.sha256 || !fs.existsSync(nodeModules)) {
+    return {status: "excluded", reasonCode: "dependency-install-failed", reason: `dependency-install-failed:${installer}-lock-or-output-check`,
+      record: {...baseRecord, status: "excluded", reasonCode: "dependency-install-failed", installerVersion: runtimeVersion}};
+  }
+  const installedSizeBytes = installedTreeSize(nodeModules);
+  const record = {...baseRecord, status: "installed", installerVersion: runtimeVersion, installedSizeBytes, reused: false};
+  atomicJson(stateFile, {schemaVersion: 1, sourceId: source?.id || null, lockfileSha256: lock.sha256,
+    installer, installerVersion: runtimeVersion, installedSizeBytes});
+  return {status: "ready", dependencyInstall: {lockfileKind: lock.kind, lockfileSha256: lock.sha256,
+    installer, installerVersion: runtimeVersion}, record};
 }
 
 function hashSourceFiles(sourceRoot, files) {
@@ -745,7 +1010,7 @@ function safeDefaults(schema, defaults) {
   return structuredClone(defaults);
 }
 
-function compositionItem({source, composition, sourceRoot, root, sourceFiles, observed, fixtureMode}) {
+function compositionItem({source, composition, sourceRoot, root, sourceFiles, observed, fixtureMode, dependencyInstall = null}) {
   const id = String(composition.id || "");
   if (!safeId(id)) throw new TypeError(`composition from ${source.id} requires a safe id`);
   let propsSchema = composition.propsSchema;
@@ -778,6 +1043,7 @@ function compositionItem({source, composition, sourceRoot, root, sourceFiles, ob
     sourceRootRelative: path.relative(root, sourceRoot).replaceAll("\\", "/"),
     license: license.license, licenseBasis: license.basis, licenseVerified: license.verified,
     licenseEvidencePath: license.evidencePath, ...(license.evidenceUrl ? {licenseEvidenceUrl: license.evidenceUrl} : {}),
+    ...(dependencyInstall ? {dependencyInstall: structuredClone(dependencyInstall)} : {}),
     ...(Array.isArray(composition.assetClasses) ? {assetClasses: composition.assetClasses} : {}),
     entryPoint, componentEntry: composition.componentEntry || null, componentPackage: composition.componentPackage || null, componentExport: composition.componentExport || null,
     publishedZodSchemaExport: composition.publishedZodSchemaExport || null,
@@ -852,7 +1118,7 @@ export async function intakeRemotionLibrary({
     || (source.compositions || []).some(row => selected.has(String(row.id).toLowerCase()))
     || (source.compositionExports || []).some(name => selected.has(`${source.id}-${String(name).toLowerCase()}`))) : config.sources;
   if (selected.size && !sources.length) throw new Error(`no configured Remotion source matched ${[...selected].join(", ")}`);
-  const items = [], excluded = [];
+  const items = [], excluded = [], dependencyInstalls = [];
   const needsBrowser = sources.some(source => source.kind === "git-repository" && !source.excludedReason);
   let browserExecutable = null, puppeteerInstance = null;
   if (needsBrowser) {
@@ -901,6 +1167,27 @@ export async function intakeRemotionLibrary({
       excluded.push({id: source.id, sourceId: source.id, title: source.id, reason: "pinned-source-not-installed-or-fetched", license: source.declaredLicense || "NONE"});
       continue;
     }
+    let dependencyInstall = null;
+    if (source.kind === "git-repository") {
+      const hasSupportedLock = fs.existsSync(path.join(sourceRoot, "bun.lock")) || fs.existsSync(path.join(sourceRoot, "package-lock.json"));
+      // Legacy offline fixtures without a lockfile model intake parsing only; W782 fixtures exercise the install gate.
+      if (!(fixtureMode && !hasSupportedLock)) {
+        const prepared = await prepareRemotionSourceDependencies({root, source, sourceRoot});
+        dependencyInstalls.push(prepared.record);
+        if (prepared.status !== "ready") {
+          const reason = String(prepared.reason || prepared.reasonCode || "dependency-install-failed");
+          const entryPoints = findRegisteredRootEntries(sourceRoot).map(file => path.relative(sourceRoot, file).replaceAll("\\", "/"));
+          if (entryPoints.length) {
+            for (const entryPoint of entryPoints) excluded.push({id: `${source.id}:${entryPoint}`, sourceId: source.id,
+              title: entryPoint, reasonCode: prepared.reasonCode, reason, entryPoint,
+              license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null});
+          } else excluded.push({id: source.id, sourceId: source.id, title: source.id, reasonCode: prepared.reasonCode,
+            reason, license: source.declaredLicense || "NONE", repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null});
+          continue;
+        }
+        dependencyInstall = prepared.dependencyInstall;
+      }
+    }
     const observed = source.kind === "official-package" ? source.declaredLicense : observedLicense(sourceRoot);
     let manifest;
     try {
@@ -922,7 +1209,7 @@ export async function intakeRemotionLibrary({
     }
     for (const composition of compositions) {
       try {
-        const result = compositionItem({source, composition, sourceRoot, root, sourceFiles, observed, fixtureMode});
+        const result = compositionItem({source, composition, sourceRoot, root, sourceFiles, observed, fixtureMode, dependencyInstall});
         if (result.item) items.push(result.item);
         else excluded.push({...result.excluded, repoUrl: source.repoUrl || null, pinnedRef: source.pinnedRef || null});
       } catch (error) {
@@ -943,13 +1230,15 @@ export async function intakeRemotionLibrary({
     generatedAt: now().toISOString(),
     sourceConfig: configRelative,
     sourceConfigSha256: sha256(fs.readFileSync(configFile)),
+    dependencyInstalls: dependencyInstalls.sort((a, b) => String(a.sourceId).localeCompare(String(b.sourceId))),
     items: items.sort((a, b) => a.id.localeCompare(b.id)),
     excluded: excluded.sort((a, b) => String(a.id).localeCompare(String(b.id))),
     counts: {indexed: items.length, excluded: excluded.length},
   };
   const output = relativeFile(root, String(config.output || DEFAULT_INDEX));
   atomicJson(output, index);
-  return {status: "built", output: String(config.output || DEFAULT_INDEX), indexHash: sha256(fs.readFileSync(output)), items: index.items, excluded: index.excluded};
+  return {status: "built", output: String(config.output || DEFAULT_INDEX), indexHash: sha256(fs.readFileSync(output)),
+    items: index.items, excluded: index.excluded, dependencyInstalls: index.dependencyInstalls};
 }
 
 function discovery(config) {
@@ -1000,7 +1289,8 @@ async function main() {
   if (!options.intake && !options.fixtureMode) throw new Error("choose --discover, --intake, or --offline-fixture");
   const result = await intakeRemotionLibrary({configPath: configFile, fixtureMode: options.fixtureMode, fixtureRoot: options.fixtureRoot, only: options.only});
   const summary = {status: result.status, output: result.output, indexHash: result.indexHash,
-    changes: result.items.map(item => ({id: item.id, name: item.id, license: item.license})), excluded: result.excluded};
+    changes: result.items.map(item => ({id: item.id, name: item.id, license: item.license})),
+    dependencyInstalls: result.dependencyInstalls, excluded: result.excluded};
   process.stdout.write(options.json ? `${JSON.stringify(summary)}\n` : `REMOTION_INTAKE indexed=${result.items.length} excluded=${result.excluded.length} indexHash=${result.indexHash}\n`);
 }
 

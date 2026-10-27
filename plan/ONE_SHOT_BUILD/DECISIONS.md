@@ -847,3 +847,47 @@ pages (never bypassed); Commons/IA partly cover their imagery with machine-reada
 user exception to "fix providers, never remove" (noaa-photo, usgs ScienceBase only). usgs-3dep (TNM Access elevation) is unaffected.
 The commons-agency adapter must retain the specific PD-USGov-* template, its categories evidence and the upstream agency source URL / id
 on every candidate so credits name the agency and original record. Orders: W786 (Commons provenance), W787 (route removal, after W781).
+
+## 2026-10-27 Package licence allow-list gains The Unlicense; the Remotion grant is matched by exact official package names (director, under the user's remocn approval)
+User (verbatim): "Do what needs to be done for remocn i approve." W782 live intake: ogl (a remocn dependency) declares "Unlicense", an
+OSI-approved public-domain dedication at least as permissive as the already allowed MIT-0 and 0BSD, so it joins the npm package licence
+allow-list. The existing remotion-free-license grant (2026-10-25) is made machine-matchable for the exact official package names and their
+registry licence strings ("SEE LICENSE IN LICENSE.md", "Remotion License", "UNLICENSED"). NOT decided here: @paper-design/shaders-react
+0.0.76 is PolyForm Shield 1.0.0 (non-standard); it stays unverified and its entry points excluded until the user decides (order W782b).
+
+## 2026-10-27 PolyForm Shield 1.0.0 accepted for @paper-design/shaders-react 0.0.76, scoped to rendering our own videos (user)
+User (verbatim): "Accept PolyForm Shield 1.0.0 for @paper-design/shaders-react 0.0.76, scoped to rendering our own videos (we never offer
+a competing product); add it as a licence grant like GSAP." Grant row paper-shaders-polyform-shield in build/config/licence_grants.json:
+exact package and version (0.0.76 only), the registry licence string, and the SHA-256 of the tarball LICENSE text (PolyForm Shield 1.0.0).
+Any other version, or a changed licence text, is unverified again. Recheck if the engine or its output is ever offered to third parties as
+a design or shader product.
+
+## 2026-10-27 MapLibre readiness fix approved: bounded readiness, late registration, map-specific error, 5x fixture acceptance (user)
+User (verbatim): "Approved: apply the MapLibre readiness fix as proposed in plan/RENDER_FAILURE_PROPOSAL_20261027b.md (bounded readiness,
+late registration, map-specific error, 5x fixture acceptance), then resume the update." Cause (W785): build/treatments/map-common.mjs
+registered maps in window.__hfMaplibre before load and awaited `load` unbounded; HyperFrames' maplibre adapter waits load-only with no
+timeout. The fix lives in our treatment code only; HyperFrames is not patched. Acceptance: five consecutive treatment-fixture runs
+(render-a + render-b each) with zero readiness failures, map treatments requalified; fallback (bake map scenes) needs the user again.
+
+## 2026-10-27 HyperFrames, the HyperFrames app and Remotion are used exactly as their official docs, sites and skills say (user, hard rule)
+User (verbatim): "so as a hard rule from here on out for this project build and for the agent when it is running it should be done
+exactly how hyperframes hyperframes app hyperframes remotion and thier docs and sites say not what we guess or think stop guessing
+they should be done as intended and as advised by their sites that goes for how we handle their catalogues and templates and
+everything about them hwo we install how we use each thing I thought this was already a hard rule why are we still facing the same
+issues"; then: "also i said to check how things work here [C:\Users\munya\AppData\Local\Programs\HyperFrames] and to take skills etc
+that will improve and make our system work exactly as intended these are hard rules"; then: "and any skills/docs from their official
+sites for hyperframes and remotion the docs and sites should've had full information for our integration so we do not guess or try
+fix things already sorted for us by their teams and their skills".
+Decision: official sources are the authority for every HyperFrames / HyperFrames app / Remotion behaviour we integrate: their docs
+sites, the official skills (installed and published), the HyperFrames app's bundled guidance and the CLI's own --json output (e.g.
+`hyperframes add <name> --json` mount snippet). Design and diagnosis start there; an engine choice that differs from them is a defect.
+Enforcement (rule upstream-conformance): test_upstream_conformance.mjs (every integration file cites the official source it follows;
+the 2026-10-27 uncited inventory of 89 files only shrinks) and plan/tools/upstream_order_guard.mjs in lane.sh (orders from W791 that
+change integration code are refused without official Design refs). Trigger case: the catalog qualification harness mounted
+components as sub-compositions; the registry skill (wiring-components.md) and `add --json` say components are pasted into the host.
+
+## 2026-10-27 Catalog harness made conformant to the official HyperFrames docs; resumable qualification; 13 official skills (user)
+User (verbatim): "Approved: make the catalog harness conformant to the official HyperFrames docs (components pasted, variables by
+declared role, WebGPU per docs), make qualification resumable per item, install the 13 missing official skills, then rerun the update
+on 0.8.208." Render-failure rule: this is the approved permanent fix for the auto-adopt failure at hyperframes-item-qualification
+(90 min spawn cap, ETIMEDOUT, 2026-10-27). Order W791 carries the harness work with official Design refs (rule upstream-conformance).

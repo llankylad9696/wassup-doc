@@ -13,7 +13,14 @@ export const HYPERFRAMES_NETWORK_ISOLATION_ARGS = Object.freeze([
   "--disable-webrtc",
 ]);
 
+// GPU split (2026-10-27, user: "why can't we use quick sync or the nvidia gpu? or combination?"): Chrome on this Optimus laptop picks
+// the Intel Iris Xe by default; --force_high_performance_gpu moves WebGL/raster to the NVIDIA MX570 A (verified by WebGL's unmasked
+// renderer), leaving the Iris free for Quick Sync encoding. Measured screenshot capture at 1920x1080, heavy WebGL + 40 CSS layers:
+// Iris 386/395 ms per frame, NVIDIA 349/286 ms. A single-GPU or non-Windows host ignores the switch.
+export const HYPERFRAMES_BROWSER_GPU_ARGS = Object.freeze(["--force_high_performance_gpu"]);
+
 export const HYPERFRAMES_BROWSER_STABILITY_ARGS = Object.freeze([
+  ...HYPERFRAMES_BROWSER_GPU_ARGS,
   "--no-sandbox",
   "--disable-setuid-sandbox",
   "--disable-dev-shm-usage",

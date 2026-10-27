@@ -1,0 +1,8 @@
+{
+  "name": "w782-bun-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "fixture-bun-dep": "1.2.3"
+  }
+}

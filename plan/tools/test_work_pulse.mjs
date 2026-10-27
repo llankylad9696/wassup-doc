@@ -25,20 +25,28 @@ try {
   order("W3", "facts", {log: "[lane] Codex account: c\n", silentMin: 1});
   order("W4", "implementation", {log: "[lane] Codex account: c\n" + "npm.cmd run test:affected -- --base HEAD\n".repeat(9), silentMin: 1});
   order("W5", "implementation", {log: "[lane] Codex account: c\n" + "Error: getaddrinfo ENOTFOUND fonts.googleapis.com\n".repeat(20), silentMin: 1});
+  order("W11", "implementation", {log: "[lane] Codex account: b\n" + "+  catch (error) { if (!new Set([\"EPERM\", \"EACCES\"]).has(error.code)) throw error; }\n".repeat(20), silentMin: 1});
   order("W6", "implementation", {log: "[lane] Codex quota exhausted; waiting until 2026-10-26 23:30 to resume on Codex (wait 1)\n", silentMin: 40});
   order("W7", "implementation", {startFrom: "after W1"});
   order("W8", "implementation", {markers: ["COLLECTED"]});
-  const processes = [proc("W1", 30), {...proc("W1", 29), pid: 999}, proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60),
+  const processes = [proc("W1", 30), {...proc("W1", 29), pid: 999}, proc("W2", 60), proc("W3", 150), proc("W4", 60), proc("W5", 60), proc("W6", 60), proc("W11", 60),
     {pid: 77, createdAt: now - 120 * minute, cmd: "node build/tools/affected_tests.mjs --base 1a2b3c4d"}];
   const report = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
   const keys = report.alerts.map(alert => alert.key);
   assert.ok(!keys.some(key => key.endsWith(":W1")), "a healthy lane raises nothing");
   assert.equal(report.lanes.filter(lane => lane.id === "W1").length, 1, "a lane with two matching processes is reported once");
   assert.ok(keys.includes("stall:W2"), "35 silent minutes is a stall");
+  fs.writeFileSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"), "paused for W789 machine budget\n");
+  const pausedAt = new Date(now); fs.utimesSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"), pausedAt, pausedAt);
+  const paused = runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute});
+  assert.ok(!paused.alerts.some(alert => alert.key === "stall:W2"), "a director-paused lane is not a stall");
+  assert.match(paused.lanes.find(lane => lane.id === "W2").pausedBy, /^paused for W789/, "the pause reason is reported");
+  fs.rmSync(path.join(root, "plan", "orders", "W2", "PAUSED.md"));
   assert.ok(!keys.includes("stall:W6"), "a declared Codex quota wait in the future is not a stall");
   assert.ok(keys.includes("overrun:W3"), "a facts lane past its 120 min budget is an overrun");
   assert.ok(keys.includes("loop:W4"), "nine affected-suite runs is a non-converging loop");
   assert.ok(keys.includes("env:W5"), "repeated network failures mark results as environmental");
+  assert.ok(!keys.includes("env:W11"), "error codes quoted in a diff line are not environment failures");
   assert.ok(keys.includes("job:77"), "a 120 min director suite run is reported");
   assert.deepEqual(report.undispatched.map(row => row.id), ["W7"], "a recent undispatched order is listed; a collected one is not");
   assert.ok(!keys.some(key => key.startsWith("occupancy:")), "no occupancy alert when all six lane slots are busy");
@@ -55,6 +63,16 @@ try {
   assert.ok(partial.alerts.some(alert => alert.key === "occupancy:W7"), "W7 waits on W1, which is neither running nor collected: still an alert");
   assert.ok(!partial.alerts.some(alert => /W10/.test(alert.key)), "an order held by a running lane raises no occupancy alert");
   fs.rmSync(path.join(root, "plan", "orders", "W10"), {recursive: true});
+  // A director hold marker suppresses the occupancy alert for 6 h, then the order alerts again.
+  order("W12", "implementation", {});
+  fs.writeFileSync(path.join(root, "plan", "orders", "W12", "HELD.md"), "machine capacity: wait for <=1 suite\n");
+  const atNow = new Date(now); fs.utimesSync(path.join(root, "plan", "orders", "W12", "HELD.md"), atNow, atNow);
+  const heldNow = runWorkPulse({root, now, processes: [proc("W2", 20)], lastCommitAt: now - 10 * minute});
+  assert.match(heldNow.undispatched.find(row => row.id === "W12").heldBy[0], /^director-hold: machine capacity/, "the hold reason is shown");
+  assert.ok(!heldNow.alerts.some(alert => /W12/.test(alert.key)), "a fresh director hold raises no occupancy alert");
+  const stale = new Date(now - 7 * 3_600_000); fs.utimesSync(path.join(root, "plan", "orders", "W12", "HELD.md"), stale, stale);
+  assert.ok(runWorkPulse({root, now, processes: [proc("W2", 20)], lastCommitAt: now - 10 * minute}).alerts.some(alert => /W12/.test(alert.key)), "a hold older than 6 h alerts again");
+  fs.rmSync(path.join(root, "plan", "orders", "W12"), {recursive: true});
 
   // Blocker ledger: absent fails closed; every named blocker needs an owner; a collected facts report must be transcribed.
   assert.ok(keys.includes("blockers-ledger"), "a missing blocker ledger is an alert, never a silent pass");
@@ -78,6 +96,11 @@ try {
   assert.ok(!lkeys.includes("blocker:B4") && !lkeys.includes("blocker:B5") && !lkeys.includes("blocker:B6"), "done, a matching running job, and a live order are owned");
   assert.ok(lkeys.includes("facts-unledgered:W9"), "a collected facts report with no ledger rows is an alert");
   assert.ok(lkeys.includes("job:88") && !lkeys.includes("job:89") && !lkeys.includes("job:90") && !lkeys.includes("job:91"), "a 100 min scratch job is a long job; the pulse's own watcher and the autopilot supervisor are not");
+  // A running ledger row with a declared budget owns its long job until the budget passes.
+  writeLedger([{id: "B7", source: "director", status: "running", job: "purge_dry.mjs", budgetMin: 300}]);
+  assert.ok(!runWorkPulse({root, now, processes: jobProcs, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key === "job:88"), "a job within its declared ledger budget raises nothing");
+  writeLedger([{id: "B7", source: "director", status: "running", job: "purge_dry.mjs", budgetMin: 60}]);
+  assert.ok(runWorkPulse({root, now, processes: jobProcs, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key === "job:88" && /declared 60 min/.test(alert.message)), "a job past its declared budget alerts and names it");
   writeLedger([{id: "B4", source: "W9 facts.md (named none)", status: "done"}]);
   assert.ok(!runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key.startsWith("facts-unledgered") || alert.key.startsWith("blocker")),
     "a transcribed facts report and owned blockers raise nothing");

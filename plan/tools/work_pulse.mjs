@@ -96,12 +96,17 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const fullLog = stat && stat.size < 200_000_000 ? readText(log) : logTail;
     // Executed suite commands only (Codex exec lines or a bare command line); report/diff text that quotes the command is not a run.
     const suiteRuns = countMatches(fullLog, /^(?:(?:"[^"\n]*"|\S+)\s+-(?:Command|lc|c)\s+'[^'\n]*|(?:\$\s*)?)npm(?:\.cmd)? run test:affected/gm);
-    const envHits = countMatches(logTail, policy.envFailurePattern);
+    // Diff/patch lines (+/- prefixed) quote source code (e.g. an EACCES error-code set), not failures the lane hit.
+    const envHits = countMatches(logTail.split("\n").filter(line => !/^[+-](?![+-])/.test(line)).join("\n"), policy.envFailurePattern);
     const waitUntil = quotaWaitUntil(logTail);
     const silentMin = stat ? minutes(now - stat.mtimeMs) : minutes(now - startedAt);
     const lane = {id, pid: proc.pid, kind, elapsedMin: minutes(now - startedAt), budgetMin: budget, logBytes: stat?.size ?? 0, silentMin, suiteRuns, envHits,
       quotaWaitUntil: waitUntil ? new Date(waitUntil).toISOString() : null};
     lanes.push(lane);
+    // A director pause (plan/orders/<id>/PAUSED.md: process tree suspended so another lane gets the machine) mutes stall and
+    // overrun for 6 h; the elapsed time it reports still includes the pause.
+    const pauseFile = path.join(ordersDir, id, "PAUSED.md"), pauseAgeH = fs.existsSync(pauseFile) ? (now - fs.statSync(pauseFile).mtimeMs) / 3_600_000 : null;
+    if (pauseAgeH !== null && pauseAgeH < 6) { lane.pausedBy = readText(pauseFile).split("\n")[0].slice(0, 120); continue; }
     const waiting = waitUntil && waitUntil > now;
     if (!waiting && silentMin >= policy.stallMinutes) alerts.push({key: `stall:${id}`, severity: "high", lane: id, message: `lane ${id} has written nothing for ${silentMin} min (stall threshold ${policy.stallMinutes})`});
     if (lane.elapsedMin >= budget) alerts.push({key: `overrun:${id}`, severity: "high", lane: id, message: `lane ${id} (${kind || "unknown kind"}) has run ${lane.elapsedMin} min, over its ${budget} min budget: check it is converging or take it over`});
@@ -113,7 +118,13 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
   // Lane orders run `test:affected -- --base HEAD` inside their worktree; the process list has no cwd, so that form is the lane's.
   const jobs = processes.filter(row => JOB_PATTERN.test(row.cmd) && !DAEMON_PATTERN.test(row.cmd) && /^(?:"[^"]*node(?:\.exe)?"|node(?:\.exe)?)\s/i.test(row.cmd) && !/\.worktrees/.test(row.cmd)
     && !/affected_tests\.mjs --base HEAD/.test(row.cmd) && Number.isFinite(row.createdAt)).map(row => ({pid: row.pid, ageMin: minutes(now - row.createdAt), cmd: row.cmd.slice(0, 160)}));
-  for (const job of jobs) if (job.ageMin >= policy.longJobMinutes) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min: ${job.cmd}`});
+  // A job owned by a running ledger row with a declared budgetMin (e.g. the gated update, ~5 h) alerts only past that budget.
+  const declared = declaredJobBudgets(root, policy);
+  for (const job of jobs) {
+    const owned = declared.find(row => job.cmd.includes(row.job));
+    const limit = owned ? owned.budgetMin : policy.longJobMinutes;
+    if (job.ageMin >= limit) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min${owned ? `, over its declared ${limit} min budget (ledger ${owned.id})` : ""}: ${job.cmd}`});
+  }
   const blockers = blockerAlerts({root, now, policy, alerts, jobs});
   // Orders written recently that no lane has started and nobody collected.
   const running = new Set(lanes.map(lane => lane.id)), undispatched = [];
@@ -129,7 +140,10 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     const after = /\bafter\b/i.test(startFrom) ? [...new Set(startFrom.match(/\bW\d+[a-z]*\b/g) || [])].filter(dep => dep !== id) : [];
     const pendingDeps = after.filter(dep => !fs.existsSync(path.join(ordersDir, dep, "COLLECTED")));
     const held = pendingDeps.length > 0 && pendingDeps.every(dep => running.has(dep));
-    undispatched.push({id, startFrom: startFrom.slice(0, 200), ...(held ? {heldBy: pendingDeps} : {})});
+    // A director hold (plan/orders/<id>/HELD.md, first line = reason, e.g. machine capacity) is respected for 6 h, then alerts again.
+    const holdFile = path.join(dir, "HELD.md"), holdAgeH = fs.existsSync(holdFile) ? (now - fs.statSync(holdFile).mtimeMs) / 3_600_000 : null;
+    const directorHold = holdAgeH !== null && holdAgeH < 6 ? [`director-hold: ${readText(holdFile).split("\n")[0].slice(0, 120)}`] : null;
+    undispatched.push({id, startFrom: startFrom.slice(0, 200), ...(held ? {heldBy: pendingDeps} : directorHold ? {heldBy: directorHold} : {})});
   }
   const waitingOrders = undispatched.filter(row => !row.heldBy);
   if (waitingOrders.length && lanes.length < policy.maxLanes)
@@ -137,6 +151,13 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
   if (!lanes.length && !jobs.length && Number.isFinite(lastCommitAt) && minutes(now - lastCommitAt) >= policy.directorIdleMinutes)
     alerts.push({key: "idle", severity: "high", message: `no lane or job running and no commit for ${minutes(now - lastCommitAt)} min: the build is idle`});
   return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, alerts};
+}
+
+function declaredJobBudgets(root, policy) {
+  let rows;
+  try { rows = JSON.parse(fs.readFileSync(path.join(root, policy.blockersFile), "utf8"))?.blockers; } catch { return []; }
+  return (Array.isArray(rows) ? rows : []).filter(row => row?.status === "running" && String(row.job || "").trim() && Number.isFinite(row.budgetMin) && row.budgetMin > 0)
+    .map(row => ({id: String(row.id), job: String(row.job), budgetMin: row.budgetMin}));
 }
 
 /** Every named blocker has an owner: an order, a running job, a stated wait, or done. A missing or malformed ledger fails closed. */

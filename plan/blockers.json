@@ -127,7 +127,8 @@
       "source": "W769c report.md (offline intake counts)",
       "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
       "status": "ordered",
-      "order": "W782"
+      "order": "W782b",
+      "waitingOn": "W782 collection (running) then W782b: Remotion grant matchable, Unlicense (ogl) allowed, PolyForm Shield grant enforced by version + licence-text hash (user accepted 2026-10-27, 35d7bf624), exclusions per entry point"
     },
     {
       "id": "W769c-REQUAL",
@@ -162,7 +163,8 @@
       "source": "W779 facts.md (remocn)",
       "summary": "remocn pins bun.lock; Bun runtime absent, so its 11 registerRoot entries cannot install their dependencies",
       "status": "ordered",
-      "order": "W782"
+      "order": "W782b",
+      "waitingOn": "W782 collection (running) then W782b: Remotion grant matchable, Unlicense (ogl) allowed, PolyForm Shield grant enforced by version + licence-text hash (user accepted 2026-10-27, 35d7bf624), exclusions per entry point"
     },
     {
       "id": "W779-BITS",
@@ -202,11 +204,10 @@
     {
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
-      "summary": "Treatment fixture render-b (identical to passing render-a) never reaches window.__renderReady even with the user-approved 180 s budget and HyperFrames own 2-session probe retry (attempt 7, 2026-10-27): a hang, not slowness; pinned 0.8.200, so P11 chapters are exposed",
-      "status": "ordered",
-      "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
-      "order": "W785",
-      "waitingOn": "W785 (Sol diagnosis: which runtime readiness gate stays false, on which element/adapter, prior-session/GPU/version dependence); then a permanent fix proposal for user approval before any render retry"
+      "summary": "W785: intermittent MapLibre readiness hang - a fixture map never finishes its style in some fresh sessions; map-common.mjs registers maps before load and awaits load unbounded; HyperFrames maplibre adapter waits load-only with no timeout (0.8.207 same)",
+      "status": "done",
+      "resolution": "user approved 2026-10-27; MapLibre bounded readiness 1b6abff31 + warm-check one-shot fc25c1b70; ACCEPTED 5/5 consecutive fixture runs 2026-10-27 (1059/811/842/789/1112 s, NVIDIA browser + QSV encode)",
+      "order": "W785"
     },
     {
       "id": "MAINT-NOAA-USGS",
@@ -231,6 +232,140 @@
       "status": "ordered",
       "waitingOn": "W790 (fingerprint backoff 15 s->15 min + one-line repeat log); then release #1 syncs it to the channel and the watcher restarts on adoption. Log file reclaim after W790 lands via the channel stale-state sweep, never by hand",
       "order": "W790"
+    },
+    {
+      "id": "GPU-ENCODER-PROBE-TIMEOUT",
+      "source": "2026-10-27 render logs + direct probe",
+      "summary": "HyperFrames gpuEncoder probe (chunk-UUFY6A7I.js canUseGpuEncoder, GPU_PROBE_TIMEOUT_MS2=2000) times out on Intel QSV here (h264_qsv init 2.3-6.4 s, exit 0), so --gpu renders fall back to CPU libx264; MX570 A has no NVENC (OpenEncodeSessionEx unsupported device). No env override exists; we do not patch node_modules",
+      "status": "done",
+      "waitingOn": "user: approve an upstream report via npx hyperframes feedback (outward-facing); plus browser-GPU A/B timing (Iris vs MX570) once renders resume",
+      "resolution": "user 2026-10-27 \"Measure/fix them now\": wrapper patches the isolated HyperFrames CLI probe deadline to 20 s (0fb17510f); real --gpu render verified on h264_qsv (no libx264 fallback, no x264 SEI). Browser on NVIDIA via --force_high_performance_gpu (1d28f3801). Upstream report still optional (outward-facing, needs a yes)"
+    },
+    {
+      "id": "RENDER-SPEED-MATRIX",
+      "source": "user 2026-10-27: measure/fix GPU speed-ups now, before the render stages",
+      "summary": "remaining measurements: HyperFrames fast capture (drawElementImage, disabled by W760 for determinism) vs screenshot, 1 vs 2 capture workers, with render-a/render-b determinism; then local P11 chapter time vs Modal cloud render",
+      "status": "waiting",
+      "waitingOn": "5x map acceptance (bcmjhzg5c) finishes so benchmark renders do not contend; then director runs the matrix and proposes any determinism-affecting change to the user"
+    },
+    {
+      "id": "HF-UPDATE-0.8.207",
+      "source": "director 2026-10-27 (map fix ACCEPTED 5/5; user approval: then resume the update)",
+      "summary": "gated HyperFrames update FAILED at hyperframes-item-qualification: qualify_catalog_items.mjs exceeded its 90 min spawn cap (ETIMEDOUT) on a saturated host; latest is now 0.8.208. Failure order plan/orders/auto/auto-adopt-20261027-4.md. User approved the fix (11c0d5fd5). Official CLI + repo: the 13 app-bundled skills are retired upstream (688229314), not installed. Sequence: W792 gap map -> W791 harness conformance + resumable qualification -> rerun update on 0.8.208.",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "CATALOG-COMPONENT-MOUNT-SIZE",
+      "source": "director review of bridge request 063b45098bfe (aurora-drift requalification, 2026-10-27)",
+      "summary": "installed component aurora-drift renders only a 427x240 field top-left then fades to blank by 90% on the #fcfcfd ground: suspected component mount sizing in the catalog qualification harness (not full-frame). Item already FAIL at HEAD (slot checks). Check whether other components show the same crop once the update finishes. More evidence: avatar-group-hover renders top-left only; caption-clip-wipe 10/50/90% samples are byte-identical (frame 7020fb6d...: the component never moved). All three were FAIL at HEAD.",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "COLLECT-W781-GATE",
+      "source": "director 2026-10-27",
+      "summary": "W781 collect gate FAILED with 3 real regressions (fail alone on the W781 tree): test_p12_gemini_integration (review schema copies lost oneOf parity: one copy gained a description), test_p_supervisor G11 (quota marker classified provider-retryable, expected credential-blocked), test_retention_thumbnail (validation false)",
+      "status": "waiting",
+      "waitingOn": "director fix-forward in .worktrees/W781, then re-collect"
+    },
+    {
+      "id": "W792-G01",
+      "source": "W792 facts.md#G01",
+      "summary": "zero current catalog/Remotion PASS: generic catalog rows unavailable to P07 until requalification",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G02",
+      "source": "W792 facts.md#G02",
+      "summary": "component fixture mounted by HTML id regex instead of registry type (components must be pasted)",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G03",
+      "source": "W792 facts.md#G03",
+      "summary": "style/timing variables become content slots; 133 decorative items fail factual-data rule",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G04",
+      "source": "W792 facts.md#G04",
+      "summary": "catalog selection by inferred word overlap; official catalog --query intent search, tier, job/variable constraints unused in P07",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793 (catalog selection + director skill access, G04/G10/G12)"
+    },
+    {
+      "id": "W792-G05",
+      "source": "W792 facts.md#G05",
+      "summary": "check JSON PASS ignores ok, exit code, browserSkipped",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G06",
+      "source": "W792 facts.md#G06",
+      "summary": "WebGPU probe stops at adapter; device creation required",
+      "status": "ordered",
+      "order": "W791"
+    },
+    {
+      "id": "W792-G07",
+      "source": "W792 facts.md#G07",
+      "summary": "fixture vs P11 mount recipes may differ; compare add --json per item with emitted markup",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: fold into W793 audit or W791 follow-up"
+    },
+    {
+      "id": "W792-G08",
+      "source": "W792 facts.md#G08",
+      "summary": "Remotion catalogue breadth: 4 indexed items, 0 current rows reach allocation",
+      "status": "waiting",
+      "waitingOn": "after W782b collected: order W794 (Remotion breadth + remotion-to-hyperframes, G08/G09)"
+    },
+    {
+      "id": "W792-G09",
+      "source": "W792 facts.md#G09",
+      "summary": "Remotion always MP4 sidecar (Media level); official remotion-to-hyperframes Native/Hosted levels unused",
+      "status": "waiting",
+      "waitingOn": "after W782b collected: order W794"
+    },
+    {
+      "id": "W792-G10",
+      "source": "W792 facts.md#G10",
+      "summary": "director/production agents get no official skill text; Remotion agent skills absent from .agents/skills",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793"
+    },
+    {
+      "id": "W792-G11",
+      "source": "W792 facts.md#G11",
+      "summary": "generic slot substitution into copied source instead of declared variables + data-variable-values",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793 or W795"
+    },
+    {
+      "id": "W792-G12",
+      "source": "W792 facts.md#G12",
+      "summary": "no stage uses snapshot --review, registry preview or media-use resolution where an episode needs them",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W793"
+    },
+    {
+      "id": "W792-G13",
+      "source": "W792 facts.md#G13",
+      "summary": "regex parsing of item contracts; official Core extractCompositionMetadata/validateVariables available",
+      "status": "waiting",
+      "waitingOn": "after W791 collected: order W795 (typed contract helpers)"
+    },
+    {
+      "id": "W792-G14",
+      "source": "W792 facts.md#G14",
+      "summary": "Lambda path incompatible with the --gpu hard rule (official surface, not a defect)",
+      "status": "done",
+      "resolution": "recorded as an incompatible official surface; no change"
     }
   ]
 }

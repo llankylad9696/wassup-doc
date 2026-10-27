@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import net from "node:net";
-import { HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
+import { HYPERFRAMES_BROWSER_GPU_ARGS, HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
 import { killTree, spawnTree } from "./process_tree.mjs";
 
@@ -35,6 +35,15 @@ function withProjectRuntimeHome(root, env = {}) {
 // watchdog and our render timeouts. User 2026-10-27 (verbatim): "Yes: set PRODUCER_PLAYER_READY_TIMEOUT_MS to 180000 in the render
 // wrapper as proposed, then resume the update and release #1." (plan/RENDER_FAILURE_PROPOSAL_20261027.md)
 export const HYPERFRAMES_PLAYER_READY_TIMEOUT_MS = 180_000;
+// GPU encoding (CLAUDE.md: every render uses --gpu). HyperFrames probes each hardware H.264 encoder with a 2 s deadline
+// (dist gpuEncoder canUseGpuEncoder, GPU_PROBE_TIMEOUT_MS2); Intel Quick Sync takes 2.3-6.4 s to initialise on this machine, so every
+// --gpu render silently fell back to CPU libx264. Measured 2026-10-27 (10 s 1080p30): libx264 slow/CRF15 15.3 s wall, 77 s CPU,
+// SSIM 0.9820; h264_qsv slow/q15 7.1 s wall, 9.6 s CPU, SSIM 0.9819. The isolated CLI copy raises only that deadline; the probe still
+// decides, so a machine without a working hardware encoder still falls back. User 2026-10-27 (verbatim): "wait why can't you make the
+// hyperframes fix required? why can't we use quick sync or the nvidia gpu? ... Measure/fix them now".
+export const HYPERFRAMES_GPU_PROBE_ANCHOR = "var GPU_PROBE_TIMEOUT_MS2 = 2e3;";
+export const HYPERFRAMES_GPU_PROBE_TIMEOUT_MS = 20_000;
+const HYPERFRAMES_GPU_PROBE_PATCH_ID = `gpu-probe-timeout-${HYPERFRAMES_GPU_PROBE_TIMEOUT_MS}`;
 
 export function resolveHyperFramesPackageRoot(projectRoot) {
   const root = path.resolve(projectRoot);
@@ -76,16 +85,18 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
   const browserAnchor = "args: withHyperframesBrowserMarker(options.args),";
   const serverAnchor = 'var isPublicServerEntry = entryScript.endsWith("/public-server.js") || entryScript.endsWith("/src/server.ts");';
   const bundleFiles = jsFiles(sourceDist);
-  let browserAnchorCount = 0;
+  let browserAnchorCount = 0, gpuProbeAnchorCount = 0;
   let serverEntrySource = null;
-  const sourceDigest = crypto.createHash("sha256").update(JSON.stringify(packageJson)).update("\\0");
+  const sourceDigest = crypto.createHash("sha256").update(JSON.stringify(packageJson)).update("\\0").update(HYPERFRAMES_GPU_PROBE_PATCH_ID).update("\\0");
   const patchedFiles = [];
   for (const file of bundleFiles) {
     const original = fs.readFileSync(file, "utf8");
     sourceDigest.update(path.relative(sourceDist, file).replaceAll("\\", "/")).update("\\0").update(original).update("\\0");
     const matches = original.split(browserAnchor).length - 1;
     browserAnchorCount += matches;
-    const patched = original.replaceAll(browserAnchor, `args: withHyperframesBrowserMarker([...((options.args) || []), ${HYPERFRAMES_NETWORK_ISOLATION_ARGS.map(value => JSON.stringify(value)).join(", ")}]),`);
+    gpuProbeAnchorCount += original.split(HYPERFRAMES_GPU_PROBE_ANCHOR).length - 1;
+    const patched = original.replaceAll(browserAnchor, `args: withHyperframesBrowserMarker([...((options.args) || []), ${[...HYPERFRAMES_NETWORK_ISOLATION_ARGS, ...HYPERFRAMES_BROWSER_GPU_ARGS].map(value => JSON.stringify(value)).join(", ")}]),`)
+      .replaceAll(HYPERFRAMES_GPU_PROBE_ANCHOR, `var GPU_PROBE_TIMEOUT_MS2 = ${HYPERFRAMES_GPU_PROBE_TIMEOUT_MS};`);
     if (original.includes(serverAnchor)) {
       if (serverEntrySource) throw new Error("hyperframes-render-wrapper: producer-server entry anchor is ambiguous");
       serverEntrySource = file;
@@ -93,6 +104,7 @@ export function createNetworkIsolatedHyperFramesCli(projectRoot, { producerServe
     patchedFiles.push({file, source: original, patched});
   }
   if (browserAnchorCount !== 2) throw new Error(`hyperframes-render-wrapper: expected two supported browser-launch isolation anchors, found ${browserAnchorCount}`);
+  if (gpuProbeAnchorCount !== 1) throw new Error(`hyperframes-render-wrapper: expected one GPU encoder probe timeout anchor, found ${gpuProbeAnchorCount} (re-verify Intel Quick Sync encoding against this HyperFrames version)`);
   if (producerServer && !serverEntrySource) throw new Error("hyperframes-render-wrapper: producer-server entry anchor is missing");
   const sourceSha256 = sourceDigest.update(producerServer ? "producer-server" : "cli").digest("hex");
   const key = sourceSha256.slice(0, 24);

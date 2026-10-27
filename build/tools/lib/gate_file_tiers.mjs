@@ -183,6 +183,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/hardening_test_catalog.mjs",
   "build/tools/lib/machine_test_budget.mjs",
   "build/tools/test_machine_test_budget.mjs",
+  "build/tools/lib/upstream_conformance.mjs",
+  "build/tools/test_upstream_conformance.mjs",
   "build/tools/lib/test_timeouts.mjs",
   "build/tools/verify_project_hardening.mjs",
   "build/tools/test_hardening_harness.mjs",

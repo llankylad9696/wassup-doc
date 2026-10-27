@@ -8673,3 +8673,90 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - Waiting task bmj10j2xo exits when <=1 suite runs; then dispatch W789, W786, W788 (in that order, at most one new suite at a time).
 - Ledger: MACHINE-TEST-OVERSUBSCRIPTION (W789), AUTOPILOT-WATCH-CPU (channel watcher pid 11160 ~0.6 cores idle; profile, no blind kill).
 - Running: W781, W782, W785; bridge watcher; pulse b7l1t5nx4. W787 held for W781 + W786.
+
+## UPDATE 668 (2026-10-27 13:30) - map fix + GPU split landed; acceptance running; collect baseline rule
+- User approved the MapLibre readiness fix (DECISIONS 64815ae54); implemented 1b6abff31 (bounded readiness, late adapter registration,
+  map-specific __hfStartupError, rule map-readiness-bounded + test). Fixture temp-root EPERM fix f70bcb17a.
+- User: "why can't we use quick sync or the nvidia gpu? or combination? ... Measure/fix them now". Measured: libx264 slow 15.3 s wall
+  / 77 s CPU vs h264_qsv 7.1 s / 9.6 s at equal SSIM; Chrome defaulted to Iris; --force_high_performance_gpu moves it to the NVIDIA
+  (349/286 vs 386/395 ms per captured frame). Landed: QSV probe deadline 20 s in the isolated CLI (0fb17510f), NVIDIA browser flag
+  on every launch (1d28f3801). Remotion has no Windows hardware encoder (VideoToolbox only); its Chrome gets the NVIDIA flag.
+- Acceptance: task bcmjhzg5c, 5 consecutive fixture runs on the final config (.tmp/map_acceptance/summary.txt). On ACCEPTED 5/5 ->
+  resume the gated update (`node build/tools/maintenance_daily.mjs`), collect via plan/tools/collect_auto_adopt.sh, release #1.
+- collect_lane.sh now treats failures that also fail alone at the base as pre-existing (981f96805). W782 re-collecting (bun.lock was
+  excluded by .git/info/exclude; force-added 61f8ca4a1). Then W782b, W786, W788, W789-collect, W790, W787 (after W781+W786).
+- Next measurements (ledger RENDER-SPEED-MATRIX): fast capture vs screenshot, workers 1 vs 2, then local vs Modal P11.
+
+## UPDATE 669 (2026-10-27 11:55) - W782 collected; W782b dispatched; acceptance attempt 4 at run 3
+- W782 COLLECT_OK a87d02393 (gate pass-preexisting:5, baseline rule). W782b hold released 6f3061997 and dispatched
+  (`bash plan/tools/lane.sh plan/orders/W782b/W782b.md plan/orders/W782b/report.md plan/orders/W782b/lane.log`); collect with
+  `bash plan/tools/collect_lane.sh --merge W782b <sha>`.
+- Acceptance attempt 4 (after warm-check daemon fix fc25c1b70): runs 1-2 pass (1059 s, 811 s); run 3 running. Summary at
+  .tmp/map_acceptance/summary.txt. On ACCEPTED 5/5 -> `node build/tools/maintenance_daily.mjs` (gated update), then collect_auto_adopt.
+- Running lanes: W781, W789, W782b. Held (HELD.md): W786, W788, W790 (machine capacity; dispatch one at a time when <=1 suite and
+  >=3 GB free), W787 (after W781 + W786 collected).
+- Usage: 5-hour 95% (resets 12:00Z), weekly 90%.
+
+## UPDATE 670 (2026-10-27 12:30) - user: work this account to 99%, then account switch; acceptance 4/5
+- User 2026-10-27 (verbatim): "Wok up to 99% then i will change the account". This account: stop at 99% (weekly is the binding
+  window: 90% now; 5-hour 1%, resets 17:10Z). At 99%: commit, append UPDATE, end turn saying it is safe to switch.
+- Map acceptance attempt 4: runs 1-4 pass (1059/811/842/789 s); run 5 running. W781 past 300 min budget, converging (13 failures,
+  isolated retries; collect gate baseline rule will classify pre-existing). W789 and W782b in their final test passes.
+
+## UPDATE 671 (2026-10-27 12:40) - map fixture ACCEPTED 5/5; gated update resumed
+- Acceptance ACCEPTED 5/5 (1059/811/842/789/1112 s); ledger RENDER-READY-TIMEOUT done b805721ee.
+- Running: `node build/tools/maintenance_daily.mjs` (gated HyperFrames 0.8.207 update + requalification) -> .tmp/maint/daily_20261027b.json/.err.
+  Next on success: `bash plan/tools/collect_auto_adopt.sh` -> release #1 (W611 train) -> titanic-works sync/adopt -> W772/W780 checks
+  -> draft P04->P13. On failure: classify per render rule, no blind retry.
+- Lanes running: W781 (over budget, converging), W789, W782b. Held: W786, W788, W790 (capacity), W787 (after W781+W786).
+
+## UPDATE 672 (2026-10-27 16:25) - W781 done + collecting; W789 director takeover, collect queued; W786 dispatched
+- W781 lane finished; committed in worktree 24851fcda; collect running (`.tmp/collect_W781.out`). Report: plan/orders/W781/report.md
+  (2,035 grep hits remain only in immutable release tracesets/audits/compat schemas, preserved deliberately).
+- W789: lane stopped after 300+ min waiting on its 36-test run (own 1-worker grant on saturated host). Director finished it:
+  test_w761_auto_adopt classified git-heavy (pre-existing main failure of test_affected_tests_pool), new files registered in
+  gate_file_tiers (HARDCODED; release re-pin), focused tests + architecture regressions pass. Commit d554f6f1d; collect queued
+  after W781 (task b9k38vdxa; if W781 collect FAILS, stop that task - its wait loop matches its own command line).
+- W786 dispatched 14:47 (hold released 55b77874c). W782b running. Held: W788, W790 (capacity waiter bmr70te8o), W787 (after W781+W786).
+- Gated update (maintenance_daily, pid 12748): catalog items requalified 449/450, catalog index build; then remotion intake,
+  audit, fixture render regression, treatment requalification, affected tests. ETA ~19:00-19:30.
+
+## UPDATE 673 (2026-10-27 17:35) - user: pause lanes, land the W789 speed fix first, resume one by one
+- User (verbatim): "shouldn't other lanes pause not stop, get the speed fix through first, continue the paused lanes one by one".
+  W782b and W786 process trees SUSPENDED (NtSuspendProcess via scratchpad lane_pause.ps1; suspended twice, so resume x3);
+  PAUSED.md markers committed da8e1b52f (pulse mutes stall/overrun 6 h). Work is intact in .worktrees/W782b and .worktrees/W786.
+- Sequence: W781 collect (running) -> W789 collect (task b9k38vdxa) -> resume W786 (task b78llrdm5 does it on W789 COLLECTED.md)
+  -> W786 finish + collect -> resume W782b -> collect -> W787 (after W781+W786) -> W788 -> W790, one at a time.
+- If a resumed lane's Codex session died during the pause: take over from its worktree (as W789), no work lost. Remove each
+  PAUSED.md on resume. Capacity waiter stopped (replaced by this sequence). Gated update keeps running (main path).
+
+## UPDATE 674 (2026-10-27 19:45) - hard rule upstream-conformance; gated update failed at item qualification; awaiting user
+- User hard rule (DECISIONS 2026-10-27, registry upstream-conformance, commit 4ef838c8a): HyperFrames, the HyperFrames app and
+  Remotion are used exactly as their docs/sites/skills/CLI output say. Enforced by test_upstream_conformance (89-file citation
+  ratchet) and plan/tools/upstream_order_guard.mjs in lane.sh (W791+ orders need official Design refs).
+- Found against the docs: catalog harness mounts components as sub-compositions (docs + `add --json`: paste into host); slot
+  classifier counts declared role:style variables as factual data (133 items); WebGPU unavailable (35 blocks). 46/450 items pass.
+- HyperFrames app (C:\Users\munya\AppData\Local\Programs\HyperFrames, build b491) ships 21 official skills pinned to
+  heygen-com/hyperframes@6f90ca15 (%APPDATA%\HyperFrames\guides\plugin\skills); project/lanes carry 8; 13 missing.
+- Gated update FAILED: gate hyperframes-item-qualification, qualify_catalog_items.mjs over its 90 min cap (ETIMEDOUT) on a saturated
+  host; latest now 0.8.208. Ledger HF-UPDATE-0.8.207 waiting on user approval (render-failure rule; no blind retry).
+- Lanes: W781 collect gate running; W789 collect queued (b9k38vdxa); W782b + W786 SUSPENDED (resume x3 via lane_pause.ps1; W786
+  auto-resumes on W789 COLLECTED.md, task b78llrdm5). Usage weekly 94%.
+
+## UPDATE 675 (2026-10-27 17:55) - user approved harness conformance; 13 skills are retired upstream; W792 dispatched; W786 resumed
+- Correction to UPDATE 674 (time 17:45 local, not 19:45): the 13 "missing" skills are RETIRED upstream (heygen-com/hyperframes
+  688229314, 2026-10-21; CLI 0.8.200 reports them retired; 0.8.208's set = hyperframes, -cli, -registry, media-use,
+  remotion-to-hyperframes, slideshow, figma). The app vendors an older sha. Not installed (rule upstream-conformance).
+- W792 (Sol diagnosis, a5362db31) dispatched: official-usage gap map for skills, catalogues (HF registry + Remotion), remotion-to-
+  hyperframes, and the W791 harness facts. Next: freeze W791 from facts.md, then rerun the update on 0.8.208.
+- W786 resumed early (machine idle: W781 collect in serial reruns, CPU 8%); PAUSED.md removed. W782b still suspended.
+
+## UPDATE 676 (2026-10-27 18:15) - W792 collected; W791 dispatched; W786 + W782b done, collects queued
+- W792 facts collected (e621514bc): 14 cited gaps; zero current catalog PASS. Ledger rows W792-G01..G14 (ca2f96e7b): G01-G03,
+  G05, G06 -> W791; G04/G07/G10/G11/G12 -> W793 (catalog selection by official intent search + director/production skill access,
+  write after W791); G08/G09 -> W794 (Remotion breadth + remotion-to-hyperframes Native/Hosted/Media decision, after W782b);
+  G13 -> W795 (official Core typed helpers). G14 done.
+- W791 (Luna, spec W791.opus.md) running; watcher task b82h8dg61. Collect when done; then rerun `node build/tools/maintenance_daily.mjs`
+  (gated update to 0.8.208; qualification now resumable in batches).
+- Collect chain: W781 (gate running) -> W789 (b9k38vdxa) -> W786 d259607cc (b7utfw5sz) -> W782b 074ce861f (queued after W786).
+- Held: W787 (after W781+W786), W788, W790 (one lane at a time after W791). Weekly usage 95%.

@@ -12,7 +12,7 @@ import {
   validateCatalogSlots,
 } from "./lib/hyperframes_catalog.mjs";
 import {installHyperFramesCatalogItem, resolveGenericCatalogEmission, verifyCatalogRegistryFiles} from "./lib/hyperframes_catalog.mjs";
-import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
+import {createNetworkIsolatedHyperFramesCli, HYPERFRAMES_GPU_PROBE_ANCHOR, HYPERFRAMES_GPU_PROBE_TIMEOUT_MS} from "./lib/hyperframes_render_wrapper.mjs";
 import {materializeGenericCatalogEmission, verifyGenericCatalogChapter, verifyMaterializedGenericCatalogEmission} from "./lib/generic_catalog_emission.mjs";
 import {bindAuthoredCatalogSelections, formatStoryboardCatalog, promptFor} from "./creative_author_bridge.mjs";
 import {checkHyperFramesRegistry, inspectHyperFramesRegistryWatch} from "./lib/hyperframes_registry_watch.mjs";
@@ -162,13 +162,19 @@ const run=async()=>{
   const policy={domains:{hyperframesRegistry:{maxAgeSeconds:86400,pinnedVersion:HYPERFRAMES_VERSION,autoAdopt:false,baselineInventoryFile:"build/fixtures/orders/W63/catalog_inventory.json",adoptedTreatmentsFile:"build/config/hyperframes_catalog_adopted.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",indexFile:"build/config/hyperframes_catalog_index.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json"}}};
   write("package.json",{devDependencies:{hyperframes:HYPERFRAMES_VERSION}});write("node_modules/hyperframes/package.json",{version:HYPERFRAMES_VERSION,bin:{hyperframes:"bin/hyperframes.mjs"}});write("node_modules/hyperframes/bin/hyperframes.mjs","fixture");
   const browserLaunchAnchor="args: withHyperframesBrowserMarker(options.args),";
-  write("node_modules/hyperframes/dist/cli.js",`${browserLaunchAnchor}\n${browserLaunchAnchor}\n`);
+  const fakeBundle=`${browserLaunchAnchor}\n${browserLaunchAnchor}\n${HYPERFRAMES_GPU_PROBE_ANCHOR}\n`;
+  write("node_modules/hyperframes/dist/cli.js",fakeBundle);
   const isolatedCli=createNetworkIsolatedHyperFramesCli(root);
   const isolatedCliSource=fs.readFileSync(path.resolve(path.dirname(isolatedCli.cli),"../dist/cli.js"),"utf8");
   assert.match(isolatedCliSource,/--host-resolver-rules=MAP \* ~NOTFOUND/);
   assert.match(isolatedCliSource,/--proxy-server=http:\/\/127\.0\.0\.1:9/);
   assert.match(isolatedCliSource,/--proxy-bypass-list=localhost;127\.0\.0\.1;\[::1\]/);
   assert.match(isolatedCliSource,/--disable-webrtc/);
+  assert.match(isolatedCliSource,/--force_high_performance_gpu/,"the isolated CLI's Chrome renders on the high-performance GPU (NVIDIA), leaving the Iris for Quick Sync encoding");
+  assert.ok(isolatedCliSource.includes(`var GPU_PROBE_TIMEOUT_MS2 = ${HYPERFRAMES_GPU_PROBE_TIMEOUT_MS};`)&&!isolatedCliSource.includes(HYPERFRAMES_GPU_PROBE_ANCHOR),"the isolated CLI gives the hardware encoder probe its measured Quick Sync start-up budget");
+  write("node_modules/hyperframes/dist/cli.js",`${browserLaunchAnchor}\n${browserLaunchAnchor}\n`);
+  assert.throws(()=>createNetworkIsolatedHyperFramesCli(root),/GPU encoder probe timeout anchor/,"a HyperFrames bundle without the probe anchor fails closed");
+  write("node_modules/hyperframes/dist/cli.js",fakeBundle);
   const unpinnedManifest=read("build/config/hyperframes_registry_hashes.json");delete unpinnedManifest.items["open-chart"];write("build/config/hyperframes_registry_hashes.json",unpinnedManifest);
   let catalogAddCalled=false;
   await assert.rejects(()=>installHyperFramesCatalogItem({root,item,run:()=>{catalogAddCalled=true;return{status:0,stdout:"{}",stderr:""};}}),/no immutable registry file hashes/);

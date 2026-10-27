@@ -15,7 +15,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {createNetworkIsolatedHyperFramesCli} from "./hyperframes_render_wrapper.mjs";
-import {hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions} from "./hyperframes_binaries.mjs";
+import {hyperframesBrowserLaunchArgs, oneShotCheckEnv, resolveHyperframesBinaries, withHyperframesSpawnOptions} from "./hyperframes_binaries.mjs";
 
 export const TREATMENT_CHECK_GATE_VERSION = "treatment-check-gate-v1";
 export const CHECK_SAMPLES = 9;
@@ -172,7 +172,7 @@ export function treatmentGateToolSha({root = process.cwd(), hyperframesRoot = nu
 export function spawnHyperframesCheck({cli, args, cwd, timeoutMs = 20 * 60 * 1000}) {
   const result = spawnSync(process.execPath, [cli, ...args], withHyperframesSpawnOptions({
     cwd, shell: false, windowsHide: true, encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024,
-    env: {...process.env, ...OFFLINE_ENV},
+    env: oneShotCheckEnv({...process.env, ...OFFLINE_ENV}),
   }));
   return {status: result.status, stdout: result.stdout || "", stderr: result.stderr || "", error: result.error ? String(result.error.message || result.error) : null};
 }
