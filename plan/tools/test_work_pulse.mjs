@@ -90,6 +90,11 @@ try {
   assert.ok(!lkeys.includes("blocker:B4") && !lkeys.includes("blocker:B5") && !lkeys.includes("blocker:B6"), "done, a matching running job, and a live order are owned");
   assert.ok(lkeys.includes("facts-unledgered:W9"), "a collected facts report with no ledger rows is an alert");
   assert.ok(lkeys.includes("job:88") && !lkeys.includes("job:89") && !lkeys.includes("job:90") && !lkeys.includes("job:91"), "a 100 min scratch job is a long job; the pulse's own watcher and the autopilot supervisor are not");
+  // A running ledger row with a declared budget owns its long job until the budget passes.
+  writeLedger([{id: "B7", source: "director", status: "running", job: "purge_dry.mjs", budgetMin: 300}]);
+  assert.ok(!runWorkPulse({root, now, processes: jobProcs, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key === "job:88"), "a job within its declared ledger budget raises nothing");
+  writeLedger([{id: "B7", source: "director", status: "running", job: "purge_dry.mjs", budgetMin: 60}]);
+  assert.ok(runWorkPulse({root, now, processes: jobProcs, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key === "job:88" && /declared 60 min/.test(alert.message)), "a job past its declared budget alerts and names it");
   writeLedger([{id: "B4", source: "W9 facts.md (named none)", status: "done"}]);
   assert.ok(!runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key.startsWith("facts-unledgered") || alert.key.startsWith("blocker")),
     "a transcribed facts report and owned blockers raise nothing");

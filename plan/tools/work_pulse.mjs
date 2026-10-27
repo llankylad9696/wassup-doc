@@ -114,7 +114,13 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
   // Lane orders run `test:affected -- --base HEAD` inside their worktree; the process list has no cwd, so that form is the lane's.
   const jobs = processes.filter(row => JOB_PATTERN.test(row.cmd) && !DAEMON_PATTERN.test(row.cmd) && /^(?:"[^"]*node(?:\.exe)?"|node(?:\.exe)?)\s/i.test(row.cmd) && !/\.worktrees/.test(row.cmd)
     && !/affected_tests\.mjs --base HEAD/.test(row.cmd) && Number.isFinite(row.createdAt)).map(row => ({pid: row.pid, ageMin: minutes(now - row.createdAt), cmd: row.cmd.slice(0, 160)}));
-  for (const job of jobs) if (job.ageMin >= policy.longJobMinutes) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min: ${job.cmd}`});
+  // A job owned by a running ledger row with a declared budgetMin (e.g. the gated update, ~5 h) alerts only past that budget.
+  const declared = declaredJobBudgets(root, policy);
+  for (const job of jobs) {
+    const owned = declared.find(row => job.cmd.includes(row.job));
+    const limit = owned ? owned.budgetMin : policy.longJobMinutes;
+    if (job.ageMin >= limit) alerts.push({key: `job:${job.pid}`, severity: "medium", message: `job ${job.pid} has run ${job.ageMin} min${owned ? `, over its declared ${limit} min budget (ledger ${owned.id})` : ""}: ${job.cmd}`});
+  }
   const blockers = blockerAlerts({root, now, policy, alerts, jobs});
   // Orders written recently that no lane has started and nobody collected.
   const running = new Set(lanes.map(lane => lane.id)), undispatched = [];
@@ -141,6 +147,13 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
   if (!lanes.length && !jobs.length && Number.isFinite(lastCommitAt) && minutes(now - lastCommitAt) >= policy.directorIdleMinutes)
     alerts.push({key: "idle", severity: "high", message: `no lane or job running and no commit for ${minutes(now - lastCommitAt)} min: the build is idle`});
   return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, alerts};
+}
+
+function declaredJobBudgets(root, policy) {
+  let rows;
+  try { rows = JSON.parse(fs.readFileSync(path.join(root, policy.blockersFile), "utf8"))?.blockers; } catch { return []; }
+  return (Array.isArray(rows) ? rows : []).filter(row => row?.status === "running" && String(row.job || "").trim() && Number.isFinite(row.budgetMin) && row.budgetMin > 0)
+    .map(row => ({id: String(row.id), job: String(row.job), budgetMin: row.budgetMin}));
 }
 
 /** Every named blocker has an owner: an order, a running job, a stated wait, or done. A missing or malformed ledger fails closed. */

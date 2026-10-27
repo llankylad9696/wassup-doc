@@ -247,6 +247,14 @@
       "summary": "remaining measurements: HyperFrames fast capture (drawElementImage, disabled by W760 for determinism) vs screenshot, 1 vs 2 capture workers, with render-a/render-b determinism; then local P11 chapter time vs Modal cloud render",
       "status": "waiting",
       "waitingOn": "5x map acceptance (bcmjhzg5c) finishes so benchmark renders do not contend; then director runs the matrix and proposes any determinism-affecting change to the user"
+    },
+    {
+      "id": "HF-UPDATE-0.8.207",
+      "source": "director 2026-10-27 (map fix ACCEPTED 5/5; user approval: then resume the update)",
+      "summary": "gated HyperFrames 0.8.207 update: catalog build + item requalification, remotion intake, audit, fixture render regression, treatment requalification, affected tests; then collect_auto_adopt -> release #1",
+      "status": "running",
+      "job": "maintenance_daily.mjs",
+      "budgetMin": 330
     }
   ]
 }
