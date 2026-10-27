@@ -8904,3 +8904,18 @@ Held orders (HELD.md): W787 (after W781+W786 collected), W788, W790 - dispatch o
   default onDevice:true. Model + vectors pre-fetched (~/.hyperframes, 37 MB; onnxruntime-node installed by the CLI outside the repo).
   Probe `catalog --query ... --on-device -y --json`: tier on-device, dropped 0, unindexed 0, top_score 0.68.
 - Chain blc302g54: W789 COLLECT_OK; W781 collecting; then W786, W791.
+
+## UPDATE 684 (2026-10-27 20:40 local) - OVERNIGHT PLAN (user: "keep working through 5 hr limit aswell")
+Usage: 5-hour 24% (resets 21:49 local), weekly 81% (resets 2026-10-28 19:59 local). THIS BUILD stops only at 100%; keep-alive =
+background wake task at each 5-hour reset (bjm39bkkp -> 21:51) plus the collect chain blc302g54; re-arm a wake task on every wake.
+ORDER CHANGE (director, professional gate): W793 runs BEFORE the gated update rerun. W793 edits hyperframes_catalog.mjs and
+generic_catalog_emission.mjs, both in CATALOG_QUALIFICATION implementation identity (catalog_qualification_identity.mjs:11-20);
+merging it after the rerun would void all ~448 PASS records and force a second ~5.5 h requalification. Release #1 shifts ~3-4 h,
+saves ~5.5 h.
+Sequence:
+1. Chain: W781 (gate running since 20:16) -> W786 -> W791. Any COLLECT_NEW_FAILURE: fix forward in .worktrees/<ID>, re-collect.
+2. W791 COLLECT_OK -> dispatch W793 (rm HELD.md; plan/tools/lane.sh) -> collect --merge.
+3. W793 COLLECT_OK -> gated update rerun on 0.8.208 (UPDATE 681 s4 step 2) with bridge watcher; tie-breaks via bridge-haiku agents.
+   W794 lane (no HF identity files) may run during the rerun only if work_pulse shows headroom; else after.
+4. Update success -> collect_auto_adopt.sh -> release #1 -> titanic-works sync/adopt -> verify W772 E1-E3, W780 R5.
+5. Then W794 (if not yet), W787, W788, W790 one at a time; RENDER-SPEED-MATRIX on a free machine; draft P04->P13.
