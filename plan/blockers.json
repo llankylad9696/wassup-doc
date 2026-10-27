@@ -215,6 +215,21 @@
       "status": "ordered",
       "order": "W786",
       "waitingOn": "W786 (Commons provenance, running) then W787 (route removal, held until W781 + W786 collected)"
+    },
+    {
+      "id": "MACHINE-TEST-OVERSUBSCRIPTION",
+      "source": "2026-10-27 ~10:30 W786 + W788 lane shells hung (CPU 100%, 2 GB free) while three affected suites ran",
+      "summary": "each affected-test suite sizes itself to CPUs-1 with no cross-process view; concurrent lanes + collect gates oversubscribe ~3x and stall new lanes",
+      "status": "ordered",
+      "order": "W789",
+      "waitingOn": "W789 (machine-wide lease budget); until collected, dispatch new lanes only while at most one suite runs. W786 + W788 re-dispatch then (attempt1 evidence kept)"
+    },
+    {
+      "id": "AUTOPILOT-WATCH-CPU",
+      "source": "2026-10-27 process scan",
+      "summary": "titanic-works production autopilot watcher (pid 11160, since 10-25) burns ~0.6 CPU cores continuously (52,500 CPU-s): a supervisor pass every 15 s when no nextEligibleAt is set (watchDelayFor)",
+      "status": "open",
+      "waitingOn": "director: profile one pass after W789; fix the idle cadence (no blind kill of the channel supervisor)"
     }
   ]
 }

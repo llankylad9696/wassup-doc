@@ -1,0 +1,1 @@
+W786 is blocked by the shell runner. PowerShell, `cmd`, and basic Git commands all stalled without returning output, so I could not inspect or safely edit the checkout. I made no repository changes; the implementation, tests, live checks, and `plan/orders/W786/report.md` remain incomplete.

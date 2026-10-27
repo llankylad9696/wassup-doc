@@ -1,0 +1,13 @@
+I could not complete W788. Every local shell call hung, including `pwd` and a write probe. I therefore couldn’t inspect the treatment registry or templates, measure authored tweens, or create `facts.md`, evidence files, and `report.md`. **The worktree changes and acceptance criteria are not complete.**
+
+The source research did establish some provisional thresholds:
+
+- **Translation:** Tayama reports a spatial constant of about one arcminute; McKee and colleagues report continuous motion perception above roughly one arcminute per second for certain high contrast, foveal gratings. At an assumed fourteen-inch laptop viewed from sixty centimetres, that converts to about **one point one pixels per second** at 1920×1080. At an assumed fifty-five-inch TV viewed from two point five metres, it is about **one point two pixels per second**. These are lab-stimulus thresholds, not general motion-design limits. [Tayama, *Perception*](https://journals.sagepub.com/doi/10.1068/p3078), [McKee et al., PubMed](https://pubmed.ncbi.nlm.nih.gov/6527928/)
+
+- **Expansion:** A US DOT report summarizes driving-context detection thresholds of **zero point zero zero two to zero point zero zero four radians per second**. Under those same viewing assumptions, that corresponds to about **seven point six to fifteen point two pixels per second** on the laptop and **eight point one to sixteen point one pixels per second** on the TV for a full-width expanding image. The equivalent percentage scale rate depends on the subject’s visual angle, so it is not a single universal threshold. [US DOT report](https://www.nhtsa.gov/sites/nhtsa.dot.gov/files/carfollowingrpt.pdf)
+
+- **Reversals:** A psychophysical study found direction-change detection times asymptoting at **ten to fifteen milliseconds** for certain stimuli moving at four to sixteen degrees per second. That is less than one frame at thirty fps. It does not establish a universal minimum leg length or the frequency at which motion looks like unintended jitter. [Mateeff and Hohnsbein, *Perception*](https://journals.sagepub.com/doi/10.1068/v970264)
+
+- **Documentary Ken Burns rates:** The sources I found describe slow, eased pan and zoom motion but don’t establish a sourced, typical scale-per-second or pixel-per-second range. [Apple Final Cut Pro guidance](https://support.apple.com/en-gb/guide/final-cut-pro/verb8e5de9c/mac), [Adobe Premiere guidance](https://helpx.adobe.com/ph_fil/premiere-pro/how-to/ken-burns-effect.html)
+
+No treatment measurements or P10 integration point were verified.
