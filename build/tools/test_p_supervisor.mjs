@@ -275,7 +275,10 @@ await test("G11 quota marker creation, persistence, fallback and expiry", ({root
     spawn: (file,args,options) => { calls.push({args,options}); return {status: 1, stderr: "usage limit reached"}; }});
   assert.equal(adapter.run(task).provider, "codex");
   assert.ok(Date.parse(fs.readFileSync(path.join(root, marker), "utf8").trim()) > Date.now());
-  assert.equal(adapter.run({...task, runId: "quota-retry"}).classification, "credential-blocked");
+  // Agent.Space fallback removed (W781): an exhausted Codex route defers until the marker expires instead of a credential-gated fallback.
+  const retry = adapter.run({...task, runId: "quota-retry"});
+  assert.equal(retry.status, "deferred-rate-limit");
+  assert.equal(retry.classification, "provider-retryable");
   assert.equal(calls.length, 1);
   write(root, marker, new Date(0).toISOString());
   adapter.run({...task, runId: "quota-expired"});

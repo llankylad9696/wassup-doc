@@ -3775,6 +3775,7 @@
         "items": {
           "type": "array",
           "items": {
+            "description": "Historical Agent.Space provider and transport enum values remain accepted when validating retained version-one artifacts. Active route policy rejects them for new work.",
             "oneOf": [
               {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
