@@ -246,7 +246,7 @@
       "source": "user 2026-10-27: measure/fix GPU speed-ups now, before the render stages",
       "summary": "remaining measurements: HyperFrames fast capture (drawElementImage, disabled by W760 for determinism) vs screenshot, 1 vs 2 capture workers, with render-a/render-b determinism; then local P11 chapter time vs Modal cloud render",
       "status": "waiting",
-      "waitingOn": "5x map acceptance (bcmjhzg5c) finishes so benchmark renders do not contend; then director runs the matrix and proposes any determinism-affecting change to the user"
+      "waitingOn": "map acceptance PASSED 5/5; run after release #1 when the machine is free (fast capture vs screenshot with determinism check, workers 1 vs 2, local P11 vs Modal)"
     },
     {
       "id": "HF-UPDATE-0.8.207",
@@ -267,7 +267,7 @@
       "source": "director 2026-10-27",
       "summary": "W781 collect gate FAILED with 3 real regressions (fail alone on the W781 tree): test_p12_gemini_integration (review schema copies lost oneOf parity: one copy gained a description), test_p_supervisor G11 (quota marker classified provider-retryable, expected credential-blocked), test_retention_thumbnail (validation false)",
       "status": "waiting",
-      "waitingOn": "fixed forward e7e58ce10 (3 tests pass alone); re-collect queued after W786, W782b, W789"
+      "waitingOn": "fixed forward e7e58ce10; re-collect in the serial chain W789 -> W781 -> W786 -> W791"
     },
     {
       "id": "W792-G01",
