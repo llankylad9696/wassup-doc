@@ -114,6 +114,11 @@ function run(command, args, options = {}) {
 function classifyRenderFailure(output) {
   const value = String(output || "").toLowerCase();
   if (/enoent|cannot find module|module not found|missing dependency|not recognized as|failed to launch.*(?:chrome|chromium|browser)|(?:chrome|chromium) binary not found|browser executable (?:is )?(?:missing|not found)|0xc0000135|2147483651/.test(value)) return "missing_dependency";
+  // HyperFrames lists "Composition has zero duration ... Runtime ready: false" as a TRANSIENT browser error (dist
+  // TRANSIENT_BROWSER_ERROR_PATTERNS): the runtime was not ready in time. On 0.8.200 a composition with no timeline-registering script
+  // waits 45 s at setup (fixed in 0.8.206, #6436), racing the 45 s player-ready timeout (2026-10-27: auto-adopt baselines passed and
+  // failed alternately). A zero duration with a ready runtime is still a treatment defect.
+  if (/composition has zero duration[\s\S]*runtime ready:\s*false/.test(value)) return "transient";
   if (/composition has zero duration|runtime ready:\s*false/.test(value)) return "treatment_bug";
   if (/out of memory|heap limit|allocation failed|cuda.*memory|oom/.test(value)) return "OOM";
   if (/timed out|timeout|navigation timeout|capture stalled|no frame progress/.test(value)) return "timeout";
@@ -153,11 +158,18 @@ function currentEngineCommit() {
 function hyperframesRender(outputFile, {fps = PROJECT_FPS} = {}) {
   const started = performance.now();
   let result;
+  const renderOnce = () => renderHyperFramesGpu({
+    root: ROOT, projectDir: COMPOSITION_DIR, outputFile, fixtureTempRoot: FIXTURE_ROOT,
+    fps, timeoutMs: 30 * 60 * 1000, quality: "draft", env: { ...process.env, PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true" },
+  });
   try {
-    result = renderHyperFramesGpu({
-      root: ROOT, projectDir: COMPOSITION_DIR, outputFile, fixtureTempRoot: FIXTURE_ROOT,
-      fps, timeoutMs: 30 * 60 * 1000, quality: "draft", env: { ...process.env, PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true" },
-    });
+    try { result = renderOnce(); }
+    catch (first) {
+      // One bounded retry, only for the class HyperFrames itself calls transient; every other failure is reported at once.
+      if (classifyRenderFailure(String(first.message || first)) !== "transient") throw first;
+      console.error("render_treatment_fixture: transient HyperFrames runtime-not-ready failure; retrying the render once");
+      result = renderOnce();
+    }
   } catch (error) {
     const diagnostic = String(error.message || error);
     const classification = classifyRenderFailure(diagnostic);
