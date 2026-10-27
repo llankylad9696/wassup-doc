@@ -8729,3 +8729,16 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   -> W786 finish + collect -> resume W782b -> collect -> W787 (after W781+W786) -> W788 -> W790, one at a time.
 - If a resumed lane's Codex session died during the pause: take over from its worktree (as W789), no work lost. Remove each
   PAUSED.md on resume. Capacity waiter stopped (replaced by this sequence). Gated update keeps running (main path).
+
+## UPDATE 674 (2026-10-27 19:45) - hard rule upstream-conformance; gated update failed at item qualification; awaiting user
+- User hard rule (DECISIONS 2026-10-27, registry upstream-conformance, commit 4ef838c8a): HyperFrames, the HyperFrames app and
+  Remotion are used exactly as their docs/sites/skills/CLI output say. Enforced by test_upstream_conformance (89-file citation
+  ratchet) and plan/tools/upstream_order_guard.mjs in lane.sh (W791+ orders need official Design refs).
+- Found against the docs: catalog harness mounts components as sub-compositions (docs + `add --json`: paste into host); slot
+  classifier counts declared role:style variables as factual data (133 items); WebGPU unavailable (35 blocks). 46/450 items pass.
+- HyperFrames app (C:\Users\munya\AppData\Local\Programs\HyperFrames, build b491) ships 21 official skills pinned to
+  heygen-com/hyperframes@6f90ca15 (%APPDATA%\HyperFrames\guides\plugin\skills); project/lanes carry 8; 13 missing.
+- Gated update FAILED: gate hyperframes-item-qualification, qualify_catalog_items.mjs over its 90 min cap (ETIMEDOUT) on a saturated
+  host; latest now 0.8.208. Ledger HF-UPDATE-0.8.207 waiting on user approval (render-failure rule; no blind retry).
+- Lanes: W781 collect gate running; W789 collect queued (b9k38vdxa); W782b + W786 SUSPENDED (resume x3 via lane_pause.ps1; W786
+  auto-resumes on W789 COLLECTED.md, task b78llrdm5). Usage weekly 94%.
