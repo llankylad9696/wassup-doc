@@ -265,10 +265,9 @@
     {
       "id": "COLLECT-W781-GATE",
       "source": "director 2026-10-27",
-      "summary": "W781 collect gate affected suite (collect-W781 worktree) on a saturated host",
-      "status": "running",
-      "job": "affected_tests.mjs --base 55b77874c",
-      "budgetMin": 180
+      "summary": "W781 collect gate FAILED with 3 real regressions (fail alone on the W781 tree): test_p12_gemini_integration (review schema copies lost oneOf parity: one copy gained a description), test_p_supervisor G11 (quota marker classified provider-retryable, expected credential-blocked), test_retention_thumbnail (validation false)",
+      "status": "waiting",
+      "waitingOn": "director fix-forward in .worktrees/W781, then re-collect"
     },
     {
       "id": "W792-G01",
