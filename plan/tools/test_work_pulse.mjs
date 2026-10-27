@@ -54,7 +54,8 @@ try {
   order("W9", "facts", {markers: ["COLLECTED", "facts.md"]});
   const jobProcs = [{pid: 88, createdAt: now - 100 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" C:/Users/x/AppData/Local/Temp/claude/s/scratchpad/purge_dry.mjs --apply"},
     {pid: 89, createdAt: now - 300 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" plan/tools/work_pulse.mjs --watch"},
-    {pid: 90, createdAt: now - 1800 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" build/tools/autopilot.mjs --watch"}];
+    {pid: 90, createdAt: now - 1800 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" build/tools/autopilot.mjs --watch"},
+    {pid: 91, createdAt: now - 300 * minute, cmd: "\"C:\\Program Files\\nodejs\\node.exe\" plan/tools/claude_bridge.mjs watch --interval 30 --max-minutes 300"}];
   const writeLedger = blockers => fs.writeFileSync(path.join(root, "plan", "blockers.json"), JSON.stringify({schemaVersion: "BuildBlockersV1", blockers}));
   writeLedger([{id: "B1", source: "W1 facts.md#E1", summary: "provider needs a live run", status: "open"},
     {id: "B2", source: "W1 facts.md#S1", status: "ordered", order: "W8"},
@@ -69,7 +70,7 @@ try {
   assert.ok(lkeys.includes("blocker:B3"), "a wait must say what it waits on");
   assert.ok(!lkeys.includes("blocker:B4") && !lkeys.includes("blocker:B5") && !lkeys.includes("blocker:B6"), "done, a matching running job, and a live order are owned");
   assert.ok(lkeys.includes("facts-unledgered:W9"), "a collected facts report with no ledger rows is an alert");
-  assert.ok(lkeys.includes("job:88") && !lkeys.includes("job:89") && !lkeys.includes("job:90"), "a 100 min scratch job is a long job; the pulse's own watcher and the autopilot supervisor are not");
+  assert.ok(lkeys.includes("job:88") && !lkeys.includes("job:89") && !lkeys.includes("job:90") && !lkeys.includes("job:91"), "a 100 min scratch job is a long job; the pulse's own watcher and the autopilot supervisor are not");
   writeLedger([{id: "B4", source: "W9 facts.md (named none)", status: "done"}]);
   assert.ok(!runWorkPulse({root, now, processes, lastCommitAt: now - 10 * minute}).alerts.some(alert => alert.key.startsWith("facts-unledgered") || alert.key.startsWith("blocker")),
     "a transcribed facts report and owned blockers raise nothing");

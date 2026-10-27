@@ -43,7 +43,7 @@ export const WORK_PULSE_POLICY = Object.freeze({
 // catalog intake/qualification, releases, live qualifications, storage purges); long-lived watchers are not jobs.
 const JOB_PATTERN = /affected_tests\.mjs|qualify_catalog_items\.mjs|build_catalog_index\.mjs|engine_release\.mjs|ship_release\.[A-Za-z0-9.]*sh|build[\\/]tools[\\/][\w./\\-]+\.mjs|plan[\\/]tools[\\/][\w./\\-]+\.mjs|[\\/]scratchpad[\\/][\w./\\-]+\.m?js/;
 // The production autopilot supervisor (stage_runner production-autopilot -> autopilot.mjs --watch) is meant to stay up for days.
-const DAEMON_PATTERN = /work_pulse\.mjs|engine_pulse_sidecar\.mjs|claude_bridge\.mjs\s+--watch|autopilot\.mjs\s+--watch|production-autopilot/;
+const DAEMON_PATTERN = /work_pulse\.mjs|engine_pulse_sidecar\.mjs|claude_bridge\.mjs\s+(?:--)?watch|autopilot\.mjs\s+--watch|production-autopilot/;
 const BLOCKER_STATUSES = new Set(["open", "ordered", "running", "waiting", "done"]);
 const minutes = ms => Math.round(ms / 60000);
 const readText = file => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
