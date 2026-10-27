@@ -8882,3 +8882,19 @@ Held orders (HELD.md): W787 (after W781+W786 collected), W788, W790 - dispatch o
 - Untracked at handover (NOT committed, decide deliberately): 13 build/releases/* evidence files (collect/release runs),
   build/qualification/remotion_items/ (W782b intake records; commit only after the update's requalification), and
   archive/pre-filter-20261020/ (S0.6 history-rewrite backup; keep until the user confirms the remote is good).
+
+## UPDATE 682 (2026-10-27 20:10 local) - new account took over from UPDATE 681
+- Usage on the new account: weekly 81% (resets 2026-10-28 17:59Z), 5-hour 18%.
+- The UPDATE 681 chain wrappers (biehryu82/byzhiy6di/bu8r0g593) died with the old session; the W789 collect itself survived
+  (pid 154965, started 19:35). New serial chain in this session: background task blc302g54 runs
+  scratchpad chain.sh = wait for pid 154965 -> require COLLECT_OK W789 -> collect W781 e7e58ce10 -> W786 d259607cc -> W791 5228a0cac,
+  stopping at the first non-OK (prints CHAIN_STOP <ID> / CHAIN_DONE). Outputs .tmp/collect_<ID>.out. If this session is gone, run
+  the UPDATE 681 section 3 commands by hand in order.
+- Step 4 of UPDATE 681 done: W793 (official `catalog --query` intent search with tier/report_gap evidence, data-variable-values per
+  mount + add --json parity, official skill sections in the P07 stable prefix, snapshot --review evidence for P12) and W794 (Remotion
+  breadth via documented inputProps classification, per-item lint_source.py + Native/Hosted/Media level, port verifier per eval.md,
+  P10 importLevel lock) written with .opus.md specs; upstream_order_guard OK; both HELD (W793 after W791, W794 after W793). c2ab4af19.
+- OPEN USER DECISIONS (search.md: "never enable it silently"): (a) enable the HyperFrames on-device catalog search tier (~33 MB local
+  model, nothing sent) -> catalog_search_policy.json onDevice; (b) send `hyperframes feedback --search-miss` reports off-machine ->
+  sendSearchMissReports. Both default false in W793.
+- Next: after CHAIN_DONE -> UPDATE 681 section 4 step 2 (gated update rerun on 0.8.208).
