@@ -510,6 +510,17 @@
       "status": "enforced"
     },
     {
+      "id": "chapter-motion-intent",
+      "statement": "Every P10 chapter binds an official HyperFrames *.motion.json sidecar derived from its emitted graph nodes (credit and synthetic labels and text overlays appear and stay in frame, declared reveal order, animated treatments keep moving); P11 checks it with --at-transitions and every motion finding gates the chapter audit.",
+      "source": "User 2026-10-26 (learn from the HyperFrames app as a top professional); W776 facts; W777",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/p_render_adapters.mjs", "symbol": "buildPChapterMotionIntent"},
+        {"kind": "gate", "file": "build/tools/lib/p_chapter_audit.mjs", "symbol": "motionIntentFindings"},
+        {"kind": "test", "file": "build/tools/test_w777_chapter_motion_intent.mjs", "symbol": "motion_appears_late", "assertion": "late appearance maps to a typed motion finding"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "process-tree-kill",
       "statement": "Child processes are spawned and killed through build/tools/lib/process_tree.mjs: hidden windows, no shell (shell:true is banned everywhere), Windows tree kills (taskkill /T /F), npm shims run as node plus script, and `npx <bin>` resolved to the pinned local bin, never a global npx; the list of non-test files with raw .kill( calls may only shrink.",
       "source": "User 2026-10-26: \"also check if there is anything we can learn from here \\\"C:\\\\Users\\\\munya\\\\AppData\\\\Local\\\\Programs\\\\HyperFrames\\\" as a top professional would\" and \"i keep getting these black cmd or powershell windows that flash for a second\"; W775",

@@ -69,22 +69,22 @@
       "id": "W776-R4",
       "source": "W776 facts.md#4",
       "summary": "No activity-cadence check on assembled chapters",
-      "status": "ordered",
-      "order": "W777"
+      "status": "done",
+      "resolution": "W777 collected 1632cc7f1: official *.motion.json sidecar per chapter, --at-transitions, motion findings gate P11"
     },
     {
       "id": "W776-R7",
       "source": "W776 facts.md#7",
       "summary": "No proof each overlay/credit line is visible and in frame",
-      "status": "ordered",
-      "order": "W777"
+      "status": "done",
+      "resolution": "W777 collected 1632cc7f1: official *.motion.json sidecar per chapter, --at-transitions, motion findings gate P11"
     },
     {
       "id": "W776-R10",
       "source": "W776 facts.md#10",
       "summary": "Seams not sampled at tween boundaries",
-      "status": "ordered",
-      "order": "W777"
+      "status": "done",
+      "resolution": "W777 collected 1632cc7f1: official *.motion.json sidecar per chapter, --at-transitions, motion findings gate P11"
     },
     {
       "id": "W776-R5R6",
