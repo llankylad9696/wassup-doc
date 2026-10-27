@@ -28,6 +28,14 @@ function withProjectRuntimeHome(root, env = {}) {
   };
 }
 
+// HyperFrames playerReadyTimeout (dist render-IJUKJILU.js: "Timeout in ms for the composition player to become ready. Increase for
+// complex compositions on slow hardware. Default: 45000 (45 s). Env: PRODUCER_PLAYER_READY_TIMEOUT_MS."). Measured 2026-10-27 on this
+// machine (MX570A): the 121 s treatment fixture became ready in 46.8-49.7 s, so the 45 s default failed about half the renders.
+// 180 s is about 3.6x the measured time, room for heavier P11 chapters; stalled captures are still caught by the HyperFrames capture
+// watchdog and our render timeouts. User 2026-10-27 (verbatim): "Yes: set PRODUCER_PLAYER_READY_TIMEOUT_MS to 180000 in the render
+// wrapper as proposed, then resume the update and release #1." (plan/RENDER_FAILURE_PROPOSAL_20261027.md)
+export const HYPERFRAMES_PLAYER_READY_TIMEOUT_MS = 180_000;
+
 export function resolveHyperFramesPackageRoot(projectRoot) {
   const root = path.resolve(projectRoot);
   const override = process.env.W760_HYPERFRAMES_PACKAGE_ROOT;
@@ -139,6 +147,7 @@ export function runHyperFramesCheck(projectRoot, projectDir, {timeoutMs = 120_00
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
       PRODUCER_FORCE_SCREENSHOT: "true", PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
+      PRODUCER_PLAYER_READY_TIMEOUT_MS: String(HYPERFRAMES_PLAYER_READY_TIMEOUT_MS),
     }),
   }));
   if (checked.error || checked.status !== 0) {
@@ -183,6 +192,7 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
       PRODUCER_BROWSER_GPU_MODE: "auto",
       PRODUCER_FORCE_SCREENSHOT: "true",
       PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
+      PRODUCER_PLAYER_READY_TIMEOUT_MS: String(HYPERFRAMES_PLAYER_READY_TIMEOUT_MS),
       FFMPEG_ENCODE_TIMEOUT_MS: String(Math.max(900_000, Math.round(maxDurationSeconds * 5_000))),
       HF_SEGMENTED_CAPTURE: "auto",
       HF_SEGMENTED_MIN_SECONDS: "130.000001",
@@ -302,6 +312,7 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
       HYPERFRAMES_NO_TELEMETRY: "1",
       PRODUCER_FORCE_SCREENSHOT: "true",
       PRODUCER_EXPERIMENTAL_FAST_CAPTURE: "false",
+      PRODUCER_PLAYER_READY_TIMEOUT_MS: String(HYPERFRAMES_PLAYER_READY_TIMEOUT_MS),
       HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
       NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
     }),

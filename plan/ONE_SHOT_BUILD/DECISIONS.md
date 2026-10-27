@@ -822,3 +822,12 @@ Trigger: the catalog harness was built and patched twice before HyperFrames' own
 keeps every safe parallel slot busy: whenever a lane slot is free and a disjoint-file, dependency-free piece of the critical path
 exists (including read-only readiness facts for the next stage), it is dispatched; the work pulse occupancy alert enforces it.
 Trigger: a day spent serially on catalog qualification with one lane running while the draft P04->P13 readiness could run alongside.
+
+## 2026-10-27 Render player-ready budget is 180 s on every engine render path (user)
+User (verbatim): "Yes: set PRODUCER_PLAYER_READY_TIMEOUT_MS to 180000 in the render wrapper as proposed, then resume the update and
+release #1." HyperFrames documents PRODUCER_PLAYER_READY_TIMEOUT_MS ("Increase for complex compositions on slow hardware", default
+45 s). On this machine the 121 s treatment fixture became ready in 46.8-49.7 s, so half the renders failed with "Composition has zero
+duration / Runtime ready: false". build/tools/lib/hyperframes_render_wrapper.mjs HYPERFRAMES_PLAYER_READY_TIMEOUT_MS = 180000 is passed
+on the check, producer-session (P11) and CLI render paths; test_treatment_hyperframes_binaries asserts it. Evidence and alternatives:
+plan/RENDER_FAILURE_PROPOSAL_20261027.md. The render-failure rule stands: no blind retries; a new render-failure class gets a
+classified, approved fix.

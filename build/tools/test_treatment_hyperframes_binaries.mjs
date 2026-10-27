@@ -61,5 +61,8 @@ const wrapper = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "hyperf
 assert.match(wrapper, /createNetworkIsolatedHyperFramesCli\(root,\s*\{ producerServer: true \}\)/, "the producer session inherits the network-isolated pinned CLI bundle");
 assert.match(wrapper, /PRODUCER_MAX_CONCURRENT_RENDERS: "1"[\s\S]*?PRODUCER_ENABLE_BROWSER_POOL: "true"/, "one producer session pools one browser and serializes render requests");
 assert.match(wrapper, /format: "mp4", workers: 1, gpu: true/, "producer requests retain MP4, serial workers, and GPU encoding");
+// User-approved 2026-10-27: the documented player-ready budget is 180 s on every render path (check, producer session, CLI render).
+assert.match(wrapper, /export const HYPERFRAMES_PLAYER_READY_TIMEOUT_MS = 180_000;/, "the approved player-ready budget is 180 s");
+assert.equal((wrapper.match(/PRODUCER_PLAYER_READY_TIMEOUT_MS: String\(HYPERFRAMES_PLAYER_READY_TIMEOUT_MS\)/g) || []).length, 3, "check, the producer session and the CLI render all pass the player-ready budget");
 
 console.log("test_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu)");

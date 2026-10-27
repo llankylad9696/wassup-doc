@@ -35,7 +35,7 @@
       "source": "W772 facts.md#Q1",
       "summary": "Seven essential treatment rules lack qualified fits; profile V2 in the channel",
       "status": "waiting",
-      "waitingOn": "RENDER-READY-TIMEOUT approval -> gated hyperframes 0.8.206 adopt -> one full catalog requalification"
+      "waitingOn": "gated hyperframes 0.8.206 adopt (candidate requalifies catalog + treatments) -> collect"
     },
     {
       "id": "W772-E1",
@@ -202,8 +202,8 @@
       "id": "RENDER-READY-TIMEOUT",
       "source": "render failure 2026-10-27 (plan/RENDER_FAILURE_PROPOSAL_20261027.md)",
       "summary": "0.8.200 treatment fixture misses the 45 s player-ready timeout about half the time on this machine (readiness ~47-50 s); blocks the gated hyperframes 0.8.206 adopt baseline, likely also P11 chapters",
-      "status": "waiting",
-      "waitingOn": "USER APPROVAL (standing render-failure rule): set PRODUCER_PLAYER_READY_TIMEOUT_MS=180000 in the render wrapper, or split the fixture"
+      "status": "done",
+      "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths"
     }
   ]
 }
