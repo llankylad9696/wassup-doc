@@ -510,6 +510,25 @@
       "status": "enforced"
     },
     {
+      "id": "map-readiness-bounded",
+      "statement": "A map treatment never waits unbounded for MapLibre load: readiness requires loaded(), isStyleLoaded() and areTilesLoaded(), rechecked on load/styledata/sourcedata/idle and a 250 ms real-time poll, one recovery at 20 s and a map-specific window.__hfStartupError at 60 s; the map joins window.__hfMaplibre only once ready and its window.__hf.buildReady key is that bounded promise.",
+      "source": "User 2026-10-27: \"Approved: apply the MapLibre readiness fix as proposed in plan/RENDER_FAILURE_PROPOSAL_20261027b.md (bounded readiness, late registration, map-specific error, 5x fixture acceptance), then resume the update.\"; W785",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/treatments/map-common.mjs",
+          "symbol": "mapRuntimeTimeline"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_map_readiness_bounded.mjs",
+          "symbol": "not ready after 60s",
+          "assertion": "a bounded, map-specific failure at 60 s"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "chapter-motion-intent",
       "statement": "Every P10 chapter binds an official HyperFrames *.motion.json sidecar derived from its emitted graph nodes (credit and synthetic labels and text overlays appear and stay in frame, declared reveal order, animated treatments keep moving); P11 checks it with --at-transitions and every motion finding gates the chapter audit.",
       "source": "User 2026-10-26 (learn from the HyperFrames app as a top professional); W776 facts; W777",
