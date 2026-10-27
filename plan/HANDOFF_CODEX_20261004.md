@@ -8760,3 +8760,11 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   (gated update to 0.8.208; qualification now resumable in batches).
 - Collect chain: W781 (gate running) -> W789 (b9k38vdxa) -> W786 d259607cc (b7utfw5sz) -> W782b 074ce861f (queued after W786).
 - Held: W787 (after W781+W786), W788, W790 (one lane at a time after W791). Weekly usage 95%.
+
+## UPDATE 677 (2026-10-27 18:50) - W781 regressions fixed forward; W789 conflict resolved; collect chain serialized
+- W781 collect gate found 3 real regressions; director fix-forward e7e58ce10 in .worktrees/W781 (review schema copies regain oneOf
+  parity; test_p_supervisor G11 expects the Codex quota deferral; thumbnail fixture uses the Codex route). All 3 pass alone.
+- W789 collect conflicted on gate_file_tiers.mjs with 4ef838c8a; merged codex/astra into W789 keeping both rows (7f692b7cf).
+- Collect chain (serial): W786 d259607cc (running, task b7utfw5sz) -> W782b 074ce861f (task bxtksqv7l) -> W789 7f692b7cf ->
+  W781 e7e58ce10 (task for both: see newest collect background task). W791 lane running (watcher b82h8dg61).
+- Note: the integration branch is codex/astra (not main) - merge THAT into lane worktrees when resolving conflicts.
