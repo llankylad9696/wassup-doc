@@ -1,1 +1,0 @@
-after W791 is collected; runs BEFORE the gated 0.8.208 update rerun (W793 changes hyperframes_catalog.mjs + generic_catalog_emission.mjs, which are in the catalog qualification identity: merging after the rerun would invalidate every PASS); one build lane at a time
