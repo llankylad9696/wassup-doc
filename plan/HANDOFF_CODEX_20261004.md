@@ -8605,3 +8605,13 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   passed on an idle machine. Attempt 5 started with nothing else heavy running (.tmp/maint/daily_20261027e.*). If it repeats when
   idle: real regression -> bisect b293541ea / 1632cc7f1 (the only render-path commits since attempt 3's base).
 - RULE FOR THIS RUN: no concurrent renders/tests while the candidate renders fixtures.
+
+## UPDATE 661 (2026-10-27 06:15) - adopt attempt 5 passed baseline (load theory confirmed); credentials fix; attempt 6 running
+- Attempt 5 passed baseline-fixture-render on an idle machine (attempt 4's failure was load). It then ran the catalog requalification
+  inside the candidate, but every Gemini vote was credential-required (candidate worktree has no .env): 0 PASS / 30 FAIL /
+  32 UNREVIEWED. Stopped deliberately; fix 7ca010a96 sets ENGINE_ENV_FILE to the source .env path (path only) for candidate gates;
+  verified a bare root resolves 83 keys incl. Gemini (values never printed). Candidate removed link-safe (1210 junctions), empty
+  branch deleted.
+- Attempt 6 running (.tmp/maint/daily_20261027f.*). Rule: no concurrent renders/tests while it renders. Bridge watcher bg41vperz
+  (until ~08:45 local) serves the candidate's tie-breaks.
+- Also: pulse daemon pattern accepts `claude_bridge.mjs watch` (df46b975d).
