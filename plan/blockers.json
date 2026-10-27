@@ -208,7 +208,7 @@
       "status": "running",
       "resolution": "user approved 2026-10-27; HYPERFRAMES_PLAYER_READY_TIMEOUT_MS=180000 on all three wrapper paths",
       "order": "W785",
-      "waitingOn": "map fix 1b6abff31 (user-approved); acceptance task bcmjhzg5c: 5 consecutive fixture runs on the final config (NVIDIA browser + QSV encode); attempt 1 run 1 passed (20 min), run 2 hit a fixture temp-root EPERM fixed by f70bcb17a",
+      "waitingOn": "acceptance task bqg58n271 (5 consecutive fixture runs, NVIDIA browser + QSV encode). Prior attempts: run 1 passed twice (20 and 23 min); each run 2 failed at fixture temp cleanup EPERM caused by a leftover HyperFrames warm-check daemon from the treatment check gate (fixed fc25c1b70), never by map readiness",
       "job": "render_treatment_fixture.mjs"
     },
     {
