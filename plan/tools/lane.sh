@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Run one work order through the approved lane route: Codex subscription for Luna, Agent.Space for every tier.
+# Run one work order through the Codex subscription route.
 # Provider, sandbox, approval and feature settings are all passed inline so a Codex desktop app
 # rewrite of ~/.codex/config.toml cannot break dispatch (2026-09-23: the app replaced config.toml,
-# dropping the agent-space provider and the workspace-write default, which left lanes read-only;
+# dropping the workspace-write default, which left lanes read-only;
 # CLI 0.147's code-mode host also failed with "stale code-mode host generation", so it is off).
-# Codex subscription accepts Luna only. Luna uses it first and may fall back to Agent.Space after
-# quota exhaustion; other tiers stay on Agent.Space and never cross onto the Luna-only subscription.
+# Luna and Sol use the Codex subscription; other models are refused unless explicitly allowed below.
 # Usage: plan/tools/lane.sh <order.md> <report.md> <log> [model=gpt-6-luna] [net=web|0|1]
 #   net=web (default, W598): network on (docs, package installs, web search), no credentials; net=1: network + the main
 #   .env path for live provider probes; net=0: fully offline.
@@ -178,8 +177,8 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
     *) echo "lane refused: order $order has no valid 'Kind:' line (facts|mechanical|design|architecture|diagnosis|review|integration|implementation|complex)" >&2; exit 65 ;;
   esac
   # User 2026-10-02: "ASTRA should simply decide what to do and then luna lanes ... can all implement". Luna may run an
-  # implementation order only when it names an Astra decision spec (`Design: <path>.astra.md`, produced by
-  # plan/tools/ask_astra.mjs) that exists. Design/architecture/diagnosis/review/integration/complex stay on Astra.
+  # implementation order only when it names an Astra decision spec (`Design: <path>.astra.md`, supplied by
+  # the director) that exists. Design/architecture/diagnosis/review/integration/complex stay on Astra.
   case "$kind" in
     facts|mechanical) ;;
     implementation)
@@ -196,7 +195,7 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
         *) echo "lane refused: implementation runs on gpt-6-luna with an Astra design spec, or on gpt-6-astra (requested $model)" >&2; exit 66 ;;
       esac ;;
     # User 2026-10-09: design/architecture/creative work goes to Opus 5.5 (the director, not a lane). Lanes: complex
-    # kinds run on Astra while Agent.Space lasts, else Sol 6.1; after Agent.Space expires Codex lanes are Sol + Luna only.
+    # kinds run on Astra or Sol; implementation lanes use the model named by their order.
     *) case "$model" in gpt-6-astra|gpt-6.1-sol) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra or gpt-6.1-sol (requested $model)" >&2; exit 66 ;; esac ;;
   esac
 fi
@@ -255,51 +254,34 @@ case "$lane_sandbox" in elevated|unelevated) ;; *) echo "lane refused: LANE_WIND
 echo "lane sandbox: $lane_sandbox" >&2
 common=(-s workspace-write -c windows.sandbox="$lane_sandbox" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="$effort"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
-# W598: live web search on the Codex accounts when the lane has network; Agent.Space rejects the hosted tool (W480/W481).
+# W598: live web search on the Codex accounts when the lane has network.
 codex_search=(-c web_search="disabled"); [ "$net" != "0" ] && codex_search=(-c web_search="live")
-# Codex 0.156 sends the hosted web_search tool by default; Agent.Space rejects it ("Hosted tool web_search is not
-# supported"), which failed every Sol/Astra lane at start (W480/W481, 2026-10-11). Lanes work offline anyway (net=0).
-
-run_agent_space() {
-  "$codex_bin" exec -C "$wt" \
-    -c model_providers.agent-space.name="Agent.Space" \
-    -c model_providers.agent-space.base_url="https://api.agent.space/v1" \
-    -c model_providers.agent-space.wire_api="responses" \
-    -c model_providers.agent-space.env_key="AGENT_SPACE_API_KEY" \
-    -c model_provider="agent-space" -m "$model" "${common[@]}" -c web_search="disabled" "${extra[@]}" \
-    -o "$report" - < "$dispatch" >> "$log" 2>&1
-}
+# Codex 0.156 sends the hosted web_search tool by default; disable it for offline lanes.
 # Fast tier (user 2026-09-24): the ChatGPT-login model list offers service tier "priority" = Fast
 # (gpt-6-luna: 1.5x speed). Luna lanes only — Sol (and every other model) runs on the standard tier
 # (user: "gpt sol doesn't get fast … only luna gets fast"). LANE_SERVICE_TIER overrides either way.
 case "${LANE_CODEX_MODEL:-$model}" in *luna*) default_tier=priority ;; *) default_tier= ;; esac
 tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
+validate_codex_model() {
+  case "${LANE_CODEX_MODEL:-$model}" in
+    *luna*|*sol*) ;;
+    *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1" >> "$log"; return 64; } ;;
+    *) echo "[lane] Codex subscription is Luna/Sol only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;;
+  esac
+}
 run_codex_subscription() {
-  # User 2026-10-04: Astra may run on Codex ONLY when Agent.Space is out of balance (set LANE_ASTRA_ON_CODEX=1).
   # User 2026-10-07: "you can also use sol 6.1 if astra is having issues on codex lanes" (LANE_CODEX_MODEL=gpt-6.1-sol).
-  case "${LANE_CODEX_MODEL:-$model}" in *luna*|*sol*) ;; *astra*) [ "${LANE_ASTRA_ON_CODEX:-0}" = 1 ] || { echo "[lane] Astra on Codex needs LANE_ASTRA_ON_CODEX=1 (Agent.Space exhausted)" >> "$log"; return 64; } ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
-  # Codex names Sol "gpt-6-sol" (Agent.Space: "gpt-6.1-sol"); user 2026-10-11: Sol runs on both Codex accounts.
+  # Codex names Sol "gpt-6-sol"; user 2026-10-11: Sol runs on both Codex accounts.
   local codex_model="${LANE_CODEX_MODEL:-$model}"; case "$codex_model" in gpt-6.1-sol) codex_model=gpt-6-sol ;; esac
   "$codex_bin" exec -C "$wt" -m "$codex_model" "${common[@]}" "${codex_search[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$dispatch" >> "$log" 2>&1
 }
-# Agent.Space failed before any work happened (no command ran) with a route-level error.
-agent_space_unavailable() {
-  ! grep -aqE '^exec$|succeeded in|apply patch' "$log" && \
-    grep -aqE 'unexpected status (401|402|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|allowance is exhausted|usage limit|provider .* not found' "$log"
-}
-
-# Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
-# route everything through agent space for all things sol Luna Astra").
+# Codex subscription quota exhausted.
 codex_quota_exhausted() {
   # Only Codex CLI error lines count (2026-10-08: a lane that read lane.sh echoed this very pattern into its log and
   # falsely marked a healthy account exhausted).
   tail -n "+${codex_log_from:-1}" "$log" | grep -aqiE "^ERROR: .*(usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key)"
-}
-# Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
-agent_space_transient() {
-  grep -aqE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed|The model request could not be completed" "$log"
 }
 # Codex exhaustion marker (usage limit until a stated date): skip the Codex route until then.
 codex_marker="${LANE_CODEX_QUOTA_MARKER:-$root/.tmp/codex_quota_exhausted_until}"
@@ -411,17 +393,10 @@ earliest_codex_reset() {
   codex_marker="$base_codex_marker"; unset CODEX_HOME
   printf '%s' "$best"
 }
-run_codex_or_agent_space() {
+run_codex_accounts_with_wait() {
   local rc waits=0 reset now
   run_codex_accounts; rc=$?
-  # 2026-10-26: Agent.Space returns 403 (no active plan), so the old fallback killed W755a and W760 mid-order. Agent.Space is
-  # used only when LANE_AGENT_SPACE=1; otherwise a quota stop waits for the earliest account reset (bounded) and resumes on Codex
-  # in the same worktree, keeping the lane's uncommitted work.
   while [ $rc -ne 0 ] && ! any_codex_available; do
-    if [ "${LANE_AGENT_SPACE:-0}" = 1 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
-      echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space (LANE_AGENT_SPACE=1)" >> "$log"
-      route=agent-space; run_agent_space; return $?
-    fi
     reset="$(earliest_codex_reset)"; now="$(date +%s)"
     if [ -z "$reset" ] || [ $(( reset - now )) -gt $(( ${LANE_QUOTA_WAIT_MAX_HOURS:-6} * 3600 )) ] || [ "$waits" -ge "${LANE_QUOTA_WAITS:-3}" ]; then
       echo "[lane] Codex quota exhausted; no account resets within ${LANE_QUOTA_WAIT_MAX_HOURS:-6} h (waits=$waits); stopping" >> "$log"
@@ -514,61 +489,8 @@ case "$model" in orca:*|omniroute:*)
   echo "[lane] route=$route model=$model net=$net exit=$status" >> "$log"
   exit $status ;;
 esac
-if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
-  route=codex-subscription; run_codex_or_agent_space; status=$?
-  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
-  exit $status
-fi
-# Luna lanes default to the Codex subscription; Agent.Space carries other tiers and is the configured
-# quota fallback for Luna.
-# Sol joins Luna on the Codex subscription by default (user 2026-10-11; Agent.Space quota is scarce).
-# 2026-10-26: with every Codex account exhausted, Luna/Sol still take the Codex route (it waits for the reset); Agent.Space is
-# only an explicit opt-in (LANE_AGENT_SPACE=1) because it returns 403 without an active plan.
-if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*|*sol*) true ;; *) false ;; esac && { any_codex_available || [ "${LANE_AGENT_SPACE:-0}" != 1 ]; }; then
-  route=codex-subscription; run_codex_or_agent_space; status=$?
-  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
-  exit $status
-fi
-route=agent-space
-if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
-  run_agent_space; status=$?
-  if [ $status -ne 0 ] && agent_space_transient && ! grep -aqE "^exec$|succeeded in|apply patch" "$log"; then
-    echo "[lane] agent-space transport dropped before any work; retrying Agent.Space in 90s" >> "$log"
-    sleep 90; run_agent_space; status=$?
-  fi
-  if [ $status -ne 0 ] && agent_space_transient && grep -aqE "^exec$|succeeded in|apply patch" "$log"; then
-    # Mid-run transport loss (504 / reconnect exhaustion) after work began: orders tolerate partial tree
-    # state, so one fresh session of the same order continues from what is already on disk.
-    echo "[lane] agent-space dropped mid-run; one fresh Agent.Space session continues the order in 120s" >> "$log"
-    sleep 120; run_agent_space; status=$?
-  fi
-  if [ $status -ne 0 ] && agent_space_unavailable && case "$model" in *luna*) any_codex_available ;; *) false ;; esac; then
-    echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
-    route=codex-subscription; run_codex_accounts; status=$?
-  elif [ $status -ne 0 ] && grep -aq '"code":"invalid_request"' "$log"; then
-    # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
-    # state, so a fresh run continues from what is already on disk: Codex when available, else a fresh
-    # Agent.Space session (Codex usage limit, 2026-09-26).
-    if case "$model" in *luna*) any_codex_available ;; *) false ;; esac; then
-      echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
-      route=codex-subscription; run_codex_accounts; status=$?
-    fi
-    if [ $status -ne 0 ]; then
-      echo "[lane] continuing the order in a fresh Agent.Space session" >> "$log"
-      route=agent-space; run_agent_space; status=$?
-    fi
-  fi
-else
-  case "$model" in
-    *luna*)
-      echo "[lane] AGENT_SPACE_API_KEY not set; using the Codex subscription for Luna" >> "$log"
-      route=codex-subscription; run_codex_or_agent_space; status=$?
-      ;;
-    *)
-      echo "[lane] AGENT_SPACE_API_KEY not set; no authorized route is available for model $model" >> "$log"
-      route=agent-space; status=64
-      ;;
-  esac
-fi
+validate_codex_model || exit $?
+case "${LANE_ROUTE:-}" in ""|codex-subscription) ;; *) echo "[lane] unsupported route '${LANE_ROUTE}'" >> "$log"; exit 64 ;; esac
+route=codex-subscription; run_codex_accounts_with_wait; status=$?
 echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
 exit $status
