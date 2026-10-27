@@ -8898,3 +8898,9 @@ Held orders (HELD.md): W787 (after W781+W786 collected), W788, W790 - dispatch o
   model, nothing sent) -> catalog_search_policy.json onDevice; (b) send `hyperframes feedback --search-miss` reports off-machine ->
   sendSearchMissReports. Both default false in W793.
 - Next: after CHAIN_DONE -> UPDATE 681 section 4 step 2 (gated update rerun on 0.8.208).
+
+## UPDATE 683 (2026-10-27 local) - on-device catalog search approved; W789 COLLECT_OK
+- User approved on-device catalog search; search-miss reports stay off (DECISIONS 2026-10-27 "on-device tier"). W793 order/spec now
+  default onDevice:true. Model + vectors pre-fetched (~/.hyperframes, 37 MB; onnxruntime-node installed by the CLI outside the repo).
+  Probe `catalog --query ... --on-device -y --json`: tier on-device, dropped 0, unindexed 0, top_score 0.68.
+- Chain blc302g54: W789 COLLECT_OK; W781 collecting; then W786, W791.

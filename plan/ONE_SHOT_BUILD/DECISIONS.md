@@ -891,3 +891,10 @@ User (verbatim): "Approved: make the catalog harness conformant to the official 
 declared role, WebGPU per docs), make qualification resumable per item, install the 13 missing official skills, then rerun the update
 on 0.8.208." Render-failure rule: this is the approved permanent fix for the auto-adopt failure at hyperframes-item-qualification
 (90 min spawn cap, ETIMEDOUT, 2026-10-27). Order W791 carries the harness work with official Design refs (rule upstream-conformance).
+
+## 2026-10-27 HyperFrames catalog search runs on the on-device tier; search-miss reports stay off (user)
+User (verbatim): "Approved: enable the HyperFrames on-device catalog search tier (onDevice true). Keep search-miss reports off."
+Official basis: hyperframes-registry references/search.md ("Offer the offline tier; never enable it silently"): one-time ~33 MB
+bge-small-en-v1.5 ONNX model + catalog vectors cached under ~/.hyperframes/, local, nothing sent. Engine: W793
+build/config/catalog_search_policy.json onDevice:true (wrapper passes --on-device -y), sendSearchMissReports:false (report_gap is
+recorded as evidence, never executed; `hyperframes feedback --search-miss` is the only path that sends a query off the machine).
