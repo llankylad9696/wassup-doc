@@ -1,0 +1,148 @@
+{
+  "capturedAt": "2026-10-27T07:28:11.420Z",
+  "method": "Commons API action=parse (wikitext/categories), action=query imageinfo, and direct media HEAD",
+  "rows": [
+    {
+      "title": "File:Spring c reservoir.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Spring_c_reservoir.jpg",
+      "width": 700,
+      "height": 462,
+      "mime": "image/jpeg",
+      "creator": "NOAA",
+      "credit": "<a rel=\"nofollow\" class=\"external autonumber\" href=\"http://www.photolib.noaa.gov/htmls/r00imm61.htm\">[1]</a>",
+      "license": "pd",
+      "rights": "Public domain",
+      "source": "[http://www.photolib.noaa.gov/htmls/r00imm61.htm]",
+      "author": "NOAA",
+      "agencyTemplates": [
+        "PD-USGov-DOC-NOAA"
+      ],
+      "categories": [
+        "PD_US_NOAA",
+        "Spring_Creek_Debris_Dam",
+        "Spring_Creek_(California)",
+        "Spring_Creek_Reservoir"
+      ],
+      "directMediaHead": {
+        "status": 429,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": "2254"
+      }
+    },
+    {
+      "title": "File:1927 Mississippi Flood Greenville Mississippi.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:1927_Mississippi_Flood_Greenville_Mississippi.jpg",
+      "width": 1621,
+      "height": 1193,
+      "mime": "image/jpeg",
+      "creator": "Archival Photography by Steve Nicklas, NOS, NGS",
+      "credit": "<a rel=\"nofollow\" class=\"external text\" href=\"http://www.photolib.noaa.gov/historic/nws/wea00741.htm\">wea00741, Historic NWS Collection</a>, <a rel=\"nofollow\" class=\"external autonumber\" href=\"http://www.photolib.noaa.gov/historic/nws/images/big/wea00741.jpg\">[1]</a>",
+      "license": "pd",
+      "rights": "Public domain",
+      "source": "[http://www.photolib.noaa.gov/historic/nws/wea00741.htm wea00741, Historic NWS Collection], [http://www.photolib.noaa.gov/historic/nws/images/big/wea00741.jpg]",
+      "author": "Archival Photography by Steve Nicklas, NOS, NGS",
+      "agencyTemplates": [
+        "PD-USGov-NOAA"
+      ],
+      "categories": [
+        "PD_US_NOAA",
+        "Retouched_pictures",
+        "Great_Mississippi_Flood_of_1927",
+        "Aerial_photographs_of_Mississippi_(state)",
+        "1927_in_Mississippi",
+        "History_of_Greenville,_Mississippi"
+      ],
+      "directMediaHead": {
+        "status": 429,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": "2254"
+      }
+    },
+    {
+      "title": "File:GOES East Sees Swollen Rivers After Hurricane Florence (NESDIS 2018-09-21).png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:GOES_East_Sees_Swollen_Rivers_After_Hurricane_Florence_(NESDIS_2018-09-21).png",
+      "width": 1920,
+      "height": 1080,
+      "mime": "image/png",
+      "creator": "NOAA",
+      "credit": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.nesdis.noaa.gov/news/goes-east-sees-swollen-rivers-after-hurricane-florence\">GOES East Sees Swollen Rivers After Hurricane Florence</a>",
+      "license": "pd",
+      "rights": "Public domain",
+      "source": "[https://www.nesdis.noaa.gov/news/goes-east-sees-swollen-rivers-after-hurricane-florence GOES East Sees Swollen Rivers After Hurricane Florence]",
+      "author": "NOAA",
+      "agencyTemplates": [
+        "PD-USGov-NOAA"
+      ],
+      "categories": [
+        "PD_US_NOAA",
+        "2018_satellite_pictures",
+        "Hurricane_Florence_(2018)",
+        "GOES_pictures",
+        "NESDIS_files_uploaded_by_OptimusPrimeBot"
+      ],
+      "directMediaHead": {
+        "status": 429,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": "2254"
+      }
+    },
+    {
+      "title": "File:Drought on Lake Mead (11171485533).jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Drought_on_Lake_Mead_(11171485533).jpg",
+      "width": 4368,
+      "height": 2912,
+      "mime": "image/jpeg",
+      "creator": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/27784370@N05\">U.S. Geological Survey</a> from Reston, VA, USA",
+      "credit": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/photos/usgeologicalsurvey/11171485533/\">Drought on Lake Mead</a>",
+      "license": "pd",
+      "rights": "Public domain",
+      "source": "[https://www.flickr.com/photos/usgeologicalsurvey/11171485533/ Drought on Lake Mead]",
+      "author": "[https://www.flickr.com/people/27784370@N05 U.S. Geological Survey] from Reston, VA, USA",
+      "agencyTemplates": [
+        "PD-USGov-USGS"
+      ],
+      "categories": [
+        "CC-Zero",
+        "Flickr_images_reviewed_by_FlickreviewR_2",
+        "PD_USGS",
+        "Files_uploaded_by_Artix_Kreiger",
+        "Images_from_the_United_States_Geologic_Survey_Flickr_stream",
+        "Lake_Mead",
+        "Drought_in_Nevada",
+        "2010_droughts",
+        "June_2010_in_Nevada",
+        "Lakes_during_drought"
+      ],
+      "directMediaHead": {
+        "status": 429,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": "2254"
+      }
+    },
+    {
+      "title": "File:USGS employee prepares unmanned aerial vehicle for takeoff.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:USGS_employee_prepares_unmanned_aerial_vehicle_for_takeoff.jpg",
+      "width": 4000,
+      "height": 6000,
+      "mime": "image/jpeg",
+      "creator": "Public domain.",
+      "credit": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.usgs.gov/media/images/usgs-employee-prepares-unmanned-aerial-vehicle-takeoff\">U.S. Geological Survey</a>",
+      "license": "pd",
+      "rights": "Public domain",
+      "source": "[https://www.usgs.gov/media/images/usgs-employee-prepares-unmanned-aerial-vehicle-takeoff U.S. Geological Survey]",
+      "author": "Public domain.",
+      "agencyTemplates": [],
+      "categories": [
+        "PD_USGS",
+        "Images_by_United_States_Geological_Survey",
+        "People_of_the_United_States_Geological_Survey",
+        "Delaware_River_Basin"
+      ],
+      "directMediaHead": {
+        "status": 429,
+        "contentType": "text/html; charset=utf-8",
+        "contentLength": "2254"
+      }
+    }
+  ]
+}
