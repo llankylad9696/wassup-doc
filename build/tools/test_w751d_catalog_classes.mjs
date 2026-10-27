@@ -222,12 +222,14 @@ try{
   const alphaOverlay=await qualifyCatalogItem({
     root:temp,
     item:{id:"alpha-overlay",itemHash:overlayHash,type:"component",durationSec:4,slots:[],factualSafetyNotes:["Decorative treatment only."],tags:["overlay"],category:["decorative overlay"],flags:{}},
-    registryItem:{files:[{target:"compositions/alpha-overlay.html"}]},
+    registryItem:{type:"hyperframes:component",files:[{target:"compositions/alpha-overlay.html"}]},
     installedFiles:[{path:`${overlayCache}/compositions/alpha-overlay.html`}],
     implementationHash:"0".repeat(64),
     verifyFixture:async({root})=>{
       fs.mkdirSync(overlayProject,{recursive:true});
       fs.writeFileSync(path.join(overlayProject,"index.html"),overlayIndex);
+      // W791: the harness records how it mounted the item; this stand-in records the documented component paste.
+      fs.writeFileSync(path.join(overlayProject,"catalog-mount.json"),JSON.stringify({registryType:"hyperframes:component",shape:"pasted-component"}));
       const output=path.join(overlayProject,"fixture.mp4");const rendered=renderBlack(output);
       return{status:"passed",fixtureProject:path.relative(root,overlayProject).replaceAll("\\","/"),renderPath:path.relative(root,output).replaceAll("\\","/"),renderBytes:rendered.bytes,gpu:true,browserGpu:true};
     },
