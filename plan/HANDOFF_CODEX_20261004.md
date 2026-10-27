@@ -8919,3 +8919,22 @@ Sequence:
    W794 lane (no HF identity files) may run during the rerun only if work_pulse shows headroom; else after.
 4. Update success -> collect_auto_adopt.sh -> release #1 -> titanic-works sync/adopt -> verify W772 E1-E3, W780 R5.
 5. Then W794 (if not yet), W787, W788, W790 one at a time; RENDER-SPEED-MATRIX on a free machine; draft P04->P13.
+
+## UPDATE 685 (2026-10-27 21:00 local) - official skills current; HyperFrames app inventory lane W795 running
+- User (verbatim): "make sure hyperframes and remotion work exactly as their site and docs say and aincluding anything in the
+  hyperframes app that we might want for our agent hard coded".
+- Official skill set now 7/7 current (`skills check --json`: current 7, outdated 0, missing 0): hyperframes-cli updated, figma
+  installed via `skills update figma`; project .agents/skills synced (syncProjectSkillCopies, 7 copies).
+- Root cause of the daily "skills-refresh-failed: npx not found": the CLI child inherited a PATH without the Node directory.
+  Fix 290731c64: maintenance.mjs hyperframesEnv() puts dirname(process.execPath) first on PATH for every CLI child; test_maintenance
+  covers it; maintenance.mjs now cites the CLI docs (uncited baseline 89 -> 88).
+- App facts found (b491, built 2026-10-26): vendor/ skill copies are pinned to 6f90ca15 (2026-10-14), BEFORE the 2026-10-21
+  retirement 688229314 -> stale, never install. PR 5651: the published seven are "the same seven the desktop app's Studio already
+  runs"; Studio's own copies differ (Studio-UI variants). App-only: skills/{STANDARDS.md,hf-media,lip-pass,moments,talking-head,
+  viral-clone}, shared/*.mjs, local MCP (mcp.json token, studio-port.json), agent-cli runtimes. ~/.hyperframes telemetryEnabled true.
+- W795 (Sol, codex-b, read-only facts: every app surface, licence, engine mapping, gaps with HARD-CODE vs guidance, data leaving the
+  machine, which copy is authoritative) dispatched; background task bf57jbiam; output plan/orders/W795/{facts.md,report.md} in
+  .worktrees/W795. Next on its result: director decisions + build orders (one build lane at a time) + rule_registry rows.
+- Storage: workspace 96 GB vs 43 GB budget (channels 64.5 GB = validation-episode intermediates, keep until the episode closes;
+  worktrees 17.6 GB; .worktrees/ENG-rel is clean and contained in channel/titanic-works -> retire candidate). Disk 110 GB free.
+- Chain blc302g54 still on W781 (gate tests). Wake task bjm39bkkp at 21:51.
