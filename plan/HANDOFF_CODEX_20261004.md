@@ -8709,3 +8709,14 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
   Next on success: `bash plan/tools/collect_auto_adopt.sh` -> release #1 (W611 train) -> titanic-works sync/adopt -> W772/W780 checks
   -> draft P04->P13. On failure: classify per render rule, no blind retry.
 - Lanes running: W781 (over budget, converging), W789, W782b. Held: W786, W788, W790 (capacity), W787 (after W781+W786).
+
+## UPDATE 672 (2026-10-27 16:25) - W781 done + collecting; W789 director takeover, collect queued; W786 dispatched
+- W781 lane finished; committed in worktree 24851fcda; collect running (`.tmp/collect_W781.out`). Report: plan/orders/W781/report.md
+  (2,035 grep hits remain only in immutable release tracesets/audits/compat schemas, preserved deliberately).
+- W789: lane stopped after 300+ min waiting on its 36-test run (own 1-worker grant on saturated host). Director finished it:
+  test_w761_auto_adopt classified git-heavy (pre-existing main failure of test_affected_tests_pool), new files registered in
+  gate_file_tiers (HARDCODED; release re-pin), focused tests + architecture regressions pass. Commit d554f6f1d; collect queued
+  after W781 (task b9k38vdxa; if W781 collect FAILS, stop that task - its wait loop matches its own command line).
+- W786 dispatched 14:47 (hold released 55b77874c). W782b running. Held: W788, W790 (capacity waiter bmr70te8o), W787 (after W781+W786).
+- Gated update (maintenance_daily, pid 12748): catalog items requalified 449/450, catalog index build; then remotion intake,
+  audit, fixture render regression, treatment requalification, affected tests. ETA ~19:00-19:30.
