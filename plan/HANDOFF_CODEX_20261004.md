@@ -8720,3 +8720,12 @@ NEXT: at P05 t=10m measure p05-gemini-judge calls/min (target >= 150) and NARA m
 - W786 dispatched 14:47 (hold released 55b77874c). W782b running. Held: W788, W790 (capacity waiter bmr70te8o), W787 (after W781+W786).
 - Gated update (maintenance_daily, pid 12748): catalog items requalified 449/450, catalog index build; then remotion intake,
   audit, fixture render regression, treatment requalification, affected tests. ETA ~19:00-19:30.
+
+## UPDATE 673 (2026-10-27 17:35) - user: pause lanes, land the W789 speed fix first, resume one by one
+- User (verbatim): "shouldn't other lanes pause not stop, get the speed fix through first, continue the paused lanes one by one".
+  W782b and W786 process trees SUSPENDED (NtSuspendProcess via scratchpad lane_pause.ps1; suspended twice, so resume x3);
+  PAUSED.md markers committed da8e1b52f (pulse mutes stall/overrun 6 h). Work is intact in .worktrees/W782b and .worktrees/W786.
+- Sequence: W781 collect (running) -> W789 collect (task b9k38vdxa) -> resume W786 (task b78llrdm5 does it on W789 COLLECTED.md)
+  -> W786 finish + collect -> resume W782b -> collect -> W787 (after W781+W786) -> W788 -> W790, one at a time.
+- If a resumed lane's Codex session died during the pause: take over from its worktree (as W789), no work lost. Remove each
+  PAUSED.md on resume. Capacity waiter stopped (replaced by this sequence). Gated update keeps running (main path).
