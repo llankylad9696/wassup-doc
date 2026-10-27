@@ -128,7 +128,7 @@
       "summary": "remocn: 11 registerRoot entries fail to bundle because the pinned source dependencies (@fontsource/*, @paper-design/shaders-react, culori, date-fns) are not installed; remotion-bits pinned checkout misses an import",
       "status": "ordered",
       "order": "W782b",
-      "waitingOn": "W782 collected (gate works, fails closed); W782b makes the Remotion grant matchable, allows Unlicense (ogl) and scopes exclusions per entry point; user decision pending on @paper-design/shaders-react 0.0.76 PolyForm Shield 1.0.0"
+      "waitingOn": "W782 collection (running) then W782b: Remotion grant matchable, Unlicense (ogl) allowed, PolyForm Shield grant enforced by version + licence-text hash (user accepted 2026-10-27, 35d7bf624), exclusions per entry point"
     },
     {
       "id": "W769c-REQUAL",
@@ -164,7 +164,7 @@
       "summary": "remocn pins bun.lock; Bun runtime absent, so its 11 registerRoot entries cannot install their dependencies",
       "status": "ordered",
       "order": "W782b",
-      "waitingOn": "W782 collected (gate works, fails closed); W782b makes the Remotion grant matchable, allows Unlicense (ogl) and scopes exclusions per entry point; user decision pending on @paper-design/shaders-react 0.0.76 PolyForm Shield 1.0.0"
+      "waitingOn": "W782 collection (running) then W782b: Remotion grant matchable, Unlicense (ogl) allowed, PolyForm Shield grant enforced by version + licence-text hash (user accepted 2026-10-27, 35d7bf624), exclusions per entry point"
     },
     {
       "id": "W779-BITS",
