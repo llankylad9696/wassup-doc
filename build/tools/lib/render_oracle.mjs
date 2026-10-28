@@ -1,8 +1,13 @@
 import path from "node:path";
+import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
-import {AUDIO_QA_TARGETS,measureRenderedAudio} from "./audio_qa.mjs";
+import {AUDIO_QA_TARGETS,measureRenderedAudio,measureSpeechBandLufs} from "./audio_qa.mjs";
 import {resolveHyperframesBinaries} from "./hyperframes_binaries.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
+export {auditBoundedRenderCorrection,auditRenderedBeatTiming,buildP12RenderedReviewReceipt,loadRenderedReviewPolicy,p12RenderedReviewWindows,runRenderedReviewSnapshot} from "./rendered_beat_timing.mjs";
+
+// Policy source: C:/Users/munya/.agents/skills/media-use/references/mixing.md#music-under-a-voice — measure the voice and music stems separately during narration.
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — render review consumes the documented exact-time snapshot evidence.
 
 export const RENDER_ORACLE_LIMITS = Object.freeze({silenceNoiseDb: -60, maxSilenceRunSeconds: 2.5});
 export const STATIC_HOLD_LIMITS = Object.freeze({maxDeclaredHoldSeconds: 10});
@@ -153,4 +158,55 @@ export function runChapterRenderOracle({file,renderResult=null,durationSeconds,p
   if(renderResult&&renderResult.real===false&&renderResult.gpu!==true)return {schemaVersion:"RenderOracleReportV1",scope:"chapter",ok:true,skipped:"stub-render",findings:[],exemptions:[],staticSpans:NOT_NEEDED,metrics:null};
   const binary=ffmpegPath||resolveHyperframesBinaries().ffmpegPath;
   return evaluateRenderOracle({measurement:measureRenderOracle({file,profile,durationSeconds,ffmpegPath:binary,spawn,measureAudio}),profile,scope:"chapter",staticSpanResolver});
+}
+
+export function narrationPhraseWindows(words, {startMs = 0, endMs = Infinity} = {}) {
+  if (!Array.isArray(words)) throw new TypeError("narration mix review requires current word alignment");
+  const selected = words.filter(row => Number.isInteger(row?.startMs) && Number.isInteger(row?.endMs) && row.endMs > row.startMs && row.startMs < endMs && row.endMs > startMs)
+    .map(row => ({wordId: row.wordId, text: String(row.text || ""), startMs: Math.max(startMs, row.startMs), endMs: Math.min(endMs, row.endMs)}));
+  if (selected.some(row => !row.wordId)) throw Object.assign(new TypeError("narration mix alignment contains an unbound word"), {code: "SCHEMA_MISMATCH"});
+  const phrases = [];
+  let current = null;
+  for (const word of selected) {
+    if (!current) current = {startMs: word.startMs, endMs: word.endMs, wordIds: [word.wordId]};
+    else { current.endMs = word.endMs; current.wordIds.push(word.wordId); }
+    if (/[.!?][\"'”’)]*$/.test(word.text)) { phrases.push(current); current = null; }
+  }
+  if (current) phrases.push(current);
+  return phrases.map((row, index) => ({windowId: `phrase-${String(index + 1).padStart(4, "0")}`, ...row}));
+}
+
+export function hashRenderedAudioWindow(file, {startSec = 0, durationSec, ffmpegPath = null, spawn = spawnSync} = {}) {
+  if (typeof file !== "string" || !file || typeof ffmpegPath !== "string" || !ffmpegPath || !(Number(durationSec) > 0) || !Number.isFinite(Number(startSec)) || Number(startSec) < 0)
+    throw new TypeError("audio window hashing requires a file, ffmpeg path and positive window");
+  const result = spawn(ffmpegPath, ["-hide_banner", "-loglevel", "error", "-ss", String(startSec), "-i", file, "-t", String(durationSec), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-acodec", "pcm_s16le", "-f", "s16le", "-"],
+    {encoding: null, shell: false, windowsHide: true, timeout: 120000, maxBuffer: 32 * 1024 * 1024});
+  if (result?.error || result?.status !== 0 || !Buffer.isBuffer(result.stdout) || !result.stdout.length)
+    throw Object.assign(new Error("rendered audio window hash measurement failed"), {code: "RENDER_FAILURE"});
+  return crypto.createHash("sha256").update(result.stdout).digest("hex");
+}
+
+/** Measure each aligned speech phrase on the bound voice/music stems, before P11 purges them. */
+export function measureNarrationMixWindows({voiceFile = null, musicFile = null, windows, policy, ffmpegPath = null, spawn = spawnSync, measureBand = measureSpeechBandLufs, hashWindow = hashRenderedAudioWindow} = {}) {
+  if (!Array.isArray(windows) || !policy?.narrationMix?.minimumVoiceOverMusicDb || !Array.isArray(policy?.narrationMix?.speechBandHz?.value)) throw new TypeError("narration mix window review requires phrase windows and a sourced policy");
+  const required = Number(policy.narrationMix.minimumVoiceOverMusicDb.value), speechBand = policy.narrationMix.speechBandHz.value;
+  if (!Number.isFinite(required) || required < 0 || typeof measureBand !== "function") throw new TypeError("narration mix window review policy or measurer is invalid");
+  if (!musicFile) return {schemaVersion: "NarrationMixWindowReviewV1", status: "NOT_NEEDED", ok: true, reason: "no-music-stem", findings: [], windows: []};
+  if (typeof voiceFile !== "string" || !voiceFile) throw Object.assign(new TypeError("narration mix window review has music but no bound voice stem"), {code: "MISSING_FIELD"});
+  const findings = [], measured = [];
+  for (const window of windows) {
+    if (!Number.isInteger(window?.startMs) || !Number.isInteger(window?.endMs) || window.endMs <= window.startMs || typeof window.windowId !== "string") throw Object.assign(new TypeError("narration mix phrase window is malformed"), {code: "SCHEMA_MISMATCH"});
+    const options = {ffmpegPath: ffmpegPath || undefined, spawn, startSec: window.startMs / 1000, durationSec: (window.endMs - window.startMs) / 1000, speechBand};
+    const voice = measureBand(voiceFile, options), music = measureBand(musicFile, options), voiceSpeechBandLufs = Number(voice?.lufs), musicSpeechBandLufs = Number(music?.lufs);
+    if (!Number.isFinite(voiceSpeechBandLufs) || !Number.isFinite(musicSpeechBandLufs)) throw Object.assign(new Error(`narration mix phrase ${window.windowId} has incomplete stem level measurements`), {code: "QA_BLOCK"});
+    const voiceOverMusicDb = Number((voiceSpeechBandLufs - musicSpeechBandLufs).toFixed(3));
+    const audioHashOptions = {startSec: window.startMs / 1000, durationSec: (window.endMs - window.startMs) / 1000, ffmpegPath, spawn};
+    const audioWindowHash = typeof hashWindow === "function" ? crypto.createHash("sha256").update(JSON.stringify({voice: hashWindow(voiceFile, audioHashOptions), music: hashWindow(musicFile, audioHashOptions)})).digest("hex") : null;
+    const row = {...window, voiceSpeechBandLufs, musicSpeechBandLufs, voiceOverMusicDb, requiredVoiceOverMusicDb: required, audioWindowHash,
+      measuredBy: "ffmpeg-bandpass-ebur128-stems"};
+    measured.push(row);
+    if (voiceOverMusicDb < required) findings.push({code: "NARRATION_MUSIC_MASKING", windowId: window.windowId,
+      window: {startMs: window.startMs, endMs: window.endMs}, voiceOverMusicDb, requiredVoiceOverMusicDb: required});
+  }
+  return {schemaVersion: "NarrationMixWindowReviewV1", status: findings.length ? "FAIL" : "PASS", ok: findings.length === 0, reason: null, findings, windows: measured};
 }

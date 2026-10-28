@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "RenderedReviewPolicyV1",
+  "beatTiming": {
+    "maxRevealLagSeconds": {
+      "value": 0.2,
+      "source": "C:/Users/munya/.agents/skills/hyperframes/references/motion.md#titles: whole-line blur-in is 0.13–0.2 seconds"
+    },
+    "maxDeadStillSeconds": {
+      "value": 3,
+      "source": "C:/Users/munya/.agents/skills/hyperframes/references/review.md#measure-then-look: dead_stretch warns when nothing changes for more than 3 seconds"
+    },
+    "sampleOffsetFrames": {
+      "value": 1,
+      "source": "plan/orders/W797/W797.opus.md: sample intended times plus or minus one frame"
+    }
+  },
+  "narrationMix": {
+    "minimumVoiceOverMusicDb": {
+      "value": 10,
+      "source": "C:/Users/munya/.agents/skills/media-use/references/mixing.md#music-under-a-voice: the bed is reduced to 0.3–0.4 of its level while speech is present; 10 dB is the existing engine floor and corresponds to 0.316 linear gain"
+    },
+    "speechBandHz": {
+      "value": [1000, 4000],
+      "source": "build/tools/lib/audio_qa.mjs:AUDIO_QA_TARGETS.speechBand"
+    }
+  },
+  "overlayClearance": {
+    "maxIntersectionAreaPixels": {
+      "value": 0,
+      "source": "C:/Users/munya/.agents/skills/hyperframes/references/overlays.md#where-the-video-sits: overlay rectangles must preserve the source and its subject; zero overlap is the fail-closed clearance"
+    },
+    "snapshotZoomPaddingPixels": {
+      "value": 24,
+      "source": "node_modules/hyperframes 0.8.200 snapshot CLI: --zoom selector crop metadata includes 24 CSS px padding"
+    }
+  },
+  "boundedCorrection": {
+    "frameHashMode": {
+      "value": "exact",
+      "source": "plan/orders/W795/facts.md#app-only-craft-and-lessons: repeat only the layer that missed and name the miss"
+    },
+    "audioWindowHashMode": {
+      "value": "exact",
+      "source": "plan/orders/W795/facts.md#app-only-craft-and-lessons: repeat only the layer that missed and name the miss"
+    }
+  },
+  "documentaryExemptions": {
+    "archivalHoldKind": "archival-evidence",
+    "requiresExplicitReason": true,
+    "source": "plan/orders/W797/W797.opus.md: long holds on archival evidence are a declared documentary exemption"
+  }
+}

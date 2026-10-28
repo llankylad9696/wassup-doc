@@ -10,6 +10,7 @@ import {createRequire} from "node:module";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {buildPChapterAudioPlan,chapterMasterFilter,CHAPTER_MASTER,mixPChapterAudio,parseLoudnormJson} from "./lib/p_chapter_audio.mjs";
+import {loadRenderedReviewPolicy,measureNarrationMixWindows} from "./lib/render_oracle.mjs";
 import {validateDecodedAudioIdentity} from "./p11_render_chapters.mjs";
 
 const EP_A=assertFixtureEpisode(["EP","9","45"].join("")),hash=value=>crypto.createHash("sha256").update(value).digest("hex"),summary='[Parsed_loudnorm_0 @ 0x1]\n{\n "input_i" : "-23.51",\n "input_tp" : "-5.02",\n "input_lra" : "1.50",\n "input_thresh" : "-33.81",\n "output_i" : "-14.03",\n "target_offset" : "0.03"\n}\n';
@@ -42,6 +43,11 @@ test("voice over music remediation and post-master QA",()=>{
   const root=makeTestTempDir("w446-audio-mix-");try{const f=fixture(root,{cues:[cue()]}),filters=[],stemMusic=[-25,-31],spawn=(binary,args)=>{if(binary==="ffprobe-fixture")return {status:0,stdout:JSON.stringify({format:{duration:"3.000000"},streams:[{codec_type:"audio",codec_name:"pcm_s24le",sample_rate:"48000",channels:2}]})};if(args.includes("-filter_complex")){filters.push(args[args.indexOf("-filter_complex")+1]);for(let i=0;i<args.length;i++)if(args[i]==="-c:a"&&args[i+1]==="pcm_s24le"&&args[i+2]?.endsWith(".wav"))fs.writeFileSync(args[i+2],"wav");return {status:0,stderr:""};}if(args.includes("null"))return {status:0,stderr:summary};const out=args.at(-1);fs.writeFileSync(out,"mastered");return {status:0,stderr:""};},measure=file=>{const base=path.basename(file);if(base.startsWith(".voice_stem"))return {integratedLufs:-20};if(base.startsWith(".music_stem"))return {integratedLufs:stemMusic.shift()};return {integratedLufs:-14.1,truePeakDbtp:-1.6,clipping:false,method:"fixture"};};
     const result=mixPChapterAudio({...f,spawn,measure,ffmpegPath:"ffmpeg-fixture",ffprobePath:"ffprobe-fixture"});assert.equal(result.receipt.voiceOverMusicDb,11);assert.equal(result.receipt.musicTrimDb,-6);assert.equal(result.receipt.remediated,true);assert.equal(result.receipt.master.measured.inputI,-23.51);assert.equal(result.receipt.master.mode,"two-pass-linear");assert.equal(filters.length,2);assert(filters[1].includes("volume=0.125893"));assert(!fs.readdirSync(path.join(root,"videos",EP_A,"chapters/ch-1")).some(name=>/^\.(chapter_premix|voice_stem|music_stem|chapter_mix\.)/.test(name)));
   }finally{removeTestTemp(root);}
+});
+test("chapter voice/music stems retain phrase-level rendered review hashes",()=>{
+  const windows=[{windowId:"phrase-0001",startMs:0,endMs:1000,wordIds:["w-1","w-2"]}],review=measureNarrationMixWindows({voiceFile:".voice_stem.fixture.wav",musicFile:".music_stem.fixture.wav",windows,
+    policy:loadRenderedReviewPolicy(process.cwd()),measureBand:(file)=>({lufs:file.includes("voice")?-20:-31}),hashWindow:(file,options)=>`${file}:${options.startSec}:${options.durationSec}`});
+  assert.equal(review.status,"PASS");assert.equal(review.windows[0].voiceOverMusicDb,11);assert.match(review.windows[0].audioWindowHash,/^[a-f0-9]{64}$/);
 });
 function removeTestTemp(root){removeTempDirSafe(root);}
 test("real ffmpeg chapter master",{timeout:120000},()=>{

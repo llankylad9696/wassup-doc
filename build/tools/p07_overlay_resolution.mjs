@@ -72,6 +72,8 @@ import {parsePModelJson} from "./lib/p_model_json.mjs";
 import {allocationRowForSpan,allocationRowKey} from "./lib/shot_units.mjs";
 import {editorialCallError,modelOutputFault,partRepairBlock,VALIDATION_REPAIR_TEXT} from "./p07_base_allocation.mjs";
 
+// UPSTREAM-DOCS: C:/Users/munya/.agents/skills/hyperframes/references/overlays.md — preserve source geometry and keep cards clear of protected picture regions.
+
 const PROVIDER = "claude-local";
 const MODEL = "claude-opus-5-5";
 const TASK = "p07-overlay-resolution";
@@ -260,7 +262,17 @@ function maxDensityFor(row, selected) {
   return max;
 }
 
+function protectedRegionRefs(option, trackingResult) {
+  return [...new Set([
+    ...(option.evidenceRefs || []),
+    "protected-region:caption-safe-area",
+    ...(trackingResult?.sourceMediaHash ? [`protected-region:subject:${trackingResult.sourceMediaHash}`] : []),
+    ...(option.textSourceRef ? [`protected-region:source-text:${option.textSourceRef}`] : []),
+  ])].sort();
+}
+
 function buildOverlay(option, trackingResult, selectedRows) {
+  const regionRefs = protectedRegionRefs(option, trackingResult);
   return {
     optionId: option.optionId,
     beatId: option.beatId,
@@ -271,8 +283,9 @@ function buildOverlay(option, trackingResult, selectedRows) {
     startWordId: option.startWordId,
     endWordId: option.endWordId,
     ...(option.entityId ? {entityId: option.entityId} : {}),
-    ...Object.fromEntries(["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "evidenceRefs", "dataValueBinding"]
+    ...Object.fromEntries(["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "dataValueBinding"]
       .filter(key => option[key] !== undefined).map(key => [key, structuredClone(option[key])])),
+    evidenceRefs: regionRefs,
     sourceMediaHash: trackingResult?.sourceMediaHash ?? null,
     trackerVersion: trackingResult?.trackerVersion ?? null,
     trackingResult: trackingResult ?? null,
@@ -397,8 +410,9 @@ export function validateOverlayResolution(value, context = {}) {
       if (row[key] !== option[key]) errors.push(`${label}.${key} does not match its enumerated option and current alignment`);
     }
     if ((row.entityId ?? null) !== (option.entityId ?? null)) errors.push(`${label}.entityId does not match its enumerated option`);
-    for (const key of ["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "evidenceRefs", "dataValueBinding"])
+    for (const key of ["sourceRef", "sourceContentSha256", "pairViewSha256", "rightsRef", "materializationRef", "checkRef", "textSourceRef", "dataSourceRef", "claimRef", "claimRefs", "dataValueBinding"])
       if (!sameValue(row[key] ?? null, option[key] ?? null)) errors.push(`${label}.${key} does not match its checked option lineage`);
+    if (!sameValue(row.evidenceRefs, protectedRegionRefs(option, row.trackingResult))) errors.push(`${label}.evidenceRefs do not bind its checked sources and required protected regions`);
     if (option.requiresTracking) {
       const checked = validateTrackingResult(row.trackingResult, {sourceMediaHash: option.sourceMediaHash, ...TRACKING_THRESHOLDS});
       errors.push(...checked.errors.map(error => `${label}: ${error}`));

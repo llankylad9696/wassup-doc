@@ -19,6 +19,9 @@ import {buildEditorialShots,buildHoldContext,continueHeldShots,heldUnits} from "
 import {validateOnScreenNumbers} from "./lib/onscreen_numbers.mjs";
 import {catalogIsolationCsp, materializeGenericCatalogEmission, verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 import {computeTimelineDensity,assertTimelineDensity,verifyEditRhythmPlanSources,loadEditRhythmPolicy} from "./lib/edit_rhythm.mjs";
+import {buildP10RenderedReviewIntent} from "./lib/rendered_beat_timing.mjs";
+
+// UPSTREAM-DOCS: C:/Users/munya/.agents/skills/hyperframes/references/motion.md and overlays.md — bind intended beat windows and protected picture regions before render.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCK_SCHEMA = JSON.parse(fs.readFileSync(path.join(ROOT, "build/schemas/StoryboardLockV2.schema.json"), "utf8"));
@@ -313,8 +316,31 @@ export async function produceP10(context,{generation=null}={}){
   const lookLayer=applyLookLayerToBeats({context,allocation:boundAllocation,chapters:alignment.chapters,channelIdentity:context.profile});
   const lookBound=applyLookLayerToRenderGraph({renderGraph:compiled.renderGraph,lookLayer,assetManifest:finalAssets});
   compiled.renderGraph=lookBound.renderGraph;compiled.assetClosure=lookBound.assetClosure;
-  // Preserve P07's checked content provenance in the closed graph. Keep it under treatmentParameters,
-  // whose schema permits structured values, so the graph hash and node parameter hash cover the evidence.
+  let correctionManifest=null;
+  if(generation!==null){
+    const previousRelative=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile${generation===1?"":`/g${generation-1}`}/graph.json`,
+      previousFile=path.resolve(context.root,previousRelative),rootAbs=path.resolve(context.root),relative=path.relative(rootAbs,previousFile);
+    if(relative.startsWith("..")||path.isAbsolute(relative)||!fs.existsSync(previousFile)||!fs.lstatSync(previousFile).isFile()||fs.lstatSync(previousFile).isSymbolicLink())throw Object.assign(new Error("P10 repair cannot load the immediately previous graph for a bounded change manifest"),{code:"STALE_CHECKPOINT"});
+    const previousGraph=JSON.parse(fs.readFileSync(previousFile,"utf8")),checkedPrevious=validateRenderGraph(previousGraph);
+    if(previousGraph.episodeId!==context.episode||!checkedPrevious.ok)throw Object.assign(new Error(`P10 repair previous graph is stale or invalid: ${checkedPrevious.errors.join("; ")}`),{code:"STALE_CHECKPOINT"});
+    const normalizeNode=node=>{const copy=structuredClone(node);delete copy.treatmentParametersHash;delete copy.treatmentParameters?.complianceEvidence;delete copy.treatmentParameters?.catalogSlotBindingSources;return copy;};
+    const before=new Map(previousGraph.nodes.map(node=>[node.nodeId,node])),after=new Map(compiled.renderGraph.nodes.map(node=>[node.nodeId,node])),changed=[];
+    for(const nodeId of new Set([...before.keys(),...after.keys()])){
+      const old=before.get(nodeId),next=after.get(nodeId);
+      if(old&&next&&renderGraphHash(normalizeNode(old))===renderGraphHash(normalizeNode(next)))continue;
+      const startMs=Math.min(...[old?.wordStartMs,next?.wordStartMs].filter(Number.isInteger)),endMs=Math.max(...[old?.wordEndMs,next?.wordEndMs].filter(Number.isInteger));
+      if(Number.isFinite(startMs)&&Number.isFinite(endMs)&&endMs>startMs)changed.push({nodeId,startMs,endMs});
+    }
+    const merged=[];
+    for(const row of changed.sort((a,b)=>a.startMs-b.startMs||a.endMs-b.endMs||a.nodeId.localeCompare(b.nodeId))){
+      const prior=merged.at(-1);if(prior&&row.startMs<=prior.endMs){prior.endMs=Math.max(prior.endMs,row.endMs);prior.nodeIds.push(row.nodeId);}else merged.push({startMs:row.startMs,endMs:row.endMs,nodeIds:[row.nodeId]});
+    }
+    correctionManifest={schemaVersion:"RenderedCorrectionManifestV1",generation,previousGraphHash:previousGraph.graphHash,
+      changedNodeIds:changed.map(row=>row.nodeId).sort(),touchedWindows:merged.map(row=>({...row,nodeIds:[...new Set(row.nodeIds)].sort()}))};
+  }
+  const rhythmPolicy=loadEditRhythmPolicy(context.root).policy;
+  // Preserve P07 content provenance and the P10 rendered-review intent in the closed graph. Keep both under
+  // treatmentParameters.complianceEvidence so the graph hash binds them without exposing them to renderers.
   for (const node of compiled.renderGraph.nodes || []) {
     if (node.kind !== "visual") continue;
     const beat = boundAllocation.beats.find(row => row.beatId === node.beatId && row.treatmentId === node.treatmentId &&
@@ -324,6 +350,7 @@ export async function produceP10(context,{generation=null}={}){
     const beatParameters = Object.fromEntries((beat?.parameterOptions || []).map(option => [option.name, option.value]));
     const catalogSlotBindingSources = beatParameters.catalogSlotBindingSources;
     const catalogSlotBindings = catalogSlotBindingSources && Object.fromEntries(Object.keys(catalogSlotBindingSources).map(name => [name, beatParameters[name]]));
+    const nodeCorrection=correctionManifest?.touchedWindows?.some(row=>node.wordStartMs<row.endMs&&node.wordEndMs>row.startMs)?correctionManifest:null;
     const evidence = {
       ...(catalogSlotBindings && Object.keys(catalogSlotBindings).length ? {catalogSlotBindings} : {}),
       ...(catalogSlotBindingSources ? {catalogSlotBindingSources} : {}),
@@ -332,6 +359,8 @@ export async function produceP10(context,{generation=null}={}){
       ...(overlay?.dataValueBinding ? {dataValueBinding: overlay.dataValueBinding} : {}),
       ...(overlay?.evidenceRefs ? {evidenceRefs: overlay.evidenceRefs} : {}),
       ...(overlay?.claimRefs ? {claimRefs: overlay.claimRefs} : {}),
+      renderedReviewIntent: buildP10RenderedReviewIntent({node,alignment,rhythmPolicy,deliveryProfile:context.deliveryProfile?.profile,overlay,checks,
+        treatment:(selectionRegistry.treatments||[]).find(row=>row.id===node.treatmentId)||null,correctionManifest:nodeCorrection}),
     };
     if (!Object.keys(evidence).length) continue;
     // The source map is compile-time evidence, not a renderer parameter. Keep it in the graph's
@@ -356,7 +385,7 @@ export async function produceP10(context,{generation=null}={}){
   if(sha256File(path.resolve(context.root,narrationPath))!==audioInput.audioSha256)throw Object.assign(new Error("P10 retained narration bytes differ from the P02 audio envelope"),{code:"STALE_CHECKPOINT"});
   const base=`build/runtime/pipeline/${context.episode}/runs/${context.runId}/compile${generation?`/g${generation}`:""}`;
   const chapterSet=buildPChapterInputIndex({context,renderGraph:compiled.renderGraph,assetClosure:compiled.assetClosure,alignment,alignmentBinding,deliveryProfile:profile,assetManifest:finalAssets,allocation:boundAllocation,overlays,audio,excerptCredits,syntheticLabels,excerptWindows,chapterDir:`${base}/chapters`});
-  const rhythmPolicy=loadEditRhythmPolicy(context.root).policy,treatmentCategories=Object.fromEntries(registry.treatments.map(row=>[row.id,row.category||row.family||row.kind||""]));
+  const treatmentCategories=Object.fromEntries(registry.treatments.map(row=>[row.id,row.category||row.family||row.kind||""]));
   const densityReport=computeTimelineDensity({episodeId:context.episode,rhythmPlan,allocation:boundAllocation,overlays,renderGraph:compiled.renderGraph,requirements:p03Opportunities,treatmentCategories,policy:rhythmPolicy});
   try{assertTimelineDensity(densityReport);}catch(error){error.densityReport=densityReport;throw error;}
   return {outputs:[{role:"treatment-fallbacks",relativePath:`${base}/treatment_fallbacks.json`,payload:treatmentFallbacks.receipt,schema:"TreatmentFallbackReceiptV1"},{role:"treatment-usage",relativePath:`build/retention/treatment_usage/${context.profile.channelId}/${context.episode}/${context.runId}.json`,payload:treatmentUsage,schema:"TreatmentUsageRecordV1"},{role:"lock",relativePath:`${base}/lock.json`,payload:compiled.lock,schema:"StoryboardLockV2"},{role:"graph",relativePath:`${base}/graph.json`,payload:compiled.renderGraph,schema:"RenderGraphV2"},{role:"density-report",relativePath:`${base}/timeline_density_report.json`,payload:densityReport,schema:"TimelineDensityReportV1"},{role:"closure",relativePath:`${base}/closure.json`,payload:compiled.assetClosure,schema:"AssetClosureV1"},{role:"census",relativePath:`${base}/census.json`,payload:renderCensus,schema:"SelectedMediaCensusV3"},{role:"chapter-input",relativePath:`${base}/chapter_input_index.json`,payload:chapterSet.index,schema:"PChapterInputIndexV1"},...chapterSet.children.map(row=>({role:`chapter-input:${row.payload.chapterId}`,relativePath:`${base}/chapters/${row.payload.chapterId}.json`,payload:row.payload,schema:row.schema})),{role:"retained-audio-binding",relativePath:`${base}/alignment_binding.json`,payload:alignmentBinding,schema:"P02NarrationAlignmentV1"},{role:"media-enhancement",relativePath:`${base}/media_enhancement.json`,payload:enhanced.provenance,schema:"MediaEnhancementV1"},{role:"enhanced-assets",relativePath:`${base}/enhanced_assets.json`,payload:finalAssets,schema:"AssetMaterializationManifestV1"},{role:"still-derivations",relativePath:`${base}/still_derivations.json`,payload:stillDerivations,schema:"StillDerivationSetV1"}],workUnits:[]};
