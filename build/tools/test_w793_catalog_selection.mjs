@@ -105,7 +105,7 @@ assert.deepEqual(buildCatalogVariableValues({variables:[{id:"accent",type:"color
 const componentMarkup=registryComponentMarkup({sourceHtml:"<html><body><template><main>{{text.agent_name}} {{brand.accent}}</main></template></body></html>",id:"agent-cursor",beatId:"beat-fixture",version:"0.8.200",itemHash:"1".repeat(64),slots:{text:{agent_name:"Captured agent"}},brandTokens,startSec:0,durationSec:5,track:2,width:1080,height:1080,variables:componentVars});
 assert.deepEqual(JSON.parse(attrs(componentMarkup.markup)["data-variable-values"]),componentValues);
 assert.match(componentMarkup.markup,/data-variable-values='/);
-assert.match(componentMarkup.markup,/\{\{text\.agent_name\}\}/,"declared-variable source content stays data-driven instead of being copied-substituted");
+assert.match(componentMarkup.sceneHtml,/\{\{text\.agent_name\}\}/,"declared-variable source content stays data-driven instead of being copied-substituted (W798b: inside the scene file)");
 
 function cacheItem(root,{id,type,variables,html,dimensions={width:1080,height:1080},duration=9}={}){
   const itemHash=sha(`${id}\n${type}\n${html}`),base=`build/runtime/catalog-cache/${id}@${itemHash}`,htmlPath=type==="block"?`compositions/${id}.html`:`compositions/components/${id}.html`;

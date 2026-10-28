@@ -171,10 +171,10 @@ async function main(){
   const blockProjectHtml=fs.readFileSync(path.join(blockProject,"index.html"),"utf8");
   const blockMount=(/data-composition-src="([^"]+)"[\s\S]*?data-composition-id="w771-block"|data-composition-id="w771-block"[\s\S]*?data-composition-src="([^"]+)"/i).exec(blockProjectHtml);
   assert(blockMount,"a block mounts through data-composition-src");
-  assert.match(blockProjectHtml,/id="w771-block" class="clip" data-composition-id="w771-block"[^>]*data-composition-src=/,"the host id matches the scene id and timeline key even when the CSS root has its own id");
-  assert.match(blockProjectHtml,/data-composition-id="w771-block"[^>]*data-composition-src="compositions\/w771-block\.html"[^>]*data-start="0"[^>]*data-duration="4"/i);
-  const blockValues=JSON.parse(htmlAttribute(blockProjectHtml,"data-variable-values"));
-  assert.equal(blockValues.title,"VALUE","a content variable is bound to its declared default through data-variable-values (item judged as designed)");assert.equal(blockValues.ink,"#f4f4f1","style controls are bound from their declared default");
+  assert.match(blockProjectHtml,/data-composition-id="w771-block" data-composition-src="compositions\/w771-block\.html" data-duration="4" data-width="1920" data-height="1080"/i,"block host uses the bare add --json shape at native dimensions");
+  const blockHostTag=/\bdata-composition-id="w771-block"[^>]*>/i.exec(blockProjectHtml)?.[0];
+  assert(blockHostTag,"block host is present in the fixture root");
+  assert.doesNotMatch(blockHostTag,/data-start=|data-track-index=|data-variable-values=/,"fixture block host keeps the captured add --json attributes");
   const blockMountEvidence=readJson(path.join(blockProject,"catalog-mount.json"));
   assert.equal(blockMountEvidence.shape,"subcomposition");assert.equal(blockMountEvidence.ground.color,"#111318");
   assert.match(fs.readFileSync(path.join(blockProject,"compositions/w771-block.html"),"utf8"),/"ink"[^}]*"default":"#f4f4f1"|"default":"#f4f4f1"[^}]*"role":"style"/);
@@ -185,11 +185,11 @@ async function main(){
   const template=fixtureInput("w771-template-subcomposition","template-subcomposition.html","template-subcomposition.registry-item.json","block","A template-backed block with a root that fills the clip.");
   const templateProject=createCatalogFixtureProject({root,item:template.item,slots:{timing:{startSec:0,durationSec:4}},brandTokens:{background:"#fcfcfd",foreground:"#18181b"},installedFiles:template.installedFiles,targetDirectory:"build/runtime/catalog-fixtures/projects/w771-template-unit"});
   const templateProjectHtml=fs.readFileSync(path.join(templateProject,"index.html"),"utf8");
-  assert.match(templateProjectHtml,/id="w771-template-subcomposition" class="clip" data-composition-id="w771-template-subcomposition"[^>]*data-composition-src=/,"template sub-composition host id matches its scene id while #root remains the authored inner CSS root");
+  assert.match(templateProjectHtml,/data-composition-id="w771-template-subcomposition" data-composition-src="compositions\/components\/w771-template-subcomposition\.html" data-duration="4" data-width="1920" data-height="1080"/,"template sub-composition host follows add --json while #root remains the authored inner CSS root");
   removeWithin(path.join(root,"build/runtime/catalog-fixtures/projects"),templateProject);
 
   const pastedId="w791-component-with-composition-id",pastedHash=hash(pastedId);
-  const pastedHtml=write(`sources/${pastedId}.html`,`<!doctype html><html><head><style>#root{color:#111}</style></head><body><section id="root" data-composition-id="${pastedId}"><h1>Component pasted into host</h1></section><script>tl.to("#root",{opacity:1,duration:endTime-startTime});</script></body></html>`);
+  const pastedHtml=write(`sources/${pastedId}.html`,`<!doctype html><html><head><style>#root{color:#111}</style></head><body><!-- Timeline integration:\n * tl.to("#root",{opacity:1,duration:endTime-startTime});\n --><section id="root" data-composition-id="${pastedId}"><h1>Component pasted into host</h1></section></body></html>`);
   const pastedRegistry={name:pastedId,type:"hyperframes:component",duration:4,dimensions:{width:1280,height:720},variables:[],files:[{target:`compositions/components/${pastedId}.html`,type:"text/html"}]};
   const pastedRegistryPath=write(`sources/${pastedId}.registry-item.json`,JSON.stringify(pastedRegistry));
   const pastedProject=createCatalogFixtureProject({root,item:{id:pastedId,type:"component",itemHash:pastedHash,version:"fixture-v1",durationSec:4,flags:{}},slots:{timing:{startSec:0,durationSec:4}},brandTokens:{background:"#fcfcfd",foreground:"#18181b"},installedFiles:[{path:`compositions/components/${pastedId}.html`,sourcePath:relative(pastedHtml)},{path:"registry-item.json",sourcePath:relative(pastedRegistryPath)}],targetDirectory:"build/runtime/catalog-fixtures/projects"});
@@ -197,8 +197,12 @@ async function main(){
   assert.equal(pastedEvidence.sourceShape.kind,"subcomposition","the separately named source probe retains the source's own composition declaration");
   assert.equal(pastedEvidence.shape,"pasted-component","the declared registry component type selects the production paste path");
   assert.match(pastedProjectHtml,/data-catalog-type="component"/);
-  assert.doesNotMatch(pastedProjectHtml,/data-composition-src=/,"a component containing data-composition-id is still pasted rather than mounted as a block");
-  assert.match(pastedProjectHtml,/const tl=gsap\.timeline\(\{paused:true\}\)[\s\S]*tl\.to\(/,"the component's timeline recipe is installed on the host timeline");
+  assert.match(pastedProjectHtml,/data-composition-src="compositions\/w791-component-with-composition-id-[a-f0-9]{12}\.html"/);
+  assert.doesNotMatch(pastedProjectHtml,/Component pasted into host|tl\.to\(/,"root chapter contains only the timed component scene host");
+  const pastedScenePath=/data-composition-src="([^"]+)"/.exec(pastedProjectHtml)?.[1];
+  assert(pastedScenePath,"component scene host points to its generated sub-composition");
+  const pastedScene=fs.readFileSync(path.join(pastedProject,pastedScenePath),"utf8");
+  assert.match(pastedScene,/^<template>[\s\S]*Component pasted into host[\s\S]*const tl\s*=\s*window\.__timelines\[sceneId\]\s*\|\|\s*gsap\.timeline\(\{paused:true\}\)[\s\S]*tl\.to\("#root"/);
   removeWithin(path.join(root,"build/runtime/catalog-fixtures/projects"),pastedProject);
 
   const recipeMechanical=catalogMechanicalCriteria({item:recipe.item,html:recipeHtml,registryItem:recipe.registryItem});

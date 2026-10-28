@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "itemId": "carousel-orbit-2",
+  "itemHash": "47850a48619db847e913c5368e935a3947436b4edf0908f7b2dc764b44dceae4",
+  "cliVersion": "0.8.200",
+  "host": {
+    "matchesCapturedAddJsonSnippet": true,
+    "nativeSize": "1920x1080"
+  },
+  "fixtureRoute": {
+    "builder": "writeCatalogMountProject (catalog_mount_harness.mjs)",
+    "command": "hyperframes snapshot --at 0.3,1.98,3.96,5.4 --json --no-end --output snapshots",
+    "snapshotsGeneratedIn": "temporary worktree runtime; PNGs removed after evidence capture"
+  },
+  "normalization": {
+    "reason": "The docs-route PNG has a static 18-pixel top band absent from fixture snapshots; cropping it aligns the composition pixels.",
+    "docsCrop": {
+      "left": 0,
+      "top": 18,
+      "width": 1920,
+      "height": 1062
+    },
+    "fixtureCrop": {
+      "left": 0,
+      "top": 0,
+      "width": 1920,
+      "height": 1062
+    },
+    "pixelFormat": "RGB"
+  },
+  "frames": [
+    {
+      "timestampSec": 0.3,
+      "docsRoute": {
+        "pngSha256": "250a51596cfb5e4b8c3f4c8d249436ced82ee610fd9af6ca2010520a7cad5f88",
+        "contentSha256": "d577bb9288357b00f66ea4626c2e7f8cff9358e82be8736b5d56db32cd28dfb7"
+      },
+      "fixture": {
+        "pngSha256": "96c6c0d5c51440c38fb642803947546e74decb4eba4ca2d6452b72aacf4dda5b",
+        "contentSha256": "d577bb9288357b00f66ea4626c2e7f8cff9358e82be8736b5d56db32cd28dfb7"
+      },
+      "comparison": {
+        "exactContent": true,
+        "differentChannelBytes": 0,
+        "totalChannelBytes": 6117120,
+        "psnrDb": null
+      },
+      "docsRouteFirstSecondSame": true
+    },
+    {
+      "timestampSec": 1.98,
+      "docsRoute": {
+        "pngSha256": "8371f0155c24a2a42f4d66115fc6e1dd04f956e3f9277e820b3499b5ff128c60",
+        "contentSha256": "53b7efe3afdc70a964ffa198acbb3de4fa1b1ae599389a810bbe571f135612a5"
+      },
+      "fixture": {
+        "pngSha256": "fbc8d12d9151df0bc62149b9b62adf17ed0f5f73e8b832875b9f8e770c901799",
+        "contentSha256": "53b7efe3afdc70a964ffa198acbb3de4fa1b1ae599389a810bbe571f135612a5"
+      },
+      "comparison": {
+        "exactContent": true,
+        "differentChannelBytes": 0,
+        "totalChannelBytes": 6117120,
+        "psnrDb": null
+      },
+      "docsRouteFirstSecondSame": true
+    },
+    {
+      "timestampSec": 3.96,
+      "docsRoute": {
+        "pngSha256": "777b8d8e41bdd7b049f7950ff894f57452183e84fde8dbba2d7080b27802220b",
+        "contentSha256": "c8b0e420e6ad9e7cdf58870401b51661ec3ea34759af7f32db72892cdb7a35a6"
+      },
+      "fixture": {
+        "pngSha256": "2bb24139fda01d21954d3850d52d68c2ae25b25f07127953513710726aca729d",
+        "contentSha256": "c8b0e420e6ad9e7cdf58870401b51661ec3ea34759af7f32db72892cdb7a35a6"
+      },
+      "comparison": {
+        "exactContent": true,
+        "differentChannelBytes": 0,
+        "totalChannelBytes": 6117120,
+        "psnrDb": null
+      },
+      "docsRouteFirstSecondSame": true
+    },
+    {
+      "timestampSec": 5.4,
+      "docsRoute": {
+        "pngSha256": "bb8d78954d9a1cec3dc02d9c6ecfe53a2d29911188d5ac61763876dad204da24",
+        "contentSha256": "f1a1a80bd3151a78e7e6bfb5de6fd9648314c507069d73e5a5bbda2fee7e1c5f"
+      },
+      "fixture": {
+        "pngSha256": "192be86d97b2291ef319610d31bf3b810948c4a7a04ebdc1e325cd82f593428e",
+        "contentSha256": "f1a1a80bd3151a78e7e6bfb5de6fd9648314c507069d73e5a5bbda2fee7e1c5f"
+      },
+      "comparison": {
+        "exactContent": true,
+        "differentChannelBytes": 0,
+        "totalChannelBytes": 6117120,
+        "psnrDb": null
+      },
+      "docsRouteFirstSecondSame": true
+    }
+  ]
+}

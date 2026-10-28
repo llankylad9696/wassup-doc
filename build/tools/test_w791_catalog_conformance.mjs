@@ -17,10 +17,10 @@ const hash=value=>sha256(String(value));
 const write=(relative,value)=>{const file=path.join(temp,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:`${JSON.stringify(value,null,2)}\n`);return file;};
 
 try{
-  // A component's nested composition id is source evidence; the declared registry type selects P11's paste helper.
+  // A component is materialized inside a scene sub-composition with a timed host in the root.
   const componentId="w791-paste-component",componentProject=path.join(temp,"component-project");
   fs.mkdirSync(path.join(componentProject,"compositions","components"),{recursive:true});
-  const componentHtml=`<!doctype html><html><head><style>#root{color:#222}</style></head><body><section id="root" data-composition-id="${componentId}"><h1>Host pasted component</h1></section><script>tl.to("#root",{opacity:1,duration:endTime-startTime});</script></body></html>`;
+  const componentHtml=`<!doctype html><html><head><style>#root{color:#222}</style></head><body><!-- Timeline integration:\n * tl.to("#root",{opacity:1,duration:endTime-startTime});\n --><section id="root" data-composition-id="${componentId}"><h1>Host pasted component</h1></section></body></html>`;
   fs.writeFileSync(path.join(componentProject,"compositions","components",`${componentId}.html`),componentHtml);
   const variables=[{id:"title",type:"string",role:"content",default:"Example title",maxLength:32},{id:"accent",type:"enum",role:"style",default:"violet",options:[{value:"violet"},{value:"amber"}]},{id:"mood",type:"enum",role:"style",default:"calm",options:[{value:"calm"},{value:"bright"}]}];
   const controlValues=registryFixtureVariableValues(variables,{accent:"amber"});
@@ -31,8 +31,11 @@ try{
   assert.equal(mountEvidence.sourceShape.kind,"subcomposition","standalone source probe remains separately recorded");
   assert.equal(mountEvidence.variables.boundValues.accent,"amber");assert.equal(mountEvidence.variables.boundValues.mood,"calm");
   assert.match(host,/data-catalog-type="component"/);
-  assert.doesNotMatch(host,/data-composition-src=/,"the component is pasted instead of being treated as a sub-composition");
-  assert.match(host,/const tl=gsap\.timeline\(\{paused:true\}\)[\s\S]*tl\.to\(/,"the component recipe is installed on the host timeline");
+  assert.match(host,/data-composition-src="compositions\/w791-paste-component-[a-f0-9]{12}\.html"/);
+  assert.doesNotMatch(host,/Host pasted component|tl\.to\(/,"root chapter contains only the timed scene host");
+  const scene=fs.readFileSync(path.join(componentProject,mountEvidence.scenePath),"utf8");
+  assert.match(scene,/^<template>[\s\S]*Host pasted component[\s\S]*const tl\s*=\s*window\.__timelines\[sceneId\]\s*\|\|\s*gsap\.timeline\(\{paused:true\}\)[\s\S]*tl\.to\("#root"/);
+  assert.doesNotMatch(scene,/Timeline integration:/i);
 
   // Style controls survive in the contract and bind defaults/brand values without creating content or factual data slots.
   const styleOnly=variables.slice(1);
@@ -97,5 +100,5 @@ try{
   const batchResult=catalogQualify(batchRoot,batchItems.map(item=>item.id),fakeSpawn,{implementationHash:batchHash});
   assert.equal(batchResult.status,"passed");assert.equal(batchResult.batches,3,"fifty-one items complete in three bounded batches");assert.equal(batchCalls.length,3);
 
-  console.log("test_w791_catalog_conformance: PASS (registry-type component paste, role-aware controls, strict check JSON, WebGPU device cause, per-item resume, bounded auto-adopt batches)");
+  console.log("test_w791_catalog_conformance: PASS (component scene-host route, role-aware controls, strict check JSON, WebGPU device cause, per-item resume, bounded auto-adopt batches)");
 }finally{removeTempDirSafe(temp,{allowedRoot:testTempRoot});}

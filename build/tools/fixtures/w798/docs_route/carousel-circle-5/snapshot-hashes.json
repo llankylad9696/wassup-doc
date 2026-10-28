@@ -1,0 +1,42 @@
+{
+    "secondRun":  true,
+    "cliVersion":  "0.8.200",
+    "schemaVersion":  1,
+    "itemId":  "carousel-circle-5",
+    "itemHash":  "d5c985d11032d97416a5c78f53ba35d58c91da43e89fea704dcfe811f6bf4ac5",
+    "frames":  [
+                   {
+                       "timestampSec":  0.3,
+                       "firstSha256":  "1f086295793a88f1ab0c6c05cfd4345a8dd3394b43ec1daa2e68040bcfa891a2",
+                       "secondSha256":  "1f086295793a88f1ab0c6c05cfd4345a8dd3394b43ec1daa2e68040bcfa891a2",
+                       "same":  true
+                   },
+                   {
+                       "timestampSec":  1.98,
+                       "firstSha256":  "69d62cdbbd0fd38615262943780cfa32222d7eeb8d608d4c701b96047ef6fbe3",
+                       "secondSha256":  "018c76ac3a9f99630e5e0fa8a4e8857b60d3661bdeb2d9f4f3d0ff4e344c037a",
+                       "same":  false
+                   },
+                   {
+                       "timestampSec":  3.96,
+                       "firstSha256":  "6ad4fcd9d07b7ad7ae72f4341fddaf5ba54297a18f73c133ddcbe6216ed17b07",
+                       "secondSha256":  "83186d84afe7e18a52094f23976613e952f110d0957d826323e5d90823a61601",
+                       "same":  false
+                   },
+                   {
+                       "timestampSec":  5.4,
+                       "firstSha256":  "2a1a2bda441c209d7574613cb0f0c1e29c19d3b473dcd1bdf0a98d71dedf7747",
+                       "secondSha256":  "a10b18c27324cfbd1fc96d1d49e9c5cacbad8b9497723838fb3ac66c6190974c",
+                       "same":  false
+                   }
+               ],
+    "command":  "hyperframes snapshot --at 0.3,1.98,3.96,5.4 --json --no-end --output snapshots/<first|second>",
+    "deterministic":  false,
+    "firstRun":  true,
+    "times":  [
+                  "0.3",
+                  "1.98",
+                  "3.96",
+                  "5.4"
+              ]
+}

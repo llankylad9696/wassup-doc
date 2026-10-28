@@ -21,6 +21,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/catalog_mount_harness.mjs",
   "build/tools/lib/catalog_visual_review.mjs",
   "build/tools/test_w771_catalog_harness.mjs",
+  // W798: pinned HyperFrames init scaffolds and their catalog-fixture conformance proof.
+  "build/tools/fixtures/w798/landscape.html",
+  "build/tools/fixtures/w798/portrait.html",
+  "build/tools/fixtures/w798/square.html",
+  "build/tools/test_w798_fixture_scaffold.mjs",
   // W769: Remotion catalog source (intake config/runner, row shape, sidecar renderer, qualification judge) and its test.
   "build/config/remotion_library_intake.json",
   "build/tools/remotion_library_intake.mjs",
