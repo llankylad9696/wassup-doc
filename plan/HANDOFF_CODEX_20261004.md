@@ -9048,3 +9048,10 @@ Sequence:
 - Background bcscg2xwm: collect --merge W798 59b4f1f6f -> ledger running -> maintenance_daily (outputs .tmp/maint/daily_0208b.*).
   Bridge watcher bri2ew9rr (600 min). Answer tie-breaks with bridge-haiku (brief needs Files:/Budget:/Stop: lines).
 - Known non-blocking: test_treatment_ranking stale pre-v3 essentialRules contract (needs its own small order).
+
+## UPDATE 696 (2026-10-28 ~07:15 local) - W798 collect retried after test fix-forward
+- First W798 collect: COLLECT_NEW_FAILURE test_w751d_catalog_classes + test_w793_catalog_selection (assertions expected the
+  component markup inline in the root; W798b moved it into the scene file). Fixed forward in .worktrees/W798 (4faa16582): w751d
+  asserts the timed scene host + <template> scene file; w793 asserts declared-variable content in sceneHtml. Both pass.
+- Background b52spelve: collect --merge W798 4faa16582 -> ledger running -> maintenance_daily (.tmp/maint/daily_0208b.*).
+  Bridge watcher bri2ew9rr still up.
