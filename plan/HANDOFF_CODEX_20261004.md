@@ -9096,3 +9096,11 @@ Sequence:
 - Background task: collect --merge W799 250f6faab -> ledger running (budgetMin 480) -> maintenance_daily
   (.tmp/maint/daily_0210b.{json,err}). Bridge watcher bri2ew9rr still up (until ~16:45); restart if it has exited.
 - Also running: W797 (build lane), W800 (facts lane).
+
+## UPDATE 702 (2026-10-28 ~09:50 local) - W800 facts collected; selection redesign W801-W805 decided; W801 held behind W797
+- W800 (Sol): 448 catalog rows, 178 posters / 147 videos, no preview licence field; gaps G1-G7 with citations
+  (plan/orders/W800/facts.md). DECISIONS row "Intelligent visual selection follows the official HyperFrames film-planning route".
+- W801 written (information shape first; official explainer vocabulary) + W801.opus.md holds decisions for W801-W805; HELD behind
+  W797. W802-W805 orders to be written from that spec as each predecessor lands.
+- Open user choice for W805: new subjective P12 bans channel-wide automatically, or only after the user's yes.
+- Running: update rerun chain (W799 collect -> maintenance_daily), W797 lane.
