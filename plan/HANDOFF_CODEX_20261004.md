@@ -9104,3 +9104,13 @@ Sequence:
   W797. W802-W805 orders to be written from that spec as each predecessor lands.
 - Open user choice for W805: new subjective P12 bans channel-wide automatically, or only after the user's yes.
 - Running: update rerun chain (W799 collect -> maintenance_daily), W797 lane.
+
+## UPDATE 703 (2026-10-28 ~10:15 local) - user "yes": W806 speed / W807 skill audit / W808 per-stage skills; research done
+- DECISIONS rows: P12 bans channel-wide automatically with evidence (user); speed/skills plan + lane order (user "yes").
+- Research (cited in chat): HyperFrames 0.8.201-0.8.210 notes (check catches lost audio 0.8.206; full-frame cover fails 0.8.210;
+  stalled capture fails in minutes 0.8.204; hosted HyperFrames MCP in official registry 0.8.207); Remotion official skills
+  (remotion-best-practices umbrella; no render-verification step, so our qualification/P12 stay); Anthropic Agent Skills
+  progressive disclosure -> per-stage deterministic skill manifest (W808).
+- Orders: W806 (HELD until W797 collected + current update finishes), W807 (Sol facts, dispatched now), W808 to be written after
+  W807 facts. Lane order: W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
+- Running: gated update rerun (0.8.210), W797 lane, W807 lane.
