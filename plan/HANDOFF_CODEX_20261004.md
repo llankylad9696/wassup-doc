@@ -9154,3 +9154,4 @@ Sequence:
   config-policy-rendered-review-policy (+ configCoverage), tiers, affected rows; governance tests pass. Sha a0147900d.
 - Background: `collect_lane.sh --merge W797 a0147900d` (.tmp/collect_W797.out). W806 lane running (dispatch.out/lane.log).
 - Next: W806 review -> collect -> gated update rerun (canary) -> release #1; then W801 -> W808 -> W802..W805 -> W794.
+- W797 collect 1: COLLECT_CONFLICT affected_tests.json (director had reformatted the whole file); resolved with main's file + additive rows (c8f9b8866); recollect running. Lesson: shared JSON maps are edited by exact-substring insertion only, never re-serialised.
