@@ -9136,3 +9136,14 @@ Sequence:
   modelled on this structure) and W804/W805 (measured series checks vs reference). Record in DECISIONS when W808 is revised.
 - Update rerun: 49 items requalified by 10:49 (16 PASS / 33 FAIL), ~75 items/h -> ETA ~16:00. Bridge tie-breaks answered.
 - W806 speed fix NOT landed: HELD until W797 + this update finish (it changes the files the update is using).
+
+## UPDATE 706 (2026-10-28 ~11:20 local) - update PAUSED (user); W806 rewritten to the official quality bar and dispatched
+- User asked to pause the failing update and do the speed fix, and whether we follow the official docs. Director stopped the rerun
+  (taskkill maintenance_daily tree) at 50 items (16 PASS / 33 FAIL); retired candidate worktree + branch auto/adopt-20261028.
+- Root cause of the high FAIL rate: our harness departs from hyperframes-registry/references/component-quality-bar.md (check used as
+  an item gate; components mounted as scene sub-compositions; every item rendered + reviewed). W806 now implements that audit
+  exactly + JIT qualification + canary gate + narrow identity + collect test reuse + lane "Skills read" proof. DECISIONS row
+  "Catalog qualification = the official component-quality-bar audit".
+- Codex lanes now have figma + 10 official remotion-* skills in ~/.codex/skills (copied).
+- Running: W797 lane, W806 lane (parallel; no shared files). Ledger HF-UPDATE -> ordered W806. After W806: rerun the gated update
+  (now canary-gated), release #1.
