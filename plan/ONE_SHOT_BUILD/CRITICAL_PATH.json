@@ -14,8 +14,9 @@
       },
       "budgetHours": 1,
       "lanes": [],
-      "status": "IN_PROGRESS",
-      "checkpointStartedAt": "2026-10-28T13:30:00+02:00"
+      "status": "DONE",
+      "checkpointStartedAt": "2026-10-28T13:30:00+02:00",
+      "doneSha": "634a2b4d2"
     },
     {
       "id": "CP2",
@@ -27,7 +28,8 @@
       },
       "budgetHours": 1,
       "lanes": [],
-      "status": "TODO"
+      "status": "IN_PROGRESS",
+      "checkpointStartedAt": "2026-10-28T13:58:00+02:00"
     },
     {
       "id": "CP3",
