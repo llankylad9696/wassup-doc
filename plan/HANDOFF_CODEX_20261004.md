@@ -9155,3 +9155,4 @@ Sequence:
 - Background: `collect_lane.sh --merge W797 a0147900d` (.tmp/collect_W797.out). W806 lane running (dispatch.out/lane.log).
 - Next: W806 review -> collect -> gated update rerun (canary) -> release #1; then W801 -> W808 -> W802..W805 -> W794.
 - W797 collect 1: COLLECT_CONFLICT affected_tests.json (director had reformatted the whole file); resolved with main's file + additive rows (c8f9b8866); recollect running. Lesson: shared JSON maps are edited by exact-substring insertion only, never re-serialised.
+- 2026-10-28 12:16 W797 COLLECT_OK (only pre-existing w358). Waiting on user yes/no: drop catalogue pre-qualification (update gate = install + tests + canary episode render; publisher mechanical pass as filter; in-context verification via W802 preview render + P11/P12); W806 would be trimmed.
