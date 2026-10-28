@@ -9074,3 +9074,9 @@ Sequence:
   font dedupe after the pool), and bounded retry ONLY on the CLI's own download-timeout error. Collect ONLY after the user approves
   (record the quote in DECISIONS), then rerun the gated update.
 - Main path blocked on that approval. Next build lane after W799 (one at a time): W797, then W794.
+
+## UPDATE 699 (2026-10-28 ~08:35 local) - W799 built (awaiting approval); W797 lane running
+- W799 lane done: tests + affected 8/0 pass; committed in .worktrees/W799 at 250f6faab. COLLECT ONLY after the user approves:
+  record the quote in DECISIONS + plan/orders/W799/COLLECTED.md, `bash plan/tools/collect_lane.sh --merge W799 250f6faabf3f6c28d07bec076c367a6851f13cdd`,
+  then rerun `node build/tools/maintenance_daily.mjs` (bridge watcher bri2ew9rr may have expired; restart it).
+- W797 (rendered review G1/G9/G4/G10 + P12 reviewer handoff) dispatched now (disjoint from W799/update files).
