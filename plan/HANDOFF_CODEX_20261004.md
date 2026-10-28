@@ -9147,3 +9147,10 @@ Sequence:
 - Codex lanes now have figma + 10 official remotion-* skills in ~/.codex/skills (copied).
 - Running: W797 lane, W806 lane (parallel; no shared files). Ledger HF-UPDATE -> ordered W806. After W806: rerun the gated update
   (now canary-gated), release #1.
+
+## UPDATE 707 (2026-10-28 ~11:35 local) - W797 built + director rows; collect running; W806 lane running
+- W797 lane done (focused tests pass; affected 266/2 = w769 pool timeout + w358 pending requalification). Director added in the
+  worktree: rule rows rendered-beat-timing, narration-mix-window-review, overlay-clearance-rendered, bounded-render-correction,
+  config-policy-rendered-review-policy (+ configCoverage), tiers, affected rows; governance tests pass. Sha a0147900d.
+- Background: `collect_lane.sh --merge W797 a0147900d` (.tmp/collect_W797.out). W806 lane running (dispatch.out/lane.log).
+- Next: W806 review -> collect -> gated update rerun (canary) -> release #1; then W801 -> W808 -> W802..W805 -> W794.
