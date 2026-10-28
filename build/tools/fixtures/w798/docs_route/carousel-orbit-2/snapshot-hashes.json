@@ -1,0 +1,42 @@
+{
+    "secondRun":  true,
+    "cliVersion":  "0.8.200",
+    "schemaVersion":  1,
+    "itemId":  "carousel-orbit-2",
+    "itemHash":  "47850a48619db847e913c5368e935a3947436b4edf0908f7b2dc764b44dceae4",
+    "frames":  [
+                   {
+                       "timestampSec":  0.3,
+                       "firstSha256":  "250a51596cfb5e4b8c3f4c8d249436ced82ee610fd9af6ca2010520a7cad5f88",
+                       "secondSha256":  "250a51596cfb5e4b8c3f4c8d249436ced82ee610fd9af6ca2010520a7cad5f88",
+                       "same":  true
+                   },
+                   {
+                       "timestampSec":  1.98,
+                       "firstSha256":  "8371f0155c24a2a42f4d66115fc6e1dd04f956e3f9277e820b3499b5ff128c60",
+                       "secondSha256":  "8371f0155c24a2a42f4d66115fc6e1dd04f956e3f9277e820b3499b5ff128c60",
+                       "same":  true
+                   },
+                   {
+                       "timestampSec":  3.96,
+                       "firstSha256":  "777b8d8e41bdd7b049f7950ff894f57452183e84fde8dbba2d7080b27802220b",
+                       "secondSha256":  "777b8d8e41bdd7b049f7950ff894f57452183e84fde8dbba2d7080b27802220b",
+                       "same":  true
+                   },
+                   {
+                       "timestampSec":  5.4,
+                       "firstSha256":  "bb8d78954d9a1cec3dc02d9c6ecfe53a2d29911188d5ac61763876dad204da24",
+                       "secondSha256":  "bb8d78954d9a1cec3dc02d9c6ecfe53a2d29911188d5ac61763876dad204da24",
+                       "same":  true
+                   }
+               ],
+    "command":  "hyperframes snapshot --at 0.3,1.98,3.96,5.4 --json --no-end --output snapshots/<first|second>",
+    "deterministic":  true,
+    "firstRun":  true,
+    "times":  [
+                  "0.3",
+                  "1.98",
+                  "3.96",
+                  "5.4"
+              ]
+}

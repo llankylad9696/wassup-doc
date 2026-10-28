@@ -2,11 +2,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
 import {registryComponentMarkup} from "./generic_catalog_emission.mjs";
 
 // UPSTREAM-DOCS: https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-components.md ; https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/wiring-blocks.md ; https://github.com/heygen-com/hyperframes/blob/main/skills/hyperframes-registry/references/component-quality-bar.md — mount components by pasting and blocks by composition source.
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const SCAFFOLD_FIXTURE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/w798");
 // Escapes both quote kinds: variable JSON is written into single-quoted attributes (an apostrophe in "What's" ended the attribute).
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const normalize = value => String(value || "").replaceAll("\\", "/");
@@ -184,23 +186,62 @@ export function registryFixtureVariableValues(variables = [], brandTokens = {}, 
   return values;
 }
 
-function rootDocument({item, duration, width, height, ground, requiresWebGpu, body, head = "", rootVariables = "", hostTimeline = ""}) {
-  const rootId = "catalog-fixture-root";
-  const background = ground.color;
-  const foreground = ground.inkColor || "#18181b";
-  const timeline = hostTimeline
-    ? `const tl=gsap.timeline({paused:true}),startTime=0,endTime=${duration},t0=0;${hostTimeline};window.__timelines[${JSON.stringify(rootId)}]=tl;`
-    : `window.__timelines[${JSON.stringify(rootId)}]=window.__timelines[${JSON.stringify(rootId)}]||gsap.timeline({paused:true});`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground}}.brand-fixture{position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${background};color:${foreground};--hf-ui-canvas:${background};--_hf-ui-canvas:${background};${item?.flags?.webgpu?"" : ""}}</style>${head}</head><body><main class="brand-fixture" id="${rootId}" data-composition-id="${rootId}" data-start="0" data-duration="${duration}" data-width="${width}" data-height="${height}"${requiresWebGpu?" data-requires-webgpu":""}${rootVariables}><div class="catalog-ground" style="position:absolute;inset:0;background:${background};pointer-events:none;z-index:0"></div>${body}</main><script>window.__timelines=window.__timelines||{};${timeline}</script><script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body></html>`;
+function scaffoldResolution(width, height) {
+  if (width === height) return "square";
+  return width > height ? "landscape" : "portrait";
 }
 
-export function buildSubcompositionHost({item, sourcePath, durationSec, width, height, ground, variableValues = {}, requiresWebGpu = false, variables = [], hostRootId = null} = {}) {
+function setAttribute(tag, name, value) {
+  const escaped = escapeHtml(value);
+  const pattern = new RegExp(`\\b${name}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, "i");
+  return pattern.test(tag) ? tag.replace(pattern, `${name}="${escaped}"`) : tag.replace(/>$/, ` ${name}="${escaped}">`);
+}
+
+function rootDocument({root, item, duration, width, height, ground, requiresWebGpu, body, rootVariables = "", hostTimeline = ""}) {
+  const rootId = "main";
+  const background = ground.color;
+  const foreground = ground.inkColor || "#18181b";
+  const fixturePath = path.join(SCAFFOLD_FIXTURE_ROOT, `${scaffoldResolution(width,height)}.html`);
+  if (!fs.existsSync(fixturePath)) throw new Error(`catalog-fixture-scaffold-missing: ${fixturePath}`);
+  let html = fs.readFileSync(fixturePath, "utf8");
+  const viewport = /(<meta\s+name="viewport"\s+content=")width=\d+,\s*height=\d+("\s*\/>)/i;
+  if (!viewport.test(html)) throw new Error(`catalog-fixture-scaffold-viewport-invalid: ${fixturePath}`);
+  html = html.replace(viewport, `$1width=${width}, height=${height}$2`)
+    .replace(/width:\s*\d+px;/gi, `width: ${width}px;`)
+    .replace(/height:\s*\d+px;/gi, `height: ${height}px;`)
+    .replace(/(--ground:\s*)#[0-9a-f]{3,8}(\s*;)/i, `$1${background}$2`)
+    .replace(/(--ink:\s*)#[0-9a-f]{3,8}(\s*;)/i, `$1${foreground}$2`);
+
+  const rootTagPattern = /<div\b(?=[^>]*\bid="root")[^>]*>/i;
+  const rootTag = rootTagPattern.exec(html)?.[0];
+  if (!rootTag) throw new Error(`catalog-fixture-scaffold-root-missing: ${fixturePath}`);
+  let rootAttrs = rootTag;
+  for (const [name,value] of [["data-composition-id",rootId],["data-start","0"],["data-duration",duration],["data-width",width],["data-height",height]]) rootAttrs = setAttribute(rootAttrs,name,value);
+  if (requiresWebGpu) rootAttrs = setAttribute(rootAttrs,"data-requires-webgpu","true");
+  else rootAttrs = rootAttrs.replace(/\sdata-requires-webgpu\s*=\s*(["'])[^"']*\1/i,"");
+  if (rootVariables) rootAttrs = setAttribute(rootAttrs,"data-composition-variables",rootVariables.replace(/^\\s*data-composition-variables=['"]?/,"").replace(/['"]$/, ""));
+  html = html.replace(rootTag,rootAttrs);
+
+  const sampleClip = /<h1\b(?=[^>]*\bid="title")(?=[^>]*\bclass="clip")[^>]*>\s*Title\s*<\/h1>/i;
+  if (!sampleClip.test(html)) throw new Error(`catalog-fixture-scaffold-sample-clip-missing: ${fixturePath}`);
+  html = html.replace(sampleClip,body);
+
+  const timelineRegistration = /window\.__timelines\["main"\]\s*=\s*tl\s*;/;
+  if (!timelineRegistration.test(html)) throw new Error(`catalog-fixture-scaffold-timeline-missing: ${fixturePath}`);
+  const integration = `window.__timelines=window.__timelines||{};const startTime=0,endTime=${duration},t0=0;${hostTimeline}`;
+  html = html.replace(timelineRegistration,`${integration}${integration.endsWith(";")||!hostTimeline?"":";"}\nwindow.__timelines[${JSON.stringify(rootId)}]=tl;`);
+  html = html.replace(/\s*<script\s+src="https:\/\/cdn\.jsdelivr\.net\/npm\/gsap@[^\"]+"><\/script>/i, "");
+  html = html.replace("</head>", `<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>#root{position:relative;overflow:hidden;background:var(--ground);color:var(--ink);--hf-ui-canvas:${background};--_hf-ui-canvas:${background};}</style></head>`);
+  html = html.replace("</body>", `<script>window.__catalogFixture={itemId:${JSON.stringify(String(item?.id || "unknown"))},ground:${JSON.stringify(ground)}};</script></body>`);
+  return html;
+}
+
+export function buildSubcompositionHost({root = process.cwd(), item, sourcePath, durationSec, width, height, ground, variableValues = {}, includeVariableValues = true, requiresWebGpu = false, variables = []} = {}) {
   const id = String(item?.id || "");
   const w = validDimension(width ?? item?.dimensions?.width,1920), h = validDimension(height ?? item?.dimensions?.height,1080);
   const duration = Number(durationSec) > 0 ? Number(durationSec) : boundedDuration(item);
-  const rootId = typeof hostRootId === "string" && /^[A-Za-z][\w:.-]*$/.test(hostRootId) ? hostRootId : id || "catalog-item-mount";
-  const mount = `<div id="${escapeHtml(rootId)}" class="clip" data-composition-id="${escapeHtml(id)}" data-composition-src="${escapeHtml(normalize(sourcePath))}" data-start="0" data-duration="${duration}" data-track-index="1" data-width="${w}" data-height="${h}"${valuesAttribute(variableValues)}></div>`;
-  return rootDocument({item,duration,width:w,height:h,ground,requiresWebGpu,body:mount});
+  const mount = `<div data-composition-id="${escapeHtml(id)}" data-composition-src="${escapeHtml(normalize(sourcePath))}" data-duration="${duration}" data-width="${w}" data-height="${h}"${includeVariableValues ? valuesAttribute(variableValues) : ""}></div>`;
+  return rootDocument({root,item,duration,width:w,height:h,ground,requiresWebGpu,body:mount});
 }
 
 function declaredRootDimensions(html) {
@@ -312,24 +353,27 @@ export function writeCatalogMountProject({root = process.cwd(), projectRoot, ite
   const needsGsap = true;
   const gsapPath = needsGsap ? localGsap(root,projectRoot) : null;
   const pluginPaths = localGsapPlugins(root,projectRoot,html);
-  let indexHtml;
+  let indexHtml, component = null;
   if (registryType === "block") {
     if(variableDefinitions.length&&!/\bdata-composition-variables\s*=/.test(html)){
       const rootPattern=new RegExp(`<([a-z][\\w:-]*)([^>]*\\bdata-composition-id\\s*=\\s*(?:["'][^"']*["']|[^\\s>]+)[^>]*)>`,"i");
       const found=rootPattern.exec(html);
       if(found){const declaration=` data-composition-variables='${escapeHtml(JSON.stringify(variableDefinitions))}'`;html=html.replace(found[0],`<${found[1]}${found[2]}${declaration}>`);fs.writeFileSync(htmlFile,html);}
     }
-    indexHtml = buildSubcompositionHost({item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions,hostRootId:shape.compositionId});
+    indexHtml = buildSubcompositionHost({root,item,sourcePath:htmlRelative,durationSec:duration,width,height,ground,variableValues,includeVariableValues:false,requiresWebGpu:item.flags?.webgpu===true,variables:variableDefinitions});
   } else {
-    const component = registryComponentMarkup({sourceHtml:html,id:String(item.id),beatId:`catalog-fixture-${item.id}`,version:String(item.version||item.itemHash||"fixture"),itemHash:String(item.itemHash||"0".repeat(64)),slots,brandTokens,startSec:0,durationSec:duration,track:1,width,height,variables:variableDefinitions,variableValues});
-    indexHtml = rootDocument({item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:component.markup,hostTimeline:component.timeline});
+    component = registryComponentMarkup({sourceHtml:html,sourcePath:htmlRelative,id:String(item.id),beatId:`catalog-fixture-${item.id}`,version:String(item.version||item.itemHash||"fixture"),itemHash:String(item.itemHash||"0".repeat(64)),slots,brandTokens,startSec:0,durationSec:duration,track:1,width,height,variables:variableDefinitions,variableValues});
+    const sceneFile = path.join(projectRoot,...component.scenePath.split("/"));
+    fs.mkdirSync(path.dirname(sceneFile),{recursive:true});
+    fs.writeFileSync(sceneFile,component.sceneHtml);
+    indexHtml = rootDocument({root,item,duration,width,height,ground,requiresWebGpu:item.flags?.webgpu===true,body:component.markup});
   }
   const pluginTags = pluginPaths.map(row=>`<script src="${row.path}"></script>`).join("");
   const register = pluginPaths.length ? `<script>gsap.registerPlugin(${pluginPaths.map(row=>row.name).join(",")});</script>` : "";
   indexHtml = indexHtml.replace("</head>",`<script src="${gsapPath}"></script>${pluginTags}${register}</head>`);
   fs.writeFileSync(path.join(projectRoot,"index.html"),indexHtml);
   fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width,height,fps:30,duration},null,2));
-  const evidence = {schemaVersion:1,itemId:item.id,registryType:`hyperframes:${registryType}`,shape:shape.kind,sourceShape,compositionId:shape.compositionId,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:registryType==="component"?null:extractTimelineRecipe(html),sourcePath:htmlRelative};
+  const evidence = {schemaVersion:1,itemId:item.id,registryType:`hyperframes:${registryType}`,shape:shape.kind,sourceShape,compositionId:shape.compositionId,scenePath:registryType==="component"?component.scenePath:null,ground,variables:{definitions:variableDefinitions,boundValues:variableValues},durationSec:duration,width,height,recipe:registryType==="component"?null:extractTimelineRecipe(html),sourcePath:htmlRelative};
   fs.writeFileSync(path.join(projectRoot,"catalog-mount.json"),`${JSON.stringify(evidence,null,2)}\n`);
   return {projectRoot,indexHtml,shape,sourceShape,registryType:`hyperframes:${registryType}`,ground,variableDefinitions,variableValues,duration,width,height,recipe:evidence.recipe,sourcePath:htmlRelative};
 }

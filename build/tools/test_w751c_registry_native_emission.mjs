@@ -43,9 +43,13 @@ function compileFixture({name, type, filename, html}) {
   if (type === "block") assert.match(result.markup, /data-composition-src="\.\.\/\.\.\/catalog\//);
   else {
     assert.match(result.markup, /generic-catalog-component/);
-    assert.match(result.markup, /Bound fixture-component/);
-    assert.match(result.markup, /--brand-brand:#16324f/);
-    assert.match(result.timeline, /window\.__timelines\["fixture-component-[a-f0-9]+-timeline"\]/);
+    assert.match(result.markup, /data-composition-src="compositions\/fixture-component-[a-f0-9]+\.html"/);
+    assert.doesNotMatch(result.markup, /Bound fixture-component|--brand-brand/);
+    assert.equal(result.componentScenePath, result.src);
+    const scene = fs.readFileSync(path.join(tempRoot,"build/runtime/pipeline/EPFIX/chapters/CHFIX",result.componentScenePath),"utf8");
+    assert.match(scene, /^<template>[\s\S]*Bound fixture-component/);
+    assert.match(scene, /--brand-brand:#16324f/);
+    assert.match(result.timeline, /window\.__timelines\[sceneId\]=tl/);
   }
   return result;
 }
@@ -56,7 +60,7 @@ const block = compileFixture({
 });
 const component = compileFixture({
   name: "fixture-component", type: "component", filename: "fixture-component.html",
-  html: `<div class="fixture-component"><span data-hf-slot="text:title">{{text.title}}</span></div><style>.fixture-component{color:var(--brand,#fff)}</style><script>window.__timelines=window.__timelines||{};window.__timelines["fixture-component"]={duration:()=>1};</script>`,
+  html: `<div class="fixture-component"><span data-hf-slot="text:title">{{text.title}}</span></div><style>.fixture-component{color:var(--brand,#fff)}</style><script>window.__timelines=window.__timelines||{};window.__timelines["fixture-component"]=gsap.timeline({paused:true});</script>`,
 });
 assert.equal(block.type, "block");
 assert.equal(component.type, "component");
