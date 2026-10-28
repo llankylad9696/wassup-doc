@@ -9156,3 +9156,16 @@ Sequence:
 - Next: W806 review -> collect -> gated update rerun (canary) -> release #1; then W801 -> W808 -> W802..W805 -> W794.
 - W797 collect 1: COLLECT_CONFLICT affected_tests.json (director had reformatted the whole file); resolved with main's file + additive rows (c8f9b8866); recollect running. Lesson: shared JSON maps are edited by exact-substring insertion only, never re-serialised.
 - 2026-10-28 12:16 W797 COLLECT_OK (only pre-existing w358). Waiting on user yes/no: drop catalogue pre-qualification (update gate = install + tests + canary episode render; publisher mechanical pass as filter; in-context verification via W802 preview render + P11/P12); W806 would be trimmed.
+
+## UPDATE 708 (2026-10-28 12:52 local) - ACCOUNT AT WEEKLY 99%: pause; resume at 20:00 reset or on account switch
+- Main path: W797 COLLECT_OK. W806 lane still running (.worktrees/W806, report.md being written; lane.log 34 MB). Update rerun
+  PAUSED (ledger HF-UPDATE ordered W806). No release yet.
+- OPEN USER DECISION (asked 11:47): drop catalogue pre-qualification entirely (update gate = install + our tests + canary episode
+  render; publisher mechanical pass as filter; in-context verification via W802 preview render + P11/P12; Remotion via P11
+  sidecar). If yes: trim W806 (remove its visual qualification pass; keep mechanical pass, narrow identity, collect test reuse),
+  amend W802 to own the in-context render check, rewrite the auto-adopt gate to install + tests + canary render.
+- Next steps, in order: (1) read W806 report, verify its "Skills read" hashes vs installed skills, apply shared rows by exact-
+  substring insertion (never re-serialise JSON), commit, collect; (2) apply the user's answer above; (3) rerun the gated update;
+  (4) release #1 + channel sync; (5) lanes W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794 one build lane at a time.
+- Follow-ups logged: plan/orders/W806/FOLLOWUPS.md (caption-matrix-decode overlap, card-resize corner).
+- Local-only state: archive/skills-removed-20261028 (11 non-official skills, restorable), archive/pre-filter-20261020.
