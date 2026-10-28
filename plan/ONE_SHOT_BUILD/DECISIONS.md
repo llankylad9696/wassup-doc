@@ -934,3 +934,9 @@ stills as the acceptance baseline (storyboard.md), approved by an independent re
 recorded as reviewer acceptance, never as user approval -> W805 BANNED that grows from reviews (spec.md) + reference grammar
 (`snapshot --against`) and bound-prop Remotion stills. Which shape/look fits a beat stays director judgment; the contracts are hard rules.
 Open user choice (W805): whether a new subjective ban proposed by P12 becomes channel-wide automatically or needs the user's yes.
+
+## 2026-10-28 P12-proposed subjective style bans become channel-wide automatically (user)
+User (verbatim): "New subjective style bans proposed by P12 become channel-wide automatically, recorded with their evidence."
+Implementation (W805): each ban P12 proposes is written to the channel-owned BANNED list with its evidence (episode, chapter, time,
+frame hash, reviewer finding, the default it names) and applies to every later run; the list grows per spec.md ("The list grows with
+every film"). Removal or edit of a ban stays a user action.
