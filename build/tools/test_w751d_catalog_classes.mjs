@@ -149,12 +149,14 @@ try{
   const fullDocumentProject=createCatalogFixtureProject({root:temp,item:{id:"full-document-component",type:"component",itemHash:decorativeHash,version:"fixture",durationSec:4,flags:{},integratedTreatment:{dimensions:{width:640,height:360}}},slots:{timing:{durationSec:4}},brandTokens:{background:"#111318",foreground:"#f4f4f1"},installedFiles:[{path:"compositions/full-document.html",sourcePath:fullDocumentPath},{path:"registry-item.json",sourcePath:fullDocumentRegistryPath}]});
   const fixtureDocument=fs.readFileSync(path.join(fullDocumentProject,"index.html"),"utf8");
   assert.match(fixtureDocument,/connect-src 'none'/,"the fixture host continues to block all outbound connections");
-  // Official registry shape rule (W771): no data-composition-id after stripping comments means a snippet, pasted inline into
-  // a class="clip" host (component-quality-bar.md "The mount harness"); it is never mounted through data-composition-src.
-  assert.equal((fixtureDocument.match(/<!doctype/gi)||[]).length,1,"an inlined snippet never nests a second document in the host");
-  assert(!fixtureDocument.includes('data-composition-src="compositions/full-document.html"'),"a snippet is not mounted as a sub-composition");
-  // W791: components paste through the shared production helper, whose host is class="clip generic-catalog-component".
-  assert(fixtureDocument.includes("Full document component")&&/class="clip(?:\s[^"]*)?"/.test(fixtureDocument),`the snippet markup is inlined inside a clip: ${fixtureDocument.includes("Full document component")} ${(fixtureDocument.match(/class="[^"]*"/g)||[]).slice(0,4).join(" ")}`);
+  // W798b (SKILL.md "Keep it editable": the root holds only scene hosts): a pasted component lives in its own scene
+  // sub-composition file (<template>), mounted from the root by a timed scene host; the original document is never nested.
+  assert.equal((fixtureDocument.match(/<!doctype/gi)||[]).length,1,"the root never nests a second document");
+  assert(!fixtureDocument.includes('data-composition-src="compositions/full-document.html"'),"the raw component file is not mounted directly");
+  const sceneMount=/data-composition-src="(compositions\/[^"]+\.html)"/.exec((fixtureDocument.match(/<div\b[^>]*class="clip[^"]*"[^>]*>/)||[""])[0]);
+  assert(sceneMount,"the root mounts the component through a timed scene host");
+  const sceneDocument=fs.readFileSync(path.join(fullDocumentProject,sceneMount[1]),"utf8");
+  assert(/<template\b/.test(sceneDocument)&&sceneDocument.includes("Full document component")&&!/<!doctype/i.test(sceneDocument),"the component markup is pasted inside the scene template without its source document");
   const factRows=[{label:"Verified value",value:1}];
   const carrier=validateCatalogSlots(decorative.item,{...decorative.slots,data:{sourceId:"source-one",claimKey:"claim-one",rows:factRows}},{claims:{"claim-one":{sourceId:"source-one",value:{rows:factRows}}},beatSourceIds:["source-one"],sourceIds:["source-one"],censusAsset:{evidenceSources:["source-one"]}});
   assert.equal(carrier.valid,false,"decorative catalog items are rejected as data carriers");
