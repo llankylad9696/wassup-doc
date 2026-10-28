@@ -9055,3 +9055,13 @@ Sequence:
   asserts the timed scene host + <template> scene file; w793 asserts declared-variable content in sceneHtml. Both pass.
 - Background b52spelve: collect --merge W798 4faa16582 -> ledger running -> maintenance_daily (.tmp/maint/daily_0208b.*).
   Bridge watcher bri2ew9rr still up.
+
+## UPDATE 697 (2026-10-28 07:45 local) - W798 COLLECT_OK; update run 1 failed on a network timeout; rerun (0.8.210) running
+- W798 COLLECT_OK. Gated update ran 07:00-07:38: latest is now hyperframes 0.8.210 + remotion 4.0.539 (31 packages). FAILED at
+  hyperframes-catalog-build: `hyperframes add blue-sweater-intro-video` -> CLI "could not download the item's files. The operation
+  was aborted due to timeout ... usually the registry host or the network ... Retry". Classified transient network; candidate
+  cleaned up by the gate. Order plan/orders/auto/auto-adopt-20261028.md.
+- ONE rerun started (task b6nviopnu; .tmp/maint/daily_0210.{json,err}).
+- PROPOSED permanent fix (needs user approval per render-failure rule): build_catalog_index.mjs retries `add` up to 2 more times
+  with backoff ONLY when the CLI's own JSON error says the download aborted/timeout ("Retry" guidance); other errors fail at once.
+- Removed empty leftover dirs .worktrees/W791, .worktrees/W798 (not registered, empty).
