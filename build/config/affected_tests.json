@@ -4035,6 +4035,14 @@
     {
       "path": "build/tools/test_w796_render_contract.mjs",
       "tests": ["build/tools/test_w796_render_contract.mjs"]
+    },
+    {
+      "path": "build/tools/fixtures/w798/**",
+      "tests": ["build/tools/test_w798_fixture_scaffold.mjs"]
+    },
+    {
+      "path": "build/tools/test_w798_fixture_scaffold.mjs",
+      "tests": ["build/tools/test_w798_fixture_scaffold.mjs"]
     }
   ],
   "excludedTests": []

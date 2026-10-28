@@ -1,0 +1,122 @@
+{
+    "lint":  {
+                 "ok":  true,
+                 "errorCount":  0,
+                 "warningCount":  1,
+                 "infoCount":  0,
+                 "findings":  [
+                                  {
+                                      "code":  "studio_missing_editable_id",
+                                      "severity":  "warning",
+                                      "message":  "\u003cdiv data-composition-id=\"carousel-orbit-2\"\u003e has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+                                      "selector":  "[data-composition-id=\"carousel-orbit-2\"]",
+                                      "dataAttributes":  {
+
+                                                         },
+                                      "sourceFile":  "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc\\.worktrees\\W798\\build\\runtime\\w798-docs-route-temp\\orbit\\my-video\\index.html",
+                                      "bbox":  {
+                                                   "x":  0,
+                                                   "y":  0,
+                                                   "width":  0,
+                                                   "height":  0
+                                               },
+                                      "time":  0,
+                                      "fixHint":  "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+                                  }
+                              ],
+                 "filesScanned":  2
+             },
+    "historyRecord":  "not recorded: EPERM writing user cache history",
+    "cliVersion":  "0.8.200",
+    "motion":  {
+                   "ok":  true,
+                   "errorCount":  0,
+                   "warningCount":  0,
+                   "infoCount":  0,
+                   "findings":  [
+
+                                ],
+                   "enabled":  false,
+                   "samples":  0
+               },
+    "contrast":  {
+                     "ok":  true,
+                     "errorCount":  0,
+                     "warningCount":  0,
+                     "infoCount":  0,
+                     "findings":  [
+
+                                  ],
+                     "enabled":  true,
+                     "samples":  [
+                                     0.556,
+                                     2.778,
+                                     5,
+                                     7.222,
+                                     9.444
+                                 ],
+                     "checked":  0,
+                     "passed":  0
+                 },
+    "ok":  true,
+    "runtime":  {
+                    "ok":  true,
+                    "errorCount":  0,
+                    "warningCount":  0,
+                    "infoCount":  0,
+                    "findings":  [
+
+                                 ]
+                },
+    "strict":  false,
+    "craft":  {
+                  "ok":  true,
+                  "errorCount":  0,
+                  "warningCount":  0,
+                  "infoCount":  0,
+                  "findings":  [
+
+                               ],
+                  "enabled":  true,
+                  "step":  0.125,
+                  "samples":  80
+              },
+    "browserSkipped":  false,
+    "command":  "hyperframes check --json",
+    "layout":  {
+                   "ok":  true,
+                   "errorCount":  0,
+                   "warningCount":  0,
+                   "infoCount":  0,
+                   "findings":  [
+
+                                ],
+                   "duration":  10,
+                   "samples":  [
+                                   0.556,
+                                   1.667,
+                                   2.778,
+                                   3.889,
+                                   5,
+                                   6.111,
+                                   7.222,
+                                   8.333,
+                                   9.444
+                               ],
+                   "transitionSamples":  [
+
+                                         ],
+                   "transitionSamplesDropped":  0,
+                   "tolerance":  2,
+                   "totalIssueCount":  0,
+                   "truncated":  false
+               },
+    "hdr":  {
+                "autoPromotion":  null,
+                "inspection":  "available"
+            },
+    "schemaVersion":  1,
+    "itemId":  "carousel-orbit-2",
+    "itemHash":  "47850a48619db847e913c5368e935a3947436b4edf0908f7b2dc764b44dceae4",
+    "resolution":  "landscape"
+}

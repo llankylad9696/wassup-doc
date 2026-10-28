@@ -12,6 +12,7 @@ import {catalogIsolationCsp} from "./generic_catalog_emission.mjs";
 import {catalogQualifierImplementationHash} from "./catalog_qualification_identity.mjs";
 import {catalogMechanicalCriteria, itemGround, itemShape, registryFixtureVariableValues} from "./catalog_mount_harness.mjs";
 import {reviewCatalogVisual} from "./catalog_visual_review.mjs";
+import {HYPERFRAMES_VERSION} from "./hyperframes_version.mjs";
 
 export const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 // UPSTREAM-DOCS: https://hyperframes.heygen.com/concepts/variables and https://hyperframes.heygen.com/packages/cli — preserve variable roles and require the complete check --json browser gate.
@@ -682,6 +683,23 @@ function checkCauseForFinding(row,{browserSkipped=false}={}) {
   return{cause:"runtime",class:"render-script-error",origin:"item"};
 }
 
+function checkFindingLocation(row) {
+  const raw=row?.sourceFile??row?.filePath??row?.file??row?.path??row?.source??"";
+  const sourceFile=String(raw).replaceAll("\\","/").replace(/^file:\/\//i,"");
+  if(/(?:^|\/)compositions\/(?:[^/]+\/)*[^/]+\.html?$/i.test(sourceFile))return{cause:"item-check",origin:"item",sourceFile};
+  return{cause:"fixture-check",origin:"harness",sourceFile:sourceFile||null};
+}
+
+function checkFailureForFinding(row,{browserSkipped=false,stderrTail=""}={}) {
+  const classification=checkCauseForFinding(row,{browserSkipped});
+  if(classification.origin==="environment")return makeFailure(classification.class,row.message||row.code||classification.cause,stderrTail,classification.origin,classification.cause);
+  const location=checkFindingLocation(row);
+  const failure=makeFailure(classification.class,row.message||row.code||classification.cause,stderrTail,location.origin,location.cause);
+  failure.checkCause=classification.cause;
+  if(location.sourceFile)failure.sourceFile=location.sourceFile;
+  return failure;
+}
+
 export function evaluateHyperFramesCheck({payload=null,exitCode=null,processError=null,stdout="",stderrTail=""}={}) {
   const tail=String(stderrTail||"").slice(-4000);
   if(processError)return{pass:false,reason:/timed? ?out|timeout/i.test(String(processError.message))?"hyperframes-check-timeout":"hyperframes-check-process-failed",exitCode,ok:null,browserSkipped:null,errors:[],failures:[makeFailure("hyperframes-check-process-failed",String(processError.message||processError),tail,"environment","check-process")],consoleErrors:[],layoutFindings:[],detail:String(processError.message||processError).slice(0,1000),stderrTail:tail};
@@ -701,8 +719,8 @@ export function evaluateHyperFramesCheck({payload=null,exitCode=null,processErro
   if(browserSkipped&&lintErrorCount===0&&!findings.some(row=>/lint/i.test(`${row.section||""} ${row.code||""}`))){
     failures.push(makeFailure("chrome-start-timeout","HyperFrames check skipped the browser audit","","environment","chrome-start/timeout"));
   }
-  for(const row of errors){const typed=checkCauseForFinding(row,{browserSkipped});failures.push(makeFailure(typed.class,row.message||row.code||typed.cause,tail,typed.origin,typed.cause));}
-  if(payload.ok!==true&&!failures.length){const typed=checkCauseForFinding({section:browserSkipped?"browser":"runtime",message:"check returned ok=false"},{browserSkipped});failures.push(makeFailure(typed.class,"HyperFrames check returned ok=false",tail,typed.origin,typed.cause));}
+  for(const row of errors)failures.push(checkFailureForFinding(row,{browserSkipped,stderrTail:tail}));
+  if(payload.ok!==true&&!failures.length)failures.push(checkFailureForFinding({section:browserSkipped?"browser":"runtime",message:"check returned ok=false"},{browserSkipped,stderrTail:tail}));
   if(exitCode!==0&&!failures.length)failures.push(makeFailure("hyperframes-check-process-failed",`HyperFrames check exited with status ${exitCode}`,tail,"environment","check-process"));
   const pass=exitCode===0&&payload.ok===true&&!browserSkipped&&!hasExplicitFindings&&failures.length===0;
   const layoutFindings=errors.filter(row=>checkCauseForFinding(row).cause==="layout");
@@ -715,20 +733,13 @@ function copyFixtureTree(source,target){
 }
 
 function renderCatalogFixtureGpu(options){
-  const index=path.join(options.projectDir,"index.html");
   const config=JSON.parse(fs.readFileSync(path.join(options.projectDir,"hyperframes.json"),"utf8"));
-  config.width=640;config.height=360;config.fps=10;
+  const sourceWidth=Number(config.width),sourceHeight=Number(config.height);
+  if(!Number.isFinite(sourceWidth)||sourceWidth<=0||!Number.isFinite(sourceHeight)||sourceHeight<=0)throw new Error("catalog-fixture-render-dimensions-invalid");
+  // Keep the registry's native canvas and host dimensions. Scaling both the
+  // project and #root shrinks a composition twice in HyperFrames.
+  config.fps=10;
   fs.writeFileSync(path.join(options.projectDir,"hyperframes.json"),JSON.stringify(config,null,2));
-  let html=fs.readFileSync(index,"utf8");
-  if(!/<main\b/i.test(html))throw new Error("catalog-fixture-entry-root-missing");
-  html=html.replace(/<main\b([^>]*)>/i,(_match,attributes)=>{
-    let updated=attributes;
-    const set=(name,value)=>{const pattern=new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`,"i");updated=pattern.test(updated)?updated.replace(pattern,`${name}="${value}"`):`${updated} ${name}="${value}"`;};
-    set("data-width","640");set("data-height","360");set("data-duration",String(Math.max(1,Number(config.duration)||8)));
-    if(options.requiresWebGpu)set("data-requires-webgpu","true");
-    return `<main${updated}>`;
-  }).replace(/\.brand-fixture\s*\{/i,match=>`${match}transform:scale(.333333);transform-origin:top left;`);
-  fs.writeFileSync(index,html);
   const mainRoot=path.resolve(options.root),renderBase=path.join(mainRoot,"build/runtime/catalog-fixtures/render-roots"),renderRoot=path.join(renderBase,path.basename(options.projectDir)),workerProject=path.join(renderRoot,"project"),link=path.join(renderRoot,"node_modules","hyperframes");
   if(!path.resolve(options.projectDir).startsWith(`${path.resolve(mainRoot,"build/runtime/catalog-fixtures/projects")}${path.sep}`))throw new Error("catalog-render-project-outside-fixture-root");
   fs.mkdirSync(path.dirname(link),{recursive:true});
@@ -787,10 +798,36 @@ function makeFailure(failureClass,reason,stderrTail="",origin="item",cause=null)
   return{class:failureClass,reason:String(reason||failureClass),stderrTail:String(stderrTail||"").slice(-4000),origin,...(cause?{cause}:{})};
 }
 
+function readDocsRouteEvidence(root,item){
+  if(item?.type!=="block")return null;
+  const directory=path.join(root,"build/tools/fixtures/w798/docs_route",String(item.id||""));
+  const checkPath=path.join(directory,"check-summary.json"),snapshotPath=path.join(directory,"snapshot-hashes.json");
+  if(!fs.existsSync(checkPath)&&!fs.existsSync(snapshotPath))return null;
+  let checkSummary,snapshots;
+  try{checkSummary=JSON.parse(fs.readFileSync(checkPath,"utf8"));snapshots=JSON.parse(fs.readFileSync(snapshotPath,"utf8"));}
+  catch(error){throw new Error(`docs-route-evidence-invalid: ${item.id}: ${error.message}`);}
+  if(checkSummary.itemHash!==item.itemHash||snapshots.itemHash!==item.itemHash)throw new Error(`docs-route-evidence-item-hash-mismatch: ${item.id}`);
+  if(checkSummary.cliVersion!==HYPERFRAMES_VERSION||snapshots.cliVersion!==HYPERFRAMES_VERSION)throw new Error(`docs-route-evidence-cli-version-mismatch: ${item.id}`);
+  if(checkSummary.ok!==true||checkSummary.browserSkipped===true)throw new Error(`docs-route-check-not-passing: ${item.id}`);
+  const frames=Array.isArray(snapshots.frames)?snapshots.frames:[];
+  if(frames.length!==4||frames.some((row,index)=>Number(row.timestampSec)!==[0.3,1.98,3.96,5.4][index]||!row.firstSha256||!row.secondSha256))throw new Error(`docs-route-snapshot-evidence-incomplete: ${item.id}`);
+  const deterministic=frames.every(row=>row.firstSha256===row.secondSha256&&row.same===true)&&snapshots.deterministic===true;
+  return{itemHash:item.itemHash,cliVersion:snapshots.cliVersion,check:{ok:checkSummary.ok,browserSkipped:checkSummary.browserSkipped,lintWarningCount:checkSummary.lint?.warningCount||0,historyRecord:checkSummary.historyRecord||null},deterministic,times:frames.map(row=>row.timestampSec),frames:frames.map(({timestampSec,firstSha256,secondSha256,same})=>({timestampSec,firstSha256,secondSha256,same})),evidencePath:path.relative(root,snapshotPath).replaceAll("\\","/")};
+}
+
 export async function qualifyCatalogItem({root=process.cwd(),item,registryItem,installedFiles,implementationHash=catalogQualifierImplementationHash(root),renderWrapper=renderCatalogFixtureGpu,verifyFixture=verifyGenericCatalogFixture,auditPage=auditFixturePage,lint=lintFixture,check=checkFixture,makeSheet=writeContactSheet,visualReview=reviewCatalogVisual}={}){
   const failures=[];const checks={};let fixture=null,firstFrames=[],contactSheet=null,renderedAt=new Date().toISOString(),projectToRemove=null;
   try{
     if(!item||!item.id||!item.itemHash||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-item-input-invalid");
+    const docsRoute=readDocsRouteEvidence(root,item);
+    if(docsRoute){
+      checks.docsRoute=docsRoute;
+      if(!docsRoute.deterministic){
+        const failure=makeFailure("item-nondeterministic",`official HyperFrames docs route produced different snapshots for ${docsRoute.frames.filter(row=>!row.same).length} of four timestamps` ,"","item","item-nondeterministic");
+        failure.evidence=docsRoute.evidencePath;
+        failures.push(failure);
+      }
+    }
     const localization=item.assetLocalization||{status:"none",assets:[],licenses:[],failures:[]};
     checks.assets={pass:localization.status!=="failed",status:localization.status||"none",localizedAssets:localization.assets||[],licenses:localization.licenses||[],failures:localization.failures||[]};
     if(localization.status==="failed")for(const row of localization.failures||[])failures.push(makeFailure(row.class||"network-asset-unlicensed",row.reason||row.url||"asset localization failed","",row.class?.includes("budget")?"environment":"item"));
