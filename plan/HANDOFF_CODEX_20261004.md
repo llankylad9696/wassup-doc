@@ -9037,3 +9037,14 @@ Sequence:
 - W798b (Luna, LANE_WORKTREE=.worktrees/W798): components inside a scene sub-composition (evidence/variantB_scene) for fixture AND
   P11; blocks mounted exactly as the docs route (init + add --json snippet) with frame comparison; F5 re-measured on the docs route;
   LIVE 5-item proof. Then: restore index, commit code only, collect W798, rerun the gated update.
+
+## UPDATE 695 (2026-10-28 ~06:45 local) - W798b PROVEN live; W798 collect -> gated update rerun chained
+- W798b live 5-item proof: all five fixtures pass `hyperframes check` (errors []), blocks render full-frame 1920x1080, local F5
+  pass; carousel-circle-5 FAIL typed item-nondeterministic (its OFFICIAL docs route differs between snapshot runs at 3/4 times);
+  4 UNREVIEWED only because the lane sandbox has no Gemini credential (candidate worktrees get ENGINE_ENV_FILE). Committed code only
+  (59b4f1f6f): fixture = init scaffold; components in scene sub-compositions (fixture + P11 one helper); blocks exactly as
+  add --json at native size; docs-route evidence build/tools/fixtures/w798/docs_route/.
+- Stopped candidate .worktrees/auto-adopt-20261028 retired (retire_worktrees.sh) and branch auto/adopt-20261028 deleted (no commits).
+- Background bcscg2xwm: collect --merge W798 59b4f1f6f -> ledger running -> maintenance_daily (outputs .tmp/maint/daily_0208b.*).
+  Bridge watcher bri2ew9rr (600 min). Answer tie-breaks with bridge-haiku (brief needs Files:/Budget:/Stop: lines).
+- Known non-blocking: test_treatment_ranking stale pre-v3 essentialRules contract (needs its own small order).
