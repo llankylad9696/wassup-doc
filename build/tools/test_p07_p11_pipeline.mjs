@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — P11 producer gates follow the pinned render and preflight contract.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";

@@ -7,13 +7,51 @@ import net from "node:net";
 import { HYPERFRAMES_BROWSER_GPU_ARGS, HYPERFRAMES_NETWORK_ISOLATION_ARGS, oneShotCheckEnv, withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 import { HYPERFRAMES_VERSION } from "./hyperframes_version.mjs";
 import { killTree, spawnTree } from "./process_tree.mjs";
+import {redactSecretText} from "./secret_redaction.mjs";
+import {HYPERFRAMES_FAILURE_CAUSES,loadFailurePolicy,resolveHyperFramesFailurePolicy} from "./failure_policy.mjs";
+
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — render/check JSON and stderr are classified into actionable render causes.
 
 function isWithin(parent, child) {
   const relative = path.relative(parent, child);
   return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-const stderrTail = value => String(value || "").slice(-4000);
+const stderrTail = (value,root=process.cwd()) => redactSecretText(String(value || ""),{root}).slice(-1200);
+
+const HYPERFRAMES_FAILURE_CAUSES_SET=new Set(HYPERFRAMES_FAILURE_CAUSES);
+export function classifyHyperFramesFailure(input,{root=process.cwd()}={}){
+  let value=input;
+  if(typeof value==="string"){try{value=JSON.parse(value);}catch{value={message:value};}}
+  const envelopes=[value];for(const part of [value?.stderr,value?.stdout,value?.errorDetails])if(typeof part==="string"){try{const parsed=JSON.parse(part);if(parsed&&typeof parsed==="object")envelopes.push(parsed);}catch{}}
+  const diagnostic=typeof value==="string"?value:envelopes.flatMap(row=>[row?.error,row?.message,row?.stage,row?.errorCode,row?.classification,row?.stderr,row?.stdout,row?.errorDetails]).map(part=>typeof part==="string"?part:part?JSON.stringify(part):"").filter(Boolean).join("\n");
+  const text=diagnostic.toLowerCase(),code=envelopes.map(row=>row?.errorCode||row?.code||row?.classification).find(Boolean)?.toLowerCase()||"";
+  let cause="unknown";
+  if(/sub.?timeline.?readiness.?timeout|player.{0,30}(ready|readiness)|readiness.{0,30}(timeout|timed out)|composition.{0,30}ready.{0,20}timeout|capture.{0,30}ready.{0,20}timeout/.test(text)||/readiness|player-ready-timeout/.test(code))cause="readiness-timeout";
+  else if(/browser.{0,25}(start|launch|spawn|executable)|chrome.{0,25}(start|launch|spawn)|failed to launch browser|could not find browser/.test(text)||/browser-start|chrome-launch/.test(code))cause="browser-start";
+  else if(/enospc|no space left|disk.{0,20}(full|space)|insufficient.{0,20}disk/.test(text)||/disk|enospc/.test(code))cause="disk";
+  else if(/gpu|hardware acceleration|webgl|encoder.{0,25}(gpu|device)/.test(text)||/gpu/.test(code))cause="gpu";
+  else if(/encoder|ffmpeg|codec|encode.{0,20}(failed|error)|muxer/.test(text)||/encoder|ffmpeg/.test(code))cause="encoder";
+  else if(/lint|grading.{0,20}finding/.test(text)||/lint/.test(code))cause="lint";
+  else if(/\bcheck\b|validation|invalid composition|schema mismatch/.test(text)||/check|validation/.test(code))cause="check";
+  else if(/runtime|capture-failed|renderer exited|process exited|unhandled exception/.test(text)||/runtime|capture-failed|render-failed/.test(code))cause="runtime";
+  else if(code&& !["error","failed","unknown"].includes(code))cause="unknown";
+  else if(text.trim())cause="runtime";
+  if(!HYPERFRAMES_FAILURE_CAUSES_SET.has(cause))cause="unknown";
+  return {cause,diagnosticTail:stderrTail(diagnostic,root)};
+}
+
+export function shouldRetryHyperFramesFailure({cause,attempt=1,failureIdentity=null,priorFailureIdentity=null}={}){
+  return hyperFramesFailureRetryDecision({cause,attempt,failureIdentity,priorFailureIdentity}).retry;
+}
+
+export function hyperFramesFailureRetryDecision({cause,attempt=1,failureIdentity=null,priorFailureIdentity=null,root=process.cwd()}={}){
+  const policy=resolveHyperFramesFailurePolicy(cause,loadFailurePolicy(root)),number=Number(attempt);
+  const retry=Number.isInteger(number)&&number>=1&&number<=policy.retry&&Boolean(failureIdentity)&&failureIdentity!==priorFailureIdentity;
+  return {retry,requiresFreshBrowser:retry&&policy.requiresFreshBrowser,policy};
+}
+
+function attachFailureCause(error,payload,root){const typed=classifyHyperFramesFailure(payload,{root});error.failureCause={cause:typed.cause,diagnosticTail:typed.diagnosticTail};error.reason=error.failureCause;return error;}
 
 function withProjectRuntimeHome(root, env = {}) {
   const runtime = path.resolve(root, "build/runtime/hf"), home = path.join(runtime, "home"), temp = path.join(runtime, "tmp");
@@ -164,9 +202,10 @@ export function runHyperFramesCheck(projectRoot, projectDir, {timeoutMs = 120_00
   }));
   if (checked.error || checked.status !== 0) {
     const captured=[checked.stderr,checked.stdout].filter(value=>String(value||"").trim()).join("\n");
-    const error=new Error(`HyperFrames check failed before render (exit=${checked.status}): ${checked.error?.message || captured || "no diagnostic"}`);
-    error.stderrTail=stderrTail(checked.stderr);
-    error.stdoutTail=String(checked.stdout||"").slice(-4000);
+    const error=new Error(`HyperFrames check failed before render (exit=${checked.status}): ${stderrTail(checked.error?.message || captured || "no diagnostic",root)}`);
+    error.stderrTail=stderrTail(checked.stderr,root);
+    error.stdoutTail=stderrTail(checked.stdout,root);
+    attachFailureCause(error,{message:error.message,stderr:checked.stderr,stdout:checked.stdout,errorCode:"check-failed"},root);
     throw error;
   }
   return {stdout: checked.stdout || "", stderr: checked.stderr || "", cliSha256: isolated.sha256};
@@ -220,14 +259,14 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
   const deadline = Date.now() + timeoutMs;
   try {
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) throw new Error(`HyperFrames producer exited during startup (${child.exitCode}): ${output.trim()}`);
+      if (child.exitCode !== null) throw new Error(`HyperFrames producer exited during startup (${child.exitCode}): ${stderrTail(output,root)}`);
       try {
         const response = await fetch(`${url}/health`, { signal: AbortSignal.timeout(500) });
         if (response.ok && (await response.json()).status === "ok") break;
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    if (Date.now() >= deadline) throw new Error(`HyperFrames producer startup timed out: ${output.trim() || "no diagnostic"}`);
+    if (Date.now() >= deadline) throw new Error(`HyperFrames producer startup timed out: ${stderrTail(output||"no diagnostic",root)}`);
   } catch (error) {
     await killTree(child);
     throw error;
@@ -250,17 +289,17 @@ export async function startHyperFramesRenderSession(projectRoot, { timeoutMs = 3
           signal: AbortSignal.timeout(renderTimeout),
         });
       } catch (error) {
-        const wrapped = new Error(`HyperFrames producer request failed: ${error.message}`);
+        const wrapped = new Error(`HyperFrames producer request failed: ${stderrTail(error.message,root)}`);
         wrapped.classification = error.name === "TimeoutError" ? "timeout" : "render-failed";
-        throw wrapped;
+        throw attachFailureCause(wrapped,{message:wrapped.message,errorCode:"runtime"},root);
       }
       const body = await response.json().catch(() => ({}));
       const elapsedSeconds = (performance.now() - requestStart) / 1000;
       if (!response.ok || body.success !== true || !fs.existsSync(outputPath)) {
-        const error = new Error(`HyperFrames producer render failed (HTTP ${response.status}): ${body.error || body.stage || "output missing"}`);
+        const error = new Error(`HyperFrames producer render failed (HTTP ${response.status}): ${stderrTail(body.error || body.stage || "output missing",root)}`);
         error.classification = body.errorCode || (response.status >= 500 ? "render-failed" : "invalid-render-request");
-        error.renderDetails = body.errorDetails || null;
-        throw error;
+        error.renderDetails = body.errorDetails ? stderrTail(typeof body.errorDetails==="string"?body.errorDetails:JSON.stringify(body.errorDetails),root) : null;
+        throw attachFailureCause(error,{...body,message:error.message,stderr:body.stderr},root);
       }
       return { elapsedSeconds, outputFile: path.relative(root, outputPath).replaceAll("\\", "/"), bytes: fs.statSync(outputPath).size, gpu: true, perf: body.perf || null };
     },
@@ -332,10 +371,11 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTemp
   const elapsedSeconds = (performance.now() - started) / 1000;
   if (result.status !== 0 || !fs.existsSync(output)) {
     const diagnostic = `${result.stdout || ""}\n${result.stderr || ""}`.trim();
-    const error = new Error(`HyperFrames GPU render failed (exit=${result.status}):\n${diagnostic || result.error?.message || "no diagnostic"}`);
+    const safeDiagnostic=stderrTail(diagnostic||result.error?.message||"no diagnostic",projectRoot);
+    const error = new Error(`HyperFrames GPU render failed (exit=${result.status}):\n${safeDiagnostic}`);
     error.classification = result.error?.code === "ETIMEDOUT" ? "timeout" : "render-failed";
-    error.stderrTail = stderrTail(result.stderr);
-    throw error;
+    error.stderrTail = stderrTail(result.stderr,projectRoot);
+    throw attachFailureCause(error,{message:error.message,stderr:result.stderr,stdout:result.stdout,errorCode:result.error?.code==="ETIMEDOUT"?"runtime-timeout":null},projectRoot);
   }
   return { elapsedSeconds, outputFile: path.relative(outputBase, output).replaceAll("\\", "/"), bytes: fs.statSync(output).size, gpu: args.includes("--gpu"), browserGpu: args.includes("--browser-gpu") };
 }

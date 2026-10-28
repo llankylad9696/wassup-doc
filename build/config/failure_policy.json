@@ -1,5 +1,18 @@
 {
   "schemaVersion": 1,
+  "hyperframes": {
+    "causes": {
+      "readiness-timeout": {"retry": 1, "requiresFreshBrowser": true, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "browser-start": {"retry": 1, "requiresFreshBrowser": true, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "gpu": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "encoder": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "disk": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "lint": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "check": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "runtime": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"},
+      "unknown": {"retry": 0, "requiresFreshBrowser": false, "citation": "https://hyperframes.heygen.com/packages/cli"}
+    }
+  },
   "classes": {
     "transient": {
       "action": "backoff",
