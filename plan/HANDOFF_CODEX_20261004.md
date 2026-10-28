@@ -9019,3 +9019,13 @@ Sequence:
   own size, item-check vs fixture-check typed findings, LIVE 5-item qualification proof. Ledger HF-UPDATE -> ordered W798.
 - Next: review W798 -> collect -> rerun the gated update (remove .worktrees/auto-adopt-20261028 first only via the update's own
   candidate handling / retire_worktrees.sh) -> release #1.
+
+## UPDATE 693 (2026-10-28 05:20 local) - W798 built; director running its live 5-item proof
+- W798 lane done: fixture = captured `init` scaffolds (landscape/portrait/square, pinned 0.8.200), timed component wrapper shared
+  with P11 (registryComponentMarkup), aspect-preserving portrait/square, typed item-check vs fixture-check. Focused tests pass;
+  affected 285/4 (qualification_identity + w358 pending requalification; test_treatment_ranking stale pre-v3 essentialRules
+  contract, out of scope -> next small order; one pool timeout). Its live proof could not run (worktree had no catalog cache).
+- Director: copied main's current (uncommitted) hyperframes_catalog_index.json + the 5 item caches into .worktrees/W798 (NOT to be
+  committed; committed index saved at .tmp/w798_index_committed.json) and runs qualify --only on the 5 items (task bubb2lpk6,
+  output .tmp/w798_live.out). Before committing W798: restore build/config/hyperframes_catalog_index.json from git and drop the
+  generated build/qualification/catalog_items/* + build/runtime changes; commit only code/test/fixture/tier/affected rows.
