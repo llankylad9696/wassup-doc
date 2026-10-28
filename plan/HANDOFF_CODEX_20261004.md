@@ -9124,3 +9124,15 @@ Sequence:
 - W808 written (stale references replaced; per-stage official sections P03/P07/P09/P10/P11/P12/Remotion; channel frame.md design
   spec validator + house skills; Remotion skill freshness). HELD behind W801. Director must write the channel frame.md (from the
   approved channel profile) in channels/titanic-works when W808 lands.
+
+## UPDATE 705 (2026-10-28 ~10:55 local) - HyperFrames app b503; update progress; speed fix not yet landed
+- App updated to b503 (built 2026-10-28T06:51Z): bundles @hyperframes/* 0.8.210 (= our update target). Vendor skill pins still
+  6f90ca15 (pre-retirement) -> still never install them. NEW app skill `creator-remix` (proprietary; guidance only): a creator
+  "series template" = templates/<slug>/CHANNEL.md + series/<series>/{TEMPLATE.md (episode, runtime, slots, topic fit), REMIX.md
+  (step table = process + checks), voice.md, frame.md, editing.md (§13 component precedents: "Before any graphic, find the creator's
+  precedent ... with none, don't add it"), footage.md (what to show per kind of line + sources: Wikimedia Commons, Openverse, NARA,
+  LoC, Prelinger, Pexels, Mixkit), sound.md, components/, kit/}; checks report "our numbers beside the series' own" (cuts a minute,
+  pause density...); "For a change, render only that window"; two stops (storyboard, draft). Fold into W808 (channel house files
+  modelled on this structure) and W804/W805 (measured series checks vs reference). Record in DECISIONS when W808 is revised.
+- Update rerun: 49 items requalified by 10:49 (16 PASS / 33 FAIL), ~75 items/h -> ETA ~16:00. Bridge tie-breaks answered.
+- W806 speed fix NOT landed: HELD until W797 + this update finish (it changes the files the update is using).
