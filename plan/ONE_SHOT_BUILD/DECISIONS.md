@@ -940,3 +940,10 @@ User (verbatim): "New subjective style bans proposed by P12 become channel-wide 
 Implementation (W805): each ban P12 proposes is written to the channel-owned BANNED list with its evidence (episode, chapter, time,
 frame hash, reviewer finding, the default it names) and applies to every later run; the list grows per spec.md ("The list grows with
 every film"). Removal or edit of a ban stays a user action.
+
+## 2026-10-28 Speed fixes, non-official skill audit, per-stage official skills (user approved: "yes")
+User (verbatim): "yes" (to the director's proposal: W806 speed fixes = just-in-time qualification, canary update gate, narrow
+result-only identity, fail-fast, test reuse in collects; W807 audit of non-official skills such as motion-doctrine that claims to
+supersede upstream guidance; W808 per-stage official skill sections for every creative stage + the channel design spec as the
+official frame.md + house skills). Decisions: plan/orders/W806/W806.opus.md. Lane order (one build lane at a time):
+W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
