@@ -252,8 +252,10 @@
       "id": "HF-UPDATE-0.8.207",
       "source": "director 2026-10-27 (map fix ACCEPTED 5/5; user approval: then resume the update)",
       "summary": "gated HyperFrames update FAILED at hyperframes-item-qualification: qualify_catalog_items.mjs exceeded its 90 min spawn cap (ETIMEDOUT) on a saturated host; latest is now 0.8.208. Failure order plan/orders/auto/auto-adopt-20261027-4.md. User approved the fix (11c0d5fd5). Official CLI + repo: the 13 app-bundled skills are retired upstream (688229314), not installed. Sequence: W792 gap map -> W791 harness conformance + resumable qualification -> rerun update on 0.8.208. | 2026-10-28 rerun STOPPED by director after 58 current records (5 PASS): fixture root fails hyperframes check (untimed component wrapper/ground div, device-width viewport); W798 makes the fixture the official init scaffold contract, then rerun. | 2026-10-28 runs on 0.8.210 failed at hyperframes-catalog-build: (1) CLI download timeout, (2) cache-scan race ENOENT on another install temp file. W799 builds the fix; collect needs user approval (render-failure rule).",
-      "status": "awaiting-approval",
-      "order": "W799"
+      "status": "running",
+      "order": "W799 collected (user-approved); rerun on latest started 2026-10-28T07:21:45.817Z",
+      "job": "maintenance_daily.mjs",
+      "budgetMin": 480
     },
     {
       "id": "CATALOG-COMPONENT-MOUNT-SIZE",
