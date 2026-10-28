@@ -3686,7 +3686,7 @@
     },
     {
       "path": "build/tools/build_catalog_index.mjs",
-      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w771_catalog_harness.mjs"]
+      "tests": ["build/tools/test_w751a_catalog_index.mjs", "build/tools/test_w771_catalog_harness.mjs", "build/tools/test_w799_catalog_build_robustness.mjs"]
     },
     {
       "path": "build/tools/lib/catalog_item_qualification.mjs",
@@ -4043,6 +4043,10 @@
     {
       "path": "build/tools/test_w798_fixture_scaffold.mjs",
       "tests": ["build/tools/test_w798_fixture_scaffold.mjs"]
+    },
+    {
+      "path": "build/tools/test_w799_catalog_build_robustness.mjs",
+      "tests": ["build/tools/test_w799_catalog_build_robustness.mjs"]
     }
   ],
   "excludedTests": []
