@@ -947,3 +947,17 @@ result-only identity, fail-fast, test reuse in collects; W807 audit of non-offic
 supersede upstream guidance; W808 per-stage official skill sections for every creative stage + the channel design spec as the
 official frame.md + house skills). Decisions: plan/orders/W806/W806.opus.md. Lane order (one build lane at a time):
 W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
+
+## 2026-10-28 Catalog qualification = the official component-quality-bar audit; lanes must prove they read the skills (user)
+User (verbatim): "since so many are failing shouldn't the update pause anyway and we continue with the speed fix what would a top
+professional do who wants the project finished as soon as possible now" and "also if you're getting those errors are you sure you
+are following what the official site docs and repos say to do to use these tools correctly or maybe you need to use the correct
+skill to know how to use these things correctly so we don't have errors".
+Finding: our harness (W791/W798) departed from hyperframes-registry/references/component-quality-bar.md: it gated items on
+`hyperframes check` ("check is not a visual gate"), mounted components as scene sub-compositions (official audit: snippet inline in a
+class="clip" div; sub-composition via data-composition-src), and rendered/reviewed every item (official: mechanical pass over all
+items in seconds; visual pass only on what it cannot decide). Decision: update rerun paused at 50 items; W806 implements the official
+audit exactly (mechanical pass, official mount harness, own ground from demo.html only, 4-snapshot visual pass, F1-F5/X1-X8/N1-N7
+verdicts) plus just-in-time qualification; check stays a gate only for our production chapters. Lanes record a "Skills read" table
+(path + sha256) for every Design-ref skill and the director verifies it before collecting. Codex lanes now have all seven official
+HyperFrames skills + the official Remotion skills in ~/.codex/skills (copied, nothing removed).
