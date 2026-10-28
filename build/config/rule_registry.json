@@ -3063,6 +3063,26 @@
       "configTier": "HARDCODED"
     },
     {
+      "id": "critical-path-checkpoints",
+      "statement": "Until EP001 the ordered checkpoints in plan/ONE_SHOT_BUILD/CRITICAL_PATH.json are the plan: every session start, resume and compaction prints the current checkpoint; the work pulse alerts on an unstarted or over-budget checkpoint, met evidence not marked DONE, and running lanes that are neither on the current checkpoint nor a declared side job.",
+      "source": "plan/ONE_SHOT_BUILD/DECISIONS.md 2026-10-28 'CRITICAL PATH: release first, validation episode next' (user)",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "plan/tools/critical_path.mjs",
+          "symbol": "evaluateCriticalPath"
+        },
+        {
+          "kind": "test",
+          "file": "plan/tools/test_critical_path.mjs",
+          "symbol": "test_critical_path: PASS",
+          "assertion": "assert.ok(keys.includes(\"cp-offpath:W999\") && !keys.includes(\"cp-offpath:W806\") && !keys.includes(\"cp-offpath:W801\"), \"only off-path lanes alert\");"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
       "id": "validation-scorecard-clean-pass",
       "statement": "Every mapped authoring and production stage must have current PASS evidence and be within its configured budget for a CLEAN validation pass; any intervention blocks CLEAN. Canary capture requires CLEAN, copies only text/JSON and narration audio, and records footage/stills as hashes with provider/id re-fetch recipes.",
       "source": "plan/orders/W764/W764.opus.md, decisions 1–4",

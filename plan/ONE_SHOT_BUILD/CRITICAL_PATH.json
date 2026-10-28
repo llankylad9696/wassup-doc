@@ -1,0 +1,136 @@
+{
+  "schemaVersion": "CriticalPathV1",
+  "authority": "DECISIONS 2026-10-28 'CRITICAL PATH: release first, validation episode next; checkpoints enforced through compaction and account switches (user)'",
+  "rule": "Work the first checkpoint whose status is not DONE. Anything else is off-path: only a sideJobs entry or a new DECISIONS row allows it. Set status DONE with the commit sha the moment its evidence exists, and append a handoff UPDATE naming the checkpoint id.",
+  "startedAt": "2026-10-28T13:30:00+02:00",
+  "checkpoints": [
+    {
+      "id": "CP1",
+      "title": "Record the decisions and this critical path; enforce it in session start + work pulse",
+      "doneWhen": "DECISIONS rows + this file + guard wiring committed",
+      "evidence": {
+        "kind": "file",
+        "path": "plan/tools/test_critical_path.mjs"
+      },
+      "budgetHours": 1,
+      "lanes": [],
+      "status": "IN_PROGRESS",
+      "checkpointStartedAt": "2026-10-28T13:30:00+02:00"
+    },
+    {
+      "id": "CP2",
+      "title": "Push codex/astra so every account resumes from the remote (G9)",
+      "doneWhen": "origin/codex/astra contains the CP1 commit",
+      "evidence": {
+        "kind": "pushed",
+        "branch": "codex/astra"
+      },
+      "budgetHours": 1,
+      "lanes": [],
+      "status": "TODO"
+    },
+    {
+      "id": "CP3",
+      "title": "W806 trimmed (mechanical pass, narrow identity, test reuse; no visual qualification gate) + auto-adopt gate = install -> tests -> canary render; W806 collected",
+      "doneWhen": "plan/orders/W806/COLLECTED exists",
+      "evidence": {
+        "kind": "file",
+        "path": "plan/orders/W806/COLLECTED"
+      },
+      "budgetHours": 4,
+      "lanes": [
+        "W806"
+      ],
+      "status": "TODO"
+    },
+    {
+      "id": "CP4",
+      "title": "Release #1 on the current HyperFrames pin (unless a collected lane needs 0.8.21x) + titanic-works channel sync/adopt",
+      "doneWhen": "a 'release: engine' commit dated after startedAt, and the channel adopted it",
+      "evidence": {
+        "kind": "gitLog",
+        "grep": "^release: engine",
+        "since": "startedAt"
+      },
+      "budgetHours": 4,
+      "lanes": [],
+      "status": "TODO"
+    },
+    {
+      "id": "CP5",
+      "title": "Validation pass 1: draft P04->P13 on the EP001 assets with the scorecard and defect ledger (npm run validation:scorecard)",
+      "doneWhen": "scorecard for pass 1 committed with every defect in the ledger",
+      "evidence": {
+        "kind": "manual"
+      },
+      "budgetHours": 12,
+      "lanes": [],
+      "status": "TODO"
+    },
+    {
+      "id": "CP6",
+      "title": "Fix every pass-1 defect at its root and land the media-selection pathway (W801-W805 + W808, built in parallel since CP3) in ONE batched train -> release #2",
+      "doneWhen": "defect ledger rows all have fix shas; W801-W805 + W808 COLLECTED; release commit after CP5",
+      "evidence": {
+        "kind": "manual"
+      },
+      "budgetHours": 24,
+      "lanes": [],
+      "status": "TODO"
+    },
+    {
+      "id": "CP7",
+      "title": "Validation pass 2: A01-A05 on the same topic, then full A01->P13 with zero intervention within budgets; capture the canary (npm run canary:capture)",
+      "doneWhen": "scorecard CLEAN + canary captured and committed",
+      "evidence": {
+        "kind": "manual"
+      },
+      "budgetHours": 24,
+      "lanes": [],
+      "status": "TODO"
+    },
+    {
+      "id": "CP8",
+      "title": "Real EP001: fresh research and full run on the canary-gated engine; delivered package + compliance PASS",
+      "doneWhen": "FINAL_SYSTEM_PLAN S5.1 DONE",
+      "evidence": {
+        "kind": "manual"
+      },
+      "budgetHours": 48,
+      "lanes": [],
+      "status": "TODO"
+    }
+  ],
+  "sideJobs": [
+    {
+      "id": "HF-UPDATE",
+      "what": "HyperFrames 0.8.210 update behind the new gate (install -> tests -> canary render), background, never blocks CP4-CP7",
+      "after": "CP3",
+      "lanes": []
+    },
+    {
+      "id": "SELECTION",
+      "what": "Media-selection pathway W801 -> W802 -> W803 -> W804 -> W805 + W808 (DECISIONS 2026-10-28 item 3): parallel lanes from CP3 on, collected into the release #2 train; pass 1 is its baseline",
+      "after": "CP3",
+      "lanes": [
+        "W801",
+        "W802",
+        "W803",
+        "W804",
+        "W805",
+        "W808"
+      ]
+    },
+    {
+      "id": "PULSE",
+      "what": "work_pulse --watch and the claude bridge watcher stay up while anything runs",
+      "lanes": []
+    }
+  ],
+  "deferredUntilEP001": [
+    "W794",
+    "W807 follow-ups",
+    "creator-remix channel modelling",
+    "new upstream learnings (log in plan/POST_VIDEO1_BACKLOG.md)"
+  ]
+}

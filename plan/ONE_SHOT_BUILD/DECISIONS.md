@@ -961,3 +961,40 @@ audit exactly (mechanical pass, official mount harness, own ground from demo.htm
 verdicts) plus just-in-time qualification; check stays a gate only for our production chapters. Lanes record a "Skills read" table
 (path + sha256) for every Design-ref skill and the director verifies it before collecting. Codex lanes now have all seven official
 HyperFrames skills + the official Remotion skills in ~/.codex/skills (copied, nothing removed).
+
+## 2026-10-28 Drop catalogue pre-qualification; update gate = install + tests + canary render (user)
+User (verbatim): "Yes: drop catalogue pre-qualification. Update gate = install + our tests + canary episode render; keep the
+publisher's mechanical pass as a filter; verify items in context via the W802 preview render and P11/P12; trim W806 accordingly."
+Implementation: W806 trimmed (keep mechanical pass, narrowed identity hash, test reuse in collects, measured pool size; remove the
+visual qualification pass from the gate); maintenance_auto_adopt.mjs gate = install -> our test suites -> canary episode render;
+catalogue eligibility = mechanical pass (no fatal finding) + rights check only; in-context verification = P11/P12 now, W802 preview
+render when W802 lands. Supersedes "Catalog qualification = the official component-quality-bar audit" (2026-10-28) for the gate.
+
+## 2026-10-28 CRITICAL PATH: release first, validation episode next; checkpoints enforced through compaction and account switches (user)
+User (verbatim): "start with recommended path and make sure it is followed through compaction and any and all account changes but
+especially compaction I don't want us to stray from the goal and plan we need checkpoints and pulse's watching and overseeing
+everything is being done as intended".
+Finding (director review 2026-10-28): last engine release 2026-10-25 16:23; since then ~430 commits (~170 catalogue/update) and no
+release; the validation episode's first step (draft P04->P13) never started; codex/astra 472 commits unpushed. Cause: a dependency
+update gate became the critical path, and selection redesign (W801-W808) was queued before any measured defect.
+Decision (the recommended path the user approved):
+1. The ordered checkpoints in plan/ONE_SHOT_BUILD/CRITICAL_PATH.json are THE plan until EP001; FINAL_SYSTEM_PLAN S5.1 points to it.
+   Work the first checkpoint not DONE. Anything not on it is off-path: allowed only as a declared parallel side job in that file,
+   or after a new DECISIONS row.
+2. Release #1 ships on the currently pinned HyperFrames unless a collected lane is proven to need 0.8.21x; the HyperFrames update
+   runs in the background behind the new gate, off the critical path.
+3. The draft P04->P13 with the validation scorecard starts right after release #1; its defects (scorecard + defect ledger) choose
+   the next fixes, batched into one release train. The planned media-selection pathway (W801 shape first -> W802 option previews
+   -> W803 one ranking -> W804 frozen film plan -> W805 growing BANNED, + W808 per-stage official skills) is IN the system: user
+   2026-10-28 (verbatim) "will this new system have the new media selection pathway that is planned as a top professional would?".
+   It is built in parallel lanes (side job SELECTION) from CP3 on, lands in release #2 (CP6) before validation pass 2, and pass 1
+   is its measured baseline (same assets, old vs new selection). It never holds release #1 or pass 1.
+   W794, creator-remix modelling and other new upstream learnings go to plan/POST_VIDEO1_BACKLOG.md until EP001.
+4. Wall clock: lanes run in parallel on disjoint files whenever no update/render holds the machine; collects reuse test results;
+   handoff UPDATEs are at most three lines plus the checkpoint id.
+5. Standing approval (part of the approved path): a fix that stays inside an order's declared files and passes its tests is applied
+   without waiting for the user, including render-failure fixes of that scope; project-wide changes, new providers, money, uploads,
+   deletion outside the repo and force-push still need the user's yes.
+Enforcement: session_start_guard prints the current checkpoint into every session start, resume and compaction; work_pulse alerts
+when a checkpoint overruns its budget, when evidence shows DONE but the file does not, and when a running lane is not on the path
+(rule critical-path-checkpoints, test_critical_path.mjs).

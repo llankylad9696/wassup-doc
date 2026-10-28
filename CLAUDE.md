@@ -6,6 +6,11 @@ Current stage contracts are PRODUCTION_EXECUTION_BLUEPRINT.md and production/EXE
 
 ## Active mandate (survives compaction and account switches)
 
+CRITICAL PATH FIRST (user 2026-10-28): run `node plan/tools/critical_path.mjs` and work ONLY its CURRENT checkpoint from
+plan/ONE_SHOT_BUILD/CRITICAL_PATH.json (or a declared side job). The SessionStart hook prints it after every compaction and account
+switch; keep `node plan/tools/work_pulse.mjs --watch` running in the background whenever work is in flight. Mark a checkpoint DONE
+with its sha the moment its evidence exists, and add a short handoff UPDATE naming it.
+
 FINAL STRETCH (user 2026-10-20): plan/ONE_SHOT_BUILD/FINAL_SYSTEM_PLAN.md is the ordered step plan. After any compaction or
 account switch read it (section 0 order) and work its first open step; apply its professional gate (section 2) to every decision;
 update its status table and a handoff UPDATE at every checkpoint. Storage-aware always (its section 3.3).

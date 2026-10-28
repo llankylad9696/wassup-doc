@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {evaluateCriticalPath} from "./critical_path.mjs";
 
 export const WORK_PULSE_POLICY = Object.freeze({
   // Basis: lane logs append continuously while Codex works; 20 min of silence outside a declared quota wait has always meant a
@@ -79,7 +80,7 @@ function quotaWaitUntil(logTail) {
 }
 
 /** One pulse over the repo: returns {checkedAt, lanes, jobs, undispatched, alerts}. */
-export function runWorkPulse({root, now = Date.now(), processes = listLaneProcesses(), policy = WORK_PULSE_POLICY, lastCommitAt = null} = {}) {
+export function runWorkPulse({root, now = Date.now(), processes = listLaneProcesses(), policy = WORK_PULSE_POLICY, lastCommitAt = null, criticalPathCheck = evaluateCriticalPath} = {}) {
   const ordersDir = path.join(root, "plan", "orders"), alerts = [], lanes = [];
   const laneProcs = processes.filter(row => /lane\.[A-Za-z0-9]+\.sh/.test(row.cmd)), seenLanes = new Set();
   // One lane can show several matching processes (wrapper shell and lane script); report each order once, oldest first.
@@ -150,7 +151,11 @@ export function runWorkPulse({root, now = Date.now(), processes = listLaneProces
     alerts.push({key: `occupancy:${waitingOrders.map(row => row.id).join(",")}`, severity: "medium", message: `${lanes.length}/${policy.maxLanes} lanes running while ${waitingOrders.length} recent order(s) wait: ${waitingOrders.map(row => `${row.id} [${row.startFrom}]`).join("; ")}`});
   if (!lanes.length && !jobs.length && Number.isFinite(lastCommitAt) && minutes(now - lastCommitAt) >= policy.directorIdleMinutes)
     alerts.push({key: "idle", severity: "high", message: `no lane or job running and no commit for ${minutes(now - lastCommitAt)} min: the build is idle`});
-  return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, alerts};
+  // Critical path (user 2026-10-28): overrun, unrecorded DONE evidence, unstarted current checkpoint, off-path lanes.
+  let criticalPath = null;
+  try { criticalPath = criticalPathCheck({root, now, runningLanes: lanes.map(lane => lane.id)}); alerts.push(...criticalPath.alerts); }
+  catch (error) { alerts.push({key: "critical-path", severity: "high", message: `critical path unreadable: ${error.message}`}); }
+  return {schemaVersion: "WorkPulseV1", checkedAt: new Date(now).toISOString(), lanes, jobs, undispatched, blockers, criticalPath: criticalPath?.current ?? null, alerts};
 }
 
 function declaredJobBudgets(root, policy) {

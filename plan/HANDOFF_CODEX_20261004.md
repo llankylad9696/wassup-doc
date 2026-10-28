@@ -9169,3 +9169,8 @@ Sequence:
   (4) release #1 + channel sync; (5) lanes W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794 one build lane at a time.
 - Follow-ups logged: plan/orders/W806/FOLLOWUPS.md (caption-matrix-decode overlap, card-resize corner).
 - Local-only state: archive/skills-removed-20261028 (11 non-official skills, restorable), archive/pre-filter-20261020.
+
+## UPDATE 709 (2026-10-28 13:55 local) - CP1: critical path recorded and enforced (new account)
+- User approved the recommended path; DECISIONS rows (drop catalogue pre-qualification; CRITICAL PATH). Plan = plan/ONE_SHOT_BUILD/CRITICAL_PATH.json
+  (`node plan/tools/critical_path.mjs`); session-start hook prints the current checkpoint; work_pulse alerts off-path/overrun. Rule critical-path-checkpoints.
+- Next: CP2 push codex/astra; CP3 trim + collect W806 (its affected suite was still running at 13:21). SELECTION side job (W801-W805, W808) starts after CP3.

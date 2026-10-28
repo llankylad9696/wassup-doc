@@ -8,7 +8,10 @@ implements; DECISIONS.md wins on any conflict.
 
 1. After any compaction or account switch read, in order: CLAUDE.md, CONTINUE_HERE.md, plan/ONE_SHOT_BUILD/MANDATE.md, DECISIONS.md,
    PROFESSIONAL_PLAN.md, THIS FILE (section 4 status table), then the last UPDATE in plan/HANDOFF_CODEX_20261004.md.
-2. Work the first step in section 4 whose status is not DONE and whose dependencies are DONE. Independent steps run in parallel
+2. UNTIL EP001 (user 2026-10-28): plan/ONE_SHOT_BUILD/CRITICAL_PATH.json is the ordered checkpoint list; run
+   `node plan/tools/critical_path.mjs` and work its CURRENT checkpoint only (or a declared side job). The session-start hook prints
+   it on every start, resume and compaction; work_pulse alerts when work strays. Otherwise:
+   Work the first step in section 4 whose status is not DONE and whose dependencies are DONE. Independent steps run in parallel
    (Luna lanes, disjoint files).
 3. A step is DONE only when its "Done when" evidence exists and is committed. Then set its row to DONE with the commit sha, and
    append a handoff UPDATE naming the step id. That commit is the checkpoint: nothing verified is ever left uncommitted.
