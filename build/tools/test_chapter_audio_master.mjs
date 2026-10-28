@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — rendered chapter audio is checked against its stable timeline identity.
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -9,6 +10,7 @@ import {createRequire} from "node:module";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
 import {buildPChapterAudioPlan,chapterMasterFilter,CHAPTER_MASTER,mixPChapterAudio,parseLoudnormJson} from "./lib/p_chapter_audio.mjs";
+import {validateDecodedAudioIdentity} from "./p11_render_chapters.mjs";
 
 const EP_A=assertFixtureEpisode(["EP","9","45"].join("")),hash=value=>crypto.createHash("sha256").update(value).digest("hex"),summary='[Parsed_loudnorm_0 @ 0x1]\n{\n "input_i" : "-23.51",\n "input_tp" : "-5.02",\n "input_lra" : "1.50",\n "input_thresh" : "-33.81",\n "output_i" : "-14.03",\n "target_offset" : "0.03"\n}\n';
 function fixture(root,{cues,voiceBytes=Buffer.from("retained voice"),bedBytes=Buffer.from("music bed")}={}){
@@ -18,6 +20,13 @@ function fixture(root,{cues,voiceBytes=Buffer.from("retained voice"),bedBytes=Bu
   const context={root,episode:EP_A,runId:"run-fixture",policy:{audioPolicyRef:{path:policyPath,sha256:policyHash},audioPolicyHash:`sha256:${policyHash}`}},chapterInput={schemaVersion:"PChapterInputV1",chapterId:"ch-1",presentationStartMs:0,presentationEndMs:3000,narration:{path:"assets/retained.wav",sha256:voiceHash,sourceStartMs:0,durationMs:3000},audioCues:cues.map(cue=>({...cue,assetId:"asset-bed",sourceHash:bedHash}))},assetManifest={assets:[{assetId:"asset-bed",path:"assets/bed.wav",sourceHash:bedHash,kind:"audio"}]};return {context,chapterInput,assetManifest,bedHash};
 }
 const cue=(extra={})=>({cueId:"cue-a",kind:"music",timelineStartMs:400,timelineEndMs:2400,sourceOffsetMs:250,gainDb:-12,fadeInMs:150,fadeOutMs:250,automation:[],...extra});
+test("decoded P11 audio is present, duration-bound, and not silent",()=>{
+  const probe={format:{duration:"3.000"},streams:[{codec_type:"audio",duration:"3.000"}]},receipt={durationMs:3000,loudness:{integratedLufs:-14}},identity={chapterId:"fixture",audioElementId:"chapter-mix-fixture",mixSha256:"a".repeat(64),mixReceiptHash:"b".repeat(64)};
+  const valid=validateDecodedAudioIdentity({probe,decodeResult:{status:0,stderr:"[Parsed_volumedetect] mean_volume: -21.1 dB\n[Parsed_volumedetect] max_volume: -2.0 dB"},receipt,fps:30,...identity});assert.equal(valid.streamCount,1);assert.equal(valid.meanDb,-21.1);assert.equal(valid.maxDb,-2);
+  assert.throws(()=>validateDecodedAudioIdentity({probe:{format:{duration:"3.000"},streams:[]},decodeResult:{status:0},receipt,fps:30,...identity}),/no decoded audio stream/);
+  assert.throws(()=>validateDecodedAudioIdentity({probe:{format:{duration:"3.000"},streams:[{codec_type:"audio",duration:"2.900"}]},decodeResult:{status:0},receipt,fps:30,...identity}),/more than one frame/);
+  assert.throws(()=>validateDecodedAudioIdentity({probe,decodeResult:{status:0,stderr:"mean_volume: -inf dB\nmax_volume: -inf dB"},receipt,fps:30,...identity}),/is silent/);
+});
 test("mastering plan and fade guards",()=>{
   const root=makeTestTempDir("w446-audio-plan-");try{const f=fixture(root,{cues:[cue()]}),plan=buildPChapterAudioPlan({...f,root});assert(plan.filterComplex.includes("volume=0.251189,highpass=f=20,bass=g=-3:f=120,afade=t=in:st=0:d=0.150000,afade=t=out:st=1.750000:d=0.250000,adelay=400:all=1"));assert(plan.filterComplex.includes("[voice]asplit=3[voice_key_0][voice_main][voice_stem_pre]"));assert(plan.filterComplex.includes("[cue_ducked_0]asplit=2[cue0][music_part_0]"));assert.equal(plan.outputLabel,"[premix]");assert.deepEqual(plan.stemLabels,{voice:"[voice_stem]",music:"[music_stem]"});assert.equal(plan.applied.minCueFadeMs,30);assert.equal(plan.applied.musicTrimDb,0);
     const trimmed=buildPChapterAudioPlan({...f,root,musicTrimDb:-6});assert(trimmed.filterComplex.includes("volume=0.125893"));assert.throws(()=>buildPChapterAudioPlan({...f,root,musicTrimDb:1}),/musicTrimDb must/);

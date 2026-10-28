@@ -1,3 +1,4 @@
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — CSS filters in this treatment affect only overlay elements, never source media.
 /**
  * Procedural, non-content atmosphere treatment.
  *

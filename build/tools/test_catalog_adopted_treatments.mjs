@@ -1,5 +1,6 @@
 import { HYPERFRAMES_VERSION } from "./lib/hyperframes_version.mjs";
 import assert from "node:assert/strict";
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — media grading and animated blur follow current treatment capabilities.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -199,9 +200,11 @@ for (const id of ["push-in", "camera-dolly-zoom"]) {
   const fixtureSource = fs.readFileSync(path.join(root, "build/tools/render_catalog_adopted_fixture.mjs"), "utf8");
   assert.equal([...fixtureSource.matchAll(/file: "commons-public-domain-depth-photo\.jpg", sha256: sourceSha, label: "(?:Original|Adjusted) grade"/g)].length, 2, "grade split fixture shows the same source frame on both sides");
   const states = ["Original grade", "Adjusted grade"].map(label => ({ file: "same.jpg", sha256: hash, label, sourceId: "SYNTH-grade", citation: "Synthetic grade", colorSpace: "srgb", rightsReceipt: hash }));
-  const grade = createCatalogAdoptedRenderer({ id: "grade-split-reveal" }).render({ params: { source: source("grade"), label: "Synthetic archival frame", states, sameSourceId: "SYNTH-grade", colorSpace: "srgb" }, beat: { durationSec: 6 } });
-  assert.equal([...grade.html.matchAll(/<img src="same\.jpg"/g)].length, 2, "both grade plates render the same image");
-  assert.match(grade.css, /#catalog-grade-split-reveal \.catalog-state-0 img\{filter/, "original and adjusted grades are real CSS filters on their own plate");
+  const grades={"catalog:grade-split-before":'data-color-grading="{&quot;adjust&quot;:{&quot;saturation&quot;:-0.28}}"',"catalog:grade-split-after":'data-color-grading="{&quot;adjust&quot;:{&quot;saturation&quot;:0.08}}"'};
+  const grade = createCatalogAdoptedRenderer({ id: "grade-split-reveal" }).render({ params: { source: source("grade"), label: "Synthetic archival frame", states, sameSourceId: "SYNTH-grade", colorSpace: "srgb" }, beat: { durationSec: 6 }, context:{mediaTreatmentGrades:grades} });
+  assert.equal([...grade.html.matchAll(/<img\b[^>]*src="same\.jpg"/g)].length, 2, "both grade plates render the same image");
+  assert.equal([...grade.html.matchAll(/data-color-grading=/g)].length,2,"both media plates use normalized grading attributes");
+  assert.doesNotMatch(grade.css, /#catalog-grade-split-reveal \.catalog-state-[01] img\{[^}]*filter:/, "media grading is not expressed as a CSS filter");
   assert.match(grade.timeline, /catalog-wipe-line',\{x:0\},\{x:1920,/, "grade split divider sweeps across with the reveal (transform only, never left)");
   const wipeStates = ["Before state", "After state"].map((label, index) => ({ file: `state-${index}.jpg`, sha256: hash, label, date: String(2020 + index), sourceId: `SYNTH-wipe:${index}`, colorSpace: "srgb" }));
   const wipe = createCatalogAdoptedRenderer({ id: "before-after-wipe" }).render({ params: { source: source("wipe"), label: "Synthetic before / after", states: wipeStates, colorSpace: "srgb", transitionDurationSec: .5, transitionEasing: "power1.inOut" }, beat: { durationSec: 6 } });

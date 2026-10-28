@@ -1,0 +1,14 @@
+{
+  "UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — render error payload examples use the CLI producer JSON/stderr fields consumed by the wrapper.": true,
+  "fixtures": [
+    {"cause":"readiness-timeout","payload":{"errorCode":"sub_timeline_readiness_timeout","stage":"player readiness","error":"Composition player did not become ready before timeout"}},
+    {"cause":"browser-start","payload":{"errorCode":"browser-start-failed","stage":"browser launch","error":"Chrome failed to launch"}},
+    {"cause":"gpu","payload":{"errorCode":"gpu-encoder-unavailable","stage":"gpu","error":"GPU encoder initialization failed"}},
+    {"cause":"encoder","payload":{"errorCode":"ffmpeg-encode-failed","stage":"encode","error":"FFmpeg encoder exited nonzero"}},
+    {"cause":"disk","payload":{"errorCode":"ENOSPC","stage":"render output","error":"No space left on device"}},
+    {"cause":"lint","payload":{"errorCode":"grading-lint-failed","stage":"media treatment","error":"grading lint reported a finding"}},
+    {"cause":"check","payload":{"errorCode":"check-failed","stage":"composition check","error":"composition check found an invalid source"}},
+    {"cause":"runtime","payload":{"errorCode":"capture-failed","stage":"capture","error":"renderer exited during frame capture"}},
+    {"cause":"unknown","payload":{"errorCode":"unclassified","stage":"render","error":"unrecognized upstream failure"}}
+  ]
+}

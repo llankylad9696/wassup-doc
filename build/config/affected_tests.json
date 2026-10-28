@@ -53,9 +53,12 @@
     {"path":"build/schemas/StageWallclockReviewV1.schema.json","tests":["build/tools/test_stage_wallclock_review.mjs","build/tools/test_gemini_proactive_pacing.mjs"]},
     {"path":"build/tools/test_title_safe_containment.mjs","tests":["build/tools/test_title_safe_containment.mjs"]},
     {"path":"build/tools/lib/adaptive_contract.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_adaptive_contract.mjs"]},
-    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs", "build/tools/test_w769_remotion_catalog.mjs"]},
+    {"path":"build/tools/lib/p_render_adapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w753a_wiring.mjs","build/tools/test_w753e_collection.mjs", "build/tools/test_w769_remotion_catalog.mjs","build/tools/test_w796_render_contract.mjs","build/tools/test_chapter_audio_master.mjs"]},
     {"path":"build/tools/lib/p_chapter_audit.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
-    {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs"]},
+    {"path":"build/tools/p11_render_chapters.mjs","tests":["build/tools/test_title_safe_containment.mjs","build/tools/test_p11_render_route.mjs","build/tools/test_p07_p11_pipeline.mjs","build/tools/test_w796_render_contract.mjs","build/tools/test_chapter_audio_master.mjs"]},
+    {"path":"build/tools/lib/hyperframes_preflight.mjs","tests":["build/tools/test_w796_render_contract.mjs","build/tools/test_p11_render_route.mjs"]},
+    {"path":"build/tools/lib/media_treatment_grading.mjs","tests":["build/tools/test_w796_render_contract.mjs","build/tools/test_catalog_adopted_treatments.mjs","build/tools/test_treatment_callout.mjs","build/tools/test_image_treatment.mjs"]},
+    {"path":"build/config/media_treatment_looks.json","tests":["build/tools/test_w796_render_contract.mjs","build/tools/test_catalog_adopted_treatments.mjs","build/tools/test_treatment_callout.mjs","build/tools/test_image_treatment.mjs"]},
     {"path":"build/tools/test_p04_model3d_routing.mjs","tests":["build/tools/test_p04_model3d_routing.mjs"]},
     {"path":"build/tools/lib/p_media_adapters.mjs","tests":["build/tools/test_p04_model3d_routing.mjs","build/tools/test_p04_discovery_routing.mjs","build/tools/test_p04_protected_kinds.mjs","build/tools/test_qualification_refresh.mjs","build/tools/test_p04_variant_admission.mjs","build/tools/test_p05_ladder_retry.mjs"]},
     {"path":"build/tools/lib/query_builders/shared.mjs","tests":["build/tools/test_p04_variant_admission.mjs", "build/tools/test_w770_intent_selection.mjs"]},
@@ -1377,7 +1380,8 @@
     {
       "path": "build/config/failure_policy.json",
       "tests": [
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_failure_policy.mjs"
       ]
     },
     {
@@ -1468,11 +1472,11 @@
     },
     {
       "path": "build/schemas/failure_policy.schema.json",
-      "tests": []
+      "tests": ["build/tools/test_failure_policy.mjs"]
     },
     {
       "path": "build/tools/lib/failure_policy.mjs",
-      "tests": []
+      "tests": ["build/tools/test_failure_policy.mjs"]
     },
     {
       "path": "build/tools/lib/automatic_repair.mjs",
@@ -1634,7 +1638,9 @@
     {
       "path": "build/tools/lib/hyperframes_render_wrapper.mjs",
       "tests": [
-        "build/tools/test_hyperframes_catalog.mjs"
+        "build/tools/test_hyperframes_catalog.mjs",
+        "build/tools/test_w796_render_contract.mjs",
+        "build/tools/test_p11_render_route.mjs"
       ]
     },
     {
@@ -3396,13 +3402,15 @@
     {
       "path": "build/treatments/stat-callout.mjs",
       "tests": [
-        "build/tools/test_treatment_stat_callout.mjs"
+        "build/tools/test_treatment_stat_callout.mjs",
+        "build/tools/test_w796_render_contract.mjs"
       ]
     },
     {
       "path": "build/treatments/still-motion.mjs",
       "tests": [
-        "build/tools/test_still_motion.mjs"
+        "build/tools/test_still_motion.mjs",
+        "build/tools/test_w796_render_contract.mjs"
       ]
     },
     {
@@ -4007,6 +4015,26 @@
     {
       "path": "build/tools/lib/p_readiness.mjs",
       "tests": ["build/tools/test_w767b_v3_lifecycle.mjs"]
+    },
+    {
+      "path": "build/treatments/atmosphere.mjs",
+      "tests": ["build/tools/test_w796_render_contract.mjs"]
+    },
+    {
+      "path": "build/treatments/callout.mjs",
+      "tests": ["build/tools/test_w796_render_contract.mjs", "build/tools/test_treatment_callout.mjs"]
+    },
+    {
+      "path": "build/treatments/catalog_adopted.mjs",
+      "tests": ["build/tools/test_w796_render_contract.mjs", "build/tools/test_catalog_adopted_treatments.mjs", "build/tools/test_camera_parameters.mjs", "build/tools/test_w753e_collection.mjs"]
+    },
+    {
+      "path": "build/tools/fixtures/w796/**",
+      "tests": ["build/tools/test_w796_render_contract.mjs"]
+    },
+    {
+      "path": "build/tools/test_w796_render_contract.mjs",
+      "tests": ["build/tools/test_w796_render_contract.mjs"]
     }
   ],
   "excludedTests": []

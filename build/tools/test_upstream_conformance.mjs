@@ -4,6 +4,7 @@
 // Enforcement: every engine file that integrates them cites the official source it follows (an UPSTREAM-DOCS: line naming a docs URL,
 // a skill reference or the CLI output it mirrors). The uncited baseline below is the 2026-10-27 inventory; it may only shrink as the
 // conformance audit aligns each file. New orders that touch these files must carry official design refs.
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — the engine pins and tests the documented CLI contract.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -46,7 +47,6 @@ const UNCITED_BASELINE = Object.freeze([
   "build/tools/lib/hardening_test_catalog.mjs",
   "build/tools/lib/hyperframes_binaries.mjs",
   "build/tools/lib/hyperframes_registry_watch.mjs",
-  "build/tools/lib/hyperframes_render_wrapper.mjs",
   "build/tools/lib/hyperframes_version.mjs",
   "build/tools/lib/image_treatment.mjs",
   "build/tools/lib/maintenance_dependencies.mjs",
@@ -59,7 +59,6 @@ const UNCITED_BASELINE = Object.freeze([
   "build/tools/lib/p_chapter_audit.mjs",
   "build/tools/lib/p_production_media_services.mjs",
   "build/tools/lib/p_readiness.mjs",
-  "build/tools/lib/p_render_adapters.mjs",
   "build/tools/lib/p_still_derivations.mjs",
   "build/tools/lib/provider_contract_watch.mjs",
   "build/tools/lib/qualification_identity.mjs",
@@ -85,12 +84,9 @@ const UNCITED_BASELINE = Object.freeze([
   "build/tools/snapshot_regression.mjs",
   "build/tools/storyboard.mjs",
   "build/tools/sync_suite.mjs",
-  "build/treatments/catalog_adopted.mjs",
   "build/treatments/comparison.mjs",
   "build/treatments/diagram.mjs",
   "build/treatments/map-common.mjs",
-  "build/treatments/stat-callout.mjs",
-  "build/treatments/still-motion.mjs",
   "build/treatments/tracked-annotation.mjs",
   "build/treatments/video.mjs",
 ]);

@@ -471,6 +471,10 @@
     {
       "file": "build/config/local_vision_models.json",
       "tier": "AUTO"
+    },
+    {
+      "file": "build/config/media_treatment_looks.json",
+      "tier": "HARDCODED"
     }
   ],
   "rules": [
@@ -9510,6 +9514,59 @@
           "symbol": "assertPolicyConfigIsRegistered",
           "assertion": "for (const file of configFiles.filter(file => /_policy\\.json$/.test(file))) assertPolicyConfigIsRegistered(file);"
         }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "chapter-audio-id-and-identity",
+      "statement": "Every generated audio element has a unique stable ID; P11 records decoded output identity bound to the current mix receipt and fails closed on missing, short or unexpectedly silent audio.",
+      "source": "plan/orders/W796/W796.opus.md decision 1; plan/orders/W796/report.md Proposed shared-file rows",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/p_render_adapters.mjs", "symbol": "assertAudioIds"},
+        {"kind": "validator", "file": "build/tools/p11_render_chapters.mjs", "symbol": "validateDecodedAudioIdentity"},
+        {"kind": "test", "file": "build/tools/test_w796_render_contract.mjs", "symbol": "validateDecodedAudioIdentity", "assertion": "validateDecodedAudioIdentity({probe:audioProbe"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "media-grading-via-media-treatment",
+      "statement": "Every grade, blur, vignette or grain applied to an image or video uses a pinned-CLI-normalized documented grading attribute; treatment output has no CSS media filter.",
+      "source": "plan/orders/W796/W796.opus.md decision 2; plan/orders/W796/report.md Proposed shared-file rows",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/media_treatment_grading.mjs", "symbol": "normalizeMediaTreatmentLooks"},
+        {"kind": "validator", "file": "build/treatments/catalog_adopted.mjs", "symbol": "--hf-color-grading-blur"},
+        {"kind": "test", "file": "build/tools/test_w796_render_contract.mjs", "symbol": "validateLookAgainstCapabilities", "assertion": "validateLookAgainstCapabilities(row,capabilityReports)"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "hyperframes-typed-failure",
+      "statement": "Render failures preserve a typed, redacted CLI cause; only one non-identical readiness/browser-start failure may retry.",
+      "source": "plan/orders/W796/W796.md Changes 4; plan/orders/W796b (schema-authorized retry policy)",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/hyperframes_render_wrapper.mjs", "symbol": "classifyHyperFramesFailure"},
+        {"kind": "test", "file": "build/tools/test_w796_render_contract.mjs", "symbol": "shouldRetryHyperFramesFailure", "assertion": "the identical failure is not retried"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "hyperframes-preflight",
+      "statement": "P11 requires current browser, FFmpeg, FFprobe and disk doctor checks, records optional findings, and reuses passing evidence only for the same CLI/binary/hardware identity.",
+      "source": "plan/orders/W796/W796.opus.md decision 4; plan/orders/W796/report.md Proposed shared-file rows",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/hyperframes_preflight.mjs", "symbol": "requireHyperFramesPreflight"},
+        {"kind": "test", "file": "build/tools/test_w796_render_contract.mjs", "symbol": "evaluateHyperFramesDoctor", "assertion": "optional doctor failures do not fail required render prerequisites"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-media-treatment-looks",
+      "statement": "The static media-look mapping config is registered in exactly one gate tier and follows its authorized update route.",
+      "source": "build/config/media_treatment_looks.json (HyperFrames grading mappings); plan/orders/W796/report.md Proposed shared-file rows",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "GATE_FILES_HARDCODED"},
+        {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertConfigTierCoverage", "assertion": "assert.equal(row.tier, GATE_FILES_HARDCODED.includes(file) ? \"HARDCODED\" : \"AUTO\", `${file} tier is stale in rule registry`);"}
       ],
       "status": "enforced",
       "configTier": "HARDCODED"

@@ -3,10 +3,11 @@
   "$id": "failure-policy-v1",
   "title": "Autopilot failure taxonomy and recovery policy",
   "type": "object",
-  "required": [
-    "schemaVersion",
-    "classes",
-    "classifications",
+    "required": [
+      "schemaVersion",
+      "classes",
+      "hyperframes",
+      "classifications",
     "auditSources",
     "auditExclusions"
   ],
@@ -50,6 +51,29 @@
       },
       "additionalProperties": false
     },
+    "hyperframes": {
+      "type": "object",
+      "required": ["causes"],
+      "properties": {
+        "causes": {
+          "type": "object",
+          "required": ["readiness-timeout", "browser-start", "gpu", "encoder", "disk", "lint", "check", "runtime", "unknown"],
+          "properties": {
+            "readiness-timeout": {"$ref": "#/$defs/hyperframesCause"},
+            "browser-start": {"$ref": "#/$defs/hyperframesCause"},
+            "gpu": {"$ref": "#/$defs/hyperframesCause"},
+            "encoder": {"$ref": "#/$defs/hyperframesCause"},
+            "disk": {"$ref": "#/$defs/hyperframesCause"},
+            "lint": {"$ref": "#/$defs/hyperframesCause"},
+            "check": {"$ref": "#/$defs/hyperframesCause"},
+            "runtime": {"$ref": "#/$defs/hyperframesCause"},
+            "unknown": {"$ref": "#/$defs/hyperframesCause"}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "classifications": {
       "type": "object",
       "minProperties": 1,
@@ -75,6 +99,16 @@
     }
   },
   "$defs": {
+    "hyperframesCause": {
+      "type": "object",
+      "required": ["retry", "requiresFreshBrowser", "citation"],
+      "properties": {
+        "retry": {"type": "integer", "minimum": 0, "maximum": 1},
+        "requiresFreshBrowser": {"type": "boolean"},
+        "citation": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
     "transient": {
       "type": "object",
       "required": [

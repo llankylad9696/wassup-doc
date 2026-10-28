@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — callout source image grading is carried by data-color-grading.
 import assert from "node:assert/strict";
 import { PARAMS_SCHEMA, TREATMENT_ID, render, validateParams } from "../treatments/callout.mjs";
 
