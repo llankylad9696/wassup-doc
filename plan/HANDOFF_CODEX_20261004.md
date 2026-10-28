@@ -8994,3 +8994,14 @@ Sequence:
 - W796b (Luna, LANE_WORKTREE=.worktrees/W796, task in this session) fixes those 6 tests forward, adds the schema-authorized
   hyperframes retry table, and applies W796's proposed registry/tier/affected rows. On finish: review report, commit the W796
   worktree, `bash plan/tools/collect_lane.sh --merge W796 <sha>`, then the gated 0.8.208 update rerun (UPDATE 681 s4 step 2).
+
+## UPDATE 691 (2026-10-28 02:35 local) - W796b done; W796 collect -> gated 0.8.208 update rerun chained; bridge watcher up
+- W796b: 6 regressed tests fixed forward, failure_policy schema + hyperframes cause table (retry 1 only for readiness-timeout and
+  browser-start with a fresh browser), shared rows applied; affected 304 pass / 5 known pending-requalification+environment.
+  W796 worktree committed 07594f011.
+- Background bfokjlolf: collect --merge W796 07594f011 -> ledger HF-UPDATE-0.8.207 status running (budgetMin 330) ->
+  `node build/tools/maintenance_daily.mjs > .tmp/maint/daily_0208.json 2> .tmp/maint/daily_0208.err` (prints UPDATE_EXIT).
+- Bridge watcher (claude_bridge watch, 600 min) in this session: answer each pending group with bridge-haiku agents, then
+  `node plan/tools/claude_bridge.mjs submit-answers`; spot-check verdicts against frames.
+- Note: test_qualification_identity is stale after W796 treatment changes (integrated-treatment QA identity); expect the update /
+  treatment QA to requalify; if not, it is the next fix.
