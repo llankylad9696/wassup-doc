@@ -9005,3 +9005,17 @@ Sequence:
   `node plan/tools/claude_bridge.mjs submit-answers`; spot-check verdicts against frames.
 - Note: test_qualification_identity is stale after W796 treatment changes (integrated-treatment QA identity); expect the update /
   treatment QA to requalify; if not, it is the next fix.
+
+## UPDATE 692 (2026-10-28 ~04:30 local) - W796 COLLECT_OK; update rerun STOPPED (fixture root non-conformant); W798 lane running
+- W796 COLLECT_OK; gated 0.8.208 update started 02:57 (.worktrees/auto-adopt-20261028). One bridge tie-break answered (bridge-haiku,
+  carousel-circle-5 FAIL; director spot-check: frame shows the block in a 428x240 corner = harness, not item).
+- Director stopped the update (taskkill tree of maintenance_daily pid 47640) after 58 current records (impl ed1fa3f0): 5 PASS (all
+  blocks); components fail `hyperframes check` "root composition is built only from sub-compositions... Move <div>"; portrait blocks
+  "update html/body CSS and the meta viewport". (The other 390 records in that worktree are stale 2026-10-25 records, impl ee11873e.)
+- Reproduced the docs route by hand (plan/orders/W798/evidence): `init --resolution landscape` scaffold passes check; blur-out-up
+  pasted as a TIMED clip into the scaffold root, and into a scene sub-composition, both pass (ok true, browser ran, 0 errors). Our
+  fixture (catalog_mount_harness.mjs:194) uses viewport device-width, an untimed ground div and an untimed component wrapper.
+- W798 (Luna) dispatched: fixture host = init scaffold contract at item W x H, timed component wrapper (shared with P11), blocks at
+  own size, item-check vs fixture-check typed findings, LIVE 5-item qualification proof. Ledger HF-UPDATE -> ordered W798.
+- Next: review W798 -> collect -> rerun the gated update (remove .worktrees/auto-adopt-20261028 first only via the update's own
+  candidate handling / retire_worktrees.sh) -> release #1.
