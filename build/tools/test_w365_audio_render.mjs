@@ -36,12 +36,13 @@ try{
 
   const chaptersRoot=path.join(root,"videos",episode,"chapters"),chapterDir=path.join(chaptersRoot,"chapter-a");fs.mkdirSync(chapterDir,{recursive:true});
   fs.mkdirSync(path.join(root,"build/config"),{recursive:true});fs.copyFileSync(new URL("../config/delivery_profiles.json",import.meta.url),path.join(root,"build/config/delivery_profiles.json"));fs.writeFileSync(path.join(root,"package.json"),"{}\n");
-  fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"retained voice");fs.writeFileSync(path.join(chapterDir,"index.html"),"<audio src=\"../../../../assets/TH_Converted.mp3\"></audio>");fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"mix source");fs.writeFileSync(path.join(chapterDir,"p"),"PChapter input closure");
-  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile,renderGraphHash:"9".repeat(64)};
+  fs.writeFileSync(path.join(root,"assets/TH_Converted.mp3"),"retained voice");fs.writeFileSync(path.join(chapterDir,"p"),"PChapter input closure");
+  const writeBoundMix=bytes=>{fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),bytes);const outputHash=hash(bytes),receipt={path:`videos/${episode}/chapters/chapter-a/input-audio.mp3`,outputHash,durationMs:3000,sampleRateHz:48000,channels:2},receiptHash=hash(JSON.stringify(receipt));fs.writeFileSync(path.join(chapterDir,"index.html"),`<audio id="chapter-mix-chapter-a" data-mix-sha256="${outputHash}" data-mix-receipt-sha256="${receiptHash}" src="input-audio.mp3"></audio>`);fs.writeFileSync(path.join(chapterDir,"manifest.json"),JSON.stringify({schemaVersion:"PChapterManifestV1",episodeId:episode,chapterId:"chapter-a",audioMixHash:outputHash,audioReceipt:receipt})+"\n");};writeBoundMix(Buffer.from("mix source"));
+  const profile=loadDeliveryProfile(root),stageContext={root,episode,runId,stageRunId:"fixture-stage",deliveryProfile:profile,renderGraphHash:"9".repeat(64),services:{decodeAudioChild:()=>({status:0,stdout:"",stderr:"mean_volume: -21.1 dB\nmax_volume: -2.0 dB"})}};
   const grants=()=>({stageRunId:"fixture-stage",parentRunId:"fixture-stage",env:{HYPERFRAMES_HANDOFF_TOKEN:"fixture-token"}});
   let sessions=0,renders=0,closed=0,active=0,maxActive=0;
   const factory=async(_root,options)=>{sessions++;assert(options.env.HYPERFRAMES_HANDOFF_TOKEN);return {cliSha256:hash("pinned-cli"),async render(request){renders++;active++;maxActive=Math.max(maxActive,active);assert.equal(request.gpu,true);assert.equal(typeof request.fps,"string");assert.equal(request.fps,String(profile.profile.video.frameRate));fs.writeFileSync(request.outputPath,"mock rendered chapter");active--;return {elapsedSeconds:1};},async close(){closed++;}};};
-  const probe=()=>({status:0,error:null,stdout:JSON.stringify({format:{duration:"3.000"},streams:[{codec_type:"video",codec_name:"h264",width:1920,height:1080,r_frame_rate:"30/1"},{codec_type:"audio",codec_name:"aac",sample_rate:"48000",channels:2}]})});
+  const probe=()=>({status:0,error:null,stdout:JSON.stringify({format:{duration:"3.000"},streams:[{codec_type:"video",codec_name:"h264",width:1920,height:1080,r_frame_rate:"30/1"},{codec_type:"audio",codec_name:"aac",duration:"3.000",sample_rate:"48000",channels:2}]})});
   const composition={chapterId:"chapter-a",durationMs:3000,inputHash:hash("child"),html:{sha256:hash("html")},timeline:{sha256:hash("timeline")}};
   const consumeGrant=()=>({purpose:"complete-episode-assembly"});
   const rows=await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
@@ -49,7 +50,7 @@ try{
   sessions=0;renders=0;closed=0;
   await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
   assert.equal(sessions,1);assert.equal(renders,0,"valid hash/probe/toolchain cache reuses a successful chapter");assert.equal(closed,1);
-  fs.writeFileSync(path.join(chapterDir,"input-audio.mp3"),"changed source offset or cue input");sessions=0;renders=0;closed=0;
+  writeBoundMix(Buffer.from("changed source offset or cue input"));sessions=0;renders=0;closed=0;
   await renderPChapterSet({context:stageContext,compositions:[composition],renderSessionFactory:factory,issueGrant:grants,consumeGrant,probeChild:probe});
   assert.equal(renders,1,"changed transitive source bytes rerender only the affected chapter");
   let failureClosed=0;

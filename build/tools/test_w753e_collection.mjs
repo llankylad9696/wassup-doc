@@ -8,7 +8,8 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {FIXTURE_RANGE_LABEL, assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir} from "./lib/test_temp.mjs";
-import {applyLookGradeToMediaStyle, applyLookLayerToBeats, applyLookLayerToRenderGraph} from "./lib/p10_look_layer.mjs";
+import {applyLookLayerToBeats,applyLookLayerToRenderGraph} from "./lib/p10_look_layer.mjs";
+import {mediaGradeAttribute} from "./lib/media_treatment_grading.mjs";
 import {addSpatialCatalogCandidates, tagSpatialRequirement} from "./lib/p_spatial_routing.mjs";
 import {syncP08TransparentImageWorkOrders} from "./lib/p08_image_work_orders.mjs";
 import {loadDataSourceRegistry, resolveDataKind} from "./lib/data_source_router.mjs";
@@ -66,7 +67,9 @@ test("P10 production path binds the look after the final enhancement rebind and 
   const lookGraph = p10.indexOf("applyLookLayerToRenderGraph({renderGraph:compiled.renderGraph,lookLayer,assetManifest:finalAssets})");
   const numberAudit = p10.indexOf("validateOnScreenNumbers({renderGraph:compiled.renderGraph,claims:scriptPackage})");
   assert(lastRebind >= 0 && lookBeats > lastRebind && lookGraph > lookBeats && numberAudit > lookGraph);
-  assert.match(render, /const framingStyle=applyLookGradeToMediaStyle\(node,pVisualFramingStyle\(node\)\);/);
+  assert.match(render, /gradeAttr=gradeId\?mediaGradeAttribute\(mediaTreatmentGrades,gradeId,\{required:true\}\):""/);
+  assert.match(render, /gradePrefix=gradeAttr\?` \$\{gradeAttr\}`:""/);
+  assert.doesNotMatch(render, /applyLookGradeToMediaStyle/);
 
   const allocation = {episodeId: FIXTURE_EPISODE, beats: [
     {beatId: "beat-media", candidateId: "candidate-photo", treatmentId: "still-motion", wordStartMs: 0, wordEndMs: 1000, mediaType: "image"},
@@ -98,8 +101,9 @@ test("P10 production path binds the look after the final enhancement rebind and 
   const evidence = bound.renderGraph.nodes.find(row => row.nodeId === "node-evidence");
   assert.equal(media.treatmentParameters.lookLayer.gradeCss, lookLayer.beats["beat-media"].gradeCss);
   assert.equal(evidence.treatmentParameters.lookLayer.gradeCss, null);
-  assert.match(applyLookGradeToMediaStyle(media, "object-fit:cover"), /filter:sepia\(\.10\)/);
-  assert.equal(applyLookGradeToMediaStyle({...media, kind: "music"}, "color:white"), "color:white");
+  const grade=mediaGradeAttribute({"look:warm-paper":'data-color-grading="{&quot;adjust&quot;:{&quot;temperature&quot;:0.1}}"'},"look:warm-paper",{required:true});
+  assert.equal(grade,'data-color-grading="{&quot;adjust&quot;:{&quot;temperature&quot;:0.1}}"');
+  assert.throws(()=>mediaGradeAttribute({},"look:warm-paper",{required:true}),/is missing/);
 });
 
 test("P08 production path syncs only bound generated residuals using an isolated fixture store", () => {

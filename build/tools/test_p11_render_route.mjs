@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — chapter render tests follow the pinned GPU and media contract.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,10 +14,13 @@ import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {issueAssemblyHandoff} from "./lib/assembly_handoff.mjs";
 import {consumeAssemblyHandoff} from "./lib/handoff_guard.mjs";
 import {emitGraphChapters, validateGraphChapterInput} from "./lib/p_render_adapters.mjs";
+import {assertAudioIds} from "./lib/p_render_adapters.mjs";
 import {makeTestTempDir, removeTempDirSafe} from "./lib/test_temp.mjs";
 import {validate as validateSchema} from "./lib/schema_check.mjs";
 
 const episode = assertFixtureEpisode("EP" + 9 + "01", "create P11 render fixture");
+assert.equal(assertAudioIds('<audio id="chapter-mix-one"></audio><audio id="sfx-node-2"></audio>'),true,"every emitted audio element has a stable ID");
+assert.throws(()=>assertAudioIds('<audio src="mix.mp3"></audio>'),/stable id/);
 const digest = renderGraphHash;
 const allocation = {schemaVersion:"StoryboardAllocationV1",episodeId:episode,allocationId:"alloc-fixture",beats:[{beatId:"beat-fixture",wordStartMs:0,wordEndMs:1000,candidateId:"visual-fixture",treatmentId:"still-motion",opportunityIds:["op-fixture"],rationale:"fixture",fallbackChain:[],parameterOptions:[],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-fixture",budgetReservationId:"budget-fixture",decisionHash:"a".repeat(64)}}],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"opus-fixture",budgetReservationId:"budget-fixture",decisionHash:"a".repeat(64)}};
 const overlays = {schemaVersion:"OverlayResolutionV1",episodeId:episode,resolutionId:"overlay-fixture",baseAllocationHash:digest(allocation),wordAlignmentHash:"b".repeat(64),overlays:[],opusDecisionReceipt:{provider:"claude-local",model:"claude-opus-5-5",requestId:"overlay-fixture",decisionHash:"c".repeat(64)}};

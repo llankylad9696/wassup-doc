@@ -22,17 +22,46 @@ import {auditPChapterComposition,auditPChapterOutput,p11ManifestContentHash} fro
 import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {renderGraphNeedsDataValues,verifyDataValueBindings} from "./lib/p_data_values.mjs";
 import {resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_oracle.mjs";
+import {requireHyperFramesPreflight,runHyperFramesDoctor} from "./lib/hyperframes_preflight.mjs";
+import {normalizeMediaTreatmentLooks,requiredMediaLookIds} from "./lib/media_treatment_grading.mjs";
+import {classifyHyperFramesFailure,hyperFramesFailureRetryDecision} from "./lib/hyperframes_render_wrapper.mjs";
+import {redactSecretText} from "./lib/secret_redaction.mjs";
+
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — doctor --json and decoded FFmpeg audio validate the current render contract.
 
 // UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — snapshot --review --composition --json produces the composition review sheets.
 
 const HASH = /^[a-f0-9]{64}$/;
 const P11_NON_GPU_CONCURRENCY=3;
+const LAST_HF_FAILURE=new Map();
 // W583: Node codes (ETIMEDOUT, EPERM, ENOSPC...) or any other non-CommonErrorV1 code reaching the stage were classified
 // SCHEMA_MISMATCH BLOCKED non-retryable; only domain codes pass through, anything else is a retryable RENDER_FAILURE.
 const DOMAIN_CODES=new Set(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),"../schemas/CommonErrorV1.schema.json"),"utf8")).properties.code.enum);
 export const p11RenderErrorCode=code=>DOMAIN_CODES.has(code)?code:"RENDER_FAILURE";
 async function mapChapters(rows,produce){const results=new Array(rows.length);let next=0,firstError=null;await Promise.all(Array.from({length:Math.min(P11_NON_GPU_CONCURRENCY,rows.length)},async()=>{while(!firstError&&next<rows.length){const index=next++;try{results[index]=await produce(rows[index],index);}catch(error){firstError??=error;}}}));if(firstError)throw firstError;return results;}
 function probeChapter(file,args,options){return new Promise(resolve=>{const child=spawn(file,args,{cwd:options.cwd,shell:false,windowsHide:true,timeout:options.timeout});let stdout="",stderr="";child.stdout?.on("data",chunk=>{stdout+=chunk;});child.stderr?.on("data",chunk=>{stderr+=chunk;});child.on("error",error=>resolve({status:null,error,stdout,stderr}));child.on("close",status=>resolve({status,stdout,stderr}));});}
+
+const jsonHash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export function validateDecodedAudioIdentity({probe,decodeResult,receipt,fps,chapterId,audioElementId,mixSha256,mixReceiptHash}={}){
+  const streams=(probe?.streams||[]).filter(row=>row?.codec_type==="audio");
+  if(!streams.length)throw Object.assign(new Error(`P11 rendered chapter ${chapterId} has no decoded audio stream`),{code:"QA_BLOCK"});
+  const first=streams[0],duration=Number(first.duration??probe?.format?.duration),durationMs=Math.round(duration*1000),expected=Number(receipt?.durationMs),toleranceMs=1000/Number(fps);
+  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(expected)||expected<=0||Math.abs(durationMs-expected)>toleranceMs+1)throw Object.assign(new Error(`P11 rendered audio duration differs from the bound chapter mix by more than one frame for ${chapterId}`),{code:"QA_BLOCK"});
+  if(decodeResult?.error||decodeResult?.status!==0)throw Object.assign(new Error(`P11 could not decode the rendered audio stream for ${chapterId}`),{code:"QA_BLOCK"});
+  const text=`${decodeResult.stderr||""}\n${decodeResult.stdout||""}`,read=name=>{const match=text.match(new RegExp(`${name}_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB`,"i"));if(!match||match[1].toLowerCase().includes("inf"))return null;const value=Number(match[1]);return Number.isFinite(value)?value:null;},meanDb=read("mean"),maxDb=read("max"),expectedLufs=Number(receipt?.loudness?.integratedLufs??receipt?.loudness?.integratedLufsDb);
+  const silent=(meanDb===null||meanDb<=-90)&&(maxDb===null||maxDb<=-90);
+  if(silent&&Number.isFinite(expectedLufs)&&expectedLufs>-80)throw Object.assign(new Error(`P11 rendered audio is silent while the bound chapter mix receipt is audible for ${chapterId}`),{code:"QA_BLOCK"});
+  return {chapterId,audioElementId,mixSha256,mixReceiptHash,streamCount:streams.length,durationMs,meanDb,maxDb};
+}
+
+function chapterMixBinding({root,episode,chapterId,probe,fps,decodeAudioChild=spawnSync,ffmpegPath=null}={}){
+  const dir=path.join(root,"videos",episode,"chapters",chapterId),manifest=readJson(path.join(dir,"manifest.json")),html=fs.readFileSync(path.join(dir,"index.html"),"utf8");
+  const match=html.match(/<audio\b(?=[^>]*\bid="([^"]+)")(?=[^>]*\bdata-mix-sha256="([a-f0-9]{64})")(?=[^>]*\bdata-mix-receipt-sha256="([a-f0-9]{64})")[^>]*>/i),receipt=manifest.audioReceipt,mixReceiptHash=jsonHash(receipt),expectedId=`chapter-mix-${chapterId}`;
+  if(!match||match[1]!==expectedId||match[2]!==manifest.audioMixHash||match[3]!==mixReceiptHash||receipt?.outputHash!==manifest.audioMixHash)throw Object.assign(new Error(`P11 chapter ${chapterId} audio element does not match its current mix receipt`),{code:"STALE_CHECKPOINT"});
+  const bins=ffmpegPath?{ffmpegPath}:resolveHyperframesBinaries(),file=path.join(dir,"render.mp4"),decoded=decodeAudioChild(bins.ffmpegPath,["-hide_banner","-nostats","-i",file,"-map","0:a:0","-vn","-af","volumedetect","-f","null","-"],{cwd:root,shell:false,windowsHide:true,encoding:"utf8",timeout:120000,maxBuffer:2*1024*1024,env:{...process.env,...oneShotCheckEnv(process.env)}});
+  const resolveDecoded=result=>validateDecodedAudioIdentity({probe,decodeResult:result,receipt,fps,chapterId,audioElementId:match[1],mixSha256:match[2],mixReceiptHash});
+  return decoded&&typeof decoded.then==="function"?decoded.then(resolveDecoded):resolveDecoded(decoded);
+}
 
 function chapterHasCatalogItem(renderGraph, chapterInput) {
   const start = Number(chapterInput?.presentationStartMs), end = Number(chapterInput?.presentationEndMs);
@@ -224,12 +253,19 @@ export async function renderPChapterSet({context,compositions,renderSessionFacto
         fs.writeFileSync(temp,JSON.stringify({...provenance,bytes:outputStat.size,mtimeMs:outputStat.mtimeMs,inputFingerprint:fingerprint,currentBindings},null,2)+"\n",{flag:"wx"});renameWithRetry(temp,provenancePath,{removeSourceOnFailure:true});
       }
       appendReuseLedgerRow({ledgerPath:path.join(context.root,"build/runtime/render_reuse.jsonl"),row:{step:"render",unitId:`chapter-${composition.chapterId}`,identitySha256:chunk.identitySha256,outcome:reused?"hit":"ran",missReason:null,componentDigests:chunk.componentDigests}});
-      const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio");
-      return {chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1),videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,reused,renderResult};
+      const video=(probe.streams||[]).find(row=>row.codec_type==="video"),audio=(probe.streams||[]).find(row=>row.codec_type==="audio"),measuredFps=Number(String(video?.r_frame_rate||"").split("/")[0])/Number(String(video?.r_frame_rate||"").split("/")[1]||1);
+      const audioIdentity=await chapterMixBinding({root:context.root,episode:context.episode,chapterId:composition.chapterId,probe,fps:measuredFps||Number(fps),decodeAudioChild:context.services?.decodeAudioChild||spawnSync,ffmpegPath:context.services?.ffmpegPath});
+      return {chapterId:composition.chapterId,path:`videos/${context.episode}/chapters/${composition.chapterId}/render.mp4`,sha256:outputHash,inputFingerprint:composition.inputFingerprint||composition.inputHash,durationMs:Math.round(Number(probe.format?.duration)*1000),expectedDurationMs:Number(composition.durationMs),fps:measuredFps,videoCodec:video?.codec_name||null,audioCodec:audio?.codec_name||null,width:Number(video?.width),height:Number(video?.height),probe,audioIdentity,reused,renderResult};
     });
     console.log(`P11 render reuse hit rate: ${results.filter(row=>row.reused).length}/${results.length} (${results.length?Math.round(results.filter(row=>row.reused).length/results.length*100):0}%)`);
     return results;
-  }catch(error){throw Object.assign(new Error(`P11 chapter render set failed: ${error.message}`),{code:p11RenderErrorCode(error.code),cause:error});}
+  }catch(error){
+    const typed=error?.failureCause||classifyHyperFramesFailure({message:error?.message,code:error?.code,stderr:error?.stderrTail},{root:context.root}),cause=typed.cause||"unknown",failureIdentity=jsonHash({inputIdentity:compositions.map(row=>row.inputFingerprint||row.inputHash),cause,diagnosticTail:typed.diagnosticTail||""}),failureKey=`${context.runId}:${context.stageId||"P11"}`,priorIdentity=LAST_HF_FAILURE.get(failureKey)||context.services?.priorHyperFramesFailureIdentity||null;
+    LAST_HF_FAILURE.set(failureKey,failureIdentity);
+    let retryDecision=null;try{retryDecision=hyperFramesFailureRetryDecision({cause,attempt:context.attempt||1,failureIdentity,priorFailureIdentity:priorIdentity,root:context.root});}catch{}
+    const retry=retryDecision?.retry===true,reason={kind:"hyperframes-render",cause,diagnosticTail:redactSecretText(typed.diagnosticTail||error?.message||"",{root:context.root}).slice(-1200),failureIdentity,identicalFailureRetry:false,retryEligible:retry,requiresFreshBrowser:retryDecision?.requiresFreshBrowser===true,...(!retryDecision?{retryPolicyUnavailable:true}:{})};
+    throw Object.assign(new Error(`P11 chapter render set failed: ${redactSecretText(error.message,{root:context.root}).slice(0,420)}`),{code:p11RenderErrorCode(error.code),cause:error,reason,action:retry?"RETRY":"BLOCK_RUN",retryable:retry,failureCause:{cause,diagnosticTail:reason.diagnosticTail}});
+  }
   finally{await session?.close?.();}
 }
 
@@ -280,9 +316,19 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
   const only=onlyChapterIds===null?null:new Set(onlyChapterIds);
   if(only){const known=new Set(children.map(row=>row.chapterId));if(!only.size||[...only].some(id=>!known.has(id)))throw Object.assign(new Error("P11 subset render names an unknown or empty chapter set"),{code:"STALE_CHECKPOINT"});}
   const targets=only?children.filter(row=>only.has(row.chapterId)):children;
+  const preflight=context.services?.hyperframesPreflight
+    ? await context.services.hyperframesPreflight({context})
+    : runHyperFramesDoctor({root:context.root,env:context.services?.hyperframesEnv||process.env,run:context.services?.hyperframesDoctorRunner,cachePath:`build/runtime/pipeline/${context.episode}/runs/${context.runId}/hyperframes_preflight.json`});
+  requireHyperFramesPreflight(preflight);
+  let mediaTreatmentGrades={};const lookIds=requiredMediaLookIds(graph);
+  if(lookIds.length){try{mediaTreatmentGrades=context.services?.normalizeMediaTreatmentLooks
+      ? await context.services.normalizeMediaTreatmentLooks({context,lookIds})
+      : normalizeMediaTreatmentLooks({root:context.root,lookIds,run:context.services?.mediaTreatmentRunner});
+    }catch(error){throw Object.assign(new Error(`P11 media treatment grading failed: ${redactSecretText(error?.message||error,{root:context.root}).slice(0,350)}`),{code:"CAPABILITY_BLOCK",action:"BLOCK_RUN",retryable:false,reason:{kind:"media-treatment-grading",cause:"lint",diagnosticTail:redactSecretText(error?.message||error,{root:context.root}).slice(-800)}});}}
+  const stageContext={...context,renderGraphHash:graph.graphHash,hyperframesPreflight:preflight,mediaTreatmentGrades};
   const prepared=await mapChapters(targets,async chapterInput=>{
     const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});
-    const composition=await (context.services?.emitPChapter||emitPChapter)({context,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
+    const composition=await (context.services?.emitPChapter||emitPChapter)({context:stageContext,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
     const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
     const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check,...chapterCrossref(chapterInput)});
     if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
@@ -290,7 +336,7 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
     return {composition,mix,audit,catalogSnapshot};
   });
   const compositions=prepared.map(row=>row.composition),mixes=prepared.map(row=>row.mix);
-  const durations=targets.map(row=>row.presentationEndMs-row.presentationStartMs),stageContext={...context,renderGraphHash:graph.graphHash};
+  const durations=targets.map(row=>row.presentationEndMs-row.presentationStartMs);
   const rendered=await renderPChapterSet({context:stageContext,compositions:targets.map((row,index)=>{
     const inputFingerprint=chapterIndex.chapters.find(entry=>entry.chapterId===row.chapterId)?.sha256;
     if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
@@ -312,9 +358,9 @@ function p11ChapterRow({rendered,child,mix,postAudit}){
   return {id:rendered.chapterId,path:rendered.path,sha256:rendered.sha256,inputFingerprint:rendered.inputFingerprint,durationMs:rendered.durationMs,expectedDurationMs:child.presentationEndMs-child.presentationStartMs,fps:rendered.fps,codec:{video:rendered.videoCodec,audio:rendered.audioCodec},canvas:{width:rendered.width,height:rendered.height},chapterAudioReceiptHash:sha256Json(mix.receipt),auditHash:sha256Json(postAudit)};
 }
 // Builds, validates and publishes the P11 manifest and audit from per-chapter rows (shared by the whole-episode and the subset writers).
-function publishP11Artifacts({context,graph,closure,chapterIndex,chapterRows,audioHashes,auditChapters,findings,generation}){
+function publishP11Artifacts({context,graph,closure,chapterIndex,chapterRows,audioHashes,auditChapters,findings,generation,measurements={}}){
   const renderManifest={schemaVersion:"ChapterRenderManifestV1",episodeId:context.episode,runId:context.runId,stageRunId:context.stageRunId,renderGraphHash:graph.graphHash,inputHashes:{renderGraph:graph.graphHash,closure:closure.closureHash,chapterIndex:sha256Json(chapterIndex),alignment:chapterIndex.alignmentHash,profile:chapterIndex.profileHash,assetManifest:chapterIndex.assetManifestHash,...Object.fromEntries(chapterIndex.chapters.map(row=>[`chapter.${row.chapterId}`,row.sha256])),...Object.fromEntries(Object.entries(audioHashes).map(([chapterId,hash])=>[`audio.${chapterId}`,hash]))},chapters:chapterRows};
-  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:p11ManifestContentHash(renderManifest),chapters:auditChapters,findings};
+  const audit={schemaVersion:"PChapterAuditV1",episodeId:context.episode,runId:context.runId,renderGraphHash:graph.graphHash,chapterManifestHash:p11ManifestContentHash(renderManifest),chapters:auditChapters,findings,measurements};
   renderManifest.auditHash=sha256Json(audit);
   const errs=validateSchema(renderManifest,JSON.parse(fs.readFileSync(path.join(context.root,"build/schemas/ChapterRenderManifestV1.schema.json"),"utf8")));
   if(errs.length)throw Object.assign(new Error(`P11 render manifest is invalid: ${errs.join("; ")}`),{code:"SCHEMA_MISMATCH"});
@@ -327,7 +373,8 @@ export function writeP11RenderArtifacts({context,graph,closure,chapterIndex,chil
   return publishP11Artifacts({context,graph,closure,chapterIndex,generation,
     chapterRows:rendered.map((row,i)=>p11ChapterRow({rendered:row,child:children[i],mix:mixes[i],postAudit:postAudits[i]})),
     audioHashes:Object.fromEntries(mixes.map((row,i)=>[children[i].chapterId,row.sha256])),
-    auditChapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings)});
+    auditChapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings),
+    measurements:{audioIdentity:Object.fromEntries(rendered.map(row=>[row.chapterId,row.audioIdentity])),...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
 }
 
 /**
@@ -352,7 +399,8 @@ export function writeP11IncrementalArtifacts({context,graph,closure,chapterIndex
   }
   const retouched=new Set(targets.map(row=>row.chapterId));
   const carriedFindings=(prior?.audit?.findings||[]).filter(text=>![...retouched].some(id=>String(text).includes(id)));
-  return publishP11Artifacts({context,graph,closure,chapterIndex,generation,chapterRows,audioHashes,auditChapters,findings:[...carriedFindings,...postAudits.flatMap(row=>row.findings)]});
+  const audioIdentity={...(prior?.audit?.measurements?.audioIdentity||{}),...Object.fromEntries(rendered.map(row=>[row.chapterId,row.audioIdentity]))};
+  return publishP11Artifacts({context,graph,closure,chapterIndex,generation,chapterRows,audioHashes,auditChapters,findings:[...carriedFindings,...postAudits.flatMap(row=>row.findings)],measurements:{...(prior?.audit?.measurements||{}),audioIdentity,...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
 }
 
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P11",argv,produce:produceP11});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}

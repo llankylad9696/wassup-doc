@@ -62,8 +62,10 @@ for (const id of ids) {
   const adjusted = renderer.render({ params: { ...params, cameraFovDegrees: 20, frameMarginFraction: 0.08 }, media: input.media, beat: input.beat });
   assert.notEqual(adjusted.timeline, baseline.timeline, `${id} applies the declared camera parameters to its motion`);
   if (id === "rack-focus") {
-    const blurValues = [...baseline.timeline.matchAll(/blur\(([\d.]+)px\)/g)].map((match) => Number(match[1]));
-    assert.ok(blurValues.length >= 4 && blurValues[1] - blurValues[0] >= 6 && blurValues[2] - blurValues[3] >= 6, "rack-focus shifts focus planes by at least six pixels at both focus endpoints");
+    const blurTween = baseline.timeline.match(/'--hf-color-grading-blur':([\d.]+)/);
+    assert.ok(blurTween, "rack-focus animates the documented HyperFrames grading variable");
+    assert.ok(Number(blurTween[1]) > 0 && Number(blurTween[1]) <= 1, "rack-focus keeps the grading blur value inside the documented zero-to-one range");
+    assert.match(baseline.timeline, /\.catalog-foreground',\{'--hf-color-grading-blur':0,/);
   }
   if (id === "camera-dolly-zoom") {
     const noSubjectBounds = { ...params };

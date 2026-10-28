@@ -1,6 +1,9 @@
 /** Deterministic evidence annotation treatment for reviewed stills/documents/maps. */
 export const TREATMENT_ID = "callout";
 
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — image grading is carried by the CLI-normalized data-color-grading attribute.
+const mediaGradeAttribute=(grades,id)=>{const value=grades?.[id]||"";if(value&&(!/^data-color-grading="[^"]+"$/.test(value)))throw new TypeError(`normalized media grade ${id} is malformed`);return value;};
+
 const VARIANTS = ["highlight", "underline", "circle", "arrow", "dim-surround"];
 const MAX_LABEL_LENGTH = 60;
 const TARGET_SCHEMA = {
@@ -282,7 +285,7 @@ function timelineFor({ beatId, duration, variant, count, poses, width, height })
   return lines.join("");
 }
 
-export function render({ params, look = {}, media = null, beat = {}, canvas = {} } = {}) {
+export function render({ params, look = {}, media = null, beat = {}, canvas = {}, context = {} } = {}) {
   const checked = validateParams(params);
   if (!checked.valid) throw new Error(`callout: invalid params: ${checked.errors.join("; ")}`);
   const variant = text(params.variant).trim().toLowerCase();
@@ -302,11 +305,11 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
     }
     return pose;
   });
-  const image = asset ? `<img data-role="media" class="callout-media" src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
+  const image = asset ? `<img data-role="media" class="callout-media" ${mediaGradeAttribute(context.mediaTreatmentGrades,"callout:media")} src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
   const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, poses[index], colors, avoids[index])}</g>`).join("");
   const svg = `<svg data-role="overlay" viewBox="0 0 ${resolved.width} ${resolved.height}" preserveAspectRatio="none" aria-hidden="true">${defsMarkup(beatId, colors)}${shapes}</svg>`;
   const html = `<div class="tr-callout" data-treatment="${TREATMENT_ID}" data-beat="${htmlEscape(beatId)}" data-variant="${htmlEscape(variant)}" style="position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;"><div data-role="camera" class="callout-camera">${image}${svg}</div></div>`;
   const selector = `.tr-callout[data-beat="${cssToken(beatId, "beat")}"]`;
-  const css = `${selector}{--callout-accent:${colors.accent};--callout-ink:${colors.ink};position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;overflow:hidden;background:${colors.paper};font-family:"${colors.body}";isolation:isolate}${selector} .callout-camera{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0;will-change:transform}${selector} .callout-media,${selector} .callout-media-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}${selector} .callout-media{filter:saturate(.9) contrast(1.06)}${selector} .callout-media-fallback{background:linear-gradient(135deg,${colors.ink},${colors.muted})}${selector} svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}${selector} .callout-target{transform-box:fill-box;transform-origin:center;opacity:0}${selector} .callout-label{transform-box:fill-box;transform-origin:center}${selector} .callout-label text{font-family:"${colors.display}";font-size:25px;font-weight:750;letter-spacing:.02em}${selector} .callout-dim-shape rect{filter:blur(3px)}${selector} .callout-highlight{transform-box:fill-box;transform-origin:left center}`;
+  const css = `${selector}{--callout-accent:${colors.accent};--callout-ink:${colors.ink};position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;overflow:hidden;background:${colors.paper};font-family:"${colors.body}";isolation:isolate}${selector} .callout-camera{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0;will-change:transform}${selector} .callout-media,${selector} .callout-media-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}${selector} .callout-media-fallback{background:linear-gradient(135deg,${colors.ink},${colors.muted})}${selector} svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}${selector} .callout-target{transform-box:fill-box;transform-origin:center;opacity:0}${selector} .callout-label{transform-box:fill-box;transform-origin:center}${selector} .callout-label text{font-family:"${colors.display}";font-size:25px;font-weight:750;letter-spacing:.02em}${selector} .callout-dim-shape rect{filter:blur(3px)}${selector} .callout-highlight{transform-box:fill-box;transform-origin:left center}`;
   return { html, css, timeline: timelineFor({ beatId, duration, variant, count: targets.length, poses, width: resolved.width, height: resolved.height }), assets: asset ? [{ role: "background", file: asset.file, ...(asset.sha256 ? { sha256: asset.sha256 } : {}) }] : [], qa: { expectText: text(params.label) ? [text(params.label)] : [], expectElements: ["callout-target"] } };
 }

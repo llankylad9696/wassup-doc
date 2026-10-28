@@ -4,8 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import {assertValid} from "./schema_check.mjs";
 
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — HyperFrames failure causes use the documented render failure/recovery contract.
+
 const POLICY_PATH = "build/config/failure_policy.json";
 const KNOWN_CLASSES = new Set(["transient", "infrastructure", "input-config", "engine-defect", "creative-quality", "policy-rights", "control-flow"]);
+export const HYPERFRAMES_FAILURE_CAUSES = Object.freeze(["readiness-timeout", "browser-start", "gpu", "encoder", "disk", "lint", "check", "runtime", "unknown"]);
 
 export class UnknownFailureClassificationError extends Error {
   constructor(classification) {
@@ -19,6 +22,15 @@ export class UnknownFailureClassificationError extends Error {
 export function validateFailurePolicy(policy) {
   if (!policy || policy.schemaVersion !== 1 || !policy.classes || !policy.classifications || !Array.isArray(policy.auditSources) || !Array.isArray(policy.auditExclusions)) {
     throw new Error("failure taxonomy is missing or malformed");
+  }
+  const hyperframesCauses = policy.hyperframes?.causes;
+  if (!hyperframesCauses || typeof hyperframesCauses !== "object" || Array.isArray(hyperframesCauses) ||
+      JSON.stringify(Object.keys(hyperframesCauses).sort()) !== JSON.stringify([...HYPERFRAMES_FAILURE_CAUSES].sort()))
+    throw new Error("failure taxonomy HyperFrames causes are missing or malformed");
+  for (const cause of HYPERFRAMES_FAILURE_CAUSES) {
+    const row = hyperframesCauses[cause], retry = ["readiness-timeout", "browser-start"].includes(cause) ? 1 : 0;
+    if (!row || row.retry !== retry || row.requiresFreshBrowser !== (retry === 1) || typeof row.citation !== "string" || !row.citation.trim())
+      throw new Error(`failure taxonomy HyperFrames retry policy is malformed: ${cause}`);
   }
   const excludedPaths = new Set();
   for (const row of policy.auditExclusions) {
@@ -54,6 +66,11 @@ export function loadFailurePolicy(root = process.cwd()) {
   const schema = JSON.parse(fs.readFileSync(path.join(root, "build/schemas/failure_policy.schema.json"), "utf8"));
   assertValid(policy, schema, "failure policy");
   return validateFailurePolicy(policy);
+}
+
+export function resolveHyperFramesFailurePolicy(cause, policy = loadFailurePolicy()) {
+  const key = HYPERFRAMES_FAILURE_CAUSES.includes(cause) ? cause : "unknown";
+  return policy.hyperframes.causes[key];
 }
 
 function callArguments(source, openParenIndex) {

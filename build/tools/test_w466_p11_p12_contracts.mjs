@@ -51,7 +51,10 @@ test("R2/R4: real fractional-frame mux, first P11 publication, replay and tamper
     run(ffmpeg,["-hide_banner","-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=1920x1080:rate=30","-i",mixFile,"-t",String(Math.ceil(durationMs*30/1000)/30),"-c:v","libx264","-threads","1","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-ar","48000","-ac","2",renderFile],root);
     const probe=JSON.parse(run(ffprobe,["-v","error","-show_format","-show_streams","-of","json",renderFile],root).stdout);
     const mixProbe=JSON.parse(run(ffprobe,["-v","error","-show_format","-of","json",mixFile],root).stdout);
-    const audioReceipt={path:mixPath,outputHash:sha256File(mixFile),durationMs:Math.round(Number(mixProbe.format.duration)*1000),sampleRateHz:48000,channels:2};
+    const audioReceipt={path:mixPath,outputHash:sha256File(mixFile),durationMs:Math.round(Number(mixProbe.format.duration)*1000),sampleRateHz:48000,channels:2},mixReceiptHash=sha(JSON.stringify(audioReceipt));
+    write(root,`${base}/index.html`,`<audio id="chapter-mix-${chapterId}" data-mix-sha256="${audioReceipt.outputHash}" data-mix-receipt-sha256="${mixReceiptHash}" src="chapter_mix.wav"></audio>`);
+    write(root,`${base}/manifest.json`,{schemaVersion:"PChapterManifestV1",episodeId:episode,chapterId,audioMixHash:audioReceipt.outputHash,audioReceipt});
+    context.services={ffmpegPath:ffmpeg,decodeAudioChild:(binary,args,options)=>spawnSync(binary,args,{...options,shell:false})};
     const graph={graphHash:sha("graph")},closure={closureHash:sha("closure")},child={chapterId,presentationStartMs:0,presentationEndMs:durationMs},composition={chapterId,graphHash:graph.graphHash,inputHash:sha("child"),inputFingerprint:sha("child"),durationMs};
     const auditArgs={root,context,renderGraph:graph,chapterInput:child,composition,audioReceipt,probe,oracle:{schemaVersion:"RenderOracleReportV1",scope:"chapter",ok:true,findings:[]}};
     const postAudit=auditPChapterOutput(auditArgs);
