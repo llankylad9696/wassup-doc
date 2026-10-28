@@ -920,3 +920,17 @@ User (verbatim): "Approved: collect W799 (race-free catalog cache budget from co
 and a bounded retry only on the CLI's documented download-timeout error), then rerun the gated update."
 Permanent fix for the 2026-10-28 hyperframes-catalog-build failures (CLI download timeout on blue-sweater-intro-video; ENOENT race
 on another install's atomic temp manifest). Order W799 (plan/orders/W799).
+
+## 2026-10-28 Intelligent visual selection follows the official HyperFrames film-planning route (director, rule upstream-conformance)
+User (verbatim): "Okay what is best intelligently and remember to always refer to the official hyperframes and remotion docs and
+sites and resources to make sure we install and use everything properly as intended never guessing or doing what we think without
+knowing it's correct". Facts: plan/orders/W800/facts.md (gaps G1-G7, all cited).
+Decision: adopt the official route, in order: W801 information shape first (types/explainer.md "Pick the shape first, then the
+picture"; official shape/device vocabulary only) -> W802 option previews at P07 (rendered episode-prop stills of the top qualified
+options; official catalog posters only as transient review affordances: no preview licence field exists) -> W803 one ranking across
+in-house + HyperFrames + Remotion after the qualification/rights gates (CLI search tier kept as provenance, not a cross-source score)
+-> W804 frozen episode film plan (spec.md LOOK/OBJECTS/MOTION/SHOTS/BANNED/QA; look.md "settle it before the first scene") with shot
+stills as the acceptance baseline (storyboard.md), approved by an independent reviewer under the standing unattended mandate and
+recorded as reviewer acceptance, never as user approval -> W805 BANNED that grows from reviews (spec.md) + reference grammar
+(`snapshot --against`) and bound-prop Remotion stills. Which shape/look fits a beat stays director judgment; the contracts are hard rules.
+Open user choice (W805): whether a new subjective ban proposed by P12 becomes channel-wide automatically or needs the user's yes.
