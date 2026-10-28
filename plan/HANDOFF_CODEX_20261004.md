@@ -9080,3 +9080,13 @@ Sequence:
   record the quote in DECISIONS + plan/orders/W799/COLLECTED.md, `bash plan/tools/collect_lane.sh --merge W799 250f6faabf3f6c28d07bec076c367a6851f13cdd`,
   then rerun `node build/tools/maintenance_daily.mjs` (bridge watcher bri2ew9rr may have expired; restart it).
 - W797 (rendered review G1/G9/G4/G10 + P12 reviewer handoff) dispatched now (disjoint from W799/update files).
+
+## UPDATE 700 (2026-10-28 ~09:40 local) - user: "what is best intelligently ... always refer to the official ... docs"; W800 facts lane
+- User asked how catalogues are sourced and chosen intelligently; director answer: sources = HyperFrames registry (official,
+  community via merged PRs), 16 pinned Remotion sources, in-house treatments; P07 Opus gets a text-only per-beat shortlist.
+  Gaps: no previews, separate rankings, no episode look plan, no storyboard stills before render.
+- The official HyperFrames skill already defines the route (look.md design spec + LOOK line; spec.md SPEC.md with numbers +
+  BANNED growing after each render; types/explainer.md "Pick the shape first, then the picture"; storyboard.md stills before
+  animation; catalog --json preview poster/video). W800 (Sol, read-only) maps it + Remotion equivalents onto P03-P12 with
+  citations; then director decisions + build orders (and a user question for any person-only approval point).
+- Running: W797 (build lane), W800 (facts lane). Pending user approval: W799 collect.
