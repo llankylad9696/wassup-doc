@@ -9029,3 +9029,11 @@ Sequence:
   committed; committed index saved at .tmp/w798_index_committed.json) and runs qualify --only on the 5 items (task bubb2lpk6,
   output .tmp/w798_live.out). Before committing W798: restore build/config/hyperframes_catalog_index.json from git and drop the
   generated build/qualification/catalog_items/* + build/runtime changes; commit only code/test/fixture/tier/affected rows.
+
+## UPDATE 694 (2026-10-28 ~05:45 local) - W798 live proof: blocks pass check, components still fail; W798b running
+- Director live run (5 items, W798 code, current index/caches copied into .worktrees/W798, not committed): components still fail
+  check (timed instance wrapper nests the component div -> nested_structure_needs_subcomposition + root-only-sub-compositions
+  error); blocks pass check (ok true) but render as a ~1/3-scale top-left tile and two renders differ at PSNR ~12 dB.
+- W798b (Luna, LANE_WORKTREE=.worktrees/W798): components inside a scene sub-composition (evidence/variantB_scene) for fixture AND
+  P11; blocks mounted exactly as the docs route (init + add --json snippet) with frame comparison; F5 re-measured on the docs route;
+  LIVE 5-item proof. Then: restore index, commit code only, collect W798, rerun the gated update.
