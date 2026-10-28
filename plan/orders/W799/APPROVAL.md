@@ -1,0 +1,1 @@
+Collected after user approval 2026-10-28 (verbatim): "Approved: collect W799 (race-free catalog cache budget from committed manifests, temp files invisible to scans, and a bounded retry only on the CLI's documented download-timeout error), then rerun the gated update."

@@ -914,3 +914,9 @@ hyperframes app that we might want for our agent hard coded". Facts: plan/orders
   for a person), G12 app telemetry (engine never drives the app; its CLI children already set HYPERFRAMES_NO_TELEMETRY=1).
   G2 captions follow the channel profile's caption ownership.
 - Order: W791 -> W793 -> W796 -> gated 0.8.208 update rerun (one requalification) -> W797 (may overlap the rerun) -> W794.
+
+## 2026-10-28 Catalog index build: race-free cache budget + CLI-documented download retry (user approval, render-failure rule)
+User (verbatim): "Approved: collect W799 (race-free catalog cache budget from committed manifests, temp files invisible to scans,
+and a bounded retry only on the CLI's documented download-timeout error), then rerun the gated update."
+Permanent fix for the 2026-10-28 hyperframes-catalog-build failures (CLI download timeout on blue-sweater-intro-video; ENOENT race
+on another install's atomic temp manifest). Order W799 (plan/orders/W799).
