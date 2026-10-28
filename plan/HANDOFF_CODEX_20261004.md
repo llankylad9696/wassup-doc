@@ -9065,3 +9065,12 @@ Sequence:
 - PROPOSED permanent fix (needs user approval per render-failure rule): build_catalog_index.mjs retries `add` up to 2 more times
   with backoff ONLY when the CLI's own JSON error says the download aborted/timeout ("Retry" guidance); other errors fail at once.
 - Removed empty leftover dirs .worktrees/W791, .worktrees/W798 (not registered, empty).
+
+## UPDATE 698 (2026-10-28 ~08:25 local) - update rerun 2 failed (cache-scan race); W799 fix building; AWAITING USER APPROVAL
+- Rerun 2 (0.8.210) failed at hyperframes-catalog-build: ENOENT on bar-chart-race's in-flight atomic cache-manifest temp file while
+  app-showcase's asset-budget check walked every cache dir (install pool of 4; walkFiles reads all bytes of all items: race + O(N^2)).
+  Stopped retrying (render-failure rule). Ledger HF-UPDATE -> awaiting-approval, order W799.
+- W799 (Luna) dispatched: budget from committed manifest sizes (no cross-item byte reads, temp files invisible, ENOENT-tolerant scans,
+  font dedupe after the pool), and bounded retry ONLY on the CLI's own download-timeout error. Collect ONLY after the user approves
+  (record the quote in DECISIONS), then rerun the gated update.
+- Main path blocked on that approval. Next build lane after W799 (one at a time): W797, then W794.
