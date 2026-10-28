@@ -9090,3 +9090,9 @@ Sequence:
   animation; catalog --json preview poster/video). W800 (Sol, read-only) maps it + Remotion equivalents onto P03-P12 with
   citations; then director decisions + build orders (and a user question for any person-only approval point).
 - Running: W797 (build lane), W800 (facts lane). Pending user approval: W799 collect.
+
+## UPDATE 701 (2026-10-28 ~10:00 local) - user APPROVED W799; collect -> gated update rerun chained
+- User approval recorded verbatim (DECISIONS 2026-10-28 "Catalog index build...", plan/orders/W799/APPROVAL.md).
+- Background task: collect --merge W799 250f6faab -> ledger running (budgetMin 480) -> maintenance_daily
+  (.tmp/maint/daily_0210b.{json,err}). Bridge watcher bri2ew9rr still up (until ~16:45); restart if it has exited.
+- Also running: W797 (build lane), W800 (facts lane).
