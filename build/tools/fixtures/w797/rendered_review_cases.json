@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "W797RenderedReviewCasesV1",
+  "frameRate": 30,
+  "revealToleranceSeconds": 0.2,
+  "deadStillLimitSeconds": 3,
+  "lateReveal": {
+    "startMs": 0,
+    "endMs": 7000,
+    "revealedAtSeconds": 3.75,
+    "expectedCode": "RENDERED_BEAT_REVEAL_LATE"
+  },
+  "deadStill": {
+    "startMs": 0,
+    "endMs": 7000,
+    "revealedAtSeconds": null,
+    "expectedCode": "RENDERED_BEAT_DEAD_STILL"
+  },
+  "archivalExemption": {
+    "kind": "archival-evidence",
+    "reason": "Hold the dated archive photograph long enough to inspect its evidence.",
+    "evidenceRef": "fixture:archival-image"
+  },
+  "musicWindows": [
+    {"windowId": "phrase-clear", "startMs": 0, "endMs": 1000, "voiceLufs": -20, "musicLufs": -31},
+    {"windowId": "phrase-masked", "startMs": 1000, "endMs": 2000, "voiceLufs": -20, "musicLufs": -29}
+  ],
+  "overlayFrame": {"width": 100, "height": 100, "fps": 30},
+  "overlayCrop": {"x": 0, "y": 0, "width": 60, "height": 60},
+  "protectedRegions": [
+    {"regionId": "tracked-face", "kind": "subject", "rect": {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2, "coordinateSpace": "normalized"}},
+    {"regionId": "caption-area", "kind": "caption", "rect": {"x": 0.3, "y": 0.3, "width": 0.2, "height": 0.2, "coordinateSpace": "normalized"}},
+    {"regionId": "source-label", "kind": "source-text", "rect": {"x": 20, "y": 20, "width": 20, "height": 20, "coordinateSpace": "pixels"}}
+  ]
+}

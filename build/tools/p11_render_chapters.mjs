@@ -18,10 +18,13 @@ import {validate as validateSchema} from "./lib/schema_check.mjs";
 import {oneShotCheckEnv,resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {readPChapterInputs,validatePChapterInputIndex,chapterRenderDependencyHash} from "./lib/p_chapter_inputs.mjs";
 import {mixPChapterAudio} from "./lib/p_chapter_audio.mjs";
+import {measureRenderedAudio} from "./lib/audio_qa.mjs";
 import {auditPChapterComposition,auditPChapterOutput,p11ManifestContentHash} from "./lib/p_chapter_audit.mjs";
 import {startHyperFramesRenderSession,createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {renderGraphNeedsDataValues,verifyDataValueBindings} from "./lib/p_data_values.mjs";
-import {resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_oracle.mjs";
+import {hashRenderedAudioWindow,loadRenderedReviewPolicy,measureNarrationMixWindows,narrationPhraseWindows,resolveStaticSpanEvidence,runChapterRenderOracle} from "./lib/render_oracle.mjs";
+import {auditBoundedRenderCorrection,auditRenderedBeatTiming,runRenderedReviewSnapshot} from "./lib/rendered_beat_timing.mjs";
+import {auditOverlayClearance} from "./lib/overlay_clearance.mjs";
 import {requireHyperFramesPreflight,runHyperFramesDoctor} from "./lib/hyperframes_preflight.mjs";
 import {normalizeMediaTreatmentLooks,requiredMediaLookIds} from "./lib/media_treatment_grading.mjs";
 import {classifyHyperFramesFailure,hyperFramesFailureRetryDecision} from "./lib/hyperframes_render_wrapper.mjs";
@@ -29,7 +32,7 @@ import {redactSecretText} from "./lib/secret_redaction.mjs";
 
 // UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — doctor --json and decoded FFmpeg audio validate the current render contract.
 
-// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — snapshot --review --composition --json produces the composition review sheets.
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — snapshot --review --composition --json produces composition review sheets; snapshot --at/--zoom reports exact-time frame crops.
 
 const HASH = /^[a-f0-9]{64}$/;
 const P11_NON_GPU_CONCURRENCY=3;
@@ -129,6 +132,42 @@ export function snapshotCatalogChapterReview({context, chapterInput, renderGraph
     fs.writeFileSync(evidencePath,`${JSON.stringify(evidence,null,2)}\n`);
   } catch { evidence.recordError = "catalog-snapshot-evidence-write-failed"; }
   return {...evidence,evidencePath:path.relative(root,evidencePath).replaceAll("\\","/")};
+}
+
+export function snapshotPChapterReview({context, chapterInput, composition = null, run = spawnSync} = {}) {
+  if (!context?.root || !context.episode || !chapterInput?.chapterId) throw new TypeError("P11 review snapshot requires current chapter identity");
+  const root = path.resolve(context.root), chapterDir = path.join(root, "videos", context.episode, "chapters", chapterInput.chapterId),
+    outputDir = path.join(chapterDir, ".hyperframes", "review"), evidencePath = path.join(chapterDir, "review.snapshot.json"),
+    compositionId = composition?.compositionId || `p11-${context.episode}-${chapterInput.chapterId}`;
+  let evidence = {schemaVersion: "PChapterReviewSnapshotV1", episodeId: context.episode, runId: context.runId || null,
+    chapterId: chapterInput.chapterId, compositionId, status: "FAILED", sheetPaths: [], sheets: []};
+  try {
+    const packageFile = path.join(root, "node_modules", "hyperframes", "package.json"), packageDoc = readJson(packageFile),
+      expectedVersion = JSON.parse(fs.readFileSync(path.join(root, "build/config/hyperframes_registry_hashes.json"), "utf8")).pinnedHyperFramesVersion;
+    if (!expectedVersion || packageDoc.version !== expectedVersion) throw new Error("chapter-review-snapshot-cli-version-mismatch");
+    const bin = typeof packageDoc.bin === "string" ? packageDoc.bin : packageDoc.bin?.hyperframes || "bin/hyperframes.mjs", cli = path.resolve(root, "node_modules", "hyperframes", bin);
+    fs.mkdirSync(outputDir, {recursive: true});
+    const result = run(process.execPath, [cli, "snapshot", "--review", "--composition", compositionId, "--json", "--output", outputDir, chapterDir], {
+      cwd: root, shell: false, windowsHide: true, encoding: "utf8", timeout: 180000, maxBuffer: 16 * 1024 * 1024,
+      env: {...process.env, CI: "1", DO_NOT_TRACK: "1", HYPERFRAMES_NO_TELEMETRY: "1", GEMINI_API_KEY: "", HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9", NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true"}
+    });
+    if (result?.error || result?.status !== 0) throw new Error(result?.error ? "chapter-review-snapshot-cli-start-failed" : `chapter-review-snapshot-cli-exit-${Number.isInteger(result?.status) ? result.status : "unknown"}`);
+    let envelope; try { envelope = JSON.parse(result.stdout || ""); } catch { throw new Error("chapter-review-snapshot-json-invalid"); }
+    if (envelope?.ok !== true) throw new Error("chapter-review-snapshot-failed");
+    const sheetPaths = snapshotSheetPaths(root, envelope);
+    if (!sheetPaths.length) throw new Error("chapter-review-snapshot-sheets-missing");
+    const sheets = sheetPaths.map(relative => {
+      const file = projectFile(root, relative), relativeToRoot = path.relative(root, file);
+      if (!relativeToRoot || relativeToRoot.startsWith("..") || path.isAbsolute(relativeToRoot) || !fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw new Error("chapter-review-snapshot-sheet-missing-or-unsafe");
+      return {path: relative, sha256: sha256File(file)};
+    });
+    evidence = {...evidence, status: "PASS", sheets, sheetPaths, review: envelope.review || null};
+  } catch (error) {
+    evidence.error = String(error?.message || "chapter-review-snapshot-failed").replace(/[^a-zA-Z0-9:_-]/g, "-").slice(0, 140);
+  }
+  try { fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`); }
+  catch { evidence.recordError = "chapter-review-snapshot-evidence-write-failed"; }
+  return {...evidence, evidencePath: path.relative(root, evidencePath).replaceAll("\\", "/")};
 }
 export function verifyReusableChapterOutput({file,prior,identitySha256,hashFile=sha256File}){
   if(prior?.renderIdentity?.identitySha256!==identitySha256||!HASH.test(prior.outputSha256||""))return {reusable:false};
@@ -326,14 +365,41 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
       : normalizeMediaTreatmentLooks({root:context.root,lookIds,run:context.services?.mediaTreatmentRunner});
     }catch(error){throw Object.assign(new Error(`P11 media treatment grading failed: ${redactSecretText(error?.message||error,{root:context.root}).slice(0,350)}`),{code:"CAPABILITY_BLOCK",action:"BLOCK_RUN",retryable:false,reason:{kind:"media-treatment-grading",cause:"lint",diagnosticTail:redactSecretText(error?.message||error,{root:context.root}).slice(-800)}});}}
   const stageContext={...context,renderGraphHash:graph.graphHash,hyperframesPreflight:preflight,mediaTreatmentGrades};
+  const renderedReviewPolicy=loadRenderedReviewPolicy(context.root);
   const prepared=await mapChapters(targets,async chapterInput=>{
-    const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...(context.services?.mixOptions||{})});
+    const mixOptions=context.services?.mixOptions||{},baseMeasure=mixOptions.measure||undefined;
+    const phrases=narrationPhraseWindows(alignment.words||[],{startMs:chapterInput.presentationStartMs,endMs:chapterInput.presentationEndMs})
+      .map(row=>({...row,timelineStartMs:row.startMs,timelineEndMs:row.endMs,startMs:Math.max(0,row.startMs-chapterInput.presentationStartMs),endMs:Math.max(0,row.endMs-chapterInput.presentationStartMs)}));
+    const musicPhrases=phrases.filter(row=>(chapterInput.audioCues||[]).some(cue=>cue.kind==="music"&&cue.timelineStartMs<row.timelineEndMs&&cue.timelineEndMs>row.timelineStartMs));
+    let narrationMixReview={schemaVersion:"NarrationMixWindowReviewV1",status:"NOT_MEASURED",ok:false,reason:"bound voice/music stems were not emitted",findings:[],windows:[]};
+    const measure= (file,options={})=>{
+      if(/\.voice_stem\.[^\\/]+\.wav$/i.test(String(file))){
+        const musicFile=String(file).replace(/\.voice_stem\./i,".music_stem.");
+        if(fs.existsSync(musicFile)){
+          if(musicPhrases.length)narrationMixReview=measureNarrationMixWindows({voiceFile:file,musicFile,windows:musicPhrases,policy:renderedReviewPolicy,
+            ffmpegPath:options.ffmpegPath||mixOptions.ffmpegPath||resolveHyperframesBinaries().ffmpegPath,spawn:mixOptions.spawn||spawnSync,
+            measureBand:mixOptions.measureBand,hashWindow:mixOptions.hashWindow});
+          else narrationMixReview={schemaVersion:"NarrationMixWindowReviewV1",status:"NOT_NEEDED",ok:true,reason:"no-narration-overlap",findings:[],windows:[]};
+        } else narrationMixReview={schemaVersion:"NarrationMixWindowReviewV1",status:"NOT_NEEDED",ok:true,reason:"no-music-stem",findings:[],windows:[]};
+      }
+      return (baseMeasure||measureRenderedAudio)(file,options);
+    };
+    const mix=await (context.services?.mixPChapterAudio||mixPChapterAudio)({context,chapterInput,assetManifest:manifest,...mixOptions,measure});
+    if(narrationMixReview.status==="NOT_MEASURED"){
+      const hasMusic=(mix.receipt?.applied?.cues||[]).some(row=>row.kind==="music");
+      narrationMixReview=hasMusic&&musicPhrases.length
+        ?{...narrationMixReview,status:"FAIL",ok:false,findings:[{code:"NARRATION_MIX_WINDOW_NOT_MEASURED",message:`music overlaps aligned narration in ${chapterInput.chapterId}, but no stem-window result was produced`}]}
+        :{schemaVersion:"NarrationMixWindowReviewV1",status:"NOT_NEEDED",ok:true,reason:hasMusic?"no-narration-overlap":"no-music-cues",findings:[],windows:[]};
+    }
+    mix.narrationMixReview=narrationMixReview;
     const composition=await (context.services?.emitPChapter||emitPChapter)({context:stageContext,renderGraph:graph,chapterInput,assetManifest:manifest,rendererRegistry:context.services?.qualifiedRenderers||{},chapterAudio:mix});
     const check=context.services?.hyperframesCheck?await context.services.hyperframesCheck({context,chapterInput,composition}):await runPinnedCompositionCheck(context,chapterInput);
     const audit=auditPChapterComposition({root:context.root,context,renderGraph:graph,chapterInput,composition,hyperframesCheck:check,...chapterCrossref(chapterInput)});
     if(!audit.chapters[0].pass)throw Object.assign(new Error(`P11 pre-render audit failed for ${chapterInput.chapterId}: ${audit.findings.join("; ")}`),{code:"QA_BLOCK"});
     const catalogSnapshot=snapshotCatalogChapterReview({context,chapterInput,renderGraph:graph,composition,run:context.services?.snapshotCatalogReview||spawnSync});
-    return {composition,mix,audit,catalogSnapshot};
+    const reviewSnapshot=snapshotPChapterReview({context,chapterInput,composition,run:context.services?.snapshotChapterReview||spawnSync});
+    if(reviewSnapshot.status!=="PASS")throw Object.assign(new Error(`P11 HyperFrames review sheets failed for ${chapterInput.chapterId}: ${reviewSnapshot.error||reviewSnapshot.recordError||"review sheets missing"}`),{code:"QA_BLOCK"});
+    return {composition,mix,audit,catalogSnapshot,reviewSnapshot,check};
   });
   const compositions=prepared.map(row=>row.composition),mixes=prepared.map(row=>row.mix);
   const durations=targets.map(row=>row.presentationEndMs-row.presentationStartMs);
@@ -342,12 +408,42 @@ export async function produceP11(context,{generation=null,onlyChapterIds=null}={
     if(inputFingerprint!==compositions[index].inputHash)throw Object.assign(new Error(`P11 chapter input hash differs from the exact P10 child bytes for ${row.chapterId}`),{code:"STALE_CHECKPOINT"});
     return {...compositions[index],chapterId:row.chapterId,durationMs:durations[index],inputFingerprint,chapterDependencyHash:chapterRenderDependencyHash(row)};
   }),renderSessionFactory:context.services?.renderSessionFactory||startHyperFramesRenderSession,issueGrant:context.services?.issueRenderGrant||issueAssemblyHandoff,consumeGrant:context.services?.consumeRenderGrant||consumeAssemblyHandoff,probeChild:context.services?.probeChild||probeChapter});
+  const prior=only?{manifest:readPArtifact({context,stageId:"P11",role:"chapter-render-manifest",schema:"ChapterRenderManifestV1"}),audit:readPArtifact({context,stageId:"P11",role:"chapter-audit",schema:"PChapterAuditV1"})}:null;
   const postAudits=await mapChapters(targets,async(chapterInput,i)=>{
-    const oracle=await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[chapterInput],frameRate:context.deliveryProfile.profile.video.frameRate})});
+    const chapterDir=path.join(context.root,"videos",context.episode,"chapters",chapterInput.chapterId),
+      snapshotRunner=context.services?.renderedReviewSnapshotRunner||runRenderedReviewSnapshot,
+      audioFile=projectFile(context.root,mixes[i].path), audioWindowHashes={};
+    for(const node of graph.nodes.filter(row=>row.kind==="visual"&&row.wordStartMs<chapterInput.presentationEndMs&&row.wordEndMs>chapterInput.presentationStartMs)){
+      const intent=node.treatmentParameters?.complianceEvidence?.renderedReviewIntent;
+      if(!intent)continue;
+      const start=Math.max(node.wordStartMs,chapterInput.presentationStartMs),end=Math.min(node.wordEndMs,chapterInput.presentationEndMs),windowId=`${node.nodeId}@${start}-${end}`;
+      audioWindowHashes[windowId]=(context.services?.audioWindowHasher||hashRenderedAudioWindow)(audioFile,{startSec:(start-chapterInput.presentationStartMs)/1000,durationSec:(end-start)/1000,
+        ffmpegPath:context.services?.audioFfmpegPath||resolveHyperframesBinaries().ffmpegPath,spawn:context.services?.renderedReviewAudioRunner||spawnSync});
+    }
+    const beatTiming=await auditRenderedBeatTiming({root:context.root,chapterDir,renderGraph:graph,chapterInput,alignment,frameRate:context.deliveryProfile.profile.video.frameRate,
+      policy:renderedReviewPolicy,snapshotRunner,motionFindings:prepared[i].check?.issues||[],audioWindowHashes});
+    const overlays=graph.nodes.filter(node=>node.kind==="visual"&&node.treatmentParameters?.complianceEvidence?.renderedReviewIntent?.overlay===true)
+      .map(node=>({nodeId:node.nodeId,treatmentParameters:node.treatmentParameters,renderedReviewIntent:node.treatmentParameters.complianceEvidence.renderedReviewIntent}));
+    const video=context.deliveryProfile.profile.video,overlayClearance=await auditOverlayClearance({root:context.root,chapterDir,chapterInput,overlays,
+      frame:{width:Number(video.width),height:Number(video.height),fps:Number(video.frameRate)},policy:renderedReviewPolicy,snapshotRunner});
+    const previousReview=prior?.audit?.measurements?.renderedReview?.[chapterInput.chapterId]||null;
+    const changeManifest={schemaVersion:"RenderedCorrectionManifestV1",touchedWindows:[...new Map(graph.nodes.flatMap(node=>node.treatmentParameters?.complianceEvidence?.renderedReviewIntent?.correctionManifest?.touchedWindows||[])
+      .map(row=>[`${row.startMs}:${row.endMs}`,row])).values()]};
+    let correction={schemaVersion:"BoundedRenderCorrectionReportV1",status:"NOT_NEEDED",ok:true,findings:[],changeManifest};
+    if(generation!==null){
+      if(!previousReview?.beatTiming?.windows)throw Object.assign(new Error(`P11 repair has no prior rendered window hashes for ${chapterInput.chapterId}`),{code:"STALE_CHECKPOINT"});
+      correction=auditBoundedRenderCorrection({currentWindows:beatTiming.windows,previousWindows:previousReview.beatTiming.windows,changeManifest});
+    }
+    const narrationMix=prepared[i].mix.narrationMixReview;
+    const renderedReview={schemaVersion:"P11RenderedReviewV1",chapterId:chapterInput.chapterId,reviewSnapshot:prepared[i].reviewSnapshot,
+      beatTiming,overlayClearance,narrationMix,correction};
+    const extraFindings=[...beatTiming.findings,...overlayClearance.findings,...(narrationMix?.findings||[]),...correction.findings]
+      .map(row=>({...row,message:row.message||`${row.code}${row.nodeId?` for ${row.nodeId}`:""}${row.windowId?` in ${row.windowId}`:""}${row.window?.startMs!==undefined?` at ${row.window.startMs}-${row.window.endMs} ms`:row.window?.startSec!==undefined?` at ${row.window.startSec}-${row.window.endSec} s`:""}`}));
+    const rawOracle=await (context.services?.renderOracle||runChapterRenderOracle)({file:projectFile(context.root,`videos/${context.episode}/chapters/${chapterInput.chapterId}/render.mp4`),renderResult:rendered[i].renderResult,durationSeconds:rendered[i].durationMs/1000,profile:context.deliveryProfile.profile,staticSpanResolver:()=>resolveStaticSpanEvidence({root:context.root,runConfig:context.runConfig,renderGraph:graph,chapterInputs:[chapterInput],frameRate:context.deliveryProfile.profile.video.frameRate})});
+    const oracle={...rawOracle,ok:rawOracle.ok!==false&&extraFindings.length===0,findings:[...(rawOracle.findings||[]),...extraFindings],renderedReview};
     return auditPChapterOutput({root:context.root,context:stageContext,renderGraph:graph,chapterInput,composition:compositions[i],audioReceipt:mixes[i].receipt,probe:rendered[i].probe,expectedDurationMs:chapterInput.presentationEndMs-chapterInput.presentationStartMs,spawn:context.services?.probeChild||spawnSync,oracle});
   });
   if(only){
-    const prior={manifest:readPArtifact({context,stageId:"P11",role:"chapter-render-manifest",schema:"ChapterRenderManifestV1"}),audit:readPArtifact({context,stageId:"P11",role:"chapter-audit",schema:"PChapterAuditV1"})};
     return writeP11IncrementalArtifacts({context,graph,closure,chapterIndex,children,targets,mixes,rendered,postAudits,prior,generation});
   }
   return writeP11RenderArtifacts({context,graph,closure,chapterIndex,children,mixes,rendered,postAudits,generation});
@@ -374,7 +470,9 @@ export function writeP11RenderArtifacts({context,graph,closure,chapterIndex,chil
     chapterRows:rendered.map((row,i)=>p11ChapterRow({rendered:row,child:children[i],mix:mixes[i],postAudit:postAudits[i]})),
     audioHashes:Object.fromEntries(mixes.map((row,i)=>[children[i].chapterId,row.sha256])),
     auditChapters:postAudits.flatMap(row=>row.chapters),findings:postAudits.flatMap(row=>row.findings),
-    measurements:{audioIdentity:Object.fromEntries(rendered.map(row=>[row.chapterId,row.audioIdentity])),...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
+    measurements:{audioIdentity:Object.fromEntries(rendered.map(row=>[row.chapterId,row.audioIdentity])),
+      renderedReview:Object.fromEntries(postAudits.map(row=>[row.chapters[0].chapterId,row.measurements?.oracle?.renderedReview||null])),
+      ...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
 }
 
 /**
@@ -400,7 +498,9 @@ export function writeP11IncrementalArtifacts({context,graph,closure,chapterIndex
   const retouched=new Set(targets.map(row=>row.chapterId));
   const carriedFindings=(prior?.audit?.findings||[]).filter(text=>![...retouched].some(id=>String(text).includes(id)));
   const audioIdentity={...(prior?.audit?.measurements?.audioIdentity||{}),...Object.fromEntries(rendered.map(row=>[row.chapterId,row.audioIdentity]))};
-  return publishP11Artifacts({context,graph,closure,chapterIndex,generation,chapterRows,audioHashes,auditChapters,findings:[...carriedFindings,...postAudits.flatMap(row=>row.findings)],measurements:{...(prior?.audit?.measurements||{}),audioIdentity,...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
+  return publishP11Artifacts({context,graph,closure,chapterIndex,generation,chapterRows,audioHashes,auditChapters,findings:[...carriedFindings,...postAudits.flatMap(row=>row.findings)],measurements:{...(prior?.audit?.measurements||{}),audioIdentity,
+    renderedReview:{...(prior?.audit?.measurements?.renderedReview||{}),...Object.fromEntries(postAudits.map(row=>[row.chapters[0].chapterId,row.measurements?.oracle?.renderedReview||null]))},
+    ...(context.hyperframesPreflight?{hyperframesPreflight:{identitySha256:context.hyperframesPreflight.identitySha256,cliVersion:context.hyperframesPreflight.cliVersion,required:context.hyperframesPreflight.required,optional:context.hyperframesPreflight.optional}}:{})}});
 }
 
 export async function main(argv=process.argv.slice(2)){const result=await runPStage({stageId:"P11",argv,produce:produceP11});return result.status==="COMPLETE"?0:["DEFERRED","BACKOFF"].includes(result.status)?75:1;}

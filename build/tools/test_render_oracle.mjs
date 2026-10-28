@@ -7,7 +7,7 @@ import path from "node:path";
 import {createRequire} from "node:module";
 import {assertFixtureEpisode} from "./lib/fixture_episode.mjs";
 import {makeTestTempDir,removeTempDirSafe} from "./lib/test_temp.mjs";
-import {evaluateRenderOracle,measureRenderOracle,parseDetectorRuns,runChapterRenderOracle} from "./lib/render_oracle.mjs";
+import {evaluateRenderOracle,measureNarrationMixWindows,measureRenderOracle,narrationPhraseWindows,parseDetectorRuns,runChapterRenderOracle} from "./lib/render_oracle.mjs";
 import {auditPChapterOutput} from "./lib/p_chapter_audit.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 
@@ -16,6 +16,12 @@ test("detector runs include terminal-open intervals",()=>{assert.deepEqual(parse
 test("oracle evaluation uses frozen targets and stable finding order",()=>{
   const measurement={schemaVersion:"RenderOracleMeasurementV1",file:"x.mp4",durationSeconds:4,blackRunsSeconds:[0.2],freezeRunsSeconds:[1.1],silenceRunsSeconds:[2.5],integratedLufs:-17,truePeakDbtp:-0.5,clipping:true};
   const report=evaluateRenderOracle({measurement,profile,scope:"final"});assert.deepEqual(report.findings.map(row=>row.code),["RENDER_ORACLE_BLACK","RENDER_ORACLE_FREEZE","RENDER_ORACLE_SILENCE","RENDER_ORACLE_LOUDNESS","RENDER_ORACLE_TRUE_PEAK","RENDER_ORACLE_CLIPPING"]);assert.equal(report.scope,"final");assert.throws(()=>evaluateRenderOracle({measurement,profile,scope:"both"}),/scope must be chapter or final/);
+});
+test("aligned speech phrases receive separate music-masking windows",()=>{
+  const words=[{wordId:"w-1",text:"The",startMs:0,endMs:200},{wordId:"w-2",text:"answer.",startMs:200,endMs:500},{wordId:"w-3",text:"Later",startMs:800,endMs:1000},{wordId:"w-4",text:"today?",startMs:1000,endMs:1300}],windows=narrationPhraseWindows(words);
+  assert.deepEqual(windows.map(row=>row.wordIds),[["w-1","w-2"],["w-3","w-4"]]);
+  const policy={narrationMix:{minimumVoiceOverMusicDb:{value:10},speechBandHz:{value:[1000,4000]}},},review=measureNarrationMixWindows({voiceFile:"voice.wav",musicFile:"music.wav",windows,policy,measureBand:(file,{startSec})=>({lufs:file==="voice.wav"?-20:startSec===0?-31:-29}),hashWindow:(file,{startSec})=>`${file}:${startSec}`});
+  assert.deepEqual(review.findings.map(row=>row.windowId),["phrase-0002"]);assert.equal(review.windows[0].audioWindowHash.length,64);
 });
 test("measurement commands and stub skip",()=>{
   const calls=[],spawn=(binary,args,options)=>{calls.push({binary,args,options});return {status:0,stderr:""};},measureAudio=()=>({integratedLufs:-14,truePeakDbtp:-2,clipping:false});

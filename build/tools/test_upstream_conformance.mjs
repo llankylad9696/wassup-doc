@@ -64,7 +64,6 @@ const UNCITED_BASELINE = Object.freeze([
   "build/tools/lib/qualification_identity.mjs",
   "build/tools/lib/remote_media.mjs",
   "build/tools/lib/remotion_sidecar_render.mjs",
-  "build/tools/lib/render_oracle.mjs",
   "build/tools/lib/ship_phase_reuse.mjs",
   "build/tools/lib/treatment_check_gate.mjs",
   "build/tools/lib/treatment_fixture_qa.mjs",

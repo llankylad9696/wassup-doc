@@ -31,7 +31,7 @@ import {validatePChapterInputIndex, readPChapterInputs} from "./p_chapter_inputs
 import {draftP12YouTubeMetadata, writeQualifiedP12DeliveryArtifacts, collectP12StandardsInputs, produceP12Thumbnails} from "./p12_delivery_writer.mjs";
 import {buildCommunityPost, buildStudioSheet, resolvePackageArtifacts} from "./studio_upload_sheet.mjs";
 import {buildEpisodeReport} from "./episode_close_report.mjs";
-import {evaluateRenderOracle,measureRenderOracle,resolveStaticSpanEvidence} from "./render_oracle.mjs";
+import {buildP12RenderedReviewReceipt,evaluateRenderOracle,measureRenderOracle,p12RenderedReviewWindows,resolveStaticSpanEvidence} from "./render_oracle.mjs";
 import {appendReuseLedgerRow,readReuseLedger,summarizeReuseLedger,reuseComponentDigests,reuseIdentitySha256} from "./reuse_ledger.mjs";
 import {reuseValueHash} from "./reuse_identity.mjs";
 import {assessRenderGraphVisualMix,requireVisualMixTargets} from "./media_role_policy.mjs";
@@ -39,6 +39,7 @@ import {loadChannelTargetLock} from "./p00_context.mjs";
 import {loadTreatmentRegistry} from "./treatment_registry.mjs";
 
 const hashPattern = /^[a-f0-9]{64}$/i;
+// UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — P12 delivers snapshot --review sheets with the measured chapter-window receipt.
 const schema = name => JSON.parse(fs.readFileSync(new URL(`../../schemas/${name}.schema.json`, import.meta.url), "utf8"));
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 export function acceptsP12ConcatCache({cached,concatKey,finalPath,root}){
@@ -539,6 +540,7 @@ function auditP12Chapters({context, chapterManifest, graph} = {}) {
 
 function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {
   const root = context.root, episode = context.episode;
+  const chapterAudit = scope === "P12_CHAPTERS" ? readPArtifact({context,stageId:"P11",role:"chapter-audit",schema:"PChapterAuditV1"}) : null;
   const packet = (itemId, relative) => {
     const sourceSha256 = projectSha(root, relative), safeId = itemId.replace(/[^A-Za-z0-9._-]+/g, "_");
     const packetRoot = `videos/${episode}/_work/${context.runId}/p12-review/${scope.toLowerCase()}`;
@@ -557,7 +559,23 @@ function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {
       framePackets,
       audioStems: [{path: audioPath, sha256: projectSha(root, audioPath), source: "P11-audited-chapter-audio", mediaType: "audio/wav"}]};
   };
-  if (scope === "P12_CHAPTERS") return chapterManifest.chapters.map(chapter => packet(`chapter:${chapter.id}`, chapter.path));
+  if (scope === "P12_CHAPTERS") return chapterManifest.chapters.map(chapter => {
+    const base=packet(`chapter:${chapter.id}`,chapter.path),chapterDir=`videos/${episode}/chapters/${chapter.id}`,
+      snapshotPath=`${chapterDir}/review.snapshot.json`,snapshot=readJson(root,snapshotPath),
+      renderedReview=chapterAudit?.measurements?.renderedReview?.[chapter.id];
+    if(snapshot?.schemaVersion!=="PChapterReviewSnapshotV1"||snapshot.episodeId!==episode||snapshot.runId!==context.runId||snapshot.chapterId!==chapter.id||snapshot.status!=="PASS"||!Array.isArray(snapshot.sheets)||!snapshot.sheets.length||!renderedReview?.beatTiming?.windows)
+      throw Object.assign(new Error(`P12 chapter ${chapter.id} lacks current snapshot sheets or rendered audit windows`),{code:"STALE_CHECKPOINT"});
+    const sheets=snapshot.sheets.map(row=>{
+      const file=safeFile(root,row.path),digest=fileHash(file),bytes=fs.readFileSync(file);
+      if(digest!==row.sha256||bytes.length<4||bytes[0]!==0xff||bytes[1]!==0xd8||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9)
+        throw Object.assign(new Error(`P12 snapshot review sheet is missing, stale, or not JPEG: ${row.path}`),{code:"STALE_CHECKPOINT"});
+      return {path:row.path,sha256:digest,mediaType:"image/jpeg"};
+    });
+    const auditWindows=p12RenderedReviewWindows(renderedReview);
+    const receipt=buildP12RenderedReviewReceipt({chapterId:chapter.id,snapshotSheets:sheets,auditWindows}),receiptPath=`${chapterDir}/reviewer-receipt.json`;
+    writeJson(root,receiptPath,receipt);
+    return {...base,framePackets:[...base.framePackets,...sheets],renderedReviewReceipt:{path:receiptPath,sha256:fileHash(safeFile(root,receiptPath)),receiptSha256:receipt.receiptSha256}};
+  });
   if (scope === "P12_FINAL") {
     if (typeof finalPath !== "string") throw new TypeError("P12 final review requires the assembled final media path");
     const relative = path.relative(root, path.resolve(root, finalPath)).replaceAll("\\", "/");
@@ -565,6 +583,28 @@ function p12ReviewItems({context, scope, chapterManifest, finalPath} = {}) {
     return [packet("assembled-final", relative)];
   }
   throw new TypeError(`unsupported P12 review scope: ${scope}`);
+}
+
+function finalizeP12RenderedReviewReceipts({root,packets,review}={}){
+  return (packets||[]).filter(row=>row.renderedReviewReceipt).map(packet=>{
+    const reference=packet.renderedReviewReceipt,file=safeFile(root,reference.path);
+    if(!fs.existsSync(file)||fileHash(file)!==reference.sha256)throw Object.assign(new Error(`P12 rendered-review receipt changed before reviewer completion: ${reference.path}`),{code:"STALE_CHECKPOINT"});
+    const prior=readJson(root,reference.path),receipt=buildP12RenderedReviewReceipt({chapterId:prior.chapterId,snapshotSheets:prior.snapshotSheets,auditWindows:prior.auditWindows,
+      reviewerIdentity:review?.reviewerIdentity,reviewerRequestId:review?.requestId,reviewerResponseId:review?.responseId,
+      deliveredMedia:{sourceSha256:String(packet.sha256).replace(/^sha256:/,""),framePacketHashes:packet.framePackets.map(row=>String(row.sha256).replace(/^sha256:/,"")),audioPacketHashes:packet.audioStems.map(row=>String(row.sha256).replace(/^sha256:/,""))}});
+    writeJson(root,reference.path,receipt);
+    return {itemId:packet.itemId,path:reference.path,sha256:fileHash(file),receiptSha256:receipt.receiptSha256};
+  });
+}
+
+function currentP12RenderedReviewReceipts({root,packets}={}){
+  return (packets||[]).filter(row=>row.renderedReviewReceipt).map(packet=>{
+    const reference=packet.renderedReviewReceipt,file=safeFile(root,reference.path);
+    if(!fs.existsSync(file)||fileHash(file)!==reference.sha256)throw Object.assign(new Error(`P12 rendered-review receipt changed before review dispatch: ${reference.path}`),{code:"STALE_CHECKPOINT"});
+    const receipt=readJson(root,reference.path);
+    if(receipt.receiptSha256!==reference.receiptSha256)throw Object.assign(new Error(`P12 rendered-review receipt identity is stale: ${reference.path}`),{code:"STALE_CHECKPOINT"});
+    return receipt;
+  });
 }
 
 function guardedP12Concat({context, args, scope} = {}) {
@@ -710,8 +750,12 @@ export function createP12ProductionServices({context} = {}) {
     review: async ({scope, mediaManifest, episodeId, runId, producerIdentity} = {}) => {
       if(context.policy?.actualMediaReview){
         const transport=context.services?.p12ActualMediaReviewTransport;if(typeof transport!=="function")throw Object.assign(new Error("P12 Gemini actual-media observer is unavailable; no native fallback is permitted"),{code:"AUTH_UNAVAILABLE",errorClass:"AUTH_UNAVAILABLE",action:"DEFER",status:"DEFERRED"});
-        const packets=mediaManifest?.items;if(!Array.isArray(packets)||!packets.length)throw Object.assign(new Error("P12 Gemini review requires current media packets"),{code:"MISSING_FIELD"});
-        return transport({episodeId,runId,scope,packets,producerIdentity,root});
+        const supplied=mediaManifest?.items;if(!Array.isArray(supplied)||!supplied.length)throw Object.assign(new Error("P12 Gemini review requires current media packets"),{code:"MISSING_FIELD"});
+        const renderedReviewReceipts=currentP12RenderedReviewReceipts({root,packets:supplied}),packets=supplied.map(({renderedReviewReceipt,...row})=>row),
+          review=await transport({episodeId,runId,scope,packets,producerIdentity,renderedReviewReceipts,root});
+        const completedReceipts=finalizeP12RenderedReviewReceipts({root,packets:supplied,review});
+        if(completedReceipts.length)review.inputHashes={...(review.inputHashes||{}),...Object.fromEntries(completedReceipts.map(row=>[`renderedReviewReceipt:${row.itemId}`,`sha256:${row.sha256}`]))};
+        return review;
       }
       const transport = context.services?.p12ActualMediaReviewTransport;
       if (typeof transport !== "function") {
@@ -720,7 +764,8 @@ export function createP12ProductionServices({context} = {}) {
         error.route = routes.lunaClient;
         throw error;
       }
-      const packets = mediaManifest?.items;
+      const suppliedPackets = mediaManifest?.items;
+      const packets=suppliedPackets?.map(({renderedReviewReceipt,...row})=>row);
       if (!Array.isArray(packets) || !packets.length || packets.some(row => !row.path || !hashPattern.test(String(row.sha256 || "").replace(/^sha256:/, "")) ||
           !Array.isArray(row.framePackets) || !row.framePackets.length || row.framePackets.some(item => item.mediaType !== "image/jpeg") ||
           !Array.isArray(row.audioStems) || !row.audioStems.length || row.audioStems.some(item => item.mediaType !== "audio/wav" || item.source !== "P11-audited-chapter-audio"))) {
@@ -738,8 +783,9 @@ export function createP12ProductionServices({context} = {}) {
         }
       }
       const expectedFrameHashes = verifyPackets(packets.flatMap(row => row.framePackets)), expectedAudioHashes = verifyPackets(packets.flatMap(row => row.audioStems));
+      const renderedReviewReceipts=currentP12RenderedReviewReceipts({root,packets:suppliedPackets});
       const envelope = await transport({episodeId, runId, scope, packets, producerId: producerIdentity?.sessionId,
-        producerRequestId: producerIdentity?.requestId, root});
+        producerRequestId: producerIdentity?.requestId, renderedReviewReceipts, root});
       const expectedHashes = packets.map(row => row.sha256.startsWith("sha256:") ? row.sha256 : `sha256:${row.sha256}`).sort();
       const normalizedHashes = values => Array.isArray(values) ? values.map(value => value.startsWith("sha256:") ? value : `sha256:${value}`).sort() : [];
       const receiptCheck=validateLunaReceipt(envelope?.routeEvidence,{context,taskName:"p12-independent-review",policyHash:context.policy?.productionLunaTransport?.policyHash});
@@ -755,9 +801,10 @@ export function createP12ProductionServices({context} = {}) {
         ...expectedFrameHashes.map((value, index) => [`frame:${String(index + 1).padStart(4, "0")}`, `sha256:${value}`]),
         ...expectedAudioHashes.map((value, index) => [`audio:${String(index + 1).padStart(4, "0")}`, `sha256:${value}`]),
       ]);
+      const completedReceipts=finalizeP12RenderedReviewReceipts({root,packets:suppliedPackets,review:{reviewerIdentity,requestId:envelope.requestId,responseId:envelope.responseId}});
       return {episodeId, runId, reviewId: `p12-${scope.toLowerCase()}-${envelope.responseId}`, scope,
         producerIdentity, reviewerIdentity, route: envelope.route,routeEvidence:envelope.routeEvidence,accountId:envelope.routeEvidence.accountId,transport:envelope.routeEvidence.transport,
-        inputHashes: packetHashes,
+        inputHashes: {...packetHashes,...Object.fromEntries(completedReceipts.map(row=>[`renderedReviewReceipt:${row.itemId}`,`sha256:${row.sha256}`]))},
         observedMediaHashes: expectedHashes, findings: Array.isArray(envelope.findings) ? envelope.findings : [], verdict: envelope.verdict,
         requestId: envelope.requestId, responseId: envelope.responseId, usage: envelope.usage || {available: false}, reviewedAt: envelope.observedAt};
     },
