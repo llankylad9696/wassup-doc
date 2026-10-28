@@ -914,3 +914,50 @@ hyperframes app that we might want for our agent hard coded". Facts: plan/orders
   for a person), G12 app telemetry (engine never drives the app; its CLI children already set HYPERFRAMES_NO_TELEMETRY=1).
   G2 captions follow the channel profile's caption ownership.
 - Order: W791 -> W793 -> W796 -> gated 0.8.208 update rerun (one requalification) -> W797 (may overlap the rerun) -> W794.
+
+## 2026-10-28 Catalog index build: race-free cache budget + CLI-documented download retry (user approval, render-failure rule)
+User (verbatim): "Approved: collect W799 (race-free catalog cache budget from committed manifests, temp files invisible to scans,
+and a bounded retry only on the CLI's documented download-timeout error), then rerun the gated update."
+Permanent fix for the 2026-10-28 hyperframes-catalog-build failures (CLI download timeout on blue-sweater-intro-video; ENOENT race
+on another install's atomic temp manifest). Order W799 (plan/orders/W799).
+
+## 2026-10-28 Intelligent visual selection follows the official HyperFrames film-planning route (director, rule upstream-conformance)
+User (verbatim): "Okay what is best intelligently and remember to always refer to the official hyperframes and remotion docs and
+sites and resources to make sure we install and use everything properly as intended never guessing or doing what we think without
+knowing it's correct". Facts: plan/orders/W800/facts.md (gaps G1-G7, all cited).
+Decision: adopt the official route, in order: W801 information shape first (types/explainer.md "Pick the shape first, then the
+picture"; official shape/device vocabulary only) -> W802 option previews at P07 (rendered episode-prop stills of the top qualified
+options; official catalog posters only as transient review affordances: no preview licence field exists) -> W803 one ranking across
+in-house + HyperFrames + Remotion after the qualification/rights gates (CLI search tier kept as provenance, not a cross-source score)
+-> W804 frozen episode film plan (spec.md LOOK/OBJECTS/MOTION/SHOTS/BANNED/QA; look.md "settle it before the first scene") with shot
+stills as the acceptance baseline (storyboard.md), approved by an independent reviewer under the standing unattended mandate and
+recorded as reviewer acceptance, never as user approval -> W805 BANNED that grows from reviews (spec.md) + reference grammar
+(`snapshot --against`) and bound-prop Remotion stills. Which shape/look fits a beat stays director judgment; the contracts are hard rules.
+Open user choice (W805): whether a new subjective ban proposed by P12 becomes channel-wide automatically or needs the user's yes.
+
+## 2026-10-28 P12-proposed subjective style bans become channel-wide automatically (user)
+User (verbatim): "New subjective style bans proposed by P12 become channel-wide automatically, recorded with their evidence."
+Implementation (W805): each ban P12 proposes is written to the channel-owned BANNED list with its evidence (episode, chapter, time,
+frame hash, reviewer finding, the default it names) and applies to every later run; the list grows per spec.md ("The list grows with
+every film"). Removal or edit of a ban stays a user action.
+
+## 2026-10-28 Speed fixes, non-official skill audit, per-stage official skills (user approved: "yes")
+User (verbatim): "yes" (to the director's proposal: W806 speed fixes = just-in-time qualification, canary update gate, narrow
+result-only identity, fail-fast, test reuse in collects; W807 audit of non-official skills such as motion-doctrine that claims to
+supersede upstream guidance; W808 per-stage official skill sections for every creative stage + the channel design spec as the
+official frame.md + house skills). Decisions: plan/orders/W806/W806.opus.md. Lane order (one build lane at a time):
+W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
+
+## 2026-10-28 Catalog qualification = the official component-quality-bar audit; lanes must prove they read the skills (user)
+User (verbatim): "since so many are failing shouldn't the update pause anyway and we continue with the speed fix what would a top
+professional do who wants the project finished as soon as possible now" and "also if you're getting those errors are you sure you
+are following what the official site docs and repos say to do to use these tools correctly or maybe you need to use the correct
+skill to know how to use these things correctly so we don't have errors".
+Finding: our harness (W791/W798) departed from hyperframes-registry/references/component-quality-bar.md: it gated items on
+`hyperframes check` ("check is not a visual gate"), mounted components as scene sub-compositions (official audit: snippet inline in a
+class="clip" div; sub-composition via data-composition-src), and rendered/reviewed every item (official: mechanical pass over all
+items in seconds; visual pass only on what it cannot decide). Decision: update rerun paused at 50 items; W806 implements the official
+audit exactly (mechanical pass, official mount harness, own ground from demo.html only, 4-snapshot visual pass, F1-F5/X1-X8/N1-N7
+verdicts) plus just-in-time qualification; check stays a gate only for our production chapters. Lanes record a "Skills read" table
+(path + sha256) for every Design-ref skill and the director verifies it before collecting. Codex lanes now have all seven official
+HyperFrames skills + the official Remotion skills in ~/.codex/skills (copied, nothing removed).

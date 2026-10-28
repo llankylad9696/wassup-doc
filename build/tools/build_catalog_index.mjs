@@ -17,6 +17,8 @@ const ROOT=process.cwd();
 const INDEX_REL="build/config/hyperframes_catalog_index.json";
 const CACHE_REL="build/runtime/catalog-cache";
 const ASSET_LOCALIZATION_VERSION=5;
+const CACHE_MANIFEST_VERSION=2;
+const ATOMIC_TEMP_NAME=/\.\d+\.[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp$/i;
 // A cached localization is valid only for the localizer code and licence grants that produced it (a fix must never be hidden by the cache).
 const TOOL_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 // The poster intake is part of what a cache entry holds, so its source is bound too (hoisted function declaration).
@@ -28,6 +30,13 @@ const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8"));
 const atomicJson=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
 const normalize=value=>String(value||"").replaceAll("\\","/");
 const inside=(parent,child)=>{const rel=path.relative(path.resolve(parent),path.resolve(child));return rel!==""&&rel!==".."&&!rel.startsWith(`..${path.sep}`)&&!path.isAbsolute(rel);};
+const isAtomicTempName=name=>ATOMIC_TEMP_NAME.test(String(name||""));
+function readFileIfPresent(file){try{return fs.readFileSync(file);}catch(error){if(error?.code==="ENOENT")return null;throw error;}}
+function readJsonIfPresent(file){const bytes=readFileIfPresent(file);return bytes===null?null:JSON.parse(bytes.toString("utf8"));}
+function readDirIfPresent(directory,options){try{return fs.readdirSync(directory,options);}catch(error){if(error?.code==="ENOENT")return[];throw error;}}
+function statIfPresent(file){try{return fs.statSync(file);}catch(error){if(error?.code==="ENOENT")return null;throw error;}}
+function lstatIfPresent(file){try{return fs.lstatSync(file);}catch(error){if(error?.code==="ENOENT")return null;throw error;}}
+function isStagingName(name){return name===".staging";}
 function catalogFamilyId(value){
   const slug=String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
   return slug?(/^[a-z]/.test(slug)?slug:`family-${slug}`):"";
@@ -108,6 +117,12 @@ function sharedFontAssetPath(cacheRoot,relativePath,bytes){
   return path.join(cacheRoot,"shared-assets","fonts",`${sha256(bytes)}${extension}`);
 }
 
+function sharedFontAssetRelative(relativePath,hash){
+  const normalized=normalize(relativePath),extension=path.extname(normalized).toLowerCase();
+  if(!normalized.startsWith("assets/fonts/")||![".woff",".woff2",".ttf",".otf"].includes(extension)||!/^[a-f0-9]{64}$/i.test(String(hash||"")))return null;
+  return normalize(path.join("shared-assets","fonts",`${hash}${extension}`));
+}
+
 function ensureSharedFontAsset(cacheRoot,shared,bytes){
   const sharedRoot=path.join(cacheRoot,"shared-assets"),fontRoot=path.dirname(shared);
   for(const directory of [sharedRoot,fontRoot]){
@@ -145,16 +160,19 @@ function persistCatalogCacheFile(cacheRoot,finalDir,file){
 
 function dedupeCatalogFontFiles(cacheRoot){
   let linked=0;
-  const itemDirs=fs.readdirSync(cacheRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/@[a-f0-9]{64}$/i.test(entry.name)).map(entry=>path.join(cacheRoot,entry.name));
+  const itemDirs=listCommittedCacheDirs(cacheRoot);
   for(const directory of itemDirs){
-    if(fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: refusing to inspect linked cache directory ${path.basename(directory)}`);
+    const directoryStat=lstatIfPresent(directory);if(!directoryStat)continue;
+    if(directoryStat.isSymbolicLink())throw new Error(`catalog-index: refusing to inspect linked cache directory ${path.basename(directory)}`);
     for(const file of walkFiles(directory)){
       const relative=normalize(path.relative(directory,file.path)),shared=sharedFontAssetPath(cacheRoot,relative,file.bytes);
       if(!shared)continue;
       ensureSharedFontAsset(cacheRoot,shared,file.bytes);
-      const current=fs.statSync(file.path),source=fs.statSync(shared);
+      const current=statIfPresent(file.path),source=statIfPresent(shared);
+      if(!current)continue;
+      if(!source)throw new Error(`catalog-index: shared font disappeared during dedupe for ${relative}`);
       if(current.dev===source.dev&&current.ino===source.ino)continue;
-      fs.rmSync(file.path);
+      try{fs.rmSync(file.path);}catch(error){if(error?.code==="ENOENT")continue;throw error;}
       try{fs.linkSync(shared,file.path);}
       catch(error){
         fs.writeFileSync(file.path,file.bytes,{flag:"wx"});
@@ -167,7 +185,72 @@ function dedupeCatalogFontFiles(cacheRoot){
   return linked;
 }
 
-function enforceSmallAssetBudget(root,cacheRoot,files){
+function fileManifestIsBinary(row){
+  if(typeof row.binary==="boolean")return row.binary;
+  const extension=path.extname(String(row.path||"")).toLowerCase();
+  if([".png",".jpg",".jpeg",".webp",".gif",".mp4",".mov",".webm",".mp3",".wav",".ogg",".m4a",".aac",".flac",".woff",".woff2",".ttf",".otf",".glb",".gltf",".pdf",".zip",".svg"].includes(extension))return true;
+  if([".json",".html",".htm",".css",".js",".mjs",".cjs",".txt",".md",".xml",".yaml",".yml",".csv"].includes(extension))return false;
+  return true;
+}
+
+function listCommittedCacheDirs(cacheRoot){
+  const output=[];
+  for(const entry of readDirIfPresent(cacheRoot,{withFileTypes:true})){
+    if(isAtomicTempName(entry.name)||isStagingName(entry.name)||!entry.isDirectory()||!/@[a-f0-9]{64}$/i.test(entry.name))continue;
+    const directory=path.join(cacheRoot,entry.name),directoryStat=lstatIfPresent(directory);
+    if(!directoryStat)continue;
+    if(directoryStat.isSymbolicLink())throw new Error(`catalog-index: refusing to inspect linked cache directory ${entry.name}`);
+    const manifest=readJsonIfPresent(path.join(directory,"cache-manifest.json"));
+    if(manifest)output.push(directory);
+  }
+  return output;
+}
+
+export function sumCommittedCatalogAssetBytes(root,cacheRoot){
+  let total=0;
+  for(const directory of listCommittedCacheDirs(cacheRoot)){
+    const manifest=readJsonIfPresent(path.join(directory,"cache-manifest.json"));
+    if(!manifest)continue;
+    if(manifest.schemaVersion!==CACHE_MANIFEST_VERSION||!Array.isArray(manifest.files))throw new Error(`catalog-index: unsupported committed cache manifest ${path.basename(directory)}`);
+    for(const row of manifest.files){
+      if(!Number.isSafeInteger(row.bytes)||row.bytes<0)throw new Error(`catalog-index: cache manifest has no valid file size for ${row.path||"unknown file"}`);
+      const file=path.resolve(root,row.cachePath);
+      if(!inside(directory,file))throw new Error(`catalog-index: cache manifest file escaped ${path.basename(directory)}`);
+      const fileStat=statIfPresent(file);
+      if(fileStat&&(!fileStat.isFile()||fileStat.size!==row.bytes))throw new Error(`catalog-index: cache manifest size mismatch for ${row.path||"unknown file"}`);
+      if(!fileManifestIsBinary(row))continue;
+      let representedByShared=false;
+      if(row.sharedAssetPath){
+        const shared=path.resolve(cacheRoot,row.sharedAssetPath);
+        if(!inside(cacheRoot,shared))throw new Error(`catalog-index: shared asset path escaped cache root for ${row.path||"unknown file"}`);
+        representedByShared=Boolean(statIfPresent(shared));
+      }
+      if(representedByShared)continue;
+      total+=row.bytes;
+      if(!Number.isSafeInteger(total))throw new Error("catalog-index: committed cache asset size overflow");
+    }
+  }
+  const sharedRoot=path.join(cacheRoot,"shared-assets");
+  for(const file of walkFiles(sharedRoot,{readBytes:false})){
+    const stat=statIfPresent(file.path);if(stat)total+=stat.size;
+    if(!Number.isSafeInteger(total))throw new Error("catalog-index: committed shared asset size overflow");
+  }
+  return total;
+}
+
+function reserveAssetBytes(counter,amount,maxTotal){
+  if(!Number.isSafeInteger(amount)||amount<0)throw new Error("catalog-index: invalid asset reservation size");
+  if(!counter){return null;}
+  const used=new Int32Array(counter);
+  if(maxTotal>0x7fffffff)throw new Error("catalog-index: asset budget exceeds the supported reservation counter");
+  for(;;){
+    const current=Atomics.load(used,0),next=current+amount;
+    if(next>maxTotal)return false;
+    if(Atomics.compareExchange(used,0,current,next)===current)return amount;
+  }
+}
+
+export function enforceSmallAssetBudget(root,cacheRoot,files,{counter=null,reserve=false}={}){
   const budget=readJson(path.join(root,"build/config/disk_budget.json"))?.smallAssetPersistence;
   const maxFile=Number(budget?.maxFileBytes),maxTotal=Number(budget?.maxTotalBytes),allowed=budget?.allowedClasses?.["small-asset"];
   if(!Number.isSafeInteger(maxFile)||!Number.isSafeInteger(maxTotal)||!Array.isArray(allowed))throw new Error("catalog-index: disk_budget.json has no valid small-asset limits");
@@ -180,24 +263,33 @@ function enforceSmallAssetBudget(root,cacheRoot,files){
     if(!allowed.includes(className))throw new Error(`catalog-cache-asset-class-not-allowed: ${normalize(file.path)} (${className})`);
     if(bytes.length>maxFile)throw new Error(`catalog-cache-asset-over-file-limit: ${normalize(file.path)} (${bytes.length} > ${maxFile})`);
     const shared=sharedFontAssetPath(cacheRoot,file.path,bytes);
-    if(shared&&fs.existsSync(shared)){
-      if(sha256(fs.readFileSync(shared))!==sha256(bytes))throw new Error(`catalog-cache-shared-font-hash-mismatch: ${normalize(file.path)}`);
-      continue;
-    }
+    if(shared&&statIfPresent(shared))continue;
     bytesTotal+=bytes.length;
   }
-  const itemDirs=fs.existsSync(cacheRoot)?fs.readdirSync(cacheRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()&&/@[a-f0-9]{64}$/i.test(entry.name)).map(entry=>path.join(cacheRoot,entry.name)):[];
-  const itemBytes=itemDirs.reduce((total,directory)=>total+walkFiles(directory).filter(file=>fileIsBinary(file.path,file.bytes)&&!sharedFontAssetPath(cacheRoot,path.relative(directory,file.path),file.bytes)).reduce((sum,file)=>sum+file.bytes.length,0),0);
-  const sharedRoot=path.join(cacheRoot,"shared-assets");
-  const sharedBytes=walkFiles(sharedRoot).filter(file=>fileIsBinary(file.path,file.bytes)).reduce((sum,file)=>sum+file.bytes.length,0);
-  const priorBytes=itemBytes+sharedBytes;
-  if(priorBytes+bytesTotal>maxTotal)throw new Error(`catalog-cache-assets-over-total-limit: ${priorBytes+bytesTotal} > ${maxTotal}`);
+  const used=counter?Atomics.load(new Int32Array(counter),0):sumCommittedCatalogAssetBytes(root,cacheRoot);
+  if(used+bytesTotal>maxTotal)throw new Error(`catalog-cache-assets-over-total-limit: ${used+bytesTotal} > ${maxTotal}`);
+  if(reserve){
+    const reserved=reserveAssetBytes(counter,bytesTotal,maxTotal);
+    if(reserved===false)throw new Error(`catalog-cache-assets-over-total-limit: ${Atomics.load(new Int32Array(counter),0)+bytesTotal} > ${maxTotal}`);
+    return{bytes:bytesTotal,reserved:bytesTotal};
+  }
+  return{bytes:bytesTotal,reserved:0};
 }
 
-function walkFiles(directory){
-  if(!fs.existsSync(directory))return[];
-  const out=[];for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isSymbolicLink())continue;if(entry.isDirectory())out.push(...walkFiles(file));else if(entry.isFile())out.push({path:file,bytes:fs.readFileSync(file)});}return out;
+export function scanCatalogFiles(directory,{readBytes=true}={}){
+  const out=[];
+  for(const entry of readDirIfPresent(directory,{withFileTypes:true})){
+    if(isAtomicTempName(entry.name)||isStagingName(entry.name)||entry.isSymbolicLink())continue;
+    const file=path.join(directory,entry.name);
+    if(entry.isDirectory())out.push(...scanCatalogFiles(file,{readBytes}));
+    else if(entry.isFile()){
+      if(readBytes){const bytes=readFileIfPresent(file);if(bytes!==null)out.push({path:file,bytes});}
+      else {const stat=statIfPresent(file);if(stat)out.push({path:file,size:stat.size});}
+    }
+  }
+  return out;
 }
+const walkFiles=scanCatalogFiles;
 
 function cleanStaleCatalogStaging(cacheRoot){
   const stagingBase=path.resolve(cacheRoot,".staging");
@@ -216,41 +308,54 @@ function cleanStaleCatalogStaging(cacheRoot){
 }
 
 function findCachedItem(root,cacheRoot,name,sourceIdentityHash=null,{allowBudgetFailure=true}={}){
-  if(!fs.existsSync(cacheRoot))return null;
   const prefix=`${name}@`;
   let budgetFailureFallback=null;
-  for(const dirName of fs.readdirSync(cacheRoot).sort().reverse()){
-    if(!dirName.startsWith(prefix))continue;
+  const entries=readDirIfPresent(cacheRoot).filter(dirName=>!isAtomicTempName(dirName)&&!isStagingName(dirName)&&dirName.startsWith(prefix)).sort().reverse();
+  for(const dirName of entries){
     const dir=path.join(cacheRoot,dirName),manifestFile=path.join(dir,"cache-manifest.json");
-    try{
-      const manifest=readJson(manifestFile);
-      const valid=manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY&&manifest.files?.every(row=>{const file=path.resolve(root,row.cachePath);return inside(dir,file)&&fs.existsSync(file)&&sha256(fs.readFileSync(file))===row.sha256;});
-      if(valid&&(!sourceIdentityHash||manifest.sourceIdentityHash===sourceIdentityHash)){
-        const result={dir,manifest,registryItem:readJson(path.join(dir,"registry-item.json"))};
-        const budgetFailed=(manifest.assetLocalization?.failures||[]).some(row=>row.class==="catalog-cache-asset-budget-exceeded");
-        if(!budgetFailed)return result;
-        if(allowBudgetFailure)budgetFailureFallback||=result;
-      }
-    }catch{}
+    const manifest=readJsonIfPresent(manifestFile);
+    if(!manifest)continue;
+    if(manifest.schemaVersion!==CACHE_MANIFEST_VERSION||manifest.assetLocalizationVersion!==ASSET_LOCALIZATION_VERSION||manifest.localizerIdentity!==LOCALIZER_IDENTITY||!Array.isArray(manifest.files))continue;
+    let valid=true;
+    for(const row of manifest.files){
+      if(!Number.isSafeInteger(row.bytes)||row.bytes<0||typeof row.binary!=="boolean"){valid=false;break;}
+      const file=path.resolve(root,row.cachePath);
+      if(!inside(dir,file)){valid=false;break;}
+      const bytes=readFileIfPresent(file);
+      if(bytes===null){valid=false;break;}
+      if(bytes.length!==row.bytes||sha256(bytes)!==row.sha256){valid=false;break;}
+    }
+    if(!valid||sourceIdentityHash&&manifest.sourceIdentityHash!==sourceIdentityHash)continue;
+    const registryItemBytes=readFileIfPresent(path.join(dir,"registry-item.json"));
+    if(registryItemBytes===null)continue;
+    const result={dir,manifest,registryItem:JSON.parse(registryItemBytes.toString("utf8"))};
+    const budgetFailed=(manifest.assetLocalization?.failures||[]).some(row=>row.class==="catalog-cache-asset-budget-exceeded");
+    if(!budgetFailed)return result;
+    if(allowBudgetFailure)budgetFailureFallback||=result;
   }
   return budgetFailureFallback;
 }
 
 function pruneStaleCatalogCaches(root,cacheRoot){
   let removed=0;
-  for(const entry of fs.readdirSync(cacheRoot,{withFileTypes:true})){
-    if(!entry.isDirectory()||!/@[a-f0-9]{64}$/i.test(entry.name))continue;
+  for(const entry of readDirIfPresent(cacheRoot,{withFileTypes:true})){
+    if(isAtomicTempName(entry.name)||isStagingName(entry.name)||!entry.isDirectory()||!/@[a-f0-9]{64}$/i.test(entry.name))continue;
     const directory=path.resolve(cacheRoot,entry.name);
-    if(!inside(cacheRoot,directory)||fs.lstatSync(directory).isSymbolicLink())throw new Error(`catalog-index: unsafe content cache entry ${entry.name}`);
+    if(!inside(cacheRoot,directory))throw new Error(`catalog-index: unsafe content cache entry ${entry.name}`);
+    const directoryStat=lstatIfPresent(directory);if(!directoryStat)continue;
+    if(directoryStat.isSymbolicLink())throw new Error(`catalog-index: unsafe content cache entry ${entry.name}`);
     const manifestFile=path.join(directory,"cache-manifest.json");
-    let manifest;try{manifest=readJson(manifestFile);}catch{throw new Error(`catalog-index: stale cache manifest is missing or malformed for ${entry.name}`);}
-    if(manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY)continue;
+    const manifest=readJsonIfPresent(manifestFile);if(!manifest)continue;
+    if(manifest.schemaVersion===CACHE_MANIFEST_VERSION&&manifest.assetLocalizationVersion===ASSET_LOCALIZATION_VERSION&&manifest.localizerIdentity===LOCALIZER_IDENTITY)continue;
     const split=entry.name.lastIndexOf("@"),name=entry.name.slice(0,split),itemHash=entry.name.slice(split+1);
-    if(manifest.schemaVersion!==1||![1,2,3,4,5].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
+    if(![1,CACHE_MANIFEST_VERSION].includes(manifest.schemaVersion)||![1,2,3,4,5].includes(manifest.assetLocalizationVersion)||manifest.name!==name||manifest.itemHash!==itemHash||!Array.isArray(manifest.files))throw new Error(`catalog-index: refusing to prune unrecognized stale cache ${entry.name}`);
     for(const row of manifest.files){
       const file=path.resolve(root,row.cachePath);
-      if(!inside(directory,file)||!fs.existsSync(file)||!fs.statSync(file).isFile()||sha256(fs.readFileSync(file))!==row.sha256)throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
+      if(!inside(directory,file))throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
+      const bytes=readFileIfPresent(file);if(bytes===null){manifest.files=null;break;}
+      if(sha256(bytes)!==row.sha256)throw new Error(`catalog-index: stale cache integrity check failed for ${entry.name}`);
     }
+    if(!Array.isArray(manifest.files))continue;
     fs.rmSync(directory,{recursive:true,force:true,maxRetries:3,retryDelay:100});
     if(fs.existsSync(directory))throw new Error(`catalog-index: stale cache cleanup did not remove ${entry.name}`);
     removed++;
@@ -262,6 +367,26 @@ function parseCliJson(stdout){
   const lines=String(stdout||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
   for(let i=lines.length-1;i>=0;i--){if(!lines[i].startsWith("{"))continue;try{return JSON.parse(lines[i]);}catch{}}
   throw new Error("catalog-install-failed: pinned CLI emitted no JSON response");
+}
+
+export function isDocumentedDownloadTimeoutEnvelope(payload){
+  return payload?.ok===false&&typeof payload.error==="string"&&/^Install failed: could not download the item's files\.\s+The operation was aborted due to timeout\b[\s\S]*\bRetry\b/i.test(payload.error.trim());
+}
+
+function sleepSync(milliseconds){Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,milliseconds);}
+
+export function runCatalogAddWithRetry({run=spawnSync,executable,args,options,sleep=sleepSync}={}){
+  const retryDelays=[15000,45000],attempts=[];
+  for(let index=0;index<=retryDelays.length;index++){
+    const result=run(executable,args,options);
+    let payload=null;try{payload=parseCliJson(result.stdout);}catch{}
+    const retryable=isDocumentedDownloadTimeoutEnvelope(payload),retry=index<retryDelays.length&&retryable;
+    attempts.push({attempt:index+1,retryable,retried:retry,backoffMs:retry?retryDelays[index]:0});
+    if(retry){sleep(retryDelays[index]);continue;}
+    if(payload?.ok===false)return{result:{...result,status:result.status===0?1:result.status,stderr:payload.error||result.stderr||"HyperFrames add returned ok:false"},payload,attempts};
+    return{result,payload,attempts};
+  }
+  throw new Error("catalog-install-failed: bounded add retry loop ended unexpectedly");
 }
 
 function findItemManifest(cacheHome,item){
@@ -282,11 +407,13 @@ function itemTargets(item,registryItem){
   return[...targets,"registry-item.json"].sort();
 }
 
-function createInstaller(root,sourceRoot,item,cacheHome){
+function createInstaller(root,sourceRoot,item,cacheHome,attemptLog=[]){
   return(executable,args,options)=>{
-    const result=spawnSync(executable,args,{...options,env:{...options?.env,USERPROFILE:cacheHome,APPDATA:path.join(cacheHome,"AppData"),LOCALAPPDATA:path.join(cacheHome,"AppData","Local")}});
+    const outcome=runCatalogAddWithRetry({executable,args,options:{...options,env:{...options?.env,USERPROFILE:cacheHome,APPDATA:path.join(cacheHome,"AppData"),LOCALAPPDATA:path.join(cacheHome,"AppData","Local")}}});
+    const result=outcome.result;
+    if(outcome.attempts.length>1)attemptLog.push({itemId:item.id,phase:"install",attempts:outcome.attempts.length,backoffMs:outcome.attempts.filter(row=>row.retried).map(row=>row.backoffMs)});
     if(result.error||result.status!==0)return{...result,stderr:result.stderr||result.error?.message||result.stdout||`exit ${result.status}`};
-    const payload=parseCliJson(result.stdout);
+    const payload=outcome.payload||parseCliJson(result.stdout);
     const registryItem=findItemManifest(cacheHome,item);
     fs.writeFileSync(path.join(sourceRoot,"registry-item.json"),`${JSON.stringify(registryItem,null,2)}\n`);
     const targets=itemTargets(item,registryItem),hashes={};
@@ -303,11 +430,13 @@ function createInstaller(root,sourceRoot,item,cacheHome){
   };
 }
 
-function preinstallRegistryItem(root,sourceRoot,item,cacheHome){
+function preinstallRegistryItem(root,sourceRoot,item,cacheHome,attemptLog=[]){
   const {bin}=packageInfo(root);
-  const result=spawnSync(process.execPath,[bin,"add",item.id,"--dir",sourceRoot,"--no-clipboard","--json"],{cwd:sourceRoot,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024,shell:false,windowsHide:true,env:{...process.env,USERPROFILE:cacheHome,APPDATA:path.join(cacheHome,"AppData"),LOCALAPPDATA:path.join(cacheHome,"AppData","Local"),npm_config_ignore_scripts:"true",npm_config_offline:"true"}});
+  const outcome=runCatalogAddWithRetry({executable:process.execPath,args:[bin,"add",item.id,"--dir",sourceRoot,"--no-clipboard","--json"],options:{cwd:sourceRoot,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024,shell:false,windowsHide:true,env:{...process.env,USERPROFILE:cacheHome,APPDATA:path.join(cacheHome,"AppData"),LOCALAPPDATA:path.join(cacheHome,"AppData","Local"),npm_config_ignore_scripts:"true",npm_config_offline:"true"}}});
+  const result=outcome.result;
+  if(outcome.attempts.length>1)attemptLog.push({itemId:item.id,phase:"prefetch",attempts:outcome.attempts.length,backoffMs:outcome.attempts.filter(row=>row.retried).map(row=>row.backoffMs)});
   if(result.error||result.status!==0)throw new Error(`catalog-prefetch-failed: ${String(result.stderr||result.error?.message||result.stdout||`exit ${result.status}`).slice(0,1200)}`);
-  parseCliJson(result.stdout);
+  outcome.payload||parseCliJson(result.stdout);
   const registryItem=findItemManifest(cacheHome,item);
   fs.writeFileSync(path.join(sourceRoot,"registry-item.json"),`${JSON.stringify(registryItem,null,2)}\n`);
   const targets=itemTargets(item,registryItem),hashes={};
@@ -322,7 +451,7 @@ function preinstallRegistryItem(root,sourceRoot,item,cacheHome){
   return registryItem;
 }
 
-async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,installed,registryItem){
+async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,installed,registryItem,budgetCounter,reservation){
   const sourceFiles=installed.files.map(file=>({path:normalize(file.path),bytes:fs.readFileSync(path.join(stageRoot,file.path))}));
   const grantsFile=path.join(root,"build/config/licence_grants.json");
   let localized=await localizeCatalogAssets({files:sourceFiles,registryItem,licenceGrants:fs.existsSync(grantsFile)?readJson(grantsFile).grants||[]:[]});
@@ -334,26 +463,29 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
     const posterFile={path:previewPoster.path,bytes:previewPoster.bytes};
     try{
       if(!budget?.allowedClasses?.["small-asset"]?.includes("image"))throw new Error("catalog-cache-asset-class-not-allowed: preview poster image");
-      enforceSmallAssetBudget(root,cacheRoot,[...localized.files,posterFile]);
+      enforceSmallAssetBudget(root,cacheRoot,[...localized.files,posterFile],{counter:budgetCounter});
       installedFiles=[...localized.files,posterFile];
       posterEvidence={status:"cached",reason:null,path:previewPoster.path,sha256:previewPoster.sha256,posterGround:previewPoster.posterGround,bytes:previewPoster.bytes.length};
     }catch(error){
       posterEvidence={status:"unavailable",reason:/over-file-limit/.test(String(error?.message||error))?"preview-poster-size-out-of-policy":"preview-poster-budget-unavailable",path:null,sha256:null,posterGround:null,bytes:0};
     }
   }
-  try{enforceSmallAssetBudget(root,cacheRoot,installedFiles);}
+  try{
+    const budgetResult=enforceSmallAssetBudget(root,cacheRoot,installedFiles,{counter:budgetCounter,reserve:true});
+    reservation.bytes=budgetResult.reserved;
+  }
   catch(error){
     if(!/catalog-cache-asset-(?:class-not-allowed|over-file-limit|over-total-limit)|catalog-cache-assets-over-total-limit/.test(String(error?.message||error)))throw error;
     const omitted=sourceFiles.filter(file=>fileIsBinary(file.path,file.bytes));
     const persistable=sourceFiles.filter(file=>!fileIsBinary(file.path,file.bytes));
     localized={files:persistable,assetLocalization:{status:"failed",assets:[],licenses:[],failures:[...(localized.assetLocalization.failures||[]),{class:"catalog-cache-asset-budget-exceeded",reason:`${String(error?.message||error).slice(-3000)}; omitted binary catalog assets from persistent cache: ${omitted.map(file=>normalize(file.path)).join(", ")||"none"}`} ]}};
     installedFiles=persistable;
-    enforceSmallAssetBudget(root,cacheRoot,installedFiles);
+    enforceSmallAssetBudget(root,cacheRoot,installedFiles,{counter:budgetCounter,reserve:true});
   }
   const itemManifest=installedFiles.find(file=>file.path==="registry-item.json");
   if(!itemManifest)throw new Error(`catalog-index: installer did not retain registry-item.json for ${row.name}`);
   const fileIdentity=installedFiles.filter(file=>file.path!=="registry-item.json").map(file=>({path:file.path,sha256:sha256(file.bytes)})).sort((a,b)=>a.path.localeCompare(b.path));
-  const itemHash=sha256(JSON.stringify({schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity,assetLocalization:localized.assetLocalization}));
+  const itemHash=sha256(JSON.stringify({schemaVersion:CACHE_MANIFEST_VERSION,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,registryItemSha256:sha256(itemManifest.bytes),files:fileIdentity,assetLocalization:localized.assetLocalization}));
   const finalDir=path.join(cacheRoot,`${row.name}@${itemHash}`);
   if(fs.existsSync(finalDir)){
     const existing=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row));
@@ -361,15 +493,22 @@ async function copyItemToContentCache(root,cacheRoot,row,baseItem,stageRoot,inst
     throw new Error(`catalog-index: content-addressed cache target exists but is invalid for ${row.name}`);
   }
   fs.mkdirSync(finalDir,{recursive:true});
-  const fileRows=[];
-  for(const file of installedFiles){
-    const target=path.resolve(finalDir,...normalize(file.path).split("/"));persistCatalogCacheFile(cacheRoot,finalDir,file);
-    fileRows.push({path:file.path,cachePath:path.relative(root,target).replaceAll("\\","/"),sha256:sha256(file.bytes),bytes:file.bytes.length});
+  try{
+    const fileRows=[];
+    for(const file of installedFiles){
+      const target=path.resolve(finalDir,...normalize(file.path).split("/"));persistCatalogCacheFile(cacheRoot,finalDir,file);
+      const sharedAssetPath=sharedFontAssetRelative(file.path,sha256(file.bytes));
+      fileRows.push({path:file.path,cachePath:path.relative(root,target).replaceAll("\\","/"),sha256:sha256(file.bytes),bytes:file.bytes.length,binary:fileIsBinary(file.path,file.bytes),sharedAssetPath});
+    }
+    const sourceIdentityHash=cliRowIdentity(row);
+    const manifest={schemaVersion:CACHE_MANIFEST_VERSION,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,previewPoster:posterEvidence,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
+    atomicJson(path.join(finalDir,"cache-manifest.json"),manifest);
+    reservation.committed=true;
+    return{dir:finalDir,manifest,registryItem};
+  }catch(error){
+    try{fs.rmSync(finalDir,{recursive:true,force:true,maxRetries:3,retryDelay:100});}catch(cleanupError){if(cleanupError?.code!=="ENOENT")error.cacheCleanupError=String(cleanupError?.message||cleanupError);}
+    throw error;
   }
-  const sourceIdentityHash=cliRowIdentity(row);
-  const manifest={schemaVersion:1,assetLocalizationVersion:ASSET_LOCALIZATION_VERSION,localizerIdentity:LOCALIZER_IDENTITY,name:row.name,type:row.type,itemHash,sourceIdentityHash,registryItemSha256:sha256(itemManifest.bytes),assetLocalization:localized.assetLocalization,previewPoster:posterEvidence,files:fileRows.sort((a,b)=>a.path.localeCompare(b.path)),createdAt:new Date().toISOString()};
-  atomicJson(path.join(finalDir,"cache-manifest.json"),manifest);
-  return{dir:finalDir,manifest,registryItem};
 }
 
 function enrichBaseItem(root,baseItem,row,cached){
@@ -409,12 +548,12 @@ function checkCurrent(root,rows){
   return{status:"current",count:rows.length,indexHash:sha256(fs.readFileSync(file))};
 }
 
-async function installOne(root,row,baseItem,cacheRoot,cacheHome){
+async function installOne(root,row,baseItem,cacheRoot,cacheHome,budgetCounter){
   const reusable=findCachedItem(root,cacheRoot,row.name,cliRowIdentity(row),{allowBudgetFailure:false});
   if(reusable?.manifest.sourceIdentityHash===cliRowIdentity(row))return reusable;
   const stagingBase=path.join(cacheRoot,".staging"),stagingRoot=path.join(stagingBase,`${sha256(row.name).slice(0,12)}-${process.pid}-${crypto.randomUUID()}`);
   fs.mkdirSync(stagingRoot,{recursive:true});
-  let link=null;
+  let link=null;const reservation={bytes:0,committed:false},attemptLog=[];
   try{
     const packageInfoLocal=packageInfo(root);
     const stagePackage=path.join(stagingRoot,"package.json");
@@ -423,11 +562,19 @@ async function installOne(root,row,baseItem,cacheRoot,cacheHome){
     link=path.join(modules,"hyperframes");fs.symlinkSync(packageInfoLocal.packageRoot,link,"junction");
     const pinFile=path.join(stagingRoot,"build/config/hyperframes_registry_hashes.json");fs.mkdirSync(path.dirname(pinFile),{recursive:true});fs.writeFileSync(pinFile,JSON.stringify({schemaVersion:1,pinnedHyperFramesVersion:PIN,items:{}},null,2));
     const item={...baseItem,id:row.name,type:row.type,version:baseItem.version,compatibility:{...baseItem.compatibility,pinnedHyperFrames:PIN}};
-    const registryItem=preinstallRegistryItem(root,stagingRoot,item,cacheHome);
-    const installed=await installHyperFramesCatalogItem({root:stagingRoot,item,timeoutMs:180000,run:createInstaller(root,stagingRoot,item,cacheHome)});
+    let installed;
+    let registryItem;
+    try{
+      registryItem=preinstallRegistryItem(root,stagingRoot,item,cacheHome,attemptLog);
+      installed=await installHyperFramesCatalogItem({root:stagingRoot,item,timeoutMs:180000,run:createInstaller(root,stagingRoot,item,cacheHome,attemptLog)});
+    }
+    catch(error){if(attemptLog.length)error.catalogInstallAttempts=attemptLog;throw error;}
     if(installed.status!=="installed")throw new Error(`catalog-index: item installer did not confirm ${row.name}`);
-    return await copyItemToContentCache(root,cacheRoot,row,baseItem,stagingRoot,installed,registryItem);
+    const cached=await copyItemToContentCache(root,cacheRoot,row,baseItem,stagingRoot,installed,registryItem,budgetCounter,reservation);
+    if(attemptLog.length)cached.installAttempts=attemptLog;
+    return cached;
   }finally{
+    if(reservation.bytes&&!reservation.committed)Atomics.sub(new Int32Array(budgetCounter),0,reservation.bytes);
     const relative=path.relative(stagingBase,stagingRoot);
     if(relative&&relative!==".."&&!relative.startsWith(`..${path.sep}`)){
       let deferred=false;
@@ -460,40 +607,52 @@ export async function buildCatalogIndex({root=ROOT,check=false,run=spawnSync}={}
   const installRows=rows.map(row=>({row,baseItem:baseById.get(row.name)}));
   if(installRows.some(entry=>!entry.baseItem))throw new Error("catalog-index: generated metadata is missing a CLI item");
   const poolSize=Math.max(1,Math.min(4,(os.cpus().length||2)-2));
-  let installError=null;try{await installPool(root,installRows,cacheRoot,cacheHome,poolSize);}catch(error){installError=error;}
+  const budget=readJson(path.join(root,"build/config/disk_budget.json"))?.smallAssetPersistence;
+  const maxTotal=Number(budget?.maxTotalBytes);
+  if(!Number.isSafeInteger(maxTotal)||maxTotal<0||maxTotal>0x7fffffff)throw new Error("catalog-index: disk_budget.json has no supported total asset limit");
+  const budgetCounter=new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),initialBytes=sumCommittedCatalogAssetBytes(root,cacheRoot);
+  if(initialBytes>maxTotal)throw new Error(`catalog-index: committed cache assets already exceed the total limit (${initialBytes} > ${maxTotal})`);
+  Atomics.store(new Int32Array(budgetCounter),0,initialBytes);
+  let installError=null,installAttempts=[];try{installAttempts=await installPool(root,installRows,cacheRoot,cacheHome,poolSize,budgetCounter);}catch(error){installError=error;installAttempts=error.installAttempts||[];}
   const lateStaging=cleanStaleCatalogStaging(cacheRoot);
   if(lateStaging)process.stdout.write(`CATALOG_INDEX cleaned_after_workers=${lateStaging}\n`);
+  if(installAttempts.length)process.stdout.write(`CATALOG_INDEX add_attempts=${JSON.stringify(installAttempts)}\n`);
   if(installError)throw installError;
   const linkedFonts=dedupeCatalogFontFiles(cacheRoot);
   if(linkedFonts)process.stdout.write(`CATALOG_INDEX shared_fonts_linked=${linkedFonts}\n`);
   const index=buildFromCaches(root,rows,{baseIndex:base});
   if(index.counts.registryItems!==expectedCount||index.items.filter(item=>item.type!=="example-port").length!==expectedCount)throw new Error(`catalog-index: emitted ${index.items.length} items for ${expectedCount} CLI entries`);
   atomicJson(path.join(root,INDEX_REL),index);
-  return{status:"built",count:expectedCount,indexHash:sha256(fs.readFileSync(path.join(root,INDEX_REL)))};
+  return{status:"built",count:expectedCount,indexHash:sha256(fs.readFileSync(path.join(root,INDEX_REL))),installAttempts};
 }
 
-function installPool(root,entries,cacheRoot,cacheHome,poolSize){
+export function installPool(root,entries,cacheRoot,cacheHome,poolSize,budgetCounter,{workerFactory=data=>new Worker(new URL(import.meta.url),{workerData:data})}={}){
   return new Promise((resolve,reject)=>{
-    let next=0,active=0,completed=0,firstError=null;
+    let next=0,active=0,completed=0,firstError=null;const attemptRows=[];
+    const settle=()=>{
+      if(firstError){const error=new Error(`catalog-index: ${firstError}`);error.installAttempts=attemptRows;reject(error);}
+      else resolve(attemptRows);
+    };
     const launch=()=>{
       while(active<poolSize&&next<entries.length){
         const {row,baseItem}=entries[next++];active++;
-        const worker=new Worker(new URL(import.meta.url),{workerData:{root,row,baseItem,cacheRoot,cacheHome}});
+        const worker=workerFactory({root,row,baseItem,cacheRoot,cacheHome,budgetCounter});
         let settled=false;
         worker.once("message",message=>{
           settled=true;active--;completed++;
+          if(Array.isArray(message?.attempts))attemptRows.push(...message.attempts);
           if(!message?.ok&&!firstError)firstError=`${row.name}: ${message?.error||"catalog installer worker failed"}`;
           if(completed%10===0||completed===entries.length)process.stdout.write(`CATALOG_INDEX installed=${completed}/${entries.length}\n`);
-          if(completed===entries.length){if(firstError)reject(new Error(`catalog-index: ${firstError}`));else resolve();return;}
+          if(completed===entries.length){settle();return;}
           launch();
         });
         worker.once("error",error=>{
           if(settled)return;settled=true;active--;completed++;if(!firstError)firstError=`${row.name}: ${error.message}`;
-          if(completed===entries.length)reject(new Error(`catalog-index: ${firstError}`));else launch();
+          if(completed===entries.length)settle();else launch();
         });
         worker.once("exit",code=>{
           if(settled)return;settled=true;active--;completed++;if(code!==0&&!firstError)firstError=`${row.name}: installer worker exited ${code}`;
-          if(completed===entries.length){if(firstError)reject(new Error(`catalog-index: ${firstError}`));else resolve();}else launch();
+          if(completed===entries.length)settle();else launch();
         });
       }
     };
@@ -502,9 +661,9 @@ function installPool(root,entries,cacheRoot,cacheHome,poolSize){
 }
 
 if(!isMainThread){
-  installOne(workerData.root,workerData.row,workerData.baseItem,workerData.cacheRoot,workerData.cacheHome)
-    .then(()=>parentPort.postMessage({ok:true}))
-    .catch(error=>parentPort.postMessage({ok:false,error:String(error?.message||error)}));
+  installOne(workerData.root,workerData.row,workerData.baseItem,workerData.cacheRoot,workerData.cacheHome,workerData.budgetCounter)
+    .then(result=>parentPort.postMessage({ok:true,attempts:result.installAttempts||[]}))
+    .catch(error=>parentPort.postMessage({ok:false,error:String(error?.message||error),attempts:error?.catalogInstallAttempts||[]}));
 }
 
 async function main(){

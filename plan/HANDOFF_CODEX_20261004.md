@@ -9074,3 +9074,83 @@ Sequence:
   font dedupe after the pool), and bounded retry ONLY on the CLI's own download-timeout error. Collect ONLY after the user approves
   (record the quote in DECISIONS), then rerun the gated update.
 - Main path blocked on that approval. Next build lane after W799 (one at a time): W797, then W794.
+
+## UPDATE 699 (2026-10-28 ~08:35 local) - W799 built (awaiting approval); W797 lane running
+- W799 lane done: tests + affected 8/0 pass; committed in .worktrees/W799 at 250f6faab. COLLECT ONLY after the user approves:
+  record the quote in DECISIONS + plan/orders/W799/COLLECTED.md, `bash plan/tools/collect_lane.sh --merge W799 250f6faabf3f6c28d07bec076c367a6851f13cdd`,
+  then rerun `node build/tools/maintenance_daily.mjs` (bridge watcher bri2ew9rr may have expired; restart it).
+- W797 (rendered review G1/G9/G4/G10 + P12 reviewer handoff) dispatched now (disjoint from W799/update files).
+
+## UPDATE 700 (2026-10-28 ~09:40 local) - user: "what is best intelligently ... always refer to the official ... docs"; W800 facts lane
+- User asked how catalogues are sourced and chosen intelligently; director answer: sources = HyperFrames registry (official,
+  community via merged PRs), 16 pinned Remotion sources, in-house treatments; P07 Opus gets a text-only per-beat shortlist.
+  Gaps: no previews, separate rankings, no episode look plan, no storyboard stills before render.
+- The official HyperFrames skill already defines the route (look.md design spec + LOOK line; spec.md SPEC.md with numbers +
+  BANNED growing after each render; types/explainer.md "Pick the shape first, then the picture"; storyboard.md stills before
+  animation; catalog --json preview poster/video). W800 (Sol, read-only) maps it + Remotion equivalents onto P03-P12 with
+  citations; then director decisions + build orders (and a user question for any person-only approval point).
+- Running: W797 (build lane), W800 (facts lane). Pending user approval: W799 collect.
+
+## UPDATE 701 (2026-10-28 ~10:00 local) - user APPROVED W799; collect -> gated update rerun chained
+- User approval recorded verbatim (DECISIONS 2026-10-28 "Catalog index build...", plan/orders/W799/APPROVAL.md).
+- Background task: collect --merge W799 250f6faab -> ledger running (budgetMin 480) -> maintenance_daily
+  (.tmp/maint/daily_0210b.{json,err}). Bridge watcher bri2ew9rr still up (until ~16:45); restart if it has exited.
+- Also running: W797 (build lane), W800 (facts lane).
+
+## UPDATE 702 (2026-10-28 ~09:50 local) - W800 facts collected; selection redesign W801-W805 decided; W801 held behind W797
+- W800 (Sol): 448 catalog rows, 178 posters / 147 videos, no preview licence field; gaps G1-G7 with citations
+  (plan/orders/W800/facts.md). DECISIONS row "Intelligent visual selection follows the official HyperFrames film-planning route".
+- W801 written (information shape first; official explainer vocabulary) + W801.opus.md holds decisions for W801-W805; HELD behind
+  W797. W802-W805 orders to be written from that spec as each predecessor lands.
+- Open user choice for W805: new subjective P12 bans channel-wide automatically, or only after the user's yes.
+- Running: update rerun chain (W799 collect -> maintenance_daily), W797 lane.
+
+## UPDATE 703 (2026-10-28 ~10:15 local) - user "yes": W806 speed / W807 skill audit / W808 per-stage skills; research done
+- DECISIONS rows: P12 bans channel-wide automatically with evidence (user); speed/skills plan + lane order (user "yes").
+- Research (cited in chat): HyperFrames 0.8.201-0.8.210 notes (check catches lost audio 0.8.206; full-frame cover fails 0.8.210;
+  stalled capture fails in minutes 0.8.204; hosted HyperFrames MCP in official registry 0.8.207); Remotion official skills
+  (remotion-best-practices umbrella; no render-verification step, so our qualification/P12 stay); Anthropic Agent Skills
+  progressive disclosure -> per-stage deterministic skill manifest (W808).
+- Orders: W806 (HELD until W797 collected + current update finishes), W807 (Sol facts, dispatched now), W808 to be written after
+  W807 facts. Lane order: W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
+- Running: gated update rerun (0.8.210), W797 lane, W807 lane.
+
+## UPDATE 704 (2026-10-28 ~10:35 local) - W807 audit done; non-official skills removed from use; W808 written
+- W807 facts: per-skill KEEP/REPLACE/REMOVE with replacements; stale retired-skill names live in skill_routing.json,
+  designed_scene_kinds.json, preflight.mjs + capability_lease.mjs (eight-skill checks), briefing, music plan producer/validator.
+- Director confirmed motion-doctrine "These rules supersede generic / upstream motion guidance" and removed 11 non-official skills
+  from engine/lane use: unlinked .claude/skills symlinks; moved .agents/skills/<name> to archive/skills-removed-20261028 (local,
+  untracked, reversible with mv). Nothing outside the repo touched.
+- W808 written (stale references replaced; per-stage official sections P03/P07/P09/P10/P11/P12/Remotion; channel frame.md design
+  spec validator + house skills; Remotion skill freshness). HELD behind W801. Director must write the channel frame.md (from the
+  approved channel profile) in channels/titanic-works when W808 lands.
+
+## UPDATE 705 (2026-10-28 ~10:55 local) - HyperFrames app b503; update progress; speed fix not yet landed
+- App updated to b503 (built 2026-10-28T06:51Z): bundles @hyperframes/* 0.8.210 (= our update target). Vendor skill pins still
+  6f90ca15 (pre-retirement) -> still never install them. NEW app skill `creator-remix` (proprietary; guidance only): a creator
+  "series template" = templates/<slug>/CHANNEL.md + series/<series>/{TEMPLATE.md (episode, runtime, slots, topic fit), REMIX.md
+  (step table = process + checks), voice.md, frame.md, editing.md (§13 component precedents: "Before any graphic, find the creator's
+  precedent ... with none, don't add it"), footage.md (what to show per kind of line + sources: Wikimedia Commons, Openverse, NARA,
+  LoC, Prelinger, Pexels, Mixkit), sound.md, components/, kit/}; checks report "our numbers beside the series' own" (cuts a minute,
+  pause density...); "For a change, render only that window"; two stops (storyboard, draft). Fold into W808 (channel house files
+  modelled on this structure) and W804/W805 (measured series checks vs reference). Record in DECISIONS when W808 is revised.
+- Update rerun: 49 items requalified by 10:49 (16 PASS / 33 FAIL), ~75 items/h -> ETA ~16:00. Bridge tie-breaks answered.
+- W806 speed fix NOT landed: HELD until W797 + this update finish (it changes the files the update is using).
+
+## UPDATE 706 (2026-10-28 ~11:20 local) - update PAUSED (user); W806 rewritten to the official quality bar and dispatched
+- User asked to pause the failing update and do the speed fix, and whether we follow the official docs. Director stopped the rerun
+  (taskkill maintenance_daily tree) at 50 items (16 PASS / 33 FAIL); retired candidate worktree + branch auto/adopt-20261028.
+- Root cause of the high FAIL rate: our harness departs from hyperframes-registry/references/component-quality-bar.md (check used as
+  an item gate; components mounted as scene sub-compositions; every item rendered + reviewed). W806 now implements that audit
+  exactly + JIT qualification + canary gate + narrow identity + collect test reuse + lane "Skills read" proof. DECISIONS row
+  "Catalog qualification = the official component-quality-bar audit".
+- Codex lanes now have figma + 10 official remotion-* skills in ~/.codex/skills (copied).
+- Running: W797 lane, W806 lane (parallel; no shared files). Ledger HF-UPDATE -> ordered W806. After W806: rerun the gated update
+  (now canary-gated), release #1.
+
+## UPDATE 707 (2026-10-28 ~11:35 local) - W797 built + director rows; collect running; W806 lane running
+- W797 lane done (focused tests pass; affected 266/2 = w769 pool timeout + w358 pending requalification). Director added in the
+  worktree: rule rows rendered-beat-timing, narration-mix-window-review, overlay-clearance-rendered, bounded-render-correction,
+  config-policy-rendered-review-policy (+ configCoverage), tiers, affected rows; governance tests pass. Sha a0147900d.
+- Background: `collect_lane.sh --merge W797 a0147900d` (.tmp/collect_W797.out). W806 lane running (dispatch.out/lane.log).
+- Next: W806 review -> collect -> gated update rerun (canary) -> release #1; then W801 -> W808 -> W802..W805 -> W794.

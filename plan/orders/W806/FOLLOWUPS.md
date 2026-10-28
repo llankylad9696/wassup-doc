@@ -1,0 +1,2 @@
+- 2026-10-28 caption-matrix-decode: bridge FAIL (two caption groups overlap at the 90% settled frame); check after the update whether the item or the fixture caption timing causes it (docs: captions.md Groups).
+- 2026-10-28 card-resize: component renders in the top-left corner and never expands (50% = 90%); compare with the docs route (init scaffold + component pasted into a centred scene, plan/orders/W798/evidence/variantB_scene) to see whether our scene #root layout or the item causes it.

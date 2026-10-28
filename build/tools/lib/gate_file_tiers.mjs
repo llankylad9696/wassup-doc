@@ -26,6 +26,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/fixtures/w798/portrait.html",
   "build/tools/fixtures/w798/square.html",
   "build/tools/test_w798_fixture_scaffold.mjs",
+  // W799: race-free cache budget accounting and bounded CLI timeout retry proof.
+  "build/tools/test_w799_catalog_build_robustness.mjs",
   // W769: Remotion catalog source (intake config/runner, row shape, sidecar renderer, qualification judge) and its test.
   "build/config/remotion_library_intake.json",
   "build/tools/remotion_library_intake.mjs",
