@@ -1,0 +1,1 @@
+- 2026-10-28 caption-matrix-decode: bridge FAIL (two caption groups overlap at the 90% settled frame); check after the update whether the item or the fixture caption timing causes it (docs: captions.md Groups).
