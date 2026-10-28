@@ -9114,3 +9114,13 @@ Sequence:
 - Orders: W806 (HELD until W797 collected + current update finishes), W807 (Sol facts, dispatched now), W808 to be written after
   W807 facts. Lane order: W797 -> W806 -> W807 removals -> W801 -> W808 -> W802 -> W803 -> W804 -> W805 -> W794.
 - Running: gated update rerun (0.8.210), W797 lane, W807 lane.
+
+## UPDATE 704 (2026-10-28 ~10:35 local) - W807 audit done; non-official skills removed from use; W808 written
+- W807 facts: per-skill KEEP/REPLACE/REMOVE with replacements; stale retired-skill names live in skill_routing.json,
+  designed_scene_kinds.json, preflight.mjs + capability_lease.mjs (eight-skill checks), briefing, music plan producer/validator.
+- Director confirmed motion-doctrine "These rules supersede generic / upstream motion guidance" and removed 11 non-official skills
+  from engine/lane use: unlinked .claude/skills symlinks; moved .agents/skills/<name> to archive/skills-removed-20261028 (local,
+  untracked, reversible with mv). Nothing outside the repo touched.
+- W808 written (stale references replaced; per-stage official sections P03/P07/P09/P10/P11/P12/Remotion; channel frame.md design
+  spec validator + house skills; Remotion skill freshness). HELD behind W801. Director must write the channel frame.md (from the
+  approved channel profile) in channels/titanic-works when W808 lands.
