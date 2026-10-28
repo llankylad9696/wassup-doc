@@ -766,6 +766,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/channel_doctor_checks.json",
   "build/tools/channel_doctor.mjs",
   "build/tools/lib/hyperframes_catalog.mjs",
+  "build/config/rendered_review_policy.json",
+  "build/tools/test_w797_rendered_review.mjs",
   "build/config/catalog_search_policy.json",
   "build/tools/lib/catalog_intent_search.mjs",
   "build/tools/lib/official_skill_sections.mjs",
@@ -826,6 +828,9 @@ export const GATE_FILES_HARDCODED = [
 // explicit adoption. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  "build/tools/lib/rendered_beat_timing.mjs",
+  "build/tools/lib/overlay_clearance.mjs",
+  "build/tools/lib/render_oracle.mjs",
   // W766: dated/hashed YouTube policy snapshots written by youtube_policy_watch.mjs (data, self-repins).
   "build/config/youtube_policy_snapshots.json",
   "plan/tools/rehearse_ep001_downstream.mjs",

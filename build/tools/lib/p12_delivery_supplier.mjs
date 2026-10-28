@@ -17,7 +17,7 @@ import {allocationUnitId,beatRowCounts} from "./shot_units.mjs";
 import {loadPlatformCompliance, segmentsFromGraph, narrationSpans, assessOriginality, episodeSignature, assessTemplating, syntheticDisclosure, assessPackaging, buildMonetizationReadinessReport, complianceReceipt} from "./platform_compliance.mjs";
 import {readEpisodeSignatures} from "./episode_signatures.mjs";
 import {runFinalMediaQa, requireFinalMediaQaPass} from "./final_media_qa.mjs";
-import {resolveStaticSpanEvidence} from "./render_oracle.mjs";
+import {buildP12RenderedReviewReceipt,p12RenderedReviewWindows,resolveStaticSpanEvidence} from "./render_oracle.mjs";
 import {appendFreshnessLedgerRow, assessFreshnessGate, episodeChoicesSignature, loadFreshnessPolicy, readFreshnessLedger} from "./channel_freshness.mjs";
 
 // UPSTREAM-DOCS: https://hyperframes.heygen.com/packages/cli — P12 carries snapshot --review sheet paths as review evidence.
@@ -267,6 +267,45 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   const generatedThumbnailManifest = typeof p12.produceThumbnails === "function" ? await p12.produceThumbnails({context, patterns: {...patterns, binding: patternsBinding}, patternBinding: {path: patternsBinding.path, sha256: patternsBinding.sha256, nicheId: profile.niche_id}, metadataDraft, selectedAssets, allocation}) : null;
   if (!generatedThumbnailManifest || generatedThumbnailManifest.variants?.length !== 3 || new Set(generatedThumbnailManifest.variants.map(row=>row.concept)).size!==3 || new Set(generatedThumbnailManifest.variants.map(row=>row.patternId)).size!==3 || new Set(generatedThumbnailManifest.variants.map(row=>row.sha256)).size!==3 || generatedThumbnailManifest.review?.verdict!=="PASS" || JSON.stringify([...generatedThumbnailManifest.review.observedMediaHashes].sort())!==JSON.stringify(generatedThumbnailManifest.variants.map(row=>row.sha256).sort())) fail("MISSING_FIELD", "P12 generated thumbnails are incomplete or unreviewed");
   for(const row of generatedThumbnailManifest.variants){const file=hashBoundFile(root,row.path);if(file.sha256!==row.sha256||row.generation?.provider!=="codex-subscription"||!configuredThumbnailImageModels(root).includes(row.generation?.model)||!row.generation.threadId||!row.generation.backgroundSha256||hashBoundFile(root,row.source).sha256!==row.generation.backgroundSha256)fail("MISSING_FIELD","P12 generated thumbnail lacks current registered generation evidence");}
+  const renderedReviewReceiptEvidence=[];
+  for(const chapter of chapterManifest.chapters||[]){
+    const rendered=chapterAudit?.measurements?.renderedReview?.[chapter.id],receiptRelative=`videos/${episode}/chapters/${chapter.id}/reviewer-receipt.json`,receiptFile=safeProjectFile(root,receiptRelative,"P12 rendered-review receipt");
+    if(!rendered?.beatTiming?.windows||!fs.existsSync(receiptFile)||!fs.lstatSync(receiptFile).isFile()||fs.lstatSync(receiptFile).isSymbolicLink())fail("MISSING_FIELD",`P12 rendered-review receipt or audit windows are missing for chapter ${chapter.id}`);
+    let receipt;try{receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8"));}catch{fail("STALE_CHECKPOINT",`P12 rendered-review receipt is malformed for chapter ${chapter.id}`);}
+    const snapshotRelative=`videos/${episode}/chapters/${chapter.id}/review.snapshot.json`,snapshotFile=safeProjectFile(root,snapshotRelative,"P12 HyperFrames review snapshot");
+    if(!fs.existsSync(snapshotFile)||!fs.lstatSync(snapshotFile).isFile()||fs.lstatSync(snapshotFile).isSymbolicLink())fail("MISSING_FIELD",`P12 HyperFrames review snapshot is missing for chapter ${chapter.id}`);
+    const snapshot=JSON.parse(fs.readFileSync(snapshotFile,"utf8"));
+    const sheets=(snapshot.sheets||[]).map(row=>({path:row.path,sha256:row.sha256}));
+    const windows=p12RenderedReviewWindows(rendered),normalizeHashes=values=>[...(values||[])].map(value=>String(value).replace(/^sha256:/,"" )).sort();
+    const receiptHash=sha256File(receiptFile),reviewKey=`renderedReviewReceipt:chapter:${chapter.id}`;
+    let reviewerRecord,frameHashes,audioHashes;
+    if(context.policy?.actualMediaReview){
+      if(chapterReview?.inputHashes?.[reviewKey]!==`sha256:${receiptHash}`)fail("QA_BLOCK",`P12 actual-media reviewer did not receipt chapter ${chapter.id} rendered-review evidence`);
+      reviewerRecord=chapterReview;
+      const reference=chapterReview.mediaObservation?.manifest,manifestFile=reference?.path?safeProjectFile(root,reference.path,"P12 actual-media review manifest"):null;
+      if(!manifestFile||!fs.existsSync(manifestFile)||sha256File(manifestFile)!==String(reference.sha256||"").replace(/^sha256:/,""))fail("STALE_CHECKPOINT",`P12 actual-media manifest is missing or stale for chapter ${chapter.id}`);
+      const mediaManifest=JSON.parse(fs.readFileSync(manifestFile,"utf8")),source=mediaManifest.sourcePackets?.find(row=>row.itemId===`chapter:${chapter.id}`);
+      if(!source)fail("QA_BLOCK",`P12 actual-media manifest omits chapter ${chapter.id}`);
+      frameHashes=normalizeHashes(source.framePackets.map(row=>row.sha256));audioHashes=normalizeHashes(source.audioStems.map(row=>row.sha256));
+    }else{
+      const partHash=String(chapterReview?.inputHashes?.[`chapterReview/chapter:${chapter.id}`]||"").replace(/^sha256:/,"");
+      const partFile=safeProjectFile(root,`build/runtime/qa_reuse/reviews/${partHash}.json`,"P12 chapter review part");
+      if(!/^[a-f0-9]{64}$/.test(partHash)||!fs.existsSync(partFile)||sha256File(partFile)!==partHash)
+        fail("QA_BLOCK",`P12 native chapter reviewer did not receipt chapter ${chapter.id} rendered-review evidence`);
+      reviewerRecord=JSON.parse(fs.readFileSync(partFile,"utf8"));
+      if(reviewerRecord?.inputHashes?.[reviewKey]!==`sha256:${receiptHash}`)fail("QA_BLOCK",`P12 native chapter reviewer did not receipt chapter ${chapter.id} rendered-review evidence`);
+      frameHashes=normalizeHashes(Object.entries(reviewerRecord.inputHashes||{}).filter(([key])=>key.startsWith("frame:")).map(([,value])=>value));
+      audioHashes=normalizeHashes(Object.entries(reviewerRecord.inputHashes||{}).filter(([key])=>key.startsWith("audio:")).map(([,value])=>value));
+    }
+    const expected=buildP12RenderedReviewReceipt({chapterId:chapter.id,snapshotSheets:sheets,auditWindows:windows,reviewerIdentity:receipt.reviewerIdentity,
+      reviewerRequestId:receipt.reviewerRequestId,reviewerResponseId:receipt.reviewerResponseId,deliveredMedia:receipt.deliveredMedia});
+    if(JSON.stringify(receipt)!==JSON.stringify(expected)||JSON.stringify(receipt.reviewerIdentity)!==JSON.stringify(reviewerRecord?.reviewerIdentity)||receipt.reviewerRequestId!==reviewerRecord?.requestId||receipt.reviewerResponseId!==reviewerRecord?.responseId||
+       JSON.stringify(normalizeHashes(receipt.deliveredMedia?.framePacketHashes))!==JSON.stringify(frameHashes)||JSON.stringify(normalizeHashes(receipt.deliveredMedia?.audioPacketHashes))!==JSON.stringify(audioHashes)||
+       receipt.deliveredMedia?.sourceSha256!==String(chapterManifest.chapters.find(row=>row.id===chapter.id)?.sha256||"").replace(/^sha256:/,"" )||sheets.some(row=>!receipt.deliveredMedia?.framePacketHashes?.map(value=>String(value).replace(/^sha256:/,"" )).includes(row.sha256)))
+      fail("STALE_CHECKPOINT",`P12 reviewer receipt does not bind the actual reviewer, snapshot sheets, audit windows and transmitted media for chapter ${chapter.id}`);
+    renderedReviewReceiptEvidence.push({chapterId:chapter.id,evidence:{path:receiptRelative,sha256:receiptHash},reviewerIdentity:receipt.reviewerIdentity,reviewerRequestId:receipt.reviewerRequestId,reviewerResponseId:receipt.reviewerResponseId,
+      snapshotSheets:expected.snapshotSheets,auditWindows:expected.auditWindows,deliveredMedia:receipt.deliveredMedia});
+  }
   const alignmentOutput = (()=>{const receiptFile=path.resolve(context.paths?.receipts||path.join(root,"build/runtime/pipeline",episode,"receipts"),"P02.json");if(!receiptFile.startsWith(`${path.resolve(root)}${path.sep}`)||!fs.existsSync(receiptFile))fail("MISSING_FIELD","P12 narration alignment receipt is missing");const receipt=JSON.parse(fs.readFileSync(receiptFile,"utf8")),rows=receipt.outputs?.filter(row=>row.role==="narration-alignment")||[];if(rows.length!==1)fail("MISSING_FIELD","P12 narration alignment receipt output is missing or ambiguous");const file=hashBoundFile(root,rows[0].path);return {path:rows[0].path,sha256:file.sha256};})();
   const mergedChecks=mergeRows([...checks.items||[],...read(context,"P06","checks","PipelineArtifactSetV1").items||[]],row=>`${row.candidateId}\0${row.requirementId}`,"P12 checked rows");
   const mergedCandidates=mergeRows([...checkedCandidates.items||[],...read(context,"P06","candidates","PipelineArtifactSetV1").items||[]],row=>row.candidateId,"P12 candidates");
@@ -283,12 +322,14 @@ export async function collectP12DeliveryPackageInputs({context, assembly, chapte
   atomicJson(root,finalMediaQaPath,finalMediaQa);
   const finalMediaQaBinding={path:finalMediaQaPath,sha256:sha256File(safeProjectFile(root,finalMediaQaPath,"P12 final-media QA artifact"))};
   requireFinalMediaQaPass(finalMediaQa,fail);
+  const packageEvidence={reviewerEvidence:{scope:"P12_CHAPTERS",catalogReviewSnapshots:catalogReviewEvidence}};
+  packageEvidence.reviewerEvidence.renderedReviewReceipts=renderedReviewReceiptEvidence;
   return {episodeId: episode, runId: context.runId, finalSha256: assembly.finalHash, alignmentArtifact: alignmentOutput, alignment, scriptText: script.scriptText, chapterManifest,
     renderedChapters, finalDurationSec: chapterDuration, measuredFinalDurationSec: measuredFinalDuration, allocation, selectedAssets, renderGraph: graph, renderAssets, audioPlan: {music, sfx}, census, musicManifest: music,
     sfxManifest: sfx, mixAttestation: audioEvidence, manifestBindings, profile, profileBinding, patterns: {...patterns, binding: patternsBinding}, metadataDraft, audioCredits, dataCredits,
     scriptPackage: script, chapterIndex, thumbnailManifest: generatedThumbnailManifest,
     clipUseRecords: buildP12ClipUseRecords({allocation, overlays, census, selectedAssets, checks: mergedChecks, candidates: mergedCandidates, sourceMaterializations, scriptPackage:script,opportunities,overlayOptions,root}), finalMediaQa: finalMediaQaBinding, chapterAudit, chapterReview, independentReview,
-    reviewerEvidence:{scope:"P12_CHAPTERS",catalogReviewSnapshots:catalogReviewEvidence}};
+    reviewerEvidence:packageEvidence.reviewerEvidence};
 }
 
 function mergeRows(rows,keyOf,label){const map=new Map();for(const row of rows){const key=keyOf(row);if(!key||key.endsWith("\0"))fail("SCHEMA_MISMATCH",`${label} contain a row without a unique key`);if(map.has(key)){if(JSON.stringify(map.get(key))!==JSON.stringify(row))fail("SCHEMA_MISMATCH",`${label} contain differing duplicate rows`);continue;}map.set(key,row);}return [...map.values()];}

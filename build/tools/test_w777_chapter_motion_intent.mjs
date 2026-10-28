@@ -12,6 +12,7 @@ import {resolveHyperframesBinaries} from "./lib/hyperframes_binaries.mjs";
 import {chapterFingerprint} from "./lib/render_fingerprint.mjs";
 import {buildPChapterMotionIntent} from "./lib/p_render_adapters.mjs";
 import {runPinnedCompositionCheck} from "./p11_render_chapters.mjs";
+import {buildP10RenderedReviewIntent} from "./lib/rendered_beat_timing.mjs";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
 const temp=makeTestTempDir("w777-motion-");
@@ -59,6 +60,10 @@ try{
   const assertionCounts=Object.fromEntries(["appearsBy","before","staysInFrame","keepsMoving"].map(kind=>[kind,motion.assertions.filter(row=>row.kind===kind).length]));
   assert.deepEqual(assertionCounts,{appearsBy:3,before:1,staysInFrame:3,keepsMoving:1});
   assert.equal(motion.assertions.some(row=>row.kind==="keepsMoving"&&row.withinSelector==="#static-hold-node"),false,"declared static holds have no keepsMoving assertion");
+  const beatNode={nodeId:"static-hold-node",kind:"visual",beatId:"static-beat",wordStartMs:2000,wordEndMs:4000,treatmentParameters:{title:"A measured pause"}},beatAlignment={words:[{wordId:"w-000003",text:"measured",startMs:2000,endMs:3000},{wordId:"w-000004",text:"pause",startMs:3000,endMs:4000}]};
+  const renderedIntent=buildP10RenderedReviewIntent({node:beatNode,alignment:beatAlignment,rhythmPolicy:{captionSafeArea:{x:0.1,y:0.8,width:0.8,height:0.1}},deliveryProfile:{video:{width:1920,height:1080}},treatment:{}});
+  assert.deepEqual([renderedIntent.entranceStartMs,renderedIntent.landMs,renderedIntent.holdEndMs,renderedIntent.exitMs],[2000,3000,4000,4000]);
+  assert.equal(renderedIntent.anchorWordId,"w-000003");assert.equal(renderedIntent.protectedRegions[0].kind,"caption");
 
   const chapterDir=path.join(temp,"videos/EP777/chapters/late-overlay"),fixture=path.join(ROOT,"build/tools/fixtures/w777/late-overlay");
   fs.cpSync(fixture,chapterDir,{recursive:true});
